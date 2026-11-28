@@ -2,6 +2,7 @@
 import Base from '../../../layouts/Base.astro';
 import VeranoCurso from '../../../components/VeranoCurso.astro';
 import VeranoFiltros from '../../../components/VeranoFiltros.astro';
+import VeranoHorario from '../../../components/VeranoHorario.astro';
 import { BASE, ORIGIN, carrerasPorCurso, cursosDeCarrera, fechaActualizado, verano } from '../../../lib/verano';
 
 const url = ORIGIN + BASE;
@@ -23,7 +24,7 @@ const schemas = [
 ---
 <Base title={title} description={description} canonical={url} schemas={schemas}
   ogTitle="Cursos de verano 2027 UPC" headerAction={{ label: 'Probar Campus', href: '/?utm_source=verano-2027&utm_medium=web' }}>
-  <link slot="head" rel="stylesheet" href="/verano.css?v=7" />
+  <link slot="head" rel="stylesheet" href="/verano.css?v=10" />
   <main class="verano">
     <header class="v-hero">
       <p class="v-eyebrow">UPC · Pregrado · Verano 2027</p>
@@ -35,6 +36,7 @@ const schemas = [
     <div class="v-layout">
       <aside class="v-lado">
         <VeranoFiltros carreras={carreras} />
+        <VeranoHorario />
         <a class="v-enlace-carrera" data-enlace-carrera hidden href="#"></a>
       </aside>
 
@@ -70,5 +72,5 @@ const schemas = [
       </ul>
     </section>
   </main>
-  <script>import '../../../scripts/verano.ts';</script>
+  <script>import '../../../scripts/verano.ts'; import '../../../scripts/verano-horario.ts';</script>
 </Base>

@@ -1,0 +1,217 @@
+// Armador de horario de la página de verano. Traído del sistema de matrícula de
+// campus-profes (MatriculaApp): mismos bloques por día, misma regla de cruce
+// (mismo día y los rangos se pisan) y el resumen «A ↔ B» arriba del calendario.
+type Bloque = { dia: number; ini: number; fin: number };
+type Elegida = { crn: string; codigo: string; titulo: string; horario: string; lugar: string; mod: string; bloques: Bloque[] };
+
+const CLAVE = 'campus-verano-2027-horario';
+const INICIO = 7 * 60, FIN = 23 * 60;
+const DIAS = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+
+const minutos = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(2, 4));
+// "1159" es el bloque que termina a las 12:00.
+const finReal = (hhmm: string) => { const m = minutos(hhmm); return m % 30 === 29 ? m + 1 : m; };
+const hora = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+
+const filas = new Map<string, HTMLElement>();
+document.querySelectorAll<HTMLElement>('[data-seccion][data-crn]').forEach((li) => filas.set(li.dataset.crn!, li));
+
+function desdeFila(li: HTMLElement): Elegida {
+  return {
+    crn: li.dataset.crn ?? '',
+    codigo: li.dataset.codigo ?? '',
+    titulo: li.dataset.titulo ?? '',
+    horario: li.dataset.horario ?? '',
+    lugar: li.dataset.lugar ?? '',
+    mod: li.dataset.mod ?? '',
+    bloques: (li.dataset.bloques ?? '').split(' ').filter(Boolean).map((b) => {
+      const [dia, ini, fin] = b.split('-');
+      return { dia: Number(dia), ini: minutos(ini), fin: finReal(fin) };
+    }),
+  };
+}
+
+let elegidas: Elegida[] = [];
+try {
+  const guardado = JSON.parse(localStorage.getItem(CLAVE) ?? '[]');
+  if (Array.isArray(guardado)) elegidas = guardado.filter((e) => e && typeof e.crn === 'string' && Array.isArray(e.bloques));
+} catch { /* sin almacenamiento: el horario vive solo en esta visita */ }
+const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(elegidas)); } catch { /* nada */ } };
+
+const seCruzan = (a: Elegida, b: Elegida) => a.crn !== b.crn && a.bloques.some((x) => b.bloques.some((y) => x.dia === y.dia && x.ini < y.fin && y.ini < x.fin));
+/** Para cada NRC elegido, con qué cursos se cruza. */
+function cruces() {
+  const m = new Map<string, Set<string>>();
+  for (let i = 0; i < elegidas.length; i++) for (let j = i + 1; j < elegidas.length; j++) {
+    const a = elegidas[i], b = elegidas[j];
+    if (!seCruzan(a, b)) continue;
+    (m.get(a.crn) ?? m.set(a.crn, new Set()).get(a.crn)!).add(b.titulo);
+    (m.get(b.crn) ?? m.set(b.crn, new Set()).get(b.crn)!).add(a.titulo);
+  }
+  return m;
+}
+
+const dialogo = document.querySelector<HTMLDialogElement>('[data-horario]');
+const contadores = document.querySelectorAll<HTMLElement>('[data-horario-n]');
+const resumen = document.querySelector<HTMLElement>('[data-horario-resumen]');
+const cajaCruces = document.querySelector<HTMLElement>('[data-horario-cruces]');
+const vacio = document.querySelector<HTMLElement>('[data-horario-vacio]');
+const marcoCalendario = document.querySelector<HTMLElement>('[data-horario-calendario]');
+const lista = document.querySelector<HTMLElement>('[data-horario-lista]');
+const pie = document.querySelector<HTMLElement>('[data-horario-pie]');
+
+const texto = (tag: string, clase: string, contenido: string) => { const el = document.createElement(tag); el.className = clase; el.textContent = contenido; return el; };
+
+function pintar() {
+  const mapa = cruces();
+  const n = elegidas.length;
+  contadores.forEach((c) => { c.textContent = String(n); c.closest('.vh-abrir')?.classList.toggle('con-cursos', n > 0); });
+  if (resumen) resumen.textContent = n
+    ? `${n} ${n === 1 ? 'sección' : 'secciones'}${mapa.size ? ' · revisa los cruces' : ' · sin cruces'}`
+    : 'Agrega secciones con el botón «Agregar».';
+  if (vacio) vacio.hidden = n > 0;
+  if (marcoCalendario) marcoCalendario.hidden = n === 0;
+  if (pie) pie.hidden = n === 0;
+
+  // Resumen de cruces «A ↔ B», sin repetir pares.
+  if (cajaCruces) {
+    const pares = new Set<string>();
+    const lineas: string[] = [];
+    for (const e of elegidas) for (const rival of mapa.get(e.crn) ?? []) {
+      const par = [e.titulo, rival].sort().join('␟');
+      if (!pares.has(par)) { pares.add(par); lineas.push(`${e.titulo} ↔ ${rival}`); }
+    }
+    cajaCruces.hidden = !lineas.length;
+    cajaCruces.replaceChildren();
+    if (lineas.length) {
+      cajaCruces.append(texto('strong', '', lineas.length === 1 ? 'Hay un cruce de horario:' : `Hay ${lineas.length} cruces de horario:`));
+      const ul = document.createElement('ul');
+      lineas.forEach((l) => ul.append(texto('li', '', l)));
+      cajaCruces.append(ul);
+    }
+  }
+
+  // Calendario: un bloque por día y rango, en rojo si se cruza.
+  document.querySelectorAll<HTMLElement>('[data-dia]').forEach((col) => {
+    const dia = Number(col.dataset.dia);
+    const cuerpo = col.querySelector<HTMLElement>('[data-dia-cuerpo]');
+    if (!cuerpo) return;
+    cuerpo.replaceChildren();
+    // Los bloques que se pisan van lado a lado (carriles), para que se lean los dos.
+    const delDia = elegidas.flatMap((e) => e.bloques.filter((x) => x.dia === dia).map((b) => ({ e, b })))
+      .sort((x, y) => x.b.ini - y.b.ini || y.b.fin - x.b.fin);
+    const finCarril: number[] = [];
+    const carril = delDia.map(({ b }) => {
+      let i = finCarril.findIndex((f) => f <= b.ini);
+      if (i === -1) { i = finCarril.length; finCarril.push(0); }
+      finCarril[i] = b.fin;
+      return i;
+    });
+    const anchoDe = (k: number) => {
+      const { b } = delDia[k];
+      const juntos = delDia.map((x, j) => ({ x, j })).filter(({ x }) => x.b.ini < b.fin && b.ini < x.b.fin);
+      return Math.max(...juntos.map(({ j }) => carril[j])) + 1;
+    };
+    delDia.forEach(({ e, b }, k) => {
+      const bloque = document.createElement('div');
+      const cruza = mapa.has(e.crn);
+      const carriles = anchoDe(k);
+      bloque.className = `vh-bloque vh-bloque--${e.mod}${cruza ? ' cruza' : ''}`;
+      bloque.style.top = `${((b.ini - INICIO) / (FIN - INICIO)) * 100}%`;
+      bloque.style.height = `${Math.max(((b.fin - b.ini) / (FIN - INICIO)) * 100, 4)}%`;
+      bloque.style.left = `calc(${(carril[k] / carriles) * 100}% + 2px)`;
+      bloque.style.width = `calc(${100 / carriles}% - 4px)`;
+      if (cruza) bloque.title = `Se cruza con: ${[...mapa.get(e.crn)!].join(', ')}`;
+      bloque.append(texto('b', '', e.titulo), texto('span', '', `${hora(b.ini)}–${hora(b.fin)}`));
+      cuerpo.append(bloque);
+    });
+  });
+
+  // Lista con NRC, cruce y quitar.
+  if (lista) {
+    lista.replaceChildren();
+    for (const e of elegidas) {
+      const li = document.createElement('li');
+      li.className = `vh-item vs--${e.mod}${mapa.has(e.crn) ? ' cruza' : ''}`;
+      const info = document.createElement('div');
+      info.append(texto('strong', '', e.titulo), texto('span', 'vh-item-detalle', `${e.horario} · ${e.lugar}`));
+      if (mapa.has(e.crn)) info.append(texto('span', 'vh-item-cruce', `Se cruza con ${[...mapa.get(e.crn)!].join(', ')}`));
+      const nrc = document.createElement('button');
+      nrc.type = 'button'; nrc.className = 'vs-nrc'; nrc.dataset.nrc = e.crn; nrc.setAttribute('aria-label', `Copiar NRC ${e.crn}`);
+      nrc.append(texto('span', '', 'NRC'), texto('b', '', e.crn));
+      const quitar = document.createElement('button');
+      quitar.type = 'button'; quitar.className = 'vh-quitar'; quitar.dataset.quitar = e.crn;
+      quitar.setAttribute('aria-label', `Quitar ${e.titulo} de mi horario`); quitar.textContent = 'Quitar';
+      const acciones = document.createElement('div'); acciones.className = 'vh-item-acciones'; acciones.append(nrc, quitar);
+      li.append(info, acciones);
+      lista.append(li);
+    }
+  }
+
+  // En la lista de cursos: estado del botón y aviso de cruce antes de agregar.
+  const elegidosPorCodigo = new Map(elegidas.map((e) => [e.codigo, e.crn]));
+  filas.forEach((li, crn) => {
+    const boton = li.querySelector<HTMLButtonElement>('[data-agregar]');
+    const etiqueta = li.querySelector<HTMLElement>('[data-agregar-texto]');
+    const aviso = li.querySelector<HTMLElement>('[data-cruce]');
+    const dentro = elegidas.some((e) => e.crn === crn);
+    boton?.setAttribute('aria-pressed', String(dentro));
+    boton?.classList.toggle('agregada', dentro);
+    if (etiqueta) etiqueta.textContent = dentro ? 'En tu horario' : elegidosPorCodigo.has(li.dataset.codigo ?? '') ? 'Cambiar a esta' : 'Agregar';
+    if (aviso) {
+      const candidata = desdeFila(li);
+      const rivales = dentro ? [...(mapa.get(crn) ?? [])] : elegidas.filter((e) => e.codigo !== candidata.codigo && seCruzan(candidata, e)).map((e) => e.titulo);
+      aviso.hidden = !rivales.length;
+      aviso.textContent = rivales.length ? `Se cruza con ${rivales.join(', ')}` : '';
+    }
+  });
+}
+
+function alternar(crn: string) {
+  const li = filas.get(crn);
+  if (!li) return;
+  if (elegidas.some((e) => e.crn === crn)) {
+    elegidas = elegidas.filter((e) => e.crn !== crn);
+  } else {
+    // Una sección por curso: elegir otra del mismo curso la reemplaza.
+    const nueva = desdeFila(li);
+    elegidas = [...elegidas.filter((e) => e.codigo !== nueva.codigo), nueva];
+    const abrir = document.querySelector<HTMLElement>('[data-horario-abrir]');
+    abrir?.classList.remove('latido'); void abrir?.offsetWidth; abrir?.classList.add('latido');
+  }
+  guardar();
+  pintar();
+}
+
+document.addEventListener('click', (e) => {
+  const objetivo = e.target as HTMLElement;
+  const agregar = objetivo.closest<HTMLElement>('[data-agregar]');
+  if (agregar) { alternar(agregar.dataset.agregar!); return; }
+  const quitar = objetivo.closest<HTMLElement>('[data-quitar]');
+  if (quitar) { elegidas = elegidas.filter((x) => x.crn !== quitar.dataset.quitar); guardar(); pintar(); return; }
+  if (objetivo.closest('[data-horario-abrir]')) { dialogo?.showModal(); return; }
+  if (objetivo.closest('[data-horario-cerrar]') || objetivo === dialogo) cerrarDialogo();
+});
+
+function cerrarDialogo() {
+  if (!dialogo?.open) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { dialogo.close(); return; }
+  dialogo.classList.add('cerrando');
+  setTimeout(() => { dialogo.close(); dialogo.classList.remove('cerrando'); }, 200);
+}
+dialogo?.addEventListener('cancel', (e) => { e.preventDefault(); cerrarDialogo(); });
+
+document.querySelector('[data-horario-vaciar]')?.addEventListener('click', () => { elegidas = []; guardar(); pintar(); });
+document.querySelector('[data-horario-copiar]')?.addEventListener('click', async (e) => {
+  const boton = e.currentTarget as HTMLButtonElement;
+  const etiqueta = boton.querySelector('span');
+  try {
+    await navigator.clipboard.writeText(elegidas.map((x) => x.crn).join(', '));
+    if (etiqueta) etiqueta.textContent = 'NRC copiados';
+    boton.classList.add('copiado');
+    setTimeout(() => { if (etiqueta) etiqueta.textContent = 'Copiar todos los NRC'; boton.classList.remove('copiado'); }, 1600);
+  } catch { /* sin portapapeles */ }
+});
+
+pintar();
+export {};

@@ -2,6 +2,7 @@
 import Base from '../../../../layouts/Base.astro';
 import VeranoCurso from '../../../../components/VeranoCurso.astro';
 import VeranoFiltros from '../../../../components/VeranoFiltros.astro';
+import VeranoHorario from '../../../../components/VeranoHorario.astro';
 import { BASE, ORIGIN, cursosDeCarrera, fechaActualizado, verano, type Carrera } from '../../../../lib/verano';
 
 export function getStaticPaths() {
@@ -27,7 +28,7 @@ for (const p of pendientes) porCiclo.set(p.ciclo, [...(porCiclo.get(p.ciclo) ?? 
 ---
 <Base title={title} description={description} canonical={url} schemas={schemas}
   ogTitle={`Verano 2027: cursos de ${carrera.nombre}`} headerAction={{ label: 'Probar Campus', href: '/?utm_source=verano-2027&utm_medium=web' }}>
-  <link slot="head" rel="stylesheet" href="/verano.css?v=7" />
+  <link slot="head" rel="stylesheet" href="/verano.css?v=10" />
   <main class="verano">
     <nav class="v-migas" aria-label="Ruta"><a href={BASE}>Cursos de verano 2027 UPC</a><span aria-hidden="true">/</span><span>{carrera.nombre}</span></nav>
     <header class="v-hero">
@@ -38,7 +39,7 @@ for (const p of pendientes) porCiclo.set(p.ciclo, [...(porCiclo.get(p.ciclo) ?? 
     </header>
 
     <div class="v-layout">
-      <aside class="v-lado"><VeranoFiltros /></aside>
+      <aside class="v-lado"><VeranoFiltros /><VeranoHorario /></aside>
       <section class="v-resultados" aria-labelledby="se-dictan">
         <div class="v-barra">
           <h2 id="se-dictan" class="v-subtitulo">Se dictan en verano</h2>
@@ -77,5 +78,5 @@ for (const p of pendientes) porCiclo.set(p.ciclo, [...(porCiclo.get(p.ciclo) ?? 
       </section>
     </div>
   </main>
-  <script>import '../../../../scripts/verano.ts';</script>
+  <script>import '../../../../scripts/verano.ts'; import '../../../../scripts/verano-horario.ts';</script>
 </Base>

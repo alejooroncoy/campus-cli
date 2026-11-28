@@ -22,7 +22,10 @@ const mods = [...new Set(curso.sections.map((s) => s.modalidad))];
   </summary>
   <ul class="vc-secciones" aria-label={`Secciones de ${curso.title}`}>
     {curso.sections.map((s) => (
-      <li class={`vs vs--${s.modalidad}`} data-seccion data-mod={s.modalidad} data-sedes={s.sedes.join(' ')} data-dias={dias(s).join(' ')}>
+      <li class={`vs vs--${s.modalidad}`} data-seccion data-mod={s.modalidad} data-sedes={s.sedes.join(' ')} data-dias={dias(s).join(' ')}
+        data-crn={s.crn} data-codigo={curso.code} data-titulo={curso.title} data-horario={s.bloques.length ? horario(s.bloques) : 'Sin horario fijo'}
+        data-lugar={s.sedes.length ? s.sedes.map(sede).join(', ') : modalidad(s.modalidad)}
+        data-bloques={s.bloques.map((b) => `${b.dia}-${b.inicio}-${b.fin}`).join(' ')}>
         <div class="vs-cuando">
           <svg class="vs-i" aria-hidden="true"><use href="#vi-clock" /></svg>
           <strong>{s.bloques.length ? horario(s.bloques) : 'Sin horario fijo'}</strong>
@@ -32,9 +35,15 @@ const mods = [...new Set(curso.sections.map((s) => s.modalidad))];
           <span><svg class="vs-i" aria-hidden="true"><use href="#vi-user" /></svg>{s.profesores.length ? s.profesores.join(' · ') : 'Profesor por asignar'}</span>
           {s.cupos != null && <span><svg class="vs-i" aria-hidden="true"><use href="#vi-seat" /></svg>{s.cupos} cupos</span>}
         </div>
-        <button type="button" class="vs-nrc" data-nrc={s.crn} aria-label={`Copiar NRC ${s.crn}`}>
-          <span>NRC</span><b>{s.crn}</b><svg class="vs-i" aria-hidden="true"><use href="#vi-copy" /></svg>
-        </button>
+        <div class="vs-acciones">
+          <button type="button" class="vs-nrc" data-nrc={s.crn} aria-label={`Copiar NRC ${s.crn}`}>
+            <span>NRC</span><b>{s.crn}</b><svg class="vs-i" aria-hidden="true"><use href="#vi-copy" /></svg>
+          </button>
+          <button type="button" class="vs-agregar" data-agregar={s.crn} aria-pressed="false" aria-label={`Agregar ${curso.title}, NRC ${s.crn}, a mi horario`}>
+            <span class="vs-agregar-mas" aria-hidden="true">+</span><span data-agregar-texto>Agregar</span>
+          </button>
+        </div>
+        <p class="vs-cruce" data-cruce hidden></p>
       </li>
     ))}
   </ul>
