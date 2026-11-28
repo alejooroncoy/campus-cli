@@ -10,8 +10,8 @@
 .v-migas{display:flex;flex-wrap:wrap;gap:8px;font-size:14px;color:var(--muted);margin-bottom:18px}
 .v-migas a{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .v-eyebrow{margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--green)}
-.v-hero h1{margin:0;font-size:clamp(34px,5.2vw,58px);line-height:1.02;letter-spacing:-.025em;max-width:16ch;text-wrap:balance}
-.v-lead{margin:16px 0 0;max-width:62ch;font-size:clamp(17px,1.6vw,19px);line-height:1.5;color:var(--muted)}
+.v-hero h1{margin:0;font-size:clamp(34px,5.2vw,58px);line-height:1.02;letter-spacing:-.025em;max-width:none;text-wrap:balance}
+.v-lead{margin:16px 0 0;max-width:none;font-size:clamp(17px,1.6vw,19px);line-height:1.5;color:var(--muted)}
 .v-lead strong{color:var(--ink)}
 .v-sello{margin:14px 0 0;font-size:14px;color:var(--muted)}
 
