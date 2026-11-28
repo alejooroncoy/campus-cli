@@ -1,0 +1,75 @@
+// Programación pública de verano UPC, cruzada con las mallas oficiales.
+// El JSON lo genera campus-profes desde Banner (solo datos públicos).
+import data from '../data/upc-verano-2027.json';
+
+export type Bloque = { dia: number; inicio: string; fin: string; lugar: string | null };
+export type Seccion = { crn: string; modalidad: string; sedes: string[]; profesores: string[]; cupos: number | null; bloques: Bloque[] };
+export type Curso = { code: string; title: string; sections: Seccion[] };
+export type CursoMalla = { codigo: string | null; nombre: string; tipo: string; en_verano: string[] };
+export type Carrera = { slug: string; nombre: string; anio_malla: number | null; ciclos: { ciclo: number; cursos: CursoMalla[] }[] };
+
+export const verano = data as unknown as {
+  universidad: string; term: string; periodo: string; actualizado: string; secciones: number;
+  cursos: Record<string, Curso>; carreras: Carrera[];
+};
+
+export const BASE = '/upc/verano-2027/';
+export const ORIGIN = 'https://campuscli.com';
+
+const DIAS = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const SEDES: Record<string, string> = {
+  MON: 'Monterrico', SIS: 'San Isidro', SMI: 'San Miguel', VIL: 'Villa', HUB: 'Hub San Miguel',
+};
+const MODALIDADES: Record<string, string> = {
+  presencial: 'Presencial', virtual: 'Virtual en vivo', grabado: 'Asíncrono', sin_local: 'Sin aula publicada',
+};
+
+/** "0800" → "8:00"; un fin en :59 o :29 es el bloque que acaba a la hora siguiente. */
+function hora(hhmm: string, fin = false) {
+  let h = Number(hhmm.slice(0, 2)), m = Number(hhmm.slice(2, 4));
+  if (fin && (m === 59 || m === 29)) { m += 1; if (m === 60) { m = 0; h += 1; } }
+  return `${h}:${String(m).padStart(2, '0')}`;
+}
+
+export function horario(bloques: Bloque[]) {
+  const grupos = new Map<string, number[]>();
+  for (const b of bloques) {
+    const rango = `${hora(b.inicio)}–${hora(b.fin, true)}`;
+    grupos.set(rango, [...(grupos.get(rango) ?? []), b.dia]);
+  }
+  return [...grupos].map(([rango, dias]) => `${[...new Set(dias)].sort().map((d) => DIAS[d] ?? '').join(', ')} ${rango}`).join(' · ');
+}
+
+export const sede = (codigo: string) => SEDES[codigo] ?? codigo;
+export const modalidad = (m: string) => MODALIDADES[m] ?? m;
+
+export function fechaActualizado() {
+  return new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Lima' })
+    .format(new Date(verano.actualizado));
+}
+
+export function resumenCurso(curso: Curso) {
+  const mods = [...new Set(curso.sections.map((s) => modalidad(s.modalidad)))];
+  const sedes = [...new Set(curso.sections.flatMap((s) => s.sedes.map(sede)))];
+  return { secciones: curso.sections.length, mods, sedes };
+}
+
+/** Cursos de la malla con secciones en verano, en orden de ciclo, sin repetir código. */
+export function cursosDeCarrera(carrera: Carrera) {
+  const vistos = new Set<string>();
+  const ofrecidos: { ciclo: number; curso: CursoMalla; codigos: string[] }[] = [];
+  const pendientes: { ciclo: number; curso: CursoMalla }[] = [];
+  for (const { ciclo, cursos } of carrera.ciclos) {
+    for (const curso of cursos) {
+      const codigos = curso.en_verano.filter((c) => verano.cursos[c] && !vistos.has(c));
+      if (curso.en_verano.length) {
+        codigos.forEach((c) => vistos.add(c));
+        if (codigos.length) ofrecidos.push({ ciclo, curso, codigos });
+      } else if (curso.codigo || curso.tipo !== 'electivo') {
+        pendientes.push({ ciclo, curso });
+      }
+    }
+  }
+  const total = carrera.ciclos.reduce((n, c) => n + c.cursos.filter((x) => x.codigo || x.tipo !== 'electivo').length, 0);
+  return { ofrecidos, pendientes, total };
+}
