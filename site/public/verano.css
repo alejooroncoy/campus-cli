@@ -148,6 +148,11 @@
   .vf-ver{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border:0;border-radius:12px;background:var(--ink);color:#fff;font:inherit;font-weight:700;cursor:pointer}
   .vf-combo-pop{position:static;min-width:0;margin-top:6px;box-shadow:none}
   .v-enlace-carrera{display:none}
+  .vf-panel[open]::before{animation:v-fondo-entra .28s ease both}
+  .vf-panel[open]>.vf-grupos{animation:v-hoja-sube .32s cubic-bezier(.2,.8,.2,1) both}
+  .vf-panel.cerrando::before{animation:v-fondo-sale .22s ease-in both}
+  .vf-panel.cerrando>.vf-grupos{animation:v-hoja-baja .22s cubic-bezier(.4,0,1,1) both}
+  .vf-panel>summary{transition:background-color .2s,color .2s,border-color .2s}
   .v-lado.pegado::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:84px;background:var(--canvas)}
   html.v-hoja-abierta .whatsapp-support{display:none}
   .vc>summary{flex-direction:column;align-items:flex-start;gap:8px;padding-right:48px;position:relative}
@@ -158,5 +163,13 @@
   .vs-nrc{grid-column:1;grid-row:auto;justify-self:start}
 }
 .vf-panel{overflow:visible}
-@media (prefers-reduced-motion:reduce){.vf-combo-btn,.vf-combo-chev,.vc>summary::after,.vf-panel>summary::after,.v-carreras a,.vf-chip span,.vs-nrc{transition:none}}
+.vf-combo-pop:not([hidden]){animation:v-aparece .16s ease-out both}
+@media (min-width:861px){.vf-panel[open]>.vf-grupos{animation:v-despliega .2s ease-out both}}
+@keyframes v-hoja-sube{from{transform:translateY(100%)}to{transform:none}}
+@keyframes v-hoja-baja{from{transform:none}to{transform:translateY(100%)}}
+@keyframes v-fondo-entra{from{opacity:0}to{opacity:1}}
+@keyframes v-fondo-sale{from{opacity:1}to{opacity:0}}
+@keyframes v-aparece{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes v-despliega{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.vf-combo-pop,.vf-grupos,.vf-panel::before{animation:none!important}.vf-combo-btn,.vf-combo-chev,.vc>summary::after,.vf-panel>summary::after,.v-carreras a,.vf-chip span,.vs-nrc{transition:none}}
 

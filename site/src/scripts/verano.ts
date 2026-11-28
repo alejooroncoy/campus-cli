@@ -143,12 +143,22 @@ const lado = document.querySelector<HTMLElement>('.v-lado');
 const pegar = () => { if (lado) lado.classList.toggle('pegado', movil.matches && lado.getBoundingClientRect().top <= 85); };
 addEventListener('scroll', pegar, { passive: true });
 pegar();
-document.querySelector('[data-ver]')?.addEventListener('click', () => {
-  if (panel) panel.open = false;
-  document.querySelector('.v-resultados')?.scrollIntoView({ block: 'start' });
+// El cierre también se anima: se marca «cerrando», la hoja baja y recién ahí se cierra.
+const sinMovimiento = matchMedia('(prefers-reduced-motion: reduce)');
+function cerrarHoja(despues?: () => void) {
+  if (!panel?.open) return;
+  if (!movil.matches || sinMovimiento.matches) { panel.open = false; despues?.(); return; }
+  panel.classList.add('cerrando');
+  setTimeout(() => { panel.open = false; panel.classList.remove('cerrando'); despues?.(); }, 220);
+}
+panel?.querySelector('summary')?.addEventListener('click', (e) => {
+  if (movil.matches && panel.open) { e.preventDefault(); cerrarHoja(); }
 });
-panel?.addEventListener('click', (e) => { if (movil.matches && e.target === panel) panel.open = false; });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel?.open && movil.matches && comboPop?.hidden !== false) panel.open = false; });
+document.querySelector('[data-ver]')?.addEventListener('click', () => {
+  cerrarHoja(() => document.querySelector('.v-resultados')?.scrollIntoView({ block: 'start', behavior: sinMovimiento.matches ? 'auto' : 'smooth' }));
+});
+panel?.addEventListener('click', (e) => { if (movil.matches && e.target === panel) cerrarHoja(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel?.open && movil.matches && comboPop?.hidden !== false) cerrarHoja(); });
 
 document.addEventListener('click', async (e) => {
   const boton = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-nrc]');
