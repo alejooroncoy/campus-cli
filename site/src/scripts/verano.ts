@@ -46,6 +46,8 @@ function aplicar() {
   });
   if (total) total.textContent = `${nCursos} ${nCursos === 1 ? 'curso' : 'cursos'} · ${nSecciones} ${nSecciones === 1 ? 'sección' : 'secciones'}`;
   if (vacio) vacio.hidden = nCursos > 0;
+  const ver = document.querySelector<HTMLElement>('[data-ver]');
+  if (ver) ver.textContent = nCursos ? `Ver ${nCursos} ${nCursos === 1 ? 'curso' : 'cursos'}` : 'Sin resultados';
   const activos = (carrera ? 1 : 0) + mods.size + sedes.size + diasOk.size;
   const cuenta = document.querySelector<HTMLElement>('[data-cuenta-filtros]');
   if (cuenta) { cuenta.hidden = !activos; cuenta.textContent = String(activos); }
@@ -128,9 +130,25 @@ document.querySelector('[data-limpiar]')?.addEventListener('click', () => {
   aplicar();
 });
 
-// En el celular los filtros empiezan cerrados para no tapar la lista.
-const panel = form?.querySelector('details');
-if (panel && matchMedia('(max-width: 860px)').matches) panel.open = false;
+// En el celular los filtros son una hoja que sube desde abajo: empiezan cerrados, no
+// dejan hacer scroll detrás y se cierran con «Ver resultados», Esc o tocando el fondo.
+const panel = form?.querySelector<HTMLDetailsElement>('details');
+const movil = matchMedia('(max-width: 860px)');
+if (panel && movil.matches) panel.open = false;
+panel?.addEventListener('toggle', () => {
+  document.documentElement.classList.toggle('v-hoja-abierta', movil.matches && panel.open);
+});
+// La barra fija tapa el hueco hasta el encabezado solo cuando ya está pegada.
+const lado = document.querySelector<HTMLElement>('.v-lado');
+const pegar = () => { if (lado) lado.classList.toggle('pegado', movil.matches && lado.getBoundingClientRect().top <= 85); };
+addEventListener('scroll', pegar, { passive: true });
+pegar();
+document.querySelector('[data-ver]')?.addEventListener('click', () => {
+  if (panel) panel.open = false;
+  document.querySelector('.v-resultados')?.scrollIntoView({ block: 'start' });
+});
+panel?.addEventListener('click', (e) => { if (movil.matches && e.target === panel) panel.open = false; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel?.open && movil.matches && comboPop?.hidden !== false) panel.open = false; });
 
 document.addEventListener('click', async (e) => {
   const boton = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-nrc]');

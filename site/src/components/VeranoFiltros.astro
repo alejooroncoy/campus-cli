@@ -63,7 +63,7 @@ const sedes = sedesFiltro();
         <div class="vf-chips vf-dias">{DIAS_FILTRO.map((d) => <label class="vf-chip"><input type="checkbox" name="dia" value={d.key} /><span>{d.label}</span></label>)}</div>
         <p class="vf-ayuda">Muestra solo secciones que caen en esos días.</p>
       </fieldset>
-      <button type="button" class="vf-limpiar" data-limpiar>Limpiar filtros</button>
+      <div class="vf-acciones"><button type="button" class="vf-limpiar" data-limpiar>Limpiar filtros</button><button type="button" class="vf-ver" data-ver>Ver resultados</button></div>
     </div>
   </details>
 </form>
