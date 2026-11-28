@@ -53,17 +53,78 @@ function aplicar() {
     enlaceCarrera.hidden = !carrera;
     if (carrera) {
       enlaceCarrera.href = `/upc/verano-2027/${carrera}/`;
-      const nombre = form.querySelector<HTMLSelectElement>('select[name="carrera"]')?.selectedOptions[0]?.text ?? '';
+      const nombre = document.querySelector('[data-combo-label]')?.textContent ?? '';
       enlaceCarrera.textContent = `Ver la página de ${nombre} →`;
     }
   }
 }
 
+
+// Selector de carrera propio: botón + panel con buscador y lista (patrón combobox).
+const combo = document.querySelector<HTMLElement>('[data-combo]');
+const comboValor = combo?.querySelector<HTMLInputElement>('input[name="carrera"]');
+const comboBtn = combo?.querySelector<HTMLButtonElement>('[data-combo-btn]');
+const comboLabel = combo?.querySelector<HTMLElement>('[data-combo-label]');
+const comboPop = combo?.querySelector<HTMLElement>('[data-combo-pop]');
+const comboQ = combo?.querySelector<HTMLInputElement>('[data-combo-q]');
+const comboVacio = combo?.querySelector<HTMLElement>('[data-combo-vacio]');
+const opciones = [...(combo?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
+let activa = -1;
+
+function visibles() { return opciones.filter((o) => !o.hidden); }
+function marcar(i: number) {
+  const vs = visibles();
+  if (!vs.length) return;
+  activa = (i + vs.length) % vs.length;
+  opciones.forEach((o) => o.classList.remove('activa'));
+  vs[activa].classList.add('activa');
+  vs[activa].scrollIntoView({ block: 'nearest' });
+  comboQ?.setAttribute('aria-activedescendant', vs[activa].id);
+}
+function abrir() {
+  if (!comboPop || !comboBtn) return;
+  comboPop.hidden = false;
+  comboBtn.setAttribute('aria-expanded', 'true');
+  if (comboQ) { comboQ.value = ''; filtrarOpciones(); comboQ.focus(); }
+  const actual = opciones.findIndex((o) => o.getAttribute('aria-selected') === 'true');
+  marcar(Math.max(actual, 0));
+}
+function cerrar(devolverFoco = false) {
+  if (!comboPop || comboPop.hidden) return;
+  comboPop.hidden = true;
+  comboBtn?.setAttribute('aria-expanded', 'false');
+  if (devolverFoco) comboBtn?.focus();
+}
+function elegirCarrera(valor: string) {
+  if (!comboValor) return;
+  comboValor.value = valor;
+  const op = opciones.find((o) => o.dataset.value === valor);
+  opciones.forEach((o) => o.setAttribute('aria-selected', String(o === op)));
+  if (comboLabel) comboLabel.textContent = op?.querySelector('span')?.textContent ?? 'Todas las carreras';
+  comboBtn?.classList.toggle('elegido', !!valor);
+}
+function filtrarOpciones() {
+  const q = plano(comboQ?.value ?? '');
+  opciones.forEach((o) => { o.hidden = !!q && !plano(o.textContent ?? '').includes(q); });
+  if (comboVacio) comboVacio.hidden = visibles().length > 0;
+  marcar(0);
+}
+comboBtn?.addEventListener('click', () => (comboPop?.hidden ? abrir() : cerrar()));
+comboQ?.addEventListener('input', (e) => { e.stopPropagation(); filtrarOpciones(); });
+comboQ?.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); marcar(activa + 1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); marcar(activa - 1); }
+  else if (e.key === 'Enter') { e.preventDefault(); const o = visibles()[activa]; if (o) { elegirCarrera(o.dataset.value ?? ''); cerrar(true); aplicar(); } }
+  else if (e.key === 'Escape') { e.preventDefault(); cerrar(true); }
+});
+opciones.forEach((o) => o.addEventListener('click', () => { elegirCarrera(o.dataset.value ?? ''); cerrar(true); aplicar(); }));
+document.addEventListener('click', (e) => { if (combo && !combo.contains(e.target as Node)) cerrar(); });
+
 form?.addEventListener('input', aplicar);
 form?.addEventListener('change', aplicar);
 document.querySelector('[data-limpiar]')?.addEventListener('click', () => {
   form?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((c) => { c.checked = false; });
-  form?.querySelectorAll<HTMLSelectElement>('select').forEach((s) => { s.value = ''; });
+  elegirCarrera('');
   aplicar();
 });
 

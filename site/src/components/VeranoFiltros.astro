@@ -1,6 +1,6 @@
 ---
 import { DIAS_FILTRO, MODALIDADES_FILTRO, sedesFiltro } from '../lib/verano';
-interface Props { carreras?: { slug: string; nombre: string }[]; buscar?: boolean }
+interface Props { carreras?: { slug: string; nombre: string; n?: number }[]; buscar?: boolean }
 const { carreras, buscar = true } = Astro.props;
 const sedes = sedesFiltro();
 ---
@@ -23,13 +23,32 @@ const sedes = sedesFiltro();
     <summary><svg class="vs-i" aria-hidden="true"><use href="#vi-filter" /></svg>Filtros <span class="vf-cuenta" data-cuenta-filtros hidden></span></summary>
     <div class="vf-grupos">
       {carreras && (
-        <label class="vf-grupo">
-          <span class="vf-titulo">Tu carrera</span>
-          <select name="carrera">
-            <option value="">Todas las carreras</option>
-            {carreras.map((c) => <option value={c.slug}>{c.nombre}</option>)}
-          </select>
-        </label>
+        <div class="vf-grupo">
+          <span class="vf-titulo" id="vf-carrera-titulo">Tu carrera</span>
+          <div class="vf-combo" data-combo>
+            <input type="hidden" name="carrera" value="" />
+            <button type="button" class="vf-combo-btn" data-combo-btn aria-haspopup="listbox" aria-expanded="false" aria-labelledby="vf-carrera-titulo vf-carrera-valor">
+              <span id="vf-carrera-valor" data-combo-label>Todas las carreras</span>
+              <span class="vf-combo-chev" aria-hidden="true"></span>
+            </button>
+            <div class="vf-combo-pop" data-combo-pop hidden>
+              <label class="vf-combo-buscar">
+                <svg class="vs-i" aria-hidden="true"><use href="/assets/lucide.svg#search" /></svg>
+                <span class="sr-only">Buscar carrera</span>
+                <input type="text" data-combo-q placeholder="Busca tu carrera" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="vf-carreras" aria-autocomplete="list" />
+              </label>
+              <ul class="vf-combo-lista" id="vf-carreras" role="listbox" aria-label="Carreras" data-combo-list>
+                <li role="option" data-value="" aria-selected="true" id="vf-op-todas"><span>Todas las carreras</span></li>
+                {carreras.map((c) => (
+                  <li role="option" data-value={c.slug} aria-selected="false" id={`vf-op-${c.slug}`}>
+                    <span>{c.nombre}</span>{c.n != null && <b>{c.n}</b>}
+                  </li>
+                ))}
+              </ul>
+              <p class="vf-combo-vacio" data-combo-vacio hidden>No encontramos esa carrera.</p>
+            </div>
+          </div>
+        </div>
       )}
       <fieldset class="vf-grupo">
         <legend class="vf-titulo">Modalidad</legend>
