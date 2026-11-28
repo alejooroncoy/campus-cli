@@ -54,6 +54,33 @@ export function resumenCurso(curso: Curso) {
   return { secciones: curso.sections.length, mods, sedes };
 }
 
+export const MODALIDADES_FILTRO = [
+  { key: 'presencial', label: 'Presencial' },
+  { key: 'virtual', label: 'Virtual en vivo' },
+  { key: 'grabado', label: 'Asíncrono' },
+] as const;
+export const DIAS_FILTRO = [1, 2, 3, 4, 5, 6].map((d) => ({ key: d, label: DIAS[d] }));
+
+/** Sedes presentes en la programación, de más a menos secciones. */
+export function sedesFiltro() {
+  const n = new Map<string, number>();
+  for (const c of Object.values(verano.cursos)) for (const s of c.sections) for (const sd of s.sedes) n.set(sd, (n.get(sd) ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1]).map(([key]) => ({ key, label: sede(key) }));
+}
+
+/** Para cada código, en qué carreras y ciclo de la malla aparece ("slug:ciclo"). */
+export function carrerasPorCurso() {
+  const m = new Map<string, Set<string>>();
+  for (const c of verano.carreras) for (const { ciclo, cursos } of c.ciclos) for (const x of cursos) for (const code of x.en_verano) {
+    m.set(code, (m.get(code) ?? new Set()).add(`${c.slug}:${ciclo}`));
+  }
+  return m;
+}
+
+export const dias = (s: Seccion) => [...new Set(s.bloques.map((b) => b.dia))].sort();
+export const diaCorto = (d: number) => DIAS[d] ?? '';
+export const rango = (b: Bloque) => `${hora(b.inicio)}–${hora(b.fin, true)}`;
+
 /** Cursos de la malla con secciones en verano, en orden de ciclo, sin repetir código. */
 export function cursosDeCarrera(carrera: Carrera) {
   const vistos = new Set<string>();

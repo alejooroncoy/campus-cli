@@ -1,37 +1,41 @@
 ---
-import { horario, modalidad, resumenCurso, sede, type Curso } from '../lib/verano';
-interface Props { curso: Curso; etiqueta?: string; abierto?: boolean }
-const { curso, etiqueta, abierto = false } = Astro.props;
+import { dias, horario, modalidad, resumenCurso, sede, type Curso } from '../lib/verano';
+interface Props { curso: Curso; etiqueta?: string; carreras?: string[]; abierto?: boolean }
+const { curso, etiqueta, carreras = [], abierto = false } = Astro.props;
 const r = resumenCurso(curso);
-const buscar = `${curso.title} ${curso.code} ${r.sedes.join(' ')} ${curso.sections.flatMap((s) => s.profesores).join(' ')}`;
+const plano = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const buscar = plano(`${curso.title} ${curso.code} ${curso.sections.flatMap((s) => [...s.profesores, s.crn]).join(' ')}`);
+const mods = [...new Set(curso.sections.map((s) => s.modalidad))];
 ---
-<details class="vc" data-buscar={buscar.toLowerCase()} open={abierto}>
+<details class="vc" data-curso data-q={buscar} data-carreras={carreras.join(' ')} open={abierto}>
   <summary>
     <span class="vc-titulo">
       {etiqueta && <span class="vc-ciclo">{etiqueta}</span>}
+      <span class="vc-ciclo" data-ciclo hidden></span>
       <strong>{curso.title}</strong>
       <small>{curso.code}</small>
     </span>
     <span class="vc-meta">
-      <b>{r.secciones} {r.secciones === 1 ? 'sección' : 'secciones'}</b>
-      <span>{r.mods.join(' · ')}{r.sedes.length ? ` · ${r.sedes.join(', ')}` : ''}</span>
+      <span class="vc-mods">{mods.map((m) => <span class={`vc-mod vc-mod--${m}`}>{modalidad(m)}</span>)}</span>
+      <b><span data-n>{r.secciones}</span> <span data-n-label>{r.secciones === 1 ? 'sección' : 'secciones'}</span></b>
     </span>
   </summary>
-  <div class="vc-tabla" role="region" aria-label={`Secciones de ${curso.title}`} tabindex="0">
-    <table>
-      <thead><tr><th scope="col">NRC</th><th scope="col">Modalidad</th><th scope="col">Horario</th><th scope="col">Sede</th><th scope="col">Profesor</th><th scope="col">Cupos</th></tr></thead>
-      <tbody>
-        {curso.sections.map((s) => (
-          <tr>
-            <td data-l="NRC">{s.crn}</td>
-            <td data-l="Modalidad">{modalidad(s.modalidad)}</td>
-            <td data-l="Horario">{s.bloques.length ? horario(s.bloques) : 'Sin horario fijo'}</td>
-            <td data-l="Sede">{s.sedes.length ? s.sedes.map(sede).join(', ') : '—'}</td>
-            <td data-l="Profesor">{s.profesores.length ? s.profesores.join(' · ') : 'Por asignar'}</td>
-            <td data-l="Cupos">{s.cupos ?? '—'}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
+  <ul class="vc-secciones" aria-label={`Secciones de ${curso.title}`}>
+    {curso.sections.map((s) => (
+      <li class={`vs vs--${s.modalidad}`} data-seccion data-mod={s.modalidad} data-sedes={s.sedes.join(' ')} data-dias={dias(s).join(' ')}>
+        <div class="vs-cuando">
+          <svg class="vs-i" aria-hidden="true"><use href="#vi-clock" /></svg>
+          <strong>{s.bloques.length ? horario(s.bloques) : 'Sin horario fijo'}</strong>
+        </div>
+        <div class="vs-datos">
+          <span>{modalidad(s.modalidad)}{s.sedes.length ? ` · ${s.sedes.map(sede).join(', ')}` : ''}</span>
+          <span><svg class="vs-i" aria-hidden="true"><use href="#vi-user" /></svg>{s.profesores.length ? s.profesores.join(' · ') : 'Profesor por asignar'}</span>
+          {s.cupos != null && <span><svg class="vs-i" aria-hidden="true"><use href="#vi-seat" /></svg>{s.cupos} cupos</span>}
+        </div>
+        <button type="button" class="vs-nrc" data-nrc={s.crn} aria-label={`Copiar NRC ${s.crn}`}>
+          <span>NRC</span><b>{s.crn}</b><svg class="vs-i" aria-hidden="true"><use href="#vi-copy" /></svg>
+        </button>
+      </li>
+    ))}
+  </ul>
 </details>
