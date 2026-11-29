@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { clock, duration, highlight, limaDate, sessionStateLabel, turns, type LiveEntry } from '../lib/campu-live-notes';
+import { track } from '../scripts/analytics';
 
 // Clases de UClass que escuchó la extensión Campito, leídas con la cookie de Campus.
 // Mismo diseño que los apuntes de la extensión: Resumen, Transcripción y Pregúntale a Campito.
@@ -12,6 +13,9 @@ type Summary = { highlights: string[]; tasks: { title: string; detail?: string; 
 type SummaryState = { status: 'loading' } | { status: 'too_short' } | { status: 'error'; message: string } | { status: 'ready'; summary: Summary; stale: boolean };
 type Message = { n: number; question: string; answer?: string; error?: boolean };
 type Tab = 'summary' | 'transcript' | 'ask';
+// Enlace para compartir la clase: null mientras no se sabe; open muestra el recuadro.
+type ShareState = { url: string | null; open: boolean; busy: boolean; copied: boolean; error: string };
+const NO_SHARE: ShareState = { url: null, open: false, busy: false, copied: false, error: '' };
 
 class RequestError extends Error { constructor(message: string, readonly status: number) { super(message); } }
 async function post<T = any>(path: string, body: unknown): Promise<T> {
@@ -24,6 +28,9 @@ async function post<T = any>(path: string, body: unknown): Promise<T> {
   return value;
 }
 const SUGGESTIONS = ['¿Qué tengo que entregar y para cuándo?', '¿Qué fue lo más importante de la clase?', '¿Hubo fechas, notas o avisos?', 'Explícame lo que no entendí del tema principal'];
+
+// Lo que acompaña al enlace en WhatsApp o en el menú de compartir.
+const shareText = (course?: string) => `Te paso los apuntes de ${course ? `la clase de ${course}` : 'la clase'}: resumen y transcripción, tomados por Campito.`;
 
 function Highlighted({ text, query }: { text: string; query: string }) {
   return <>{highlight(text, query).map((part, i) => part.match ? <mark key={i}>{part.text}</mark> : part.text)}</>;
@@ -38,6 +45,7 @@ export default function UClassNotes() {
   const [summary, setSummary] = useState<SummaryState>({ status: 'loading' });
   const [done, setDone] = useState<Set<number>>(new Set()), [rated, setRated] = useState(false);
   const [thread, setThread] = useState<Message[]>([]), [question, setQuestion] = useState(''), [follow, setFollow] = useState(true);
+  const [share, setShare] = useState<ShareState>(NO_SHARE);
   const transcript = useRef<HTMLDivElement>(null), detail = useRef<HTMLElement>(null);
   const pendingJump = useRef<number | null>(null), loading = useRef(false), current = useRef(''), asked = useRef(0), generation = useRef(0);
 
@@ -91,7 +99,9 @@ export default function UClassNotes() {
 
   function open(id: string) {
     current.current = id;
-    setOpenId(id); setData(null); setTab('summary'); setQuery(''); setDraftQuery(''); setThread([]); setRated(false); setFollow(true);
+    setOpenId(id); setData(null); setTab('summary'); setQuery(''); setDraftQuery(''); setThread([]); setRated(false); setFollow(true); setShare(NO_SHARE);
+    // Si ya la compartió, el botón lo dice y el enlace está a mano.
+    post<{ url: string | null }>(`/${id}/link`, {}).then((r) => { if (current.current === id) setShare((s) => ({ ...s, url: r.url })); }).catch(() => {});
     try { setDone(new Set(JSON.parse(localStorage.getItem(`campu-done-${id}`) ?? '[]'))); } catch { setDone(new Set()); }
     void load(id, '');
     void loadSummary(id);
@@ -150,6 +160,41 @@ export default function UClassNotes() {
   async function rate(rating: 'up' | 'down') {
     try { await post('/feedback', { sessionId: openId, kind: 'summary', rating }); setRated(true); } catch {}
   }
+  // Compartir: crea (o reutiliza) el enlace; en el celular abre el menú de
+  // compartir del sistema y en la compu muestra el enlace para copiarlo o mandarlo.
+  async function startShare() {
+    const id = openId;
+    setShare((s) => ({ ...s, open: true, busy: true, error: '', copied: false }));
+    try {
+      const r = await post<{ url: string }>(`/${id}/link`, { enabled: true });
+      if (current.current !== id) return;
+      if (!share.url) track('campus_class_share_created');
+      setShare((s) => ({ ...s, url: r.url, busy: false }));
+      const text = shareText(data?.session.course);
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+        try { await navigator.share({ title: text, text, url: r.url }); track('campus_class_share_sent', { share_method: 'native' }); } catch {}
+      }
+    } catch (e) {
+      if (current.current === id) setShare((s) => ({ ...s, busy: false, error: e instanceof Error ? e.message : 'No se pudo crear el enlace.' }));
+    }
+  }
+  async function copyShare() {
+    if (!share.url) return;
+    try { await navigator.clipboard.writeText(share.url); } catch { return; }
+    setShare((s) => ({ ...s, copied: true }));
+    track('campus_class_share_sent', { share_method: 'copy' });
+  }
+  async function stopShare() {
+    const id = openId;
+    setShare((s) => ({ ...s, busy: true, error: '' }));
+    try {
+      await post(`/${id}/link`, { enabled: false });
+      track('campus_class_share_disabled');
+      if (current.current === id) setShare(NO_SHARE);
+    } catch (e) {
+      if (current.current === id) setShare((s) => ({ ...s, busy: false, error: e instanceof Error ? e.message : 'No se pudo desactivar el enlace.' }));
+    }
+  }
   async function ask(text: string) {
     const q = text.trim();
     if (q.length < 2) return;
@@ -185,13 +230,34 @@ export default function UClassNotes() {
     {openId && <section ref={detail} className="classes-card classes-detail campu-notes" aria-labelledby="campu-notes-title">
       <div className="campu-head">
         <p className="campu-when">{limaDate(data?.session.recordedAt ?? data?.session.createdAt)}</p>
-        <div className="classes-library-heading"><h2 id="campu-notes-title">{data?.session.course ?? 'Cargando tu clase…'}</h2><button className="classes-delete" onClick={close}>Cerrar</button></div>
+        <div className="classes-library-heading"><h2 id="campu-notes-title">{data?.session.course ?? 'Cargando tu clase…'}</h2>
+          <div className="campu-head-actions">
+            {data && <button type="button" className="app-button app-button--secondary campu-share-button" aria-expanded={share.open} onClick={() => share.open ? setShare((s) => ({ ...s, open: false })) : void startShare()}>{share.url ? 'Compartida' : 'Compartir'}</button>}
+            <button className="classes-delete" onClick={close}>Cerrar</button>
+          </div>
+        </div>
         {data && <div className="campu-meta">
           <span className="campu-state" data-live={String(data.session.state === 'listening')}>{sessionStateLabel(data.session.state)}</span>
           {coverage?.lastReceivedMs ? <span>{duration(coverage.lastReceivedMs)}</span> : null}
           <span>{coverage?.pending ? `Escribiendo… faltan ${coverage.pending} fragmentos` : 'Texto al día'}</span>
         </div>}
       </div>
+
+      {share.open && <div className="campu-share" role="region" aria-label="Compartir esta clase">
+        <p><strong>Comparte esta clase con tus amigos.</strong> Quien tenga el enlace verá el resumen y la transcripción, sin cuenta. Puedes desactivarlo cuando quieras.</p>
+        {share.busy && !share.url && <p className="campu-muted">Creando el enlace…</p>}
+        {share.error && <p className="campu-muted" role="alert">{share.error}</p>}
+        {share.url && <>
+          <div className="campu-share-link">
+            <input readOnly value={share.url} aria-label="Enlace para compartir" onFocus={(e) => e.currentTarget.select()} />
+            <button type="button" className="app-button" onClick={() => void copyShare()}>{share.copied ? 'Copiado' : 'Copiar enlace'}</button>
+          </div>
+          <div className="campu-share-actions">
+            <a className="campu-link" href={`https://wa.me/?text=${encodeURIComponent(shareText(data?.session.course) + ' ' + share.url)}`} target="_blank" rel="noopener" onClick={() => track('campus_class_share_sent', { share_method: 'whatsapp' })}>Mandar por WhatsApp</a>
+            <button type="button" className="campu-link campu-share-stop" disabled={share.busy} onClick={() => void stopShare()}>Dejar de compartir</button>
+          </div>
+        </>}
+      </div>}
 
       <div className="campu-tabs" role="tablist" aria-label="Vistas de la clase">
         {([['summary', 'Resumen'], ['transcript', 'Transcripción'], ['ask', 'Pregúntale a Campito']] as const).map(([key, label]) =>
