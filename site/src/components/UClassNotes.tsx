@@ -14,8 +14,9 @@ type SummaryState = { status: 'loading' } | { status: 'too_short' } | { status: 
 type Message = { n: number; question: string; answer?: string; error?: boolean };
 type Tab = 'summary' | 'transcript' | 'ask';
 // Enlace para compartir la clase: null mientras no se sabe; open muestra el recuadro.
-type ShareState = { url: string | null; open: boolean; busy: boolean; copied: boolean; error: string };
-const NO_SHARE: ShareState = { url: null, open: false, busy: false, copied: false, error: '' };
+// known: el servidor ya respondió; sin eso (o sin la función) no hay botón.
+type ShareState = { known: boolean; url: string | null; open: boolean; busy: boolean; copied: boolean; error: string };
+const NO_SHARE: ShareState = { known: false, url: null, open: false, busy: false, copied: false, error: '' };
 
 class RequestError extends Error { constructor(message: string, readonly status: number) { super(message); } }
 async function post<T = any>(path: string, body: unknown): Promise<T> {
@@ -101,7 +102,7 @@ export default function UClassNotes() {
     current.current = id;
     setOpenId(id); setData(null); setTab('summary'); setQuery(''); setDraftQuery(''); setThread([]); setRated(false); setFollow(true); setShare(NO_SHARE);
     // Si ya la compartió, el botón lo dice y el enlace está a mano.
-    post<{ url: string | null }>(`/${id}/link`, {}).then((r) => { if (current.current === id) setShare((s) => ({ ...s, url: r.url })); }).catch(() => {});
+    post<{ url: string | null }>(`/${id}/link`, {}).then((r) => { if (current.current === id) setShare((s) => ({ ...s, known: true, url: r.url })); }).catch(() => {});
     try { setDone(new Set(JSON.parse(localStorage.getItem(`campu-done-${id}`) ?? '[]'))); } catch { setDone(new Set()); }
     void load(id, '');
     void loadSummary(id);
@@ -162,25 +163,36 @@ export default function UClassNotes() {
   }
   // Compartir: crea (o reutiliza) el enlace; en el celular abre el menú de
   // compartir del sistema y en la compu muestra el enlace para copiarlo o mandarlo.
+  function nativeShare(url: string) {
+    const text = shareText(data?.session.course);
+    navigator.share({ title: text, text, url }).then(() => track('campus_class_share_sent', { share_method: 'native' })).catch(() => {});
+  }
+  const phone = () => typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches;
   async function startShare() {
     const id = openId;
+    // Con el enlace ya creado, el menú del celular se abre en el mismo toque
+    // (iPhone lo rechaza si antes se espera a la red).
+    if (share.url && phone()) nativeShare(share.url);
     setShare((s) => ({ ...s, open: true, busy: true, error: '', copied: false }));
     try {
-      const r = await post<{ url: string }>(`/${id}/link`, { enabled: true });
+      const r = await post<{ url: string; created: boolean }>(`/${id}/link`, { enabled: true });
       if (current.current !== id) return;
-      if (!share.url) track('campus_class_share_created');
+      if (r.created) track('campus_class_share_created');
       setShare((s) => ({ ...s, url: r.url, busy: false }));
-      const text = shareText(data?.session.course);
-      if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-        try { await navigator.share({ title: text, text, url: r.url }); track('campus_class_share_sent', { share_method: 'native' }); } catch {}
-      }
+      if (r.created && phone()) nativeShare(r.url);
     } catch (e) {
       if (current.current === id) setShare((s) => ({ ...s, busy: false, error: e instanceof Error ? e.message : 'No se pudo crear el enlace.' }));
     }
   }
   async function copyShare() {
     if (!share.url) return;
-    try { await navigator.clipboard.writeText(share.url); } catch { return; }
+    try { await navigator.clipboard.writeText(share.url); } catch {
+      // Sin permiso de portapapeles: el enlace queda seleccionado para copiarlo a mano.
+      const input = document.querySelector<HTMLInputElement>('.campu-share-link input');
+      input?.focus(); input?.select();
+      setShare((s) => ({ ...s, error: 'No pude copiarlo. Ya está seleccionado: cópialo con el teclado o mantén presionado.' }));
+      return;
+    }
     setShare((s) => ({ ...s, copied: true }));
     track('campus_class_share_sent', { share_method: 'copy' });
   }
@@ -190,7 +202,7 @@ export default function UClassNotes() {
     try {
       await post(`/${id}/link`, { enabled: false });
       track('campus_class_share_disabled');
-      if (current.current === id) setShare(NO_SHARE);
+      if (current.current === id) setShare({ ...NO_SHARE, known: true });
     } catch (e) {
       if (current.current === id) setShare((s) => ({ ...s, busy: false, error: e instanceof Error ? e.message : 'No se pudo desactivar el enlace.' }));
     }
@@ -232,7 +244,7 @@ export default function UClassNotes() {
         <p className="campu-when">{limaDate(data?.session.recordedAt ?? data?.session.createdAt)}</p>
         <div className="classes-library-heading"><h2 id="campu-notes-title">{data?.session.course ?? 'Cargando tu clase…'}</h2>
           <div className="campu-head-actions">
-            {data && <button type="button" className="app-button app-button--secondary campu-share-button" aria-expanded={share.open} onClick={() => share.open ? setShare((s) => ({ ...s, open: false })) : void startShare()}>{share.url ? 'Compartida' : 'Compartir'}</button>}
+            {data && share.known && <button type="button" className="app-button app-button--secondary campu-share-button" aria-expanded={share.open} onClick={() => share.open ? setShare((s) => ({ ...s, open: false })) : void startShare()}>{share.url ? 'Compartida' : 'Compartir'}</button>}
             <button className="classes-delete" onClick={close}>Cerrar</button>
           </div>
         </div>

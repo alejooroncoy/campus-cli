@@ -67,15 +67,15 @@ export default function SharedClass({ storeUrl, trial }: Props) {
 
       {tab === 'summary' && <div id="campu-panel-summary" role="tabpanel" aria-labelledby="campu-tab-summary">
         {!summary ? <p className="campu-empty">Esta clase todavía no tiene resumen. Revisa la transcripción.</p> : <>
-          <h3>Lo importante</h3>
+          <h2 className="shared-class-section">Lo importante</h2>
           <ul className="campu-highlights">{summary.highlights.map((h, i) => <li key={i}>{h}</li>)}</ul>
-          <h3>Tareas y fechas que mencionó</h3>
+          <h2 className="shared-class-section">Tareas y fechas que mencionó</h2>
           {summary.tasks.length ? summary.tasks.map((t, i) => <div key={i} className="campu-task shared-class-task">
             <span aria-hidden="true">•</span>
             <div><strong>{t.title}</strong>{(t.detail || t.due) && <small>{[t.detail, t.due && `Para: ${t.due}`].filter(Boolean).join(' · ')}</small>}</div>
             {stamp(t.atMs)}
           </div>) : <p className="campu-muted">No se mencionaron tareas ni fechas en esta clase.</p>}
-          <h3>Temas</h3>
+          <h2 className="shared-class-section">Temas</h2>
           {summary.topics.map((t, i) => <div key={i} className="campu-topic"><span>{t.title}</span>{stamp(t.atMs)}</div>)}
         </>}
       </div>}
