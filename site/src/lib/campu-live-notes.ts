@@ -44,6 +44,35 @@ export function limaDate(iso: string | undefined) {
   }
 }
 
+const limaKey = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+/** Título del grupo de un día en la lista de clases, en hora de Perú: «Hoy», «Ayer», «Viernes, 27 nov» (año solo si no es el actual). */
+export function limaDayLabel(iso: string | undefined, now = new Date()) {
+  const date = new Date(iso ?? '');
+  if (Number.isNaN(date.getTime())) return 'Sin fecha';
+  const day = limaKey(date), today = limaKey(now);
+  if (day === today) return 'Hoy';
+  // Perú no cambia de horario: un día antes son siempre 24 h.
+  if (day === limaKey(new Date(now.getTime() - 86_400_000))) return 'Ayer';
+  const text = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', weekday: 'long', day: 'numeric', month: 'short', ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) })
+    .format(date).replace(/\./g, '');
+  return text.charAt(0).toLocaleUpperCase('es') + text.slice(1);
+}
+/** Hora de la clase en Perú: «7:03 p. m.». */
+export function limaTime(iso: string | undefined) {
+  const date = new Date(iso ?? '');
+  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: 'numeric', minute: '2-digit' }).format(date);
+}
+/** Agrupa una lista ya ordenada (más reciente primero) por día, sin cambiar el orden. */
+export function groupByDay<T>(list: T[], when: (item: T) => string | undefined, now = new Date()) {
+  const groups: { label: string; items: T[] }[] = [];
+  for (const item of list) {
+    const label = limaDayLabel(when(item), now);
+    const last = groups[groups.length - 1];
+    if (last?.label === label) last.items.push(item); else groups.push({ label, items: [item] });
+  }
+  return groups;
+}
+
 // Quién habla: tu micrófono, la etiqueta docente de UClass, un nombre visible
 // (probable, no verificado) o, sin señal, la sala.
 export function speakerOf(e: LiveEntry): Speaker {
