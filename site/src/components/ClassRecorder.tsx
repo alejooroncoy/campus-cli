@@ -691,6 +691,11 @@ export default function ClassRecorder() {
   const bothSources = rows.length > 0 && uclass.count > 0;
   // Mientras se graba, a la vista la clase que se está grabando; si no, la pestaña que se eligió al cargar.
   const shownSource = locked || !uclass.count ? 'recorded' : !rows.length ? 'uclass' : source ?? 'recorded';
+  // Pasar a UClass desmonta el reproductor de la clase abierta: se guarda dónde iba para retomarlo, en pausa, al volver.
+  const chooseSource = (next: 'recorded' | 'uclass') => {
+    if (next !== shownSource && shownSource === 'recorded' && audio.current?.currentTime) playbackPosition.current = audio.current.currentTime;
+    setSource(next);
+  };
   // Sin ninguna clase todavía, el panel de grabar es la página; con clases, se abre desde el botón.
   // Si la lista de UClass no cargó, no se sabe si es la primera vez: se muestra la lista con el aviso.
   const firstTime = !loading && uclass.loaded && !uclass.failed && !rows.length && !uclass.count;
@@ -798,8 +803,8 @@ export default function ClassRecorder() {
         <div className="classes-library-heading">
           <h2 id="my-classes-title" className={bothSources ? 'app-sr-only' : undefined}>{shownSource === 'uclass' ? 'Clases de UClass' : 'Clases grabadas'}</h2>
           {bothSources && <div className="classes-sources" role="group" aria-label="Qué clases ver">
-            <button type="button" aria-pressed={shownSource === 'recorded'} disabled={locked} onClick={() => setSource('recorded')}>Grabadas <span>{rows.length}</span></button>
-            <button type="button" aria-pressed={shownSource === 'uclass'} disabled={locked} onClick={() => setSource('uclass')}>De UClass <span>{uclass.count}</span></button>
+            <button type="button" aria-pressed={shownSource === 'recorded'} disabled={locked} onClick={() => chooseSource('recorded')}>Grabadas <span>{rows.length}</span></button>
+            <button type="button" aria-pressed={shownSource === 'uclass'} disabled={locked} onClick={() => chooseSource('uclass')}>De UClass <span>{uclass.count}</span></button>
           </div>}
           {shownSource === 'recorded' && <button type="button" className="classes-refresh" disabled={busy || locked} onClick={() => void refresh().catch(e => setMessage(errorText(e)))}>Actualizar</button>}
         </div>
