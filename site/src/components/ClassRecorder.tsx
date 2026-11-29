@@ -1,6 +1,6 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import UClassNotes, { type UClassSummary } from './UClassNotes';
-import { groupByDay, limaTime } from '../lib/campu-live-notes';
+import { firstSource, groupByDay, limaTime, scrollBehavior } from '../lib/campu-live-notes';
 import CharacterGreeting from './CharacterGreeting';
 import ClassesSurvey from './ClassesSurvey';
 import ClassFeedback from './ClassFeedback';
@@ -73,9 +73,11 @@ function download(blob: Blob, name: string) {
 }
 
 /** Si las notas de UClass fallan al dibujarse, se ocultan; la grabación en curso no se desmonta. */
-class NotesBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+class NotesBoundary extends Component<{ children: ReactNode; onError?: () => void }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
+  // Si los apuntes fallan, Mis clases deja de contar con ellos (sin pestaña vacía).
+  componentDidCatch() { this.props.onError?.(); }
   render() { return this.state.failed ? null : this.props.children; }
 }
 // paused: la app 0.1.2+ pausa la misma parte (desde la web o la notificación).
@@ -129,8 +131,8 @@ export default function ClassRecorder() {
   const [menuId, setMenuId] = useState('');
   const [opening, setOpening] = useState('');
   /** Panel para grabar: cerrado si ya tienes clases (la lista es lo principal), abierto al tocar «Grabar clase». */
-  const [recordOpen, setRecordOpen] = useState(false), recordPanel = useRef<HTMLElement>(null);
-  const [uclass, setUclass] = useState<UClassSummary>({ loaded: false, count: 0 });
+  const [recordOpen, setRecordOpen] = useState(false), recordPanel = useRef<HTMLElement>(null), recordButton = useRef<HTMLButtonElement>(null), focusAfter = useRef<'panel' | 'button' | null>(null);
+  const [uclass, setUclass] = useState<UClassSummary>({ loaded: false, count: 0 }), [uclassTry, setUclassTry] = useState(0);
   const [source, setSource] = useState<'recorded' | 'uclass' | null>(null);
   const chosenCourse = courses.find(c => c.id === courseId);
   const courseRef = chosenCourse ? { courseId: chosenCourse.id, courseSource: chosenCourse.source } : {};
@@ -257,7 +259,7 @@ export default function ClassRecorder() {
   }, []);
   useEffect(() => {
     // La clase se abre dentro de su tarjeta: se lleva a la vista la tarjeta completa, no el medio del detalle.
-    if (selected) (detail.current?.closest('.classes-row') ?? detail.current)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    if (selected) (detail.current?.closest('.classes-row') ?? detail.current)?.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
   }, [selected]);
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
   useEffect(() => () => { if (sampleUrl) URL.revokeObjectURL(sampleUrl); }, [sampleUrl]);
@@ -662,7 +664,7 @@ export default function ClassRecorder() {
   const rowIdOf = (item: ClassRecording) => item.continuesId && items.some(i => i.id === item.continuesId) ? item.continuesId : item.id;
   const isOpen = (item: ClassRecording) => Boolean(selected && rowIdOf(selected) === item.id);
   /** Detalle de la clase abierta: se muestra dentro de su tarjeta, como acordeón, justo debajo de lo que se tocó. */
-  const detailPanel = () => selected && <section ref={detail} className="classes-detail" id={`class-detail-${rowIdOf(selected)}`} aria-labelledby="class-detail-title"><div className="classes-library-heading"><h2 id="class-detail-title" className="app-sr-only">{selected.title}</h2><button className="classes-delete" onClick={() => { setSelected(null); setFull(null); setAudioUrl(''); }}>Ocultar ▲</button></div>{selected.enhancedAudio && <div className="classes-audio-versions" role="group" aria-label="Versión del audio"><button type="button" disabled={busy} aria-pressed={audioVersion === 'original'} onClick={() => void changeAudio('original')}>Original</button><button type="button" disabled={busy} aria-pressed={audioVersion === 'clean'} onClick={() => void changeAudio('clean')}>{selected.enhancedAudio.method === 'voice_leveling' ? 'Voz nivelada' : 'Limpieza intensa'}</button></div>}<audio ref={audio} controls src={audioUrl} preload="metadata" onLoadedMetadata={() => { if (audio.current && playbackPosition.current !== null) { audio.current.currentTime = Math.min(playbackPosition.current, Number.isFinite(audio.current.duration) ? audio.current.duration : playbackPosition.current); playbackPosition.current = null; } if (audio.current && autoplay.current) { autoplay.current = false; void audio.current.play().catch(() => {}); } }} />{selected.enhancedAudio && <p className="classes-note">{selected.enhancedAudio.method === 'voice_leveling' ? 'Texto reconocido a partir del original. La voz nivelada ajusta el volumen y conserva el ruido ambiente para proteger las voces lejanas.' : 'Texto reconocido a partir del original. La limpieza intensa puede eliminar voces lejanas. Escucha el original si falta algo.'}</p>}<div className="classes-actions"><button className="app-button app-button--secondary" disabled={busy} onClick={() => {
+  const detailPanel = () => selected && <section ref={detail} className="classes-detail" id={`class-detail-${rowIdOf(selected)}`} aria-labelledby="class-detail-title"><div className="classes-library-heading"><h4 id="class-detail-title" className="app-sr-only">{selected.title}</h4><button className="classes-delete" onClick={() => { setSelected(null); setFull(null); setAudioUrl(''); }}>Ocultar ▲</button></div>{selected.enhancedAudio && <div className="classes-audio-versions" role="group" aria-label="Versión del audio"><button type="button" disabled={busy} aria-pressed={audioVersion === 'original'} onClick={() => void changeAudio('original')}>Original</button><button type="button" disabled={busy} aria-pressed={audioVersion === 'clean'} onClick={() => void changeAudio('clean')}>{selected.enhancedAudio.method === 'voice_leveling' ? 'Voz nivelada' : 'Limpieza intensa'}</button></div>}<audio ref={audio} controls src={audioUrl} preload="metadata" onLoadedMetadata={() => { if (audio.current && playbackPosition.current !== null) { audio.current.currentTime = Math.min(playbackPosition.current, Number.isFinite(audio.current.duration) ? audio.current.duration : playbackPosition.current); playbackPosition.current = null; } if (audio.current && autoplay.current) { autoplay.current = false; void audio.current.play().catch(() => {}); } }} />{selected.enhancedAudio && <p className="classes-note">{selected.enhancedAudio.method === 'voice_leveling' ? 'Texto reconocido a partir del original. La voz nivelada ajusta el volumen y conserva el ruido ambiente para proteger las voces lejanas.' : 'Texto reconocido a partir del original. La limpieza intensa puede eliminar voces lejanas. Escucha el original si falta algo.'}</p>}<div className="classes-actions"><button className="app-button app-button--secondary" disabled={busy} onClick={() => {
           // En una clase con partes se descarga la parte que se está escuchando.
           const group = partsOf(selected), part = group.find(p => p.id === playingPart) ?? selected, n = group.findIndex(p => p.id === part.id) + 1;
           void classBlob(part).then(blob => download(blob, `clase${group.length > 1 ? `-parte-${n}` : ''}.${extension(part.mime)}`)).catch(e => setMessage(errorText(e)));
@@ -687,28 +689,45 @@ export default function ClassRecorder() {
   // Una fila por clase: las partes de una clase interrumpida van dentro de la primera.
   const rows = items.filter(item => !item.continuesId || !items.some(i => i.id === item.continuesId));
   const bothSources = rows.length > 0 && uclass.count > 0;
-  // Con clases grabadas y de UClass, se abre primero la pestaña de la clase más reciente.
-  const shownSource = locked || !uclass.count ? 'recorded' : !rows.length ? 'uclass'
-    : source ?? (Date.parse(uclass.latest ?? '') > Date.parse(rows[0].recordedAt) ? 'uclass' : 'recorded');
+  // Mientras se graba, a la vista la clase que se está grabando; si no, la pestaña que se eligió al cargar.
+  const shownSource = locked || !uclass.count ? 'recorded' : !rows.length ? 'uclass' : source ?? 'recorded';
   // Sin ninguna clase todavía, el panel de grabar es la página; con clases, se abre desde el botón.
-  const firstTime = !loading && uclass.loaded && !rows.length && !uclass.count;
+  // Si la lista de UClass no cargó, no se sabe si es la primera vez: se muestra la lista con el aviso.
+  const firstTime = !loading && uclass.loaded && !uclass.failed && !rows.length && !uclass.count;
   const showRecorder = recordOpen || locked || Boolean(resume || sampleUrl || rescue) || firstTime;
   const canClose = !locked && !resume && !sampleUrl && !rescue && !firstTime;
   const recordLabel = device === 'ios' ? 'Subir una clase' : 'Grabar clase';
-  const openRecorder = () => {
-    setRecordOpen(true); setSource('recorded');
-    requestAnimationFrame(() => recordPanel.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }));
-  };
+  // La pestaña inicial se elige una vez, con las dos listas cargadas, y no cambia sola después.
+  const needsAttention = rows.some(r => !r.status || r.status === 'draft' || r.status === 'failed' || r.state === 'interrupted');
+  useEffect(() => {
+    if (source || !uclass.count || !rows.length) return;
+    setSource(firstSource({ recordedLatest: rows[0].recordedAt, uclassLatest: uclass.latest, needsAttention, opened: Boolean(selected) }));
+  }, [uclass.count, rows.length > 0]);
+  // Al grabar, la pestaña pasa a las grabadas y el panel queda abierto al terminar: ahí siguen el texto en vivo y la respuesta.
+  useEffect(() => { if (locked) { setSource('recorded'); setRecordOpen(true); } }, [locked]);
+  useEffect(() => { if (firstTime) setRecordOpen(true); }, [firstTime]);
+  // Otra cuenta: su resumen de UClass y su pestaña se vuelven a calcular.
+  useEffect(() => { setUclass({ loaded: false, count: 0 }); setSource(null); }, [config?.owner]);
+  // El botón que se tocó desaparece al abrir o cerrar el panel: el foco va al panel o vuelve al botón.
+  useEffect(() => {
+    const target = focusAfter.current;
+    focusAfter.current = null;
+    if (target === 'panel') { recordPanel.current?.scrollIntoView({ block: 'start', behavior: scrollBehavior() }); document.getElementById('new-class-title')?.focus({ preventScroll: true }); }
+    if (target === 'button') recordButton.current?.focus();
+  }, [showRecorder]);
+  const openRecorder = () => { focusAfter.current = 'panel'; setRecordOpen(true); setSource('recorded'); };
+  const closeRecorder = () => { focusAfter.current = 'button'; setRecordOpen(false); };
+  const retryUclass = () => { setUclass({ loaded: false, count: 0 }); setUclassTry(n => n + 1); };
   return <div className="classes" data-class-recorder data-recording={locked} data-signed-out={!loading && !config?.authenticated}>
     <header className="classes-top">
       <div className="classes-top__text"><h1>Mis clases</h1><p>Graba tus clases presenciales y repásalas con texto. Las de UClass que escucha Campito también llegan aquí.</p></div>
-      {config?.authenticated && !showRecorder && <button type="button" className="app-button classes-record-button classes-top__record" disabled={busy} onClick={openRecorder}><span className="classes-rec-dot" aria-hidden="true" />{recordLabel}</button>}
+      {config?.authenticated && !showRecorder && <button ref={recordButton} type="button" className="app-button classes-record-button classes-top__record" disabled={busy} onClick={openRecorder}>{device !== 'ios' && <span className="classes-rec-dot" aria-hidden="true" />}{recordLabel}</button>}
     </header>
     {config?.preview && <p className="classes-review-note" role="note"><strong>Prueba local.</strong> {config.transcriptionLive ? 'Transcripción real en español. Los cursos de la demo son de ejemplo.' : 'Grabación y guardado reales; transcripción simulada.'}</p>}
     {loading ? <p role="status">Comprobando tu cuenta…</p> : !config?.authenticated ? <SignedOutClasses message={message} /> : <>
       {showRecorder && <div className="classes-grid">
         <section ref={recordPanel} className={`classes-card${locked ? " classes-card--capturing" : ""}`} aria-labelledby="new-class-title">
-          <div className="classes-card-heading" hidden={locked}><CharacterGreeting size={72} className="classes-card-campito" /><div><span className="classes-eyebrow">Clase presencial</span><h2 id="new-class-title">Grabar una clase</h2><p className="classes-card-lede">Campito escucha contigo y deja el texto listo para repasar.</p></div>{canClose && <button type="button" className="classes-card-close" aria-label="Cerrar el panel de grabar" onClick={() => setRecordOpen(false)}>×</button>}</div>
+          <div className="classes-card-heading" hidden={locked}><CharacterGreeting size={72} className="classes-card-campito" /><div><span className="classes-eyebrow">Clase presencial</span><h2 id="new-class-title" tabIndex={-1}>Grabar una clase</h2><p className="classes-card-lede">Campito escucha contigo y deja el texto listo para repasar.</p></div>{canClose && <button type="button" className="classes-card-close" aria-label="Cerrar el panel de grabar" onClick={closeRecorder}>×</button>}</div>
           {locked && <div className="classes-record-summary"><strong>{course || 'Clase presencial'}</strong><time aria-label="Tiempo grabado">{clockLabel(elapsed)}</time></div>}
           <fieldset disabled={locked || busy} className="classes-fields" hidden={locked}>
             <label className="classes-course-choice"><span className="classes-field-label">Curso <span>(opcional)</span></span><select value={courseId} onChange={e => { setCourseId(e.target.value); setCourse(courses.find(c => c.id === e.target.value)?.name.slice(0, 160) ?? ''); }} aria-describedby="class-course-source"><option value="">{coursesLoading ? 'Cargando tus cursos…' : 'Elegir de mis cursos'}</option>{courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="manual">Escribir otro curso</option></select></label>
@@ -784,7 +803,8 @@ export default function ClassRecorder() {
           </div>}
           {shownSource === 'recorded' && <button type="button" className="classes-refresh" disabled={busy || locked} onClick={() => void refresh().catch(e => setMessage(errorText(e)))}>Actualizar</button>}
         </div>
-        {shownSource === 'recorded' && (!rows.length ? <EmptyClasses /> : groupByDay(rows, item => item.recordedAt).map(group => <section key={group.label} className="classes-day" aria-label={group.label}><h3 className="classes-day__label">{group.label}</h3><ul className="classes-list">{group.items.map(item => { const group = partsOf(item); const inProgress = ['draft', 'queued', 'processing'].includes(item.status ?? ''); const status = item.status ?? item.state; return <li key={item.id} className="classes-row" data-status={status}>
+        {shownSource === 'recorded' && uclass.failed && <p className="classes-note classes-uclass-failed" role="status">No pudimos cargar tus clases de UClass. <button type="button" onClick={retryUclass}>Reintentar</button></p>}
+        {shownSource === 'recorded' && (!rows.length ? <EmptyClasses /> : groupByDay(rows, item => item.recordedAt).map(day => <div key={day.label} className="classes-day"><h3 className="classes-day__label">{day.label}</h3><ul className="classes-list">{day.items.map(item => { const group = partsOf(item); const inProgress = ['draft', 'queued', 'processing'].includes(item.status ?? ''); const status = item.status ?? item.state; return <li key={item.id} className="classes-row" data-status={status}>
           {/* Toda la fila abre la clase (patrón de Waking Up, Insight Timer y X en Mobbin); lo secundario va en «⋯». */}
           <button type="button" className="classes-row__open" disabled={busy || locked || !item.bytes} aria-expanded={isOpen(item)} aria-controls={`class-detail-${item.id}`}
             onClick={() => { if (isOpen(item)) { setSelected(null); setFull(null); setAudioUrl(''); } else void select(item); }}
@@ -811,8 +831,8 @@ export default function ClassRecorder() {
             {menuId === item.id && <button className="classes-delete" disabled={busy || locked} onClick={() => setDeleteId(item.id)}>Eliminar clase</button>}
             {deleteId === item.id && <div className="classes-confirm"><span>{group.length > 1 ? `Se eliminarán el audio y el texto de las ${group.length} partes de esta clase.` : 'Se eliminarán el audio y el texto de esta clase.'}</span><button className="app-button app-button--secondary" disabled={busy} onClick={() => { setDeleteId(''); setMenuId(''); }}>Cancelar</button><button className="app-button" disabled={busy} onClick={() => void remove(item)}>Sí, eliminar</button></div>}
           </div>}
-        </li>; })}</ul></section>))}
-        <NotesBoundary><UClassNotes key={config.owner ?? ''} hidden={shownSource !== 'uclass'} onSummary={setUclass} /></NotesBoundary>
+        </li>; })}</ul></div>))}
+        <NotesBoundary key={`${config.owner ?? ''}-${uclassTry}`} onError={() => setUclass({ loaded: true, count: 0, failed: true })}><UClassNotes hidden={shownSource !== 'uclass'} onSummary={setUclass} /></NotesBoundary>
       </section>
       <aside className="classes-side">
           {/* «También en tu IA»: qué se puede preguntar y cómo conectarlo (patrón de Superpower y Snapchat My AI en Mobbin). */}
