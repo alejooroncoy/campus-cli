@@ -388,8 +388,8 @@
 .campu-share{margin:16px 0 4px;padding:16px 18px;border:1px solid #c4e9f4;border-radius:16px;background:var(--app-sky-pale);display:grid;gap:10px}
 .campu-share p{margin:0;font-size:14px;line-height:1.55}
 .campu-share-link{display:flex;gap:8px;flex-wrap:wrap}
-.campu-share-link input{flex:1;min-width:200px;font:13px ui-monospace,monospace!important}
+.classes .campu-share .campu-share-link input{flex:1;min-width:200px;font:13px ui-monospace,monospace}
 .campu-share-actions{display:flex;gap:6px 20px;flex-wrap:wrap;align-items:center}
 .campu-share-actions .campu-link{text-decoration:none;min-height:36px;display:inline-flex;align-items:center}
-.campu-share-stop{color:var(--app-muted)!important}
+.campu-share .campu-share-actions .campu-share-stop{color:var(--app-muted)}
 @media(max-width:760px){.campu-head .classes-library-heading{flex-wrap:wrap}.campu-share-link .app-button{width:100%}}

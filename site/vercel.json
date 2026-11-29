@@ -372,6 +372,15 @@
       ]
     },
     {
+      "source": "/clase/:path*",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    },
+    {
       "source": "/app/novedades/:path*",
       "headers": [
         {
