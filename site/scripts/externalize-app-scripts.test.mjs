@@ -33,5 +33,11 @@ try {
   runInNewContext(source,context);
   assert.equal(context.Astro,namespace,'The external runtime must preserve already registered client loaders.');
   assert.equal(context.Astro.load(),'ready');
+  // La página pública de una clase compartida también hidrata bajo la CSP.
+  await mkdir(join(root,'clase'));
+  const sharedPath = join(root,'clase','index.html');
+  await writeFile(sharedPath, '<script type="module">import "./shared.js";</script>');
+  await externalizeAppScripts(root);
+  assert.match(await readFile(sharedPath,'utf8'), /type="module" src="\/assets\/campus-bootstrap-[a-f0-9]+\.js"/);
   console.log('App bootstrap externalization: passed');
 } finally { await rm(root,{recursive:true,force:true}); }
