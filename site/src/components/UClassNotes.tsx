@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { clock, duration, highlight, limaDate, sessionStateLabel, turns, type LiveEntry } from '../lib/campu-live-notes';
+import { clock, duration, groupByDay, highlight, limaDate, limaTime, sessionStateLabel, turns, type LiveEntry } from '../lib/campu-live-notes';
 
 // Clases de UClass que escuchó la extensión Campito, leídas con la cookie de Campus.
 // Mismo diseño que los apuntes de la extensión: Resumen, Transcripción y Pregúntale a Campito.
@@ -29,8 +29,16 @@ function Highlighted({ text, query }: { text: string; query: string }) {
   return <>{highlight(text, query).map((part, i) => part.match ? <mark key={i}>{part.text}</mark> : part.text)}</>;
 }
 
-export default function UClassNotes() {
+/** Lo que Mis clases necesita saber de esta lista para decidir qué pestaña mostrar primero. */
+export type UClassSummary = { loaded: boolean; count: number; latest?: string };
+/** Clases que se muestran antes de «Ver más»: con un ciclo completo la lista pasa de 20. */
+const PAGE = 8;
+
+export default function UClassNotes({ hidden = false, onSummary }: { hidden?: boolean; onSummary?: (summary: UClassSummary) => void }) {
   const [sessions, setSessions] = useState<LiveSession[] | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const report = useRef(onSummary);
+  report.current = onSummary;
   const [openId, setOpenId] = useState('');
   const [data, setData] = useState<ClassRead | null>(null), [status, setStatus] = useState('');
   const [tab, setTab] = useState<Tab>('summary');
@@ -47,6 +55,13 @@ export default function UClassNotes() {
       .then((r) => setSessions(r.sessions ?? []))
       .catch(() => setSessions([]));
   }, []);
+  useEffect(() => {
+    if (sessions) report.current?.({ loaded: true, count: sessions.length, latest: sessions[0]?.recordedAt ?? sessions[0]?.createdAt });
+  }, [sessions]);
+  // Los apuntes se abren dentro de su fila: se lleva a la vista la fila, no el medio de los apuntes.
+  useEffect(() => {
+    if (openId) document.getElementById(`campu-row-${openId}`)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }, [openId]);
 
   // Trae la clase completa por páginas (o todos los resultados de la búsqueda).
   async function load(id: string, search: string, quiet = false) {
@@ -95,7 +110,6 @@ export default function UClassNotes() {
     try { setDone(new Set(JSON.parse(localStorage.getItem(`campu-done-${id}`) ?? '[]'))); } catch { setDone(new Set()); }
     void load(id, '');
     void loadSummary(id);
-    requestAnimationFrame(() => detail.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
   }
   function close() { current.current = ''; setOpenId(''); setData(null); setStatus(''); }
 
@@ -166,31 +180,24 @@ export default function UClassNotes() {
     setThread((t) => t.map((m) => m.n === n ? answer : m));
   }
 
-  if (!sessions?.length) return null;
+  if (!sessions?.length || hidden) return null;
   const list = data ? turns(data.entries) : [];
   const stamp = (ms: number) => <button type="button" className="campu-ts" title="Ver en la transcripción" onClick={() => jumpTo(ms)}>{clock(ms)}</button>;
   const coverage = data?.coverage;
+  // Las primeras clases a la vista; la que está abierta nunca se esconde tras «Ver más».
+  const openIndex = sessions.findIndex((s) => s.id === openId);
+  const visible = showAll ? sessions : sessions.slice(0, Math.max(PAGE, openIndex + 1));
 
-  return <>
-    <section className="classes-library campu-library" aria-labelledby="uclass-title">
-      <div className="classes-library-heading">
-        <div><span className="classes-eyebrow">Con la extensión Campito</span><h2 id="uclass-title">Clases de UClass</h2></div>
-      </div>
-      <ul className="classes-list">{sessions.map((s) => <li key={s.id}>
-        <div><h3>{s.course}</h3><p>{limaDate(s.recordedAt ?? s.createdAt)}</p><span className="campu-state" data-live={String(s.state === 'listening')}>{sessionStateLabel(s.state)}</span></div>
-        <div className="classes-item-actions"><button className="app-button app-button--secondary" aria-pressed={openId === s.id} onClick={() => openId === s.id ? close() : open(s.id)}>{openId === s.id ? 'Cerrar apuntes' : 'Ver apuntes'}</button></div>
-      </li>)}</ul>
-    </section>
-
-    {openId && <section ref={detail} className="classes-card classes-detail campu-notes" aria-labelledby="campu-notes-title">
+  const notes = <section ref={detail} id={`campu-detail-${openId}`} className="classes-detail campu-notes" aria-labelledby="campu-notes-title">
       <div className="campu-head">
-        <p className="campu-when">{limaDate(data?.session.recordedAt ?? data?.session.createdAt)}</p>
-        <div className="classes-library-heading"><h2 id="campu-notes-title">{data?.session.course ?? 'Cargando tu clase…'}</h2><button className="classes-delete" onClick={close}>Cerrar</button></div>
-        {data && <div className="campu-meta">
-          <span className="campu-state" data-live={String(data.session.state === 'listening')}>{sessionStateLabel(data.session.state)}</span>
-          {coverage?.lastReceivedMs ? <span>{duration(coverage.lastReceivedMs)}</span> : null}
-          <span>{coverage?.pending ? `Escribiendo… faltan ${coverage.pending} fragmentos` : 'Texto al día'}</span>
-        </div>}
+        <h2 id="campu-notes-title" className="app-sr-only">Apuntes de {data?.session.course ?? 'la clase'}</h2>
+        <div className="campu-meta">
+          {data ? <>
+            {coverage?.lastReceivedMs ? <span>{duration(coverage.lastReceivedMs)} de clase</span> : null}
+            <span>{coverage?.pending ? `Escribiendo… faltan ${coverage.pending} fragmentos` : 'Texto al día'}</span>
+          </> : <span>{limaDate(sessions[openIndex]?.recordedAt ?? sessions[openIndex]?.createdAt)}</span>}
+          <button type="button" className="classes-delete campu-close" onClick={close}>Ocultar ▲</button>
+        </div>
       </div>
 
       <div className="campu-tabs" role="tablist" aria-label="Vistas de la clase">
@@ -272,6 +279,33 @@ export default function UClassNotes() {
         {coverage && <p>Audio recibido hasta {clock(coverage.lastReceivedMs)} · texto hasta {clock(coverage.lastTranscribedMs)} · {coverage.pending} pendientes · {coverage.failed} sin transcribir · {coverage.gaps.length} cortes.</p>}
         <p className="campu-muted">Texto y resumen automáticos, pendientes de revisión. Los nombres salen del indicador visible de UClass: son probables, no una verificación de quién habló. Para eliminar esta clase, usa los apuntes de la extensión.</p>
       </details>
-    </section>}
-  </>;
+    </section>;
+
+  // Misma fila que las clases grabadas (patrón de Otter, Grain y Granola en Mobbin): toda la fila abre los apuntes,
+  // agrupadas por día, y los apuntes se abren dentro de la fila en vez de al final de la lista.
+  return <div className="campu-library">
+    {groupByDay(visible, (s) => s.recordedAt ?? s.createdAt).map((group) => <section key={group.label} className="classes-day" aria-label={group.label}>
+      <h3 className="classes-day__label">{group.label}</h3>
+      <ul className="classes-list">{group.items.map((s) => {
+        const isOpen = openId === s.id, live = s.state === 'listening' || s.state === 'paused';
+        return <li key={s.id} id={`campu-row-${s.id}`} className="classes-row campu-row" data-status={live ? 'live' : 'ready'} data-open={isOpen}>
+          <button type="button" className="classes-row__open" aria-expanded={isOpen} aria-controls={isOpen ? `campu-detail-${s.id}` : undefined}
+            aria-label={isOpen ? `Ocultar apuntes de ${s.course}` : `Ver apuntes de ${s.course}`} onClick={() => isOpen ? close() : open(s.id)}>
+            <span className="classes-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="13" height="14" rx="2.5" /><path d="M16 10.5l5-3v9l-5-3" /></svg></span>
+            <span className="classes-row__body">
+              <span className="classes-row__title">{s.course}</span>
+              <span className="classes-row__meta">
+                <span className="classes-row__fact"><svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>{limaTime(s.recordedAt ?? s.createdAt)}</span>
+                <span className="classes-row__fact">UClass</span>
+                {live && <span className="campu-state" data-live={String(s.state === 'listening')}>{sessionStateLabel(s.state)}</span>}
+              </span>
+            </span>
+          </button>
+          <span className="classes-row__chevron" aria-hidden="true" />
+          {isOpen && notes}
+        </li>;
+      })}</ul>
+    </section>)}
+    {visible.length < sessions.length && <button type="button" className="classes-more" onClick={() => setShowAll(true)}>Ver {sessions.length - visible.length} clases más</button>}
+  </div>;
 }

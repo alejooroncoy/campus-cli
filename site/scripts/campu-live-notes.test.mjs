@@ -1,6 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clock, duration, highlight, limaDate, turns } from '../src/lib/campu-live-notes.ts';
+import { clock, duration, groupByDay, highlight, limaDate, limaDayLabel, limaTime, turns } from '../src/lib/campu-live-notes.ts';
+
+test('la lista de clases se agrupa por día en hora de Perú', () => {
+  const now = new Date('2026-11-28T15:00:00.000Z'); // 10:00 a. m. en Lima
+  assert.equal(limaDayLabel('2026-11-28T13:00:00.000Z', now), 'Hoy');
+  // 01:00 UTC del 28 son las 8:00 p. m. del 27 en Lima: es ayer, no hoy.
+  assert.equal(limaDayLabel('2026-11-28T01:00:00.000Z', now), 'Ayer');
+  assert.equal(limaDayLabel('2026-11-25T12:24:00.000Z', now), 'Miércoles, 25 nov');
+  assert.equal(limaDayLabel('2025-11-25T12:24:00.000Z', now), 'Martes, 25 de nov de 2025');
+  assert.equal(limaDayLabel(undefined, now), 'Sin fecha');
+  assert.match(limaTime('2026-11-28T00:03:00.000Z'), /^7:03\s?p\.\s?m\.$/);
+  const groups = groupByDay(['2026-11-28T13:00:00.000Z', '2026-11-28T12:00:00.000Z', '2026-11-27T20:00:00.000Z'], (x) => x, now);
+  assert.deepEqual(groups.map((g) => [g.label, g.items.length]), [['Hoy', 2], ['Ayer', 1]]);
+});
 
 const audio = (startMs, text, extra = {}) => ({ id: 'audio:' + startMs, kind: 'audio', startMs, endMs: startMs + 9000, status: 'ready', text, ...extra });
 

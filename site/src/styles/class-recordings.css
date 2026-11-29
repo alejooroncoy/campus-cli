@@ -381,3 +381,64 @@
 .classes-row .classes-detail>.classes-library-heading .classes-delete{color:var(--app-muted);font-size:13px;font-weight:600;min-height:40px}
 .classes-row__opening{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:0 16px 14px;font-size:13px;font-weight:600;color:var(--app-link,#087fa4)}
 .classes-row__opening .classes-signedout__spinner{border-color:#b8dce6;border-top-color:var(--app-link,#087fa4)}
+
+/* Rediseño (Mobbin: Otter, Grain, Fireflies, Granola). La lista de clases es lo principal; grabar es un botón arriba que abre el panel. */
+.classes-top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin:8px 0 24px}
+.classes-top__text{max-width:560px;min-width:0}
+.classes-top h1{font-size:clamp(28px,3.4vw,36px);letter-spacing:-.035em;line-height:1.1;margin:0 0 8px}
+.classes-top p{margin:0;font-size:15px;line-height:1.55;color:var(--app-muted)}
+.classes .classes-top__record{flex-shrink:0}
+.classes[data-signed-out=true] .classes-top{display:none}
+.classes>.classes-grid{margin-bottom:8px}
+.classes-card-close{flex-shrink:0;align-self:flex-start;width:44px;height:44px;margin:-10px -12px 0 auto;border:0;border-radius:50%;background:transparent;color:var(--app-muted);font:inherit;font-size:26px;line-height:1;cursor:pointer}
+.classes-card-close:hover{background:#eef6f8;color:var(--app-ink)}
+.classes-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start;margin-top:8px}
+.classes-layout>.classes-library{margin-top:0;min-width:0}
+.classes-side{position:sticky;top:20px;min-width:0}
+.classes-layout>.classes-library[hidden]+.classes-side{grid-column:1/-1;max-width:520px}
+.classes-library-heading{flex-wrap:wrap}
+.classes-sources{display:inline-flex;gap:4px;padding:4px;border-radius:12px;background:#e8f0f3}
+.classes-sources button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:6px 14px;border:0;border-radius:9px;background:transparent;color:var(--app-muted);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.classes-sources button[aria-pressed=true]{background:var(--app-paper);color:var(--app-ink);box-shadow:0 1px 3px #102a3a24}
+.classes-sources button span{min-width:22px;padding:1px 7px;border-radius:999px;background:#ffffffb3;font-size:12px;font-variant-numeric:tabular-nums}
+.classes-sources button[aria-pressed=true] span{background:var(--app-sky-pale)}
+.classes-refresh{margin-left:auto;min-height:44px;padding:0 4px;border:0;background:none;color:var(--app-link);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.classes-day+.classes-day{margin-top:22px}
+.classes-day__label{margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--app-muted)}
+.classes-day>.classes-list{margin:0;gap:8px}
+.classes-day .classes-row__open{min-height:68px;padding:13px 4px 13px 14px;gap:12px}
+.classes-day .classes-row__icon{width:40px;height:40px}
+.classes-day .classes-row__title{font-size:15px}
+.classes-row__meta .classes-badge{margin:0}
+.classes-row__chevron{align-self:center;display:grid;place-items:center;width:40px;height:44px;margin-right:8px;color:var(--app-muted);pointer-events:none}
+.classes-row__chevron::before{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);transition:transform .2s ease}
+.classes-row[data-open=true] .classes-row__chevron::before{transform:rotate(-135deg) translate(-2px,0)}
+.classes-row.campu-row .classes-row__icon{background:#ece8ff;color:#5b43c9}
+.classes-row.campu-row[data-status=live] .classes-row__icon{background:var(--app-mint,#d9f1e8);color:var(--app-green,#087f5b)}
+.campu-row .campu-state{padding:1px 9px}
+.classes-row .campu-notes{padding-top:12px}
+.campu-notes .campu-meta{justify-content:flex-start}
+.campu-notes .campu-close{margin-left:auto;min-height:40px;color:var(--app-muted);font-size:13px;font-weight:600}
+.campu-notes .campu-tabs{margin-top:8px}
+.classes-more{display:block;width:100%;margin-top:14px;min-height:48px;border:1px dashed var(--app-line);border-radius:14px;background:transparent;color:var(--app-link);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.classes-more:hover{background:#f6fbfc}
+@media(prefers-reduced-motion:reduce){.classes-row__chevron::before{transition:none}}
+@media(max-width:1023px){
+  .classes-layout{grid-template-columns:minmax(0,1fr);gap:24px}
+  .classes-side{position:static;max-width:560px}
+}
+@media(max-width:760px){
+  .classes-top{margin:0 0 16px;align-items:stretch}
+  .classes-top h1{font-size:26px;margin-bottom:6px}
+  .classes-top p{font-size:13px;line-height:1.5}
+  .classes .classes-top__record{width:100%}
+  .classes[data-recording=true] .classes-top p{display:none}
+  .classes[data-recording=true] .classes-top h1{font-size:22px}
+  .classes-sources{display:flex;flex:1 1 100%;order:1}
+  .classes-sources button{flex:1;padding:6px 8px}
+  .classes-refresh{order:0}
+  .classes-library-heading{gap:8px}
+  .classes-day .classes-row__open{padding:12px 2px 12px 12px}
+  .classes-row__chevron{margin-right:4px;width:36px}
+  .classes-card-close{margin-right:-8px}
+}
