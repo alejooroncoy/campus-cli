@@ -5,6 +5,8 @@ import { PROFESSOR_UNIVERSITY_SLUGS } from '../lib/professor-universities.mjs';
 export const events = new Set([
   'campus_proactive_notice_opened','campus_proactive_context_copied','campus_proactive_preferences_saved','campus_proactive_deleted',
   'campus_calendar_feed_created','campus_calendar_feed_opened','campus_calendar_feed_reset','campus_calendar_feed_removed',
+  // Compartir los apuntes de una clase de Campito: crear el enlace, mandarlo (cómo, nunca a quién) y desactivarlo.
+  'campus_class_share_created','campus_class_share_sent','campus_class_share_disabled',
   'campus_agent_examples_viewed','campus_agent_example_started',
   'campus_agent_followup_saved','campus_agent_support_opened',
   'campus_guest_signup_invite_viewed','campus_guest_signup_started','campus_guest_signup_dismissed',
@@ -41,13 +43,14 @@ const categories: Record<string, readonly string[]> = {
   example:['professor_reviews','course_professors','grade_workbook','study_plan','academic_work'],
   guest_sample_arm:['sample','gate'],
   selection_method:['quick','search','saved'],
+  share_method:['native','copy','whatsapp'],
   failure_reason:['wrong_answer','incorrect_information','not_found','technical_problem','other'],
   analytics_audience:['customer','internal','test','unknown'],
   plus_step:['guest','ready','university','payment','pending','active','rejected','unavailable','loading'],
   activity:['connecting','search','course','reviews','answer','academic','grades'],
   feedback_kind:['agent','plus'],reason:['resolved','not_resolved','price','unclear_value','payment_difficult','not_needed','technical_problem','other'],
   home_university: ['upc', 'upn', 'ulima', 'palermo', 'otra'],
-  page: ['home', 'ucal', 'app', 'assistant', 'connect', 'profile', 'turnitin_app', 'plus', 'turnitin', 'professors', 'blackboard_upc', 'chatgpt', 'terminal', 'cli', 'mcp', 'blog', 'privacy', 'professor_directory', 'professor_profile', 'professor_review_form', 'professor_reviews', 'library', 'library_item', 'library_app', 'campus_reviews', 'about', 'contact', 'terms', 'independence', 'campito', 'other'],
+  page: ['shared_class', 'home', 'ucal', 'app', 'assistant', 'connect', 'profile', 'turnitin_app', 'plus', 'turnitin', 'professors', 'blackboard_upc', 'chatgpt', 'terminal', 'cli', 'mcp', 'blog', 'privacy', 'professor_directory', 'professor_profile', 'professor_review_form', 'professor_reviews', 'library', 'library_item', 'library_app', 'campus_reviews', 'about', 'contact', 'terms', 'independence', 'campito', 'other'],
   target: ['ucal', 'app', 'assistant', 'connect', 'profile', 'turnitin_app', 'plus', 'turnitin', 'professors', 'blackboard_upc', 'chatgpt', 'terminal', 'cli', 'mcp', 'blog', 'privacy', 'professor_directory', 'professor_profile', 'professor_review_form', 'professor_reviews', 'library', 'library_item', 'library_app', 'campus_reviews', 'about', 'contact', 'terms', 'independence', 'campito', 'other', 'plans', 'features', 'whatsapp', 'auth', 'campito_install', 'google', 'outlook', 'apple', 'copy'],
   location: ['header', 'hero', 'trial', 'free', 'plus', 'features', 'research', 'onboarding', 'faq', 'closing', 'footer', 'app', 'professor_profile', 'other'],
   section: ['plans', 'features', 'assignments', 'in_class', 'exam_review', 'research', 'onboarding', 'faq', 'closing'],
@@ -115,6 +118,8 @@ export function analyticsPage(path: string): string {
   const professor = path.match(professorRoute);
   if (professor) return professor[3] ? 'professor_review_form' : professor[2] ? 'professor_profile' : 'professor_directory';
   if (path.startsWith('/biblioteca/') && path !== '/biblioteca/') return 'library_item';
+  // Apuntes de una clase compartida: el enlace abre la clase, nunca viaja a la analítica.
+  if (/^\/clase\/[^/]+\/$/.test(path)) return 'shared_class';
   const routes: Record<string, string> = { '/upc-compra-ucal/': 'ucal', '/ucal/': 'ucal', '/profes/resenas/': 'professor_reviews', '/biblioteca/': 'library', '/app/biblioteca/': 'library_app', '/opiniones-campus/': 'campus_reviews', '/app/resenas/': 'campus_reviews', '/about/': 'about', '/contacto/': 'contact', '/terminos/': 'terms', '/no-afiliacion/': 'independence', '/': 'home', '/app/': 'app', '/app/asistente/': 'assistant', '/app/plus/': 'plus', '/app/copilot/': 'connect', '/app/perfil/': 'profile', '/app/turnitin/': 'turnitin_app', '/turnitin/': 'turnitin', '/profes/': 'professors', '/campus-cli/': 'cli', '/blackboard-upc/': 'blackboard_upc', '/blackboard-chatgpt/': 'chatgpt', '/blackboard-cli/': 'terminal', '/blackboard-mcp/': 'mcp', '/privacidad/': 'privacy', '/campito/': 'campito' };
   return routes[path] ?? (path.startsWith('/blog/') ? 'blog' : path.startsWith('/blackboard-mcp/') ? 'mcp' : 'other');
 }

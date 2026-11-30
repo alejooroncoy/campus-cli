@@ -86,6 +86,10 @@
       "destination": "https://mcp.campuscli.com/v1/calendar/:file"
     },
     {
+      "source": "/clase/:token([A-Za-z0-9_-]{22})/",
+      "destination": "/clase/"
+    },
+    {
       "source": "/app/novedades/:id([0-9a-fA-F-]{36})/",
       "destination": "/app/novedades/"
     },
@@ -372,6 +376,15 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/clase/:path*",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
         }
       ]
     },

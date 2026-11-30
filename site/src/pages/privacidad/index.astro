@@ -16,8 +16,8 @@ import Base from "../../layouts/Base.astro";
  */
 
 const url = "https://campuscli.com/privacidad/";
-const updated = "2026-11-12";
-const updatedLabel = "12 de noviembre de 2026";
+const updated = "2026-11-29";
+const updatedLabel = "29 de noviembre de 2026";
 
 const schemas = [
   {
@@ -190,7 +190,8 @@ const schemas = [
       <li><strong>Qué captura:</strong> el audio de la pestaña de UClass donde la activas y, solo si lo autorizas, el de tu micrófono; los mensajes del chat de la clase con el nombre de quien los escribió; los nombres de quienes hablan según UClass; el nombre de la sala de grupo; y el curso y el horario de la clase. No captura otras pestañas ni nada fuera de UClass.</li>
       <li><strong>Para qué:</strong> convertir el audio en texto, identificar quién habla, armar notas por bloques de diez minutos y un resumen de la clase, y responder tus preguntas sobre lo que se dijo.</li>
       <li><strong>Audio:</strong> se transcribe en fragmentos de pocos segundos y se descarta después de transcribirlo. No conservamos grabaciones de audio.</li>
-      <li><strong>Texto:</strong> la transcripción, el chat, las notas y el resumen se guardan cifrados con AES-256-GCM y asociados a tu cuenta, para que puedas volver a consultarlos. Solo tú puedes verlos.</li>
+      <li><strong>Texto:</strong> la transcripción, el chat, las notas y el resumen se guardan cifrados con AES-256-GCM y asociados a tu cuenta, para que puedas volver a consultarlos. Solo tú puedes verlos, salvo que compartas una clase.</li>
+      <li><strong>Compartir una clase:</strong> es opcional y lo decides tú, clase por clase. «Compartir» crea un enlace con el resumen y la transcripción de esa clase, incluidos los nombres que muestra UClass y los mensajes del chat; cualquiera que tenga el enlace puede verlos sin cuenta. Antes de crearlo aceptas un aviso: tú decides a quién se lo mandas y respondes por ese uso, y guardamos qué aviso aceptaste y cuándo. No incluye los tramos que te completó un compañero de la sala ni tus preguntas a Campito. El enlace no aparece en buscadores, y «Dejar de compartir» o eliminar la clase lo desactiva de inmediato. Contamos cuántas veces se abre, sin guardar quién lo abrió.</li>
       <li><strong>Compañeros de la misma sala:</strong> es opcional y está desactivado salvo que lo actives. Si lo activas, cuando te pierdes parte de una clase Campus puede completarla con lo que captó un compañero que también lo activó y estaba en la misma sala. Se comparte solo el texto de lo que se oyó en la sala durante ese tramo: el audio de UClass y lo que dijiste por tu micrófono mientras lo tenías abierto en la clase, que los demás ya escuchaban. No se comparte con quien no estaba en la misma sala y no se revela quién lo compartió.</li>
       <li><strong>Conexión:</strong> la extensión se conecta a tu cuenta Campus desde una ventana de campuscli.com. No ve tu contraseña ni tu sesión: recibe un permiso propio para ese dispositivo, que puedes revocar desconectándolo.</li>
       <li><strong>Conservación:</strong> el texto de cada clase permanece en tu cuenta hasta que lo borras. «Eliminar esta clase» borra su texto, su chat, sus notas y su resumen. La eliminación de la cuenta borra todas sus clases.</li>

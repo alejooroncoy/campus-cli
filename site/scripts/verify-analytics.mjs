@@ -33,7 +33,7 @@ assert.equal(clientShell({ CampusNative: { platform: 'windows' }, ReactNativeWeb
 assert.deepEqual(safeAnalyticsProperties({ client_shell: 'android_app' }), { client_shell: 'android_app' });
 assert.deepEqual(safeAnalyticsProperties({ client_shell: 'Samsung SM-A515F' }), {});
 const webBundle = await build({ entryPoints: ['src/scripts/web-analytics.ts'], bundle: true, format: 'esm', write: false });
-const { metaCampaign, engageCampaign, safeWebProperties, webPageProperties, ScrollDepth } = await import(`data:text/javascript;base64,${Buffer.from(webBundle.outputFiles[0].text).toString('base64')}`);
+const { metaCampaign, engageCampaign, partnerCampaign, partnerUniversity, safeWebProperties, webPageProperties, ScrollDepth } = await import(`data:text/javascript;base64,${Buffer.from(webBundle.outputFiles[0].text).toString('base64')}`);
 assert.deepEqual(safeWebProperties({
   $web_vitals_LCP_value: 1234, $web_vitals_CLS_value: 0.05, $web_vitals_INP_value: Infinity,
   $web_vitals_FCP_value: -1, $web_vitals_LCP_event: { entries: [{ name: 'private' }], attribution: { url: 'private' } },
@@ -66,6 +66,20 @@ for (const query of [
   '?utm_source=viva_engage&utm_medium=social&utm_campaign=other&utm_content=remontada_upecinos',
 ]) assert.deepEqual(engageCampaign(query), {});
 assert.deepEqual(safeWebProperties({utm_source:'viva_engage',utm_medium:'social',utm_campaign:'grupo_de_la_u',utm_content:'private@example.org'}), {});
+// Cuentas aliadas: solo fuentes de la lista cerrada; nunca otros parámetros.
+const partnerLabels = { utm_source: 'ulimenito', utm_medium: 'partner', utm_campaign: 'partner' };
+assert.deepEqual(partnerCampaign('?utm_source=ulimenito&email=private@example.org'), partnerLabels);
+for (const [key, value] of Object.entries(partnerLabels)) {
+  assert.equal(webPageProperties('/', 'https://campuscli.com', '', 400, '?utm_source=ulimenito')[key], value);
+}
+for (const search of ['?utm_source=otra_cuenta', '?utm_source=ulimenito&utm_source=jateoupc', '?utm_source=toString', '?utm_source=__proto__', ''])
+  assert.deepEqual(partnerCampaign(search), {});
+assert.deepEqual(safeWebProperties({ ...partnerLabels, utm_content: 'x' }), partnerLabels);
+assert.equal(safeWebProperties({ utm_source: 'otra_cuenta', utm_medium: 'partner', utm_campaign: 'partner' }).utm_source, undefined);
+assert.equal(partnerUniversity('?utm_source=ulimenito'), 'ulima');
+assert.equal(partnerUniversity('?utm_source=jateoupc'), 'upc');
+assert.equal(partnerUniversity('?utm_source=jateousil'), undefined);
+assert.equal(partnerUniversity('?utm_source=meta&utm_campaign=123456'), undefined);
 const whatsappSearch = '?utm_source=whatsapp&utm_medium=social&utm_campaign=mismo_prompt';
 const whatsappLabels = { utm_source: 'whatsapp', utm_medium: 'social', utm_campaign: 'mismo_prompt' };
 for (const [key, value] of Object.entries(whatsappLabels)) {
@@ -112,6 +126,9 @@ assert.equal(analyticsPage('/app/asistente/'), 'assistant');
 assert.equal(analyticsPage('/app/asistente/c/private-id/'), 'assistant');
 assert.equal(analyticsPage('/app/profes/c/private-id/'), 'assistant');
 assert.equal(analyticsPage('/private-unrecognized-route'), 'other');
+// Clase compartida: el enlace abre la clase; nunca viaja en la página ni en la URL del evento.
+assert.equal(analyticsPage('/clase/AbCdEfGhIjKlMnOpQrStUv/'), 'shared_class');
+assert.ok(!JSON.stringify(webPageProperties('/clase/AbCdEfGhIjKlMnOpQrStUv/', 'https://campuscli.com', 'https://campuscli.com/clase/AbCdEfGhIjKlMnOpQrStUv/', 400)).includes('AbCdEfGhIjKlMnOpQrStUv'));
 assert.equal(analyticsPage('/app/perfil/'), 'profile');
 // Public acquisition pages must be distinguishable without exporting raw URLs.
 for (const [path, page] of [

@@ -10,7 +10,9 @@ function initReviewForm(){
  const preview=root.dataset.preview==='true',university=pageUniversity(root);let sending=false;
  const step=(n:number)=>{root.querySelectorAll<HTMLElement>('[data-review-step]').forEach(el=>{if(Number(el.dataset.reviewStep)===n)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');});};
  const showError=(message:string)=>{error.textContent=message;error.hidden=false;};
- const key=`campus-native-review:${root.dataset.professorSlug}`;
+ // El slug solo es único dentro de una universidad: el borrador se guarda por universidad y profesor.
+ // La UPC conserva la clave anterior para no perder borradores ya guardados.
+ const key=university.slug==='upc'?`campus-native-review:${root.dataset.professorSlug}`:`campus-native-review:${university.slug}:${root.dataset.professorSlug}`;
  const customCourse=find<HTMLElement>('[data-review-custom-course]');
  const courseSelect=field('courseId') as HTMLSelectElement;
  const courseName=field('courseName') as HTMLInputElement;
