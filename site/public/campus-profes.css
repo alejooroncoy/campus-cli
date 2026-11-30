@@ -14,6 +14,10 @@
 .profes-search .button { min-height:48px; padding-inline:16px; font-size:14px; }
 .profes-hero-links { display:flex; flex-wrap:wrap; align-items:center; gap:2px 22px; margin-top:10px; }
 .profes-hero-links a { display:inline-flex; align-items:center; gap:7px; min-height:44px; color:var(--muted); font-size:12px; font-weight:600; }
+.profes-universities { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-top:6px; color:var(--muted); font-size:12px; }
+.profes-universities ul { display:flex; flex-wrap:wrap; gap:6px; list-style:none; margin:0; padding:0; }
+.profes-universities a { display:inline-flex; align-items:center; min-height:36px; padding:4px 12px; border:1px solid rgba(16,46,61,.16); border-radius:999px; color:inherit; font-weight:600; text-decoration:none; }
+.profes-universities a:hover { color:var(--ink, #102e3d); border-color:rgba(16,46,61,.36); }
 .profes-landing a:not(.button):hover { text-decoration:underline; text-underline-offset:4px; }
 .profes-context { display:flex; flex-wrap:wrap; align-items:center; gap:16px 25px; padding-block:20px; border-block:1px solid var(--line); }
 .profes-context p,.profes-context a { display:inline-flex; align-items:center; gap:8px; margin:0; font-size:12px; color:var(--muted); }

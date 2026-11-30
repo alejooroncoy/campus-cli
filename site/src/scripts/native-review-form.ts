@@ -1,13 +1,18 @@
+import {DEFAULT_PROFESSOR_UNIVERSITY,professorUniversity,sessionMatchesUniversity} from '../lib/professor-universities.mjs';
+// La universidad de la ficha la fija el servidor en data-university; sin ella (HTML anterior), la UPC.
+const pageUniversity=(element:HTMLElement|null|undefined)=>professorUniversity(element?.dataset.university)??professorUniversity(DEFAULT_PROFESSOR_UNIVERSITY)!;
 function initReviewForm(){
  const root=document.querySelector<HTMLElement>('[data-review-form-root]');
  if(!root||root.dataset.bound)return;root.dataset.bound='true';
  const find=<T extends HTMLElement>(selector:string)=>root.querySelector<T>(selector)!;
  const editor=find<HTMLFormElement>('[data-review-editor]'),gate=find<HTMLElement>('[data-review-gate]'),confirm=find<HTMLElement>('[data-review-confirm]'),done=find<HTMLElement>('[data-review-done]'),error=find<HTMLElement>('[data-review-error]');
  const field=(name:string)=>editor.elements.namedItem(name) as HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement;
- const preview=root.dataset.preview==='true';let sending=false;
+ const preview=root.dataset.preview==='true',university=pageUniversity(root);let sending=false;
  const step=(n:number)=>{root.querySelectorAll<HTMLElement>('[data-review-step]').forEach(el=>{if(Number(el.dataset.reviewStep)===n)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');});};
  const showError=(message:string)=>{error.textContent=message;error.hidden=false;};
- const key=`campus-native-review:${root.dataset.professorSlug}`;
+ // El slug solo es único dentro de una universidad: el borrador se guarda por universidad y profesor.
+ // La UPC conserva la clave anterior para no perder borradores ya guardados.
+ const key=university.slug==='upc'?`campus-native-review:${root.dataset.professorSlug}`:`campus-native-review:${university.slug}:${root.dataset.professorSlug}`;
  const customCourse=find<HTMLElement>('[data-review-custom-course]');
  const courseSelect=field('courseId') as HTMLSelectElement;
  const courseName=field('courseName') as HTMLInputElement;
@@ -16,14 +21,15 @@ function initReviewForm(){
  const draft=()=>{try{sessionStorage.setItem(key,JSON.stringify({text:field('text').value,rating:field('rating').value,term:field('term').value,courseId:courseSelect.value,courseName:courseName.value}));}catch{}};
  async function session(){
   try{
-   const data=preview?{authenticated:true,universityConfirmed:true,university:{shortName:'UPC'}}:await fetch('/api/app/session/',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(10000)}).then(r=>{if(!r.ok)throw new Error();return r.json();});
+   const data=preview?{authenticated:true,universityConfirmed:true,university:{name:university.name,shortName:university.shortName}}:await fetch('/api/app/session/',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(10000)}).then(r=>{if(!r.ok)throw new Error();return r.json();});
    gate.replaceChildren();
    if(!data.authenticated){
     const p=document.createElement('p');p.textContent='Inicia sesión con Campus para escribir tu reseña. Volverás a este profesor después de entrar.';
     const login=document.createElement('a');login.className='button';login.href=`/api/app/auth/start?return=${encodeURIComponent(location.pathname)}`;login.textContent='Iniciar sesión con Campus';gate.append(p,login);step(1);return;
    }
-   if(!data.universityConfirmed||data.university?.shortName!=='UPC'){
-    const p=document.createElement('p');p.textContent='Confirma UPC como tu universidad en Mi perfil para dejar una reseña de este profesor.';
+   // Solo reseña quien confirmó la misma universidad que la ficha (UPC en /profes/upc/, UPN en /profes/upn/…).
+   if(!data.universityConfirmed||!sessionMatchesUniversity(data.university,university.slug)){
+    const p=document.createElement('p');p.textContent=`Confirma ${university.shortName} como tu universidad en Mi perfil para dejar una reseña de este profesor.`;
     const a=document.createElement('a');a.className='button';a.href=`/app/perfil/?universidad=pendiente&return=${encodeURIComponent(location.pathname)}`;a.textContent='Ir a Mi perfil';gate.append(p,a);step(1);return;
    }
    gate.hidden=true;editor.hidden=false;step(2);
@@ -62,8 +68,8 @@ async function initProfileMore(){
  if(!button||!list||button.dataset.bound)return;button.dataset.bound='true';
  button.addEventListener('click',async()=>{
   if(button.disabled)return;button.disabled=true;const status=document.querySelector<HTMLElement>('[data-profile-status]')!;status.textContent='Cargando reseñas…';
-  try{const url=new URL('/api/app/profes/community/',location.origin);url.search=new URLSearchParams({professorId:list.dataset.professorId!,beforeId:button.dataset.cursor!,limit:'12'}).toString();const response=await fetch(url,{signal:AbortSignal.timeout(10000)});if(!response.ok)throw new Error();const data=await response.json();
-   const {reviewCard}=await import('../lib/professor-pages.mjs');const parsed=new DOMParser().parseFromString(data.reviews.map((r:any)=>reviewCard(r,{profile:true}).replace('<article',`<article data-review-key="Campus:${Number(r.id)}"`)).join(''),'text/html');list.append(...Array.from(parsed.body.children).filter(el=>!el.id||!document.getElementById(el.id)));button.hidden=data.nextCursor===null;if(data.nextCursor)button.dataset.cursor=String(data.nextCursor);status.textContent='Reseñas cargadas.';
+  try{const url=new URL('/api/app/profes/community/',location.origin);const university=pageUniversity(list);url.search=new URLSearchParams({professorId:list.dataset.professorId!,beforeId:button.dataset.cursor!,limit:'12',...university.slug==='upc'?{}:{university:university.slug}}).toString();const response=await fetch(url,{signal:AbortSignal.timeout(10000)});if(!response.ok)throw new Error();const data=await response.json();
+   const {reviewCard}=await import('../lib/professor-pages.mjs');const parsed=new DOMParser().parseFromString(data.reviews.map((r:any)=>reviewCard({...r,universitySlug:university.slug},{profile:true}).replace('<article',`<article data-review-key="Campus:${Number(r.id)}"`)).join(''),'text/html');list.append(...Array.from(parsed.body.children).filter(el=>!el.id||!document.getElementById(el.id)));button.hidden=data.nextCursor===null;if(data.nextCursor)button.dataset.cursor=String(data.nextCursor);status.textContent='Reseñas cargadas.';
   }catch{status.textContent='No pudimos cargar más reseñas. Vuelve a intentarlo.';}finally{button.disabled=false;}
  });
 }

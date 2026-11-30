@@ -66,6 +66,11 @@ import Icon from "../../components/LucideIcon.astro";
           <p>La cuenta identifica a quien escribe. Cada estudiante declara qué curso llevó.</p>
           <a href="/app/asistente/">Preguntar al asistente <Icon name="arrow-right" size={17} /></a>
         </div>
+        <nav class="community__trust" aria-labelledby="community-universities-title">
+          <h3 id="community-universities-title"><Icon name="graduation-cap" size={20} /> Profesores por universidad</h3>
+          <p>Esta lista reúne reseñas de profesores UPC. Busca a tus profesores en el catálogo de tu universidad.</p>
+          <ul class="community__universities"><li><a href="/profes/upc/">UPC</a></li><li><a href="/profes/upn/">UPN</a></li><li><a href="/profes/ulima/">Ulima</a></li><li><a href="/profes/palermo/">Palermo</a></li><li><a href="/profes/ucv/">UCV</a></li></ul>
+        </nav>
       </aside>
     </div>
     <noscript><p>Puedes buscar más reseñas con JavaScript. También puedes <a href="/profes/upc/">escribir una reseña desde Campus</a>.</p></noscript>
@@ -141,6 +146,9 @@ import Icon from "../../components/LucideIcon.astro";
   .community__trust{padding:24px 4px}
   .community__trust h3{display:flex;align-items:center;gap:8px;font-size:.87rem;line-height:1.5;margin:0 0 12px}
   .community__trust p{font-size:.76rem;line-height:1.75;color:var(--community-muted);margin:10px 0}
+  .community__universities{list-style:none;padding:0;margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+  .community__universities a{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border:1px solid var(--community-line);border-radius:999px;background:#fff;color:#076583;font-size:.78rem;font-weight:700;text-decoration:none}
+  .community__universities a:hover{text-decoration:underline}
   .community__trust>a{display:inline-flex;align-items:center;gap:7px;font-size:.78rem;font-weight:700;color:#076583;text-decoration:none;min-height:38px}
   .community__more,.community__retry{display:inline-flex;justify-content:center;align-items:center;gap:9px;border:1px solid var(--community-line);background:#fff;color:var(--community-ink);border-radius:10px;font:inherit;font-weight:700;padding:13px 20px;cursor:pointer}
   .community__more{width:100%;margin-top:20px}
