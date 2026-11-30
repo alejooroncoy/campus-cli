@@ -1,6 +1,7 @@
-type CommunityReview = { id: number; professorId: number; professorSlug: string; professor: string; course: string | null; courseStatus?: string; term: string | null;
+import {DEFAULT_PROFESSOR_UNIVERSITY,professorUniversity} from "../lib/professor-universities.mjs";
+type CommunityReview = { universitySlug?: string; id: number; professorId: number; professorSlug: string; professor: string; course: string | null; courseStatus?: string; term: string | null;
   rating: number | null; text: string; createdAt: string; editedAt: string | null; authorLabel: string };
-type CommunityPage = { stats: { reviewCount: number; professorCount: number; ratingCount: number; averageRating: number | null };
+type CommunityPage = { universitySlug?: string; stats: { reviewCount: number; professorCount: number; ratingCount: number; averageRating: number | null };
   reviews: CommunityReview[]; nextCursor: number | null };
 
 function initNativeCommunity() {
@@ -43,6 +44,8 @@ function initNativeCommunity() {
     const use=document.createElementNS("http://www.w3.org/2000/svg","use");
     use.setAttribute("href",`/assets/lucide.svg?v=profes-20261023#${name}`);svg.append(use);return svg;
   };
+  // La ruta de la ficha usa la universidad de la reseña (o la de la página); fuera de la lista cerrada, la UPC.
+  let pageUniversity:string|undefined;
   function card(review:CommunityReview) {
     const article=element("article","community__card");
     const top=element("div","community__card-top"),author=element("span","community__author");
@@ -73,7 +76,8 @@ function initNativeCommunity() {
       bottom.append(date);
     }
     const professor=element("a","community__professor-link","Ver reseñas del profesor");
-    professor.href=`/profes/upc/${encodeURIComponent(review.professorSlug)}/`;
+    const university=professorUniversity(review.universitySlug??pageUniversity)??professorUniversity(DEFAULT_PROFESSOR_UNIVERSITY)!;
+    professor.href=`/profes/${university.slug}/${encodeURIComponent(review.professorSlug)}/`;
     professor.setAttribute("aria-label",`Ver reseñas de ${review.professor}`);
     professor.append(icon("arrow-right"));
     bottom.append(professor);
@@ -96,6 +100,7 @@ function initNativeCommunity() {
       if(!response.ok)throw new Error(data.error??"No pudimos cargar las reseñas.");
       if(!root!.isConnected||current.signal.aborted)return;
       if(!Array.isArray(data.reviews)||!data.stats)throw new Error("No pudimos cargar las reseñas.");
+      pageUniversity=data.universitySlug;
       root!.querySelector<HTMLElement>("[data-native-count]")!.textContent=String(data.stats.reviewCount);
       root!.querySelector<HTMLElement>("[data-native-count-label]")!.textContent=data.stats.reviewCount===1?"reseña":"reseñas";
       root!.querySelector<HTMLElement>("[data-native-professors]")!.textContent=String(data.stats.professorCount);
