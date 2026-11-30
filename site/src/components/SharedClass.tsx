@@ -15,6 +15,13 @@ export default function SharedClass({ storeUrl, trial }: Props) {
   const [tab, setTab] = useState<Tab>('summary');
   const transcript = useRef<HTMLDivElement>(null), pendingJump = useRef<number | null>(null);
 
+  // En el celular, Chrome no instala extensiones: el botón del encabezado
+  // lleva a conocer Campito en vez de a la Chrome Web Store.
+  useEffect(() => {
+    if (!matchMedia('(pointer: coarse)').matches) return;
+    for (const a of document.querySelectorAll<HTMLAnchorElement>('a[data-phone-href]')) a.href = a.dataset.phoneHref!;
+  }, []);
+
   useEffect(() => {
     const token = location.pathname.match(/^\/clase\/([A-Za-z0-9_-]{22})\/?$/)?.[1];
     if (!token) { setError('Este enlace no está completo. Pídele a quien te lo mandó que lo copie otra vez.'); return; }
