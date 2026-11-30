@@ -55,7 +55,7 @@ const paths: Record<string, string> = {
   library_app: '/app/biblioteca/', campus_reviews: '/opiniones-campus/', cli: '/campus-cli/',
   blackboard_upc: '/blackboard-upc/', chatgpt: '/blackboard-chatgpt/', terminal: '/blackboard-cli/',
   mcp: '/blackboard-mcp/', blog: '/blog/', privacy: '/privacidad/', about: '/about/',
-  contact: '/contacto/', terms: '/terminos/', independence: '/no-afiliacion/', other: '/:other/',
+  contact: '/contacto/', terms: '/terminos/', independence: '/no-afiliacion/', shared_class: '/clase/:token/', other: '/:other/',
 };
 const validPath = (value: unknown) => typeof value === 'string' && Object.values(paths).includes(value);
 const origin = (value: unknown): string | undefined => {
