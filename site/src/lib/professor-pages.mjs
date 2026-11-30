@@ -132,8 +132,8 @@ function teachingProgram(course,period){
   // La Ulima usa el grado tal cual («Pregrado», «Posgrado»); sin dato, Pregrado.
   const degree=normalizeLabel(course.program);
   if(degree==='pregrado'||!degree)return 'Pregrado';
-  if(degree==='posgrado'||degree==='postgrado')return 'Posgrado';
-  return String(course.program).trim().slice(0,40);
+  // Maestrías, doctorados y cualquier otro grado de la Ulima son posgrado.
+  return 'Posgrado';
  }
  const code=String(course.code??'').toUpperCase();
  if(course.source==='upc_postgrado'||/^2[A-Z]/.test(code)||period.program==='Postgrado')return 'Postgrado';
@@ -166,7 +166,9 @@ function validTeachingURL(url,source,document=false){
 }
 function teachingSourceLinks(course){
  if(course.source===ULIMA_SOURCE){
-  const reference=validTeachingURL(course.sourceUrl,ULIMA_SOURCE)?`<a href="${e(course.sourceUrl)}" target="_blank" rel="noopener noreferrer">${ULIMA_SOURCE_LABEL} ${icon('arrow-up-right')}<span class="visually-hidden"> (abre en otra pestaña)</span></a>`:ULIMA_SOURCE_LABEL;
+  // El enlace lleva la URL ya normalizada, no la cadena tal como llegó.
+  const href=validTeachingURL(course.sourceUrl,ULIMA_SOURCE)?new URL(course.sourceUrl).href:null;
+  const reference=href?`<a href="${e(href)}" target="_blank" rel="noopener noreferrer">${ULIMA_SOURCE_LABEL} ${icon('arrow-up-right')}<span class="visually-hidden"> (abre en otra pestaña)</span></a>`:ULIMA_SOURCE_LABEL;
   return `<small class="prof-public__course-source">Fuente: ${reference}</small>`;
  }
  const syllabus=course.source==='upc_syllabus',postgrado=course.source==='upc_postgrado',source=syllabus?'upc_syllabus':postgrado?'upc_postgrado':'banner',label=syllabus?'Sílabo UPC':postgrado?'UPC Postgrado':'Banner';
@@ -228,7 +230,7 @@ export function bannerCoursesSection(teachingCourses,catalogCourses=[],role=null
  const other=(catalogCourses??[]).filter(course=>!((course.code&&used.has(String(course.code).toLowerCase()))||(!course.code&&(teachingCourses??[]).some(b=>normalizeLabel(b.name)===normalizeLabel(course.name)))));
  const otherHTML=other.length?`<details class="prof-public__catalog-details"><summary>Otros cursos asociados${icon('arrow-down')}</summary><p class="prof-public__help">La fuente no indica el ciclo de estos cursos.</p><ul class="prof-public__courses">${other.map(course=>`<li><strong>${e(course.name)}</strong>${course.code?`<small>${e(course.code)}</small>`:''}</li>`).join('')}</ul></details>`:'';
  const unavailable=!Array.isArray(teachingCourses),empty=!content&&!otherHTML;
- return `<section id="cursos" class="prof-public__panel prof-public__banner-courses"><h2>${icon('book-open')} Cursos</h2>${content?`<p class="prof-public__help">Mostramos el código y el ciclo cuando la fuente los publica.</p>${content}`:''}${otherHTML}${empty?`<p class="prof-public__help">${unavailable?'No pudimos cargar los cursos de este profesor.':role==='clinical_instructor'?'No da clases, pero es instructor clínico de Medicina: acompaña a los estudiantes en sus prácticas en hospital.':String(note??'').trim()?e(String(note).trim()):'Aún no hay cursos asociados a este profesor.'}</p>`:''}</section>`;
+ return `<section id="cursos" class="prof-public__panel prof-public__banner-courses"><h2>${icon('book-open')} Cursos</h2>${content?`<p class="prof-public__help">${(teachingCourses??[]).some(course=>course.source===ULIMA_SOURCE)?'Ciclo y carrera según el portal de transparencia de la Universidad de Lima.':'Mostramos el código y el ciclo cuando la fuente los publica.'}</p>${content}`:''}${otherHTML}${empty?`<p class="prof-public__help">${unavailable?'No pudimos cargar los cursos de este profesor.':role==='clinical_instructor'?'No da clases, pero es instructor clínico de Medicina: acompaña a los estudiantes en sus prácticas en hospital.':String(note??'').trim()?e(String(note).trim()):'Aún no hay cursos asociados a este profesor.'}</p>`:''}</section>`;
 }
 const normalizeLabel=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 

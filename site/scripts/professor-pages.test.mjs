@@ -521,6 +521,11 @@ test('Ulima: cursos de Transparencia Ulima por ciclo y grado, con la carrera leg
  assert.equal(academicProgramLabel('CARRERA DE COMUNICACIÓN Y MARKETING'),'Comunicación y Marketing');
  assert.equal(academicProgramLabel('Carrera de Psicología'),'Psicología');
  assert.equal(academicProgramLabel(''),'');
+ assert.match(html,/Ciclo y carrera según el portal de transparencia de la Universidad de Lima\./);assert.doesNotMatch(html,/Mostramos el código/);
+ // Un grado desconocido («MAESTRÍA») cae en Posgrado, y el enlace sale normalizado aunque llegue con barras invertidas.
+ const odd=profileBody({...base,teachingCourses:[ulima('2026-2','MAESTRÍA','MAESTRÍA EN FINANZAS','Riesgos','https:\\www.ulima.edu.pe\\la-universidad\\transparencia-universitaria')]});
+ assert.match(odd,/<small>Ciclo 2026-2 · Posgrado<\/small>/);assert.doesNotMatch(odd,/MAESTRÍA</);
+ assert.match(odd,new RegExp(`<a href="${portal}"`));assert.doesNotMatch(odd,/href="https:\\/);
 });
 
 test('UPC: los cursos de la Ulima nunca aparecen y la ficha queda idéntica',()=>{
