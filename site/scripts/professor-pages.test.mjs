@@ -528,6 +528,30 @@ test('Ulima: cursos de Transparencia Ulima por ciclo y grado, con la carrera leg
  assert.match(odd,new RegExp(`<a href="${portal}"`));assert.doesNotMatch(odd,/href="https:\\/);
 });
 
+test('Ulima: los cursos en mayúsculas del portal se muestran con mayúscula inicial',async()=>{
+ const {courseNameLabel,academicProgramLabel}=await import('../src/lib/professor-pages.mjs');
+ for(const [raw,label] of [
+  ['PROCESOS INDUSTRIALES','Procesos Industriales'],
+  ['INTRODUCCIÓN A LA INGENIERÍA','Introducción a la Ingeniería'],
+  ['DERECHO CIVIL XI (RESPONSABILIDAD CIVIL)','Derecho Civil XI (Responsabilidad Civil)'],
+  ['IMPUESTO A LA RENTA II: RENTA EMPRESARIAL','Impuesto a la Renta II: Renta Empresarial'],
+  ['LOGÍSTICA Y COMERCIO INTERNACIONAL / LOGISTICS AND INTERNATIONAL TRADE','Logística y Comercio Internacional / Logistics and International Trade'],
+  ['DESARROLLO DE PRODUCTOS INTERNACIONALES/INTERNATIONAL PRODUCT DEVELOPMENT','Desarrollo de Productos Internacionales/ International Product Development'],
+  ['TECNOLOGÍAS DE LA INFORMACIÓN PARA LA GESTIÓN / I.T. FOR MANAGEMENT','Tecnologías de la Información para la Gestión / I.T. for Management'],
+  ['MARKETING B2B','Marketing B2B'],['MODELADO Y ANIMACIÓN 3D','Modelado y Animación 3D'],['SISTEMAS ERP','Sistemas ERP'],
+  ['GERENCIA DE PERSONAS/ HR MANAGEMENT','Gerencia de Personas/ HR Management'],['DEVOPS','DevOps'],['CAD AVANZADO','CAD Avanzado'],
+  ['Estática','Estática'],['',''],
+ ])assert.equal(courseNameLabel(raw),label,raw);
+ assert.equal(academicProgramLabel('CARRERA DE INGENIERIA INDUSTRIAL'),'Ingeniería Industrial');
+ assert.equal(academicProgramLabel('MAESTRIA EN TRIBUTACION Y POLITICA FISCAL'),'Maestría en Tributación y Política Fiscal');
+ const html=profileBody({universitySlug:'ulima',professor:{id:9002,slug:'p',name:'P'},courses:[],reviews:[],stats:{reviewCount:0,ratingCount:0,averageRating:null},externalRatings:[],catalogReviews:null,
+  teachingCourses:[{source:'ulima_transparencia',term:'202610',label:'2026-1',program:'Pregrado',academicProgram:'CARRERA DE INGENIERIA INDUSTRIAL',code:null,name:'PROCESOS INDUSTRIALES',sourceUrl:'https://www.ulima.edu.pe/la-universidad/transparencia-universitaria'}]});
+ assert.match(html,/<strong>Procesos Industriales<\/strong><small class="prof-public__course-careers">Ingeniería Industrial<\/small>/);assert.doesNotMatch(html,/PROCESOS INDUSTRIALES/);
+ // Los nombres de la UPC no se tocan.
+ const upc=profileBody({professor:{id:9003,slug:'q',name:'Q'},courses:[],reviews:[],stats:{reviewCount:0,ratingCount:0,averageRating:null},externalRatings:[],catalogReviews:null,teachingCourses:[{source:'banner',term:'202620',code:'1ASI0771',name:'DISEÑO Y PATRONES'}]});
+ assert.match(upc,/DISEÑO Y PATRONES/);
+});
+
 test('UPC: los cursos de la Ulima nunca aparecen y la ficha queda idéntica',()=>{
  const upcCourses=[{source:'banner',term:'202620',code:'1ASI0771',name:'Diseño y Patrones'},{source:'upc_syllabus',term:'202601',code:'1ASI0772',name:'Arquitectura de Software',sourceUrl:'https://repositorioacademico.upc.edu.pe/handle/10757/1'}];
  const base={professor:{id:468,slug:'juan-carlos-morales-arevalo',name:'Juan Carlos Morales Arevalo'},courses:[],reviews:[],stats:{reviewCount:0,ratingCount:0,averageRating:null},externalRatings:[],catalogReviews:null,teachingCourses:upcCourses};

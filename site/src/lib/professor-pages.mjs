@@ -99,7 +99,7 @@ export function teachingCoursesOf(data){
  const list=data?.teachingCourses??data?.bannerCourses,university=universityOf(data);
  if(hasUPCSources(data))return Array.isArray(list)?list.filter(course=>!FOREIGN_TEACHING_SOURCES.has(course?.source)):list;
  const allowed=TEACHING_SOURCES[university.slug]??[];
- return Array.isArray(list)?list.filter(course=>allowed.includes(course?.source)):[];
+ return Array.isArray(list)?list.filter(course=>allowed.includes(course?.source)).map(course=>course.source===ULIMA_SOURCE?{...course,name:courseNameLabel(course.name)}:course):[];
 }
 const hasTeachingHistory=slug=>slug==='upc'||Boolean(TEACHING_SOURCES[slug]);
 function teachingTermInfo(course){
@@ -180,12 +180,42 @@ function teachingSourceLinks(course){
 const VISIBLE_TERMS=2,VISIBLE_COURSES=6;
 const SPANISH_CONNECTORS=new Set(['a','al','con','de','del','e','el','en','la','las','lo','los','o','para','por','u','y']);
 /** «CARRERA DE INGENIERÍA CIVIL» → «Ingeniería Civil». Un texto que ya viene con mayúsculas y minúsculas solo pierde el prefijo. */
+const ENGLISH_CONNECTORS=new Set(['and','for','in','of','the','to']);
+// Siglas que la Ulima escribe en mayúsculas dentro de nombres de cursos.
+const ACRONYMS=new Map([...['bim','btl','cad','crm','erp','esg','hr','ia','iot','kpi','niif','ong','sap','sql','ti','tic','ui','ux'].map(word=>[word,word.toUpperCase()]),['devops','DevOps']]);
+const capitalFirst=word=>word.replace(/^([^\p{L}\d]*)(\p{L})/u,(_,lead,letter)=>lead+letter.toLocaleUpperCase('es'));
+/** «INGENIERÍA DE COSTOS II» -> «Ingeniería de Costos II»; un texto que ya trae minúsculas se respeta. */
+function titleCaseLabel(text){
+ if(text!==text.toLocaleUpperCase('es'))return capitalFirst(text);
+ let first=true;
+ // «INTERNACIONALES/INTERNATIONAL» se lee como dos frases, igual que «MERCADO/ MARKET».
+ return text.replace(/\/(?=\S)/g,'/ ').split(' ').map(original=>{
+  const word=original.toLocaleLowerCase('es'),bare=word.replace(/^[^\p{L}\d]+|[^\p{L}\d.]+$/gu,'');
+  let out;
+  // Siglas con puntos o dígitos (I.T., B2B, 3D, 5.0) quedan como vienen.
+  if(/\d|\p{L}\.\p{L}/u.test(bare))out=original;
+  else if(ACRONYMS.has(bare))out=word.replace(bare,ACRONYMS.get(bare));
+  else if(!first&&/^(i{1,3}|iv|vi{0,3}|ix|xi{0,2})$/.test(bare))out=word.toLocaleUpperCase('es');
+  else if(!first&&(SPANISH_CONNECTORS.has(bare)||ENGLISH_CONNECTORS.has(bare))&&bare===word)out=word;
+  else out=word.split('-').map(capitalFirst).join('-');
+  // Tras «:» o «/» empieza otra frase.
+  first=/[:/]$/.test(original)||original==='/';
+  return out;
+ }).join(' ');
+}
+// El portal escribe algunas carreras sin tildes («CARRERA DE INGENIERIA INDUSTRIAL», «MAESTRIA EN TRIBUTACION»).
+const PROGRAM_ACCENTS=new Map(Object.entries({administracion:'administración',comunicacion:'comunicación',economia:'economía',ingenieria:'ingeniería',maestria:'maestría',politica:'política',psicologia:'psicología',tributacion:'tributación'}));
 export function academicProgramLabel(value){
  const text=String(value??'').replace(/\s+/g,' ').trim().replace(/^carrera\s+(profesional\s+)?de\s+/i,'').slice(0,120);
  if(!text)return '';
- const capital=word=>word.charAt(0).toLocaleUpperCase('es')+word.slice(1);
- if(text!==text.toLocaleUpperCase('es'))return capital(text);
- return text.toLocaleLowerCase('es').split(' ').map((word,i)=>i>0&&/^(i{1,3}|iv|v|ix|x)$/.test(word)?word.toLocaleUpperCase('es'):i>0&&SPANISH_CONNECTORS.has(word)?word:word.split('-').map(capital).join('-')).join(' ');
+ const upper=text===text.toLocaleUpperCase('es');
+ const accented=text.split(' ').map(word=>{const fixed=PROGRAM_ACCENTS.get(word.toLocaleLowerCase('es'));return fixed?(upper?fixed.toLocaleUpperCase('es'):fixed):word;}).join(' ');
+ return titleCaseLabel(accented);
+}
+/** Nombre de curso de la Ulima, que el portal publica en mayúsculas. */
+export function courseNameLabel(value){
+ const text=String(value??'').replace(/\s+/g,' ').trim();
+ return text?titleCaseLabel(text):'';
 }
 function courseItemHTML(course){
  const careers=[...new Set((course.academicPrograms??[course.academicProgram]).map(academicProgramLabel).filter(Boolean))];
