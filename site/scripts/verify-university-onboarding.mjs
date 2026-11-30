@@ -27,3 +27,10 @@ const review='/profes/upc/juan-carlos-morales-arevalo/escribir/';
 assert.equal(universityDoneHref('?universidad=pendiente&return='+encodeURIComponent(review)),review);
 assert.equal(universityReturnPath('https://evil.test'+review),null);
 assert.equal(universityReturnPath(review+'?next=evil'),null);
+
+// Fichas de las otras universidades con catálogo público también vuelven al formulario.
+for (const uni of ['upn','ulima','palermo','ucv']) {
+ const back=`/profes/${uni}/maria-perez/escribir/`;
+ assert.equal(universityDoneHref('?universidad=pendiente&return='+encodeURIComponent(back)),back);
+}
+assert.equal(universityReturnPath('/profes/pucp/maria-perez/escribir/'),null);
