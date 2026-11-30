@@ -387,6 +387,8 @@
 .classes .campu-share-button{min-height:40px}
 .campu-share{margin:16px 0 4px;padding:16px 18px;border:1px solid #c4e9f4;border-radius:16px;background:var(--app-sky-pale);display:grid;gap:10px}
 .campu-share p{margin:0;font-size:14px;line-height:1.55}
+.classes .campu-share .campu-share-agree{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:400;line-height:1.5;cursor:pointer}
+.campu-share-agree input{width:18px;height:18px;margin:2px 0 0;flex-shrink:0;accent-color:var(--app-link)}
 .campu-share-link{display:flex;gap:8px;flex-wrap:wrap}
 .classes .campu-share .campu-share-link input{flex:1;min-width:200px;font:13px ui-monospace,monospace}
 .campu-share-actions{display:flex;gap:6px 20px;flex-wrap:wrap;align-items:center}

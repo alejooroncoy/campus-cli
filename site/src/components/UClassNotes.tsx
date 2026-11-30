@@ -15,8 +15,10 @@ type Message = { n: number; question: string; answer?: string; error?: boolean }
 type Tab = 'summary' | 'transcript' | 'ask';
 // Enlace para compartir la clase: null mientras no se sabe; open muestra el recuadro.
 // known: el servidor ya respondió; sin eso (o sin la función) no hay botón.
-type ShareState = { known: boolean; url: string | null; open: boolean; busy: boolean; copied: boolean; error: string };
-const NO_SHARE: ShareState = { known: false, url: null, open: false, busy: false, copied: false, error: '' };
+type ShareState = { known: boolean; url: string | null; open: boolean; busy: boolean; copied: boolean; agreed: boolean; error: string };
+const NO_SHARE: ShareState = { known: false, url: null, open: false, busy: false, copied: false, agreed: false, error: '' };
+// Versión del aviso que acepta quien comparte; el servidor la guarda con el enlace.
+const SHARE_TERMS = 'compartir-clase-2026-11-29';
 
 class RequestError extends Error { constructor(message: string, readonly status: number) { super(message); } }
 async function post<T = any>(path: string, body: unknown): Promise<T> {
@@ -168,14 +170,19 @@ export default function UClassNotes() {
     navigator.share({ title: text, text, url }).then(() => track('campus_class_share_sent', { share_method: 'native' })).catch(() => {});
   }
   const phone = () => typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches;
-  async function startShare() {
-    const id = openId;
+  function startShare() {
     // Con el enlace ya creado, el menú del celular se abre en el mismo toque
-    // (iPhone lo rechaza si antes se espera a la red).
+    // (iPhone lo rechaza si antes se espera a la red). Sin enlace, primero se
+    // muestra el aviso que quien comparte tiene que aceptar.
     if (share.url && phone()) nativeShare(share.url);
-    setShare((s) => ({ ...s, open: true, busy: true, error: '', copied: false }));
+    setShare((s) => ({ ...s, open: true, error: '', copied: false }));
+  }
+  async function createShare() {
+    const id = openId;
+    if (!share.agreed) return;
+    setShare((s) => ({ ...s, busy: true, error: '' }));
     try {
-      const r = await post<{ url: string; created: boolean }>(`/${id}/link`, { enabled: true });
+      const r = await post<{ url: string; created: boolean }>(`/${id}/link`, { enabled: true, accepted: SHARE_TERMS });
       if (current.current !== id) return;
       if (r.created) track('campus_class_share_created');
       setShare((s) => ({ ...s, url: r.url, busy: false }));
@@ -244,7 +251,7 @@ export default function UClassNotes() {
         <p className="campu-when">{limaDate(data?.session.recordedAt ?? data?.session.createdAt)}</p>
         <div className="classes-library-heading"><h2 id="campu-notes-title">{data?.session.course ?? 'Cargando tu clase…'}</h2>
           <div className="campu-head-actions">
-            {data && share.known && <button type="button" className="app-button app-button--secondary campu-share-button" aria-expanded={share.open} onClick={() => share.open ? setShare((s) => ({ ...s, open: false })) : void startShare()}>{share.url ? 'Compartida' : 'Compartir'}</button>}
+            {data && share.known && <button type="button" className="app-button app-button--secondary campu-share-button" aria-expanded={share.open} onClick={() => share.open ? setShare((s) => ({ ...s, open: false })) : startShare()}>{share.url ? 'Compartida' : 'Compartir'}</button>}
             <button className="classes-delete" onClick={close}>Cerrar</button>
           </div>
         </div>
@@ -256,8 +263,16 @@ export default function UClassNotes() {
       </div>
 
       {share.open && <div className="campu-share" role="region" aria-label="Compartir esta clase">
-        <p><strong>Comparte esta clase con tus amigos.</strong> Quien tenga el enlace verá el resumen y la transcripción, sin cuenta. Puedes desactivarlo cuando quieras.</p>
-        {share.busy && !share.url && <p className="campu-muted">Creando el enlace…</p>}
+        {share.url
+          ? <p><strong>Comparte esta clase con tus amigos.</strong> Quien tenga el enlace verá el resumen y la transcripción, sin cuenta. Puedes desactivarlo cuando quieras.</p>
+          : <>
+            <p><strong>Antes de compartir.</strong> Quien tenga el enlace verá, sin cuenta, el resumen y la transcripción con el nombre del profe, de quienes hablaron y de quienes escribieron en el chat. Tú decides a quién se lo mandas y respondes por ese uso. Puedes desactivarlo cuando quieras.</p>
+            <label className="campu-share-agree">
+              <input type="checkbox" checked={share.agreed} disabled={share.busy} onChange={(e) => { const agreed = e.currentTarget.checked; setShare((s) => ({ ...s, agreed })); }} />
+              <span>Me hago responsable de con quién comparto esta clase.</span>
+            </label>
+            <div><button type="button" className="app-button" disabled={!share.agreed || share.busy} onClick={() => void createShare()}>{share.busy ? 'Creando el enlace…' : 'Crear enlace'}</button></div>
+          </>}
         {share.error && <p className="campu-muted" role="alert">{share.error}</p>}
         {share.url && <>
           <div className="campu-share-link">
