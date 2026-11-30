@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {productionBuildInfo} from './production-build.mjs';
+import {productionBuildInfo,readMainRevision} from './production-build.mjs';
 import {siteProduction as policy} from './production-policy.mjs';
 import {publishSite,jsonApi} from '../../scripts/publish-site-production.mjs';
 
@@ -70,4 +70,15 @@ test('publisher credentials are confined to protected main and successful push C
   assert.match(workflow,/github\.event\.workflow_run\.head_repository\.full_name == github\.repository/);
   assert.match(workflow,/ref: main/);assert.match(workflow,/persist-credentials: false/);
   assert.doesNotMatch(workflow,/pull_request_target|download-artifact/);
+});
+
+test('el build verifica main por git cuando la API de GitHub responde 403',async()=>{
+ const sha='a'.repeat(40),other='b'.repeat(40);
+ const api=(status,body)=>async()=>new Response(JSON.stringify(body),{status});
+ assert.equal(await readMainRevision({fetchImpl:api(200,{object:{sha}}),lsRemote:async()=>{throw Error('no debe usarse');}}),sha);
+ assert.equal(await readMainRevision({fetchImpl:api(403,{message:'rate limit'}),lsRemote:async()=>other}),other);
+ assert.equal(await readMainRevision({fetchImpl:async()=>{throw Error('red');},lsRemote:async()=>other}),other);
+ assert.equal(await readMainRevision({fetchImpl:api(200,{object:{sha:'nope'}}),lsRemote:async()=>other}),other);
+ await assert.rejects(readMainRevision({fetchImpl:api(403,{}),lsRemote:async()=>'basura'}),/Cannot verify main \(403/);
+ await assert.rejects(readMainRevision({fetchImpl:api(500,{}),lsRemote:async()=>{throw Error('git');}}),/refusing production build/);
 });
