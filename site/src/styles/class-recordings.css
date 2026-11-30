@@ -396,19 +396,6 @@
 .campu-share .campu-share-actions .campu-share-stop{color:var(--app-muted)}
 @media(max-width:760px){.campu-head .classes-library-heading{flex-wrap:wrap}.campu-share-link .app-button{width:100%}}
 
-/* Descargar la transcripción: botones y la copia que se imprime para el PDF. */
-.campu-download{display:flex;gap:8px;flex-wrap:wrap}
-.campu-print{display:none}
-@media print{
-  html.campu-printing body>:not(.campu-print){display:none!important}
-  html.campu-printing body{background:#fff}
-  html.campu-printing .campu-print{display:block;color:#111;font:11pt/1.55 "Campus Sans","Segoe UI",system-ui,sans-serif}
-  .campu-print h1{font-size:18pt;line-height:1.2;margin:0 0 4pt}
-  .campu-print p{margin:0 0 4pt}
-  .campu-print-meta{color:#333}
-  .campu-print-note{color:#555;font-size:9pt;margin:6pt 0 12pt!important}
-  .campu-print-turn{break-inside:avoid;margin:0 0 10pt}
-  .campu-print-who{font-weight:600}
-  .campu-print time{color:#555;font-variant-numeric:tabular-nums;margin-right:4pt}
-  .campu-print-gap{color:#666;font-style:italic}
-}
+/* Descargar la transcripción: .txt y PDF directo. */
+.campu-download{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.campu-download p{flex-basis:100%;margin:0}
