@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { clock, duration, highlight, limaDate, sessionStateLabel, turns, type LiveEntry } from '../lib/campu-live-notes';
 import { track } from '../scripts/analytics';
+import TranscriptDownload from './TranscriptDownload';
 
 // Clases de UClass que escuchó la extensión Campito, leídas con la cookie de Campus.
 // Mismo diseño que los apuntes de la extensión: Resumen, Transcripción y Pregúntale a Campito.
@@ -18,7 +19,7 @@ type Tab = 'summary' | 'transcript' | 'ask';
 type ShareState = { known: boolean; url: string | null; open: boolean; busy: boolean; copied: boolean; agreed: boolean; error: string };
 const NO_SHARE: ShareState = { known: false, url: null, open: false, busy: false, copied: false, agreed: false, error: '' };
 // Versión del aviso que acepta quien comparte; el servidor la guarda con el enlace.
-const SHARE_TERMS = 'compartir-clase-2026-11-29';
+const SHARE_TERMS = 'compartir-clase-2026-11-30';
 
 class RequestError extends Error { constructor(message: string, readonly status: number) { super(message); } }
 async function post<T = any>(path: string, body: unknown): Promise<T> {
@@ -51,6 +52,7 @@ export default function UClassNotes() {
   const [share, setShare] = useState<ShareState>(NO_SHARE);
   const transcript = useRef<HTMLDivElement>(null), detail = useRef<HTMLElement>(null);
   const pendingJump = useRef<number | null>(null), loading = useRef(false), current = useRef(''), asked = useRef(0), generation = useRef(0);
+  const full = useRef<ClassRead | null>(null);
 
   useEffect(() => {
     // Sin beta, sin extensión o sin clases: la sección no aparece.
@@ -79,6 +81,8 @@ export default function UClassNotes() {
         after = r.nextCursor;
       }
       if (run !== generation.current || current.current !== id) return;
+      // La descarga usa siempre la clase completa, no el resultado de una búsqueda.
+      if (!search) full.current = { ...first, entries };
       setData({ ...first, entries });
       if (!quiet) setStatus('');
     } catch (e) {
@@ -102,6 +106,7 @@ export default function UClassNotes() {
 
   function open(id: string) {
     current.current = id;
+    full.current = null;
     setOpenId(id); setData(null); setTab('summary'); setQuery(''); setDraftQuery(''); setThread([]); setRated(false); setFollow(true); setShare(NO_SHARE);
     // Si ya la compartió, el botón lo dice y el enlace está a mano.
     post<{ url: string | null }>(`/${id}/link`, {}).then((r) => { if (current.current === id) setShare((s) => ({ ...s, known: true, url: r.url })); }).catch(() => {});
@@ -264,9 +269,9 @@ export default function UClassNotes() {
 
       {share.open && <div className="campu-share" role="region" aria-label="Compartir esta clase">
         {share.url
-          ? <p><strong>Comparte esta clase con tus amigos.</strong> Quien tenga el enlace verá el resumen y la transcripción, sin cuenta. Puedes desactivarlo cuando quieras.</p>
+          ? <p><strong>Comparte esta clase con tus amigos.</strong> Quien tenga el enlace verá el resumen y la transcripción al entrar con su cuenta Campus, que puede crear gratis. Puedes desactivarlo cuando quieras.</p>
           : <>
-            <p><strong>Antes de compartir.</strong> Quien tenga el enlace verá, sin cuenta, el resumen y la transcripción con el nombre del profe, de quienes hablaron y de quienes escribieron en el chat. Tú decides a quién se lo mandas y respondes por ese uso. Puedes desactivarlo cuando quieras.</p>
+            <p><strong>Antes de compartir.</strong> Quien tenga el enlace y entre con su cuenta Campus verá el resumen y la transcripción con el nombre del profe, de quienes hablaron y de quienes escribieron en el chat. Tú decides a quién se lo mandas y respondes por ese uso. Puedes desactivarlo cuando quieras.</p>
             <label className="campu-share-agree">
               <input type="checkbox" checked={share.agreed} disabled={share.busy} onChange={(e) => { const agreed = e.currentTarget.checked; setShare((s) => ({ ...s, agreed })); }} />
               <span>Me hago responsable de con quién comparto esta clase.</span>
@@ -326,6 +331,10 @@ export default function UClassNotes() {
               onChange={(e) => { setDraftQuery(e.target.value); if (!e.target.value.trim() && query) search(''); }} />
           </form>
           <button type="button" className="app-button app-button--secondary" onClick={() => void load(openId, query)}>Actualizar</button>
+          {full.current && <TranscriptDownload source="owner" read={() => full.current && {
+            course: full.current.session.course, recordedAt: full.current.session.recordedAt ?? full.current.session.createdAt,
+            durationMs: full.current.coverage?.lastReceivedMs, list: turns(full.current.entries),
+          }} />}
         </div>
         {live && !query && <label className="campu-follow"><input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> Seguir lo último</label>}
         {query && data && <p className="campu-muted">{list.length ? `Resultados para «${query}».` : `No encontré «${query}» en esta clase. Que no aparezca no prueba que no se dijo.`}</p>}
