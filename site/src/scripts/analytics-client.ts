@@ -10,6 +10,8 @@ export interface AnalyticsClient {
   identify(id: string): void;
   reset(): void;
   get_distinct_id(): string;
+  /** El ID anónimo mientras nadie inició sesión en este navegador ni rechazó la analítica. */
+  anonymous_id(): string | undefined;
   get_session_id(): string;
   getPlusSurvey(properties: Record<string, string>, surveyId?: string): Promise<PlusSurvey | undefined>;
   getFlagVariant(key: string): Promise<string | undefined>;
@@ -187,6 +189,8 @@ export function createAnalyticsClient(key: string, options: Options): AnalyticsC
     },
     reset,
     get_distinct_id: () => sdk.getDistinctId(),
+    anonymous_id: () => bot || sdk.optedOut || sdk.getPersistedProperty(PostHogPersistedProperty.PersonMode) === 'identified'
+      ? undefined : sdk.getDistinctId(),
     get_session_id: () => sdk.getSessionId(),
     getPlusSurvey: (properties, surveyId) => (sdk as NavigationSafePostHog).getPlusSurvey(properties, surveyId),
     // Un bot no entra al experimento: no pide el flag ni cuenta como exposición.

@@ -196,6 +196,7 @@ let config, distinct = 'campus:previous_account', resets = 0;
 const captured = [], identified = [];
 const sdk = {
   get_distinct_id: () => distinct, get_session_id: () => 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+  anonymous_id: () => distinct.startsWith('campus:') ? undefined : distinct,
   reset: () => { resets++; distinct = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'; },
   identify: id => { identified.push(id); distinct = id; },
   capture: (event, properties) => captured.push(config.before_send({ event, properties: {
@@ -347,3 +348,30 @@ mcpHandoff('https://campuscli.com/app/turnitin/?source=mcp&ai_client=gemini',han
 assert.equal(handoffMap.size,0);
 assert.deepEqual(safeAnalyticsProperties({aiClient:'gemini',aiClientSource:'handoff_url',download_url:'https://private',aiClientName:'private'}),{aiClient:'gemini',aiClientSource:'handoff_url'});
 console.log('MCP handoff: closed ChatGPT/Gemini origin, OAuth return, expiry, logout and redaction passed.');
+
+// Quien se conecta desde su IA inicia sesión en el relay: la cookie le lleva el ID anónimo para unirlo con su cuenta.
+const visitorBundle=await build({entryPoints:['src/scripts/web-visitor-link.ts'],bundle:true,format:'esm',write:false});
+const {webVisitorCookie}=await import(`data:text/javascript;base64,${Buffer.from(visitorBundle.outputFiles[0].text).toString('base64')}`);
+const anonymousVisitor='0192f3a4-5b6c-7d8e-9f01-23456789abcd';
+assert.equal(webVisitorCookie(anonymousVisitor,'campuscli.com'),`campus_web_aid=${anonymousVisitor}; Domain=campuscli.com; Path=/v1/auth/google/callback; Max-Age=1800; Secure; SameSite=Lax`);
+assert.equal(webVisitorCookie(anonymousVisitor,'www.campuscli.com')?.startsWith('campus_web_aid='),true);
+assert.equal(webVisitorCookie('campus:google:123456789','campuscli.com'),undefined,'Una cuenta identificada ya se une al entrar a la app');
+assert.equal(webVisitorCookie('alumno@upc.edu.pe','campuscli.com'),undefined,'Solo viaja un UUID anónimo');
+assert.equal(webVisitorCookie(anonymousVisitor,'campus-preview.vercel.app'),undefined,'Fuera de campuscli.com el relay no la recibiría');
+assert.equal(webVisitorCookie(undefined,'campuscli.com'),undefined);
+globalThis.location={hostname:'campuscli.com',pathname:'/',origin:'https://campuscli.com'};
+document.cookie=undefined;
+const connecting=await import(`data:text/javascript;base64,${Buffer.from(production.outputFiles[0].text + '\n// connect fixture').toString('base64')}`);
+await (await import('node:timers/promises')).setImmediate();
+connecting.setupAnalytics();
+class ProviderLink{constructor(href){this.href=href;}closest(selector){return selector==='a[href]'?this:null;}hasAttribute(){return false;}}
+globalThis.Element=ProviderLink;
+distinct='campus:account_uuid1234';
+listeners.get('click')({target:new ProviderLink('https://chatgpt.com/g/campus')});
+assert.equal(document.cookie,undefined,'Con la cuenta ya identificada no hace falta la cookie');
+distinct=anonymousVisitor;
+listeners.get('click')({target:new ProviderLink('https://campuscli.com/profes/')});
+assert.equal(document.cookie,undefined,'Un enlace interno no va a iniciar sesión desde la IA');
+listeners.get('click')({target:new ProviderLink('https://claude.ai/settings/connectors')});
+assert.equal(document.cookie,webVisitorCookie(anonymousVisitor,'campuscli.com'));
+console.log('Conexión desde la IA: la cookie del visitante anónimo solo sale en un clic hacia ChatGPT/Claude/Gemini y nunca con una cuenta identificada.');
