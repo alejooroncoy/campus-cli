@@ -475,3 +475,70 @@ test('la universidad del alumno se compara con la de la ficha, sin depender de t
  assert.ok(sessionMatchesUniversity({name:'Universidad de Lima',shortName:'ULIMA'},'ulima'));
  assert.ok(!sessionMatchesUniversity({shortName:'UPC'},'upn'));assert.ok(!sessionMatchesUniversity(null,'upc'));assert.ok(!sessionMatchesUniversity({shortName:'UPC'},'pucp'));
 });
+
+test('Ulima: cursos de Transparencia Ulima por ciclo y grado, con la carrera legible y solo enlaces oficiales',async()=>{
+ const {profileSEO,teachingPrograms,academicProgramLabel}=await import('../src/lib/professor-pages.mjs');
+ const portal='https://www.ulima.edu.pe/la-universidad/transparencia-universitaria';
+ const ulima=(label,program,academicProgram,name,sourceUrl=portal)=>({source:'ulima_transparencia',term:`${label.replace('-','')}0`,label,program,academicProgram,code:null,name,sourceLabel:'Transparencia Ulima',sourceUrl,observedAt:'2026-11-30T15:00:00Z'});
+ const base={universitySlug:'ulima',professor:{id:9001,slug:'rosa-prueba',name:'Rosa Prueba'},courses:[],reviews:[],stats:{reviewCount:0,ratingCount:0,averageRating:null},externalRatings:[],catalogReviews:null,
+  teachingCourses:[
+   ulima('2026-1','Pregrado','CARRERA DE INGENIERÍA CIVIL','Estática'),
+   ulima('2026-2','Pregrado','CARRERA DE INGENIERÍA CIVIL','Resistencia de Materiales'),
+   ulima('2026-2','Pregrado','CARRERA DE INGENIERÍA INDUSTRIAL','Resistencia de Materiales'),
+   ulima('2026-0','Pregrado','CARRERA DE ARQUITECTURA','Taller de Verano'),
+   ulima('2026-2','Posgrado','MAESTRÍA EN GESTIÓN DE LA CONSTRUCCIÓN','Gestión de Proyectos'),
+   // Una URL ajena nunca se enlaza aunque la fuente diga ser la Ulima; tampoco un http ni un dominio parecido.
+   ulima('2026-1','Pregrado','CARRERA DE INGENIERÍA CIVIL','Topografía','https://evil.example/la-universidad/transparencia-universitaria'),
+   ulima('2026-1','Pregrado','CARRERA DE INGENIERÍA CIVIL','Hidráulica','https://www.ulima.edu.pe.evil.example/la-universidad/transparencia-universitaria'),
+   ulima('2026-1','Pregrado','CARRERA DE INGENIERÍA CIVIL','Geotecnia','http://www.ulima.edu.pe/la-universidad/transparencia-universitaria'),
+   ulima('2026-1','Pregrado','CARRERA DE INGENIERÍA CIVIL','Concreto Armado','https://creatorapp.zohopublic.com/otrauniversidad/app/report-embed/DOCENTES'),
+   ulima('2026-1','Pregrado','CARRERA DE INGENIERÍA CIVIL','Dibujo','https://creatorapp.zohopublic.com/universidaddelima/docentes/report-embed/DOCENTES'),
+   // Datos de la UPC que llegaran por error a una ficha Ulima no se muestran.
+   {source:'banner',term:'202620',code:'1ASI0771',name:'Diseño y Patrones'},
+  ]};
+ const html=profileBody(base);
+ assert.match(html,/Profesor · Ulima/);assert.doesNotMatch(html,/Profesor · UPC|1ASI0771|Diseño y Patrones|Banner/);
+ // Pregrado tiene más cursos: va primero; Posgrado es su propia pestaña.
+ assert.deepEqual(teachingPrograms(base.teachingCourses.slice(0,-1)),['Pregrado','Posgrado']);
+ assert.match(html,/<label for="program-tab-0">Pregrado <span>\d+<\/span><\/label><label for="program-tab-1">Posgrado <span>1<\/span><\/label>/);
+ const pregrado=html.slice(html.indexOf('data-program="Pregrado"'),html.indexOf('data-program="Posgrado"'));
+ // Ciclos del más reciente al más antiguo: 2026-2 > 2026-1 > 2026-0 (el más antiguo, bajo «Ciclos anteriores»).
+ const order=['Ciclo 2026-2</h3>','Ciclo 2026-1</h3>','Ciclos anteriores','Ciclo 2026-0</h3>'].map(text=>pregrado.indexOf(text));
+ assert.ok(order.every(i=>i>=0),order);assert.deepEqual([...order].sort((a,b)=>a-b),order);
+ // Mismo curso y ciclo en dos carreras: un solo elemento con ambas carreras legibles.
+ assert.equal((pregrado.match(/<strong>Resistencia de Materiales<\/strong>/g)||[]).length,1);
+ assert.match(pregrado,/<strong>Resistencia de Materiales<\/strong><small class="prof-public__course-careers">Ingeniería Civil · Ingeniería Industrial<\/small><small>Ciclo 2026-2 · Pregrado<\/small>/);
+ assert.match(html,/<small class="prof-public__course-careers">Maestría en Gestión de la Construcción<\/small><small>Ciclo 2026-2 · Posgrado<\/small>/);
+ assert.doesNotMatch(html,/CARRERA DE|Código no publicado/);
+ // Solo el portal oficial y el reporte público de la Ulima en Zoho se enlazan.
+ const hrefs=[...html.matchAll(/<a href="([^"]+)"[^>]*>Transparencia Ulima/g)].map(m=>m[1].replaceAll('&amp;','&'));
+ assert.ok(hrefs.length>=5);assert.ok(hrefs.every(url=>url===portal||url==='https://creatorapp.zohopublic.com/universidaddelima/docentes/report-embed/DOCENTES'),hrefs);
+ assert.doesNotMatch(html,/evil\.example|otrauniversidad|http:\/\/www\.ulima/);
+ for(const name of ['Topografía','Hidráulica','Geotecnia','Concreto Armado'])assert.match(html,new RegExp(`<strong>${name}</strong>.*?Fuente: Transparencia Ulima</small>`));
+ const seo=profileSEO(base);assert.match(seo.description,/docente de Ulima en Pregrado y Posgrado/);assert.match(seo.description,/\d+ cursos asociados/);
+ assert.equal(academicProgramLabel('CARRERA DE INGENIERÍA CIVIL'),'Ingeniería Civil');
+ assert.equal(academicProgramLabel('CARRERA DE PSICOLOGÍA'),'Psicología');
+ assert.equal(academicProgramLabel('CARRERA DE COMUNICACIÓN Y MARKETING'),'Comunicación y Marketing');
+ assert.equal(academicProgramLabel('Carrera de Psicología'),'Psicología');
+ assert.equal(academicProgramLabel(''),'');
+ assert.match(html,/Ciclo y carrera según el portal de transparencia de la Universidad de Lima\./);assert.doesNotMatch(html,/Mostramos el código/);
+ // Un grado desconocido («MAESTRÍA») cae en Posgrado, y el enlace sale normalizado aunque llegue con barras invertidas.
+ const odd=profileBody({...base,teachingCourses:[ulima('2026-2','MAESTRÍA','MAESTRÍA EN FINANZAS','Riesgos','https:\\www.ulima.edu.pe\\la-universidad\\transparencia-universitaria')]});
+ assert.match(odd,/<small>Ciclo 2026-2 · Posgrado<\/small>/);assert.doesNotMatch(odd,/MAESTRÍA</);
+ assert.match(odd,new RegExp(`<a href="${portal}"`));assert.doesNotMatch(odd,/href="https:\\/);
+});
+
+test('UPC: los cursos de la Ulima nunca aparecen y la ficha queda idéntica',()=>{
+ const upcCourses=[{source:'banner',term:'202620',code:'1ASI0771',name:'Diseño y Patrones'},{source:'upc_syllabus',term:'202601',code:'1ASI0772',name:'Arquitectura de Software',sourceUrl:'https://repositorioacademico.upc.edu.pe/handle/10757/1'}];
+ const base={professor:{id:468,slug:'juan-carlos-morales-arevalo',name:'Juan Carlos Morales Arevalo'},courses:[],reviews:[],stats:{reviewCount:0,ratingCount:0,averageRating:null},externalRatings:[],catalogReviews:null,teachingCourses:upcCourses};
+ const intruder={source:'ulima_transparencia',term:'202620',label:'2026-2',program:'Posgrado',academicProgram:'CARRERA DE INGENIERÍA CIVIL',code:null,name:'Estática',sourceLabel:'Transparencia Ulima',sourceUrl:'https://www.ulima.edu.pe/la-universidad/transparencia-universitaria'};
+ const clean=profileBody(base),mixed=profileBody({...base,teachingCourses:[...upcCourses,intruder]});
+ assert.equal(mixed,clean);assert.match(clean,/Profesor · UPC/);
+ assert.doesNotMatch(mixed,/Estática|Transparencia Ulima|ulima\.edu\.pe|Ingeniería Civil|Posgrado/);
+ // Sin teachingCourses, la UPC conserva su aviso de datos no disponibles y el fallback a bannerCourses.
+ assert.match(profileBody({...base,teachingCourses:undefined}),/No pudimos cargar los cursos/);
+ assert.match(profileBody({...base,teachingCourses:undefined,bannerCourses:[upcCourses[0]]}),/Diseño y Patrones/);
+ // Otra universidad sin fuente propia (UPN) no muestra ni los de la UPC ni los de la Ulima.
+ const upn=profileBody({...base,universitySlug:'upn',teachingCourses:[...upcCourses,intruder]});
+ assert.doesNotMatch(upn,/Estática|Diseño y Patrones|Transparencia Ulima/);assert.match(upn,/Aún no hay cursos asociados/);
+});
