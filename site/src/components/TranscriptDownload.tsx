@@ -19,14 +19,22 @@ export default function TranscriptDownload({ read, source }: Props) {
     const title = document.title;
     document.title = downloadName(printing.course, printing.recordedAt, 'pdf').replace(/\.pdf$/, '');
     document.documentElement.classList.add('campu-printing');
-    const done = () => {
+    // Se termina al cerrar el diálogo. Algunos navegadores de celular no avisan
+    // con afterprint: también al salir del modo impresión, y si no llega nada,
+    // al volver a tocar el botón o al cambiar de pestaña (la limpieza de abajo).
+    const done = () => setPrinting(null);
+    const media = matchMedia('print');
+    const left = (e: MediaQueryListEvent) => { if (!e.matches) done(); };
+    addEventListener('afterprint', done);
+    media.addEventListener?.('change', left);
+    const timer = setTimeout(() => print(), 60);
+    return () => {
+      clearTimeout(timer);
+      removeEventListener('afterprint', done);
+      media.removeEventListener?.('change', left);
       document.title = title;
       document.documentElement.classList.remove('campu-printing');
-      setPrinting(null);
     };
-    addEventListener('afterprint', done, { once: true });
-    const timer = setTimeout(() => print(), 60);
-    return () => { clearTimeout(timer); removeEventListener('afterprint', done); };
   }, [printing]);
 
   function txt() {
@@ -44,7 +52,8 @@ export default function TranscriptDownload({ read, source }: Props) {
     const data = read();
     if (!data) return;
     track('campus_class_transcript_downloaded', { download_format: 'pdf', download_source: source });
-    setPrinting(data);
+    // Un objeto nuevo en cada toque: si el anterior quedó colgado, se limpia y se vuelve a imprimir.
+    setPrinting({ ...data });
   }
 
   return <div className="campu-download">
