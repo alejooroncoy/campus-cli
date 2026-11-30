@@ -395,3 +395,7 @@
 .campu-share-actions .campu-link{text-decoration:none;min-height:36px;display:inline-flex;align-items:center}
 .campu-share .campu-share-actions .campu-share-stop{color:var(--app-muted)}
 @media(max-width:760px){.campu-head .classes-library-heading{flex-wrap:wrap}.campu-share-link .app-button{width:100%}}
+
+/* Descargar la transcripción: .txt y PDF directo. */
+.campu-download{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.campu-download p{flex-basis:100%;margin:0}

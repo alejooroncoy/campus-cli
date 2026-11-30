@@ -1,16 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { clock, duration, limaDate, turns, type LiveEntry } from '../lib/campu-live-notes';
+import { track } from '../scripts/analytics';
+import TranscriptDownload from './TranscriptDownload';
 
-// Apuntes de una clase que un alumno compartió con un enlace: el resumen y la
-// transcripción, sin sesión. La pestaña «Pregúntale a Campito» invita a tener
-// a Campito en tus propias clases.
+// Apuntes de una clase que un alumno compartió con un enlace. Con cuenta Campus
+// se ven el resumen y la transcripción; sin ella, el servidor manda solo de qué
+// clase se trata y la página invita a crear la cuenta para leerla (el texto ni
+// llega al navegador). La pestaña «Pregúntale a Campito» invita a tener a
+// Campito en tus propias clases.
 type Summary = { highlights: string[]; tasks: { title: string; detail?: string; due?: string; atMs: number }[]; topics: { title: string; atMs: number }[] };
-type Shared = { session: { course: string; recordedAt: string | null; state: 'live' | 'ended' }; durationMs: number; summary: Summary | null; entries: LiveEntry[] };
+type SharedSession = { course: string; recordedAt: string | null; state: 'live' | 'ended' };
+type Shared = { locked?: false; session: SharedSession; durationMs: number; summary: Summary | null; entries: LiveEntry[] };
+type Locked = { locked: true; session: SharedSession; durationMs: number; counts: { highlights: number; tasks: number; topics: number; lines: number } };
 type Tab = 'summary' | 'transcript' | 'ask';
 type Props = { storeUrl: string; trial: boolean };
 
 export default function SharedClass({ storeUrl, trial }: Props) {
-  const [data, setData] = useState<Shared | null>(null);
+  const [data, setData] = useState<Shared | Locked | null>(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('summary');
   const transcript = useRef<HTMLDivElement>(null), pendingJump = useRef<number | null>(null);
@@ -25,12 +31,13 @@ export default function SharedClass({ storeUrl, trial }: Props) {
   useEffect(() => {
     const token = location.pathname.match(/^\/clase\/([A-Za-z0-9_-]{22})\/?$/)?.[1];
     if (!token) { setError('Este enlace no está completo. Pídele a quien te lo mandó que lo copie otra vez.'); return; }
-    fetch(`/api/app/live-classes/public/${token}/`, { cache: 'no-store', credentials: 'omit' })
+    // Con la cookie de Campus: con sesión llegan los apuntes completos.
+    fetch(`/api/app/live-classes/public/${token}/`, { cache: 'no-store', credentials: 'same-origin' })
       .then(async (r) => {
         const value = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(value.error ?? 'No pudimos abrir esta clase.');
         setData(value);
-        if (!value.summary) setTab('transcript');
+        if (!value.locked && !value.summary) setTab('transcript');
       })
       .catch((e) => setError(e instanceof Error ? e.message : 'No pudimos abrir esta clase.'));
   }, []);
@@ -51,6 +58,7 @@ export default function SharedClass({ storeUrl, trial }: Props) {
 
   if (error) return <section className="classes-card shared-class-card"><h1 className="shared-class-title">Esta clase ya no está disponible</h1><p className="campu-muted">{error}</p><Invite storeUrl={storeUrl} trial={trial} /></section>;
   if (!data) return <section className="classes-card shared-class-card" aria-busy="true"><p className="campu-muted">Abriendo los apuntes de la clase…</p></section>;
+  if (data.locked) return <LockedClass data={data} />;
 
   // «Tú» es quien compartió: para quien lee, no es «tú».
   const list = turns(data.entries).map((t) => t.type === 'turn' && t.who.kind === 'you' ? { ...t, who: { ...t.who, label: 'Quien compartió la clase' } } : t);
@@ -88,6 +96,9 @@ export default function SharedClass({ storeUrl, trial }: Props) {
       </div>}
 
       {tab === 'transcript' && <div id="campu-panel-transcript" role="tabpanel" aria-labelledby="campu-tab-transcript">
+        {list.length > 0 && <div className="campu-toolbar shared-class-toolbar">
+          <TranscriptDownload source="shared" read={() => ({ course: data.session.course, recordedAt: data.session.recordedAt, durationMs: data.durationMs, list })} />
+        </div>}
         <div ref={transcript} className="campu-transcript" aria-label="Transcripción de la clase">
           {list.map((t, i) => t.type === 'gap'
             ? <div key={i} className="campu-gap">{t.text} · {clock(t.start)}–{clock(t.end)}</div>
@@ -114,6 +125,51 @@ export default function SharedClass({ storeUrl, trial }: Props) {
     </section>
     {tab !== 'ask' && <Invite storeUrl={storeUrl} trial={trial} boxed />}
   </>;
+}
+
+// Sin cuenta: la cabecera de la clase, cuánto tiene y, detrás de un velo, la
+// forma de los apuntes. El texto de abajo es de relleno: el real no llegó.
+function LockedClass({ data }: { data: Locked }) {
+  const { counts } = data;
+  const parts = [
+    counts.highlights && `${counts.highlights} ${counts.highlights === 1 ? 'punto importante' : 'puntos importantes'}`,
+    counts.tasks && `${counts.tasks} ${counts.tasks === 1 ? 'tarea con su fecha' : 'tareas con su fecha'}`,
+    data.durationMs >= 60_000 && `${duration(data.durationMs)} de transcripción`,
+  ].filter(Boolean) as string[];
+  const has = parts.length ? `Tiene ${parts.length > 1 ? parts.slice(0, -1).join(', ') + ' y ' + parts.at(-1) : parts[0]}.` : '';
+  const signup = `/api/app/auth/start?return=${encodeURIComponent(location.pathname)}`;
+  const go = () => track('campus_class_shared_signup_started');
+  return <section className="classes-card campu-notes shared-class-card" aria-labelledby="shared-class-title">
+    <div className="campu-head">
+      <span className="classes-eyebrow">Te compartieron esta clase</span>
+      <h1 id="shared-class-title" className="shared-class-title">{data.session.course}</h1>
+      <div className="campu-meta">
+        {data.session.recordedAt && <span>{limaDate(data.session.recordedAt)}</span>}
+        {data.durationMs ? <span>{duration(data.durationMs)}</span> : null}
+        {data.session.state === 'live' && <span className="campu-state" data-live="true">● En curso</span>}
+      </div>
+    </div>
+    <div className="shared-class-locked">
+      <div className="shared-class-veil" aria-hidden="true">
+        <h2 className="shared-class-section">Lo importante</h2>
+        <ul className="campu-highlights">
+          <li>Lo que el profe explicó en esta parte de la clase y por qué importa.</li>
+          <li>La fecha de entrega que mencionó y cómo hay que presentarla.</li>
+          <li>El tema que va a entrar en la siguiente evaluación.</li>
+        </ul>
+        <h2 className="shared-class-section">Tareas y fechas que mencionó</h2>
+        <div className="campu-task shared-class-task"><span>•</span><div><strong>Entrega del trabajo</strong><small>Detalle de lo que pidió · Para: la fecha que dijo</small></div><span className="campu-ts">0:00</span></div>
+        <div className="campu-task shared-class-task"><span>•</span><div><strong>Control de lectura</strong><small>Capítulo que indicó · Para: próxima clase</small></div><span className="campu-ts">0:00</span></div>
+      </div>
+      <div className="shared-class-gate">
+        <img src="/assets/campu/campu-wave-v2-192.webp" width="64" height="64" alt="" />
+        <h2>Crea tu cuenta Campus para ver los apuntes</h2>
+        <p>{has} Con tu cuenta lees el resumen y la transcripción completa. Es gratis.</p>
+        <a className="shared-class-button" href={signup} onClick={go}>Crear mi cuenta gratis</a>
+        <a className="shared-class-secondary" href={signup} onClick={go}>Ya tengo cuenta: iniciar sesión</a>
+      </div>
+    </div>
+  </section>;
 }
 
 function Invite({ storeUrl, trial, boxed = false }: Props & { boxed?: boolean }) {
