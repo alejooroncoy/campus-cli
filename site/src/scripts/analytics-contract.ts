@@ -1,3 +1,5 @@
+import { PROFESSOR_UNIVERSITY_SLUGS } from '../lib/professor-universities.mjs';
+
 // Explicit event/property contracts: never export text, URLs with parameters,
 // academic content, file names, email, OAuth codes or receipts.
 export const events = new Set([
@@ -105,15 +107,23 @@ export function clientShell(scope: NativeShell | undefined = typeof window === '
   const platform = scope?.ReactNativeWebView ? scope.CampusNative?.platform : undefined;
   return platform === 'android' ? 'android_app' : platform === 'ios' ? 'ios_app' : 'web';
 }
+// Fichas públicas de profesores: /profes/<universidad>/, /profes/<universidad>/<profesor>/ y su /escribir/.
+// La universidad sale de la lista cerrada; el slug del profesor nunca sale de esta función.
+const professorRoute = new RegExp(`^/profes/(${PROFESSOR_UNIVERSITY_SLUGS.join('|')})/(?:([a-z0-9]+(?:-[a-z0-9]+)*)/(escribir/)?)?$`);
+const normalizedPath = (path: string) => path.split(/[?#]/, 1)[0].replace(/\/$/, '') + '/';
+/** Universidad de una ruta de fichas (upc, upn, ulima, palermo o ucv); undefined fuera de esas rutas. */
+export function analyticsUniversity(path: string): string | undefined {
+  return normalizedPath(path).match(professorRoute)?.[1];
+}
 export function analyticsPage(path: string): string {
-  path = path.split(/[?#]/, 1)[0].replace(/\/$/, '') + '/';
+  path = normalizedPath(path);
   if (/^\/app\/(?:profes|asistente)\//.test(path)) return 'assistant';
   // Classify public route families without exporting names, slugs or document IDs.
-  if (/^\/profes\/upc\/[a-z0-9]+(?:-[a-z0-9]+)*\/escribir\/$/.test(path)) return 'professor_review_form';
-  if (/^\/profes\/upc\/[a-z0-9]+(?:-[a-z0-9]+)*\/$/.test(path)) return 'professor_profile';
+  const professor = path.match(professorRoute);
+  if (professor) return professor[3] ? 'professor_review_form' : professor[2] ? 'professor_profile' : 'professor_directory';
   if (path.startsWith('/biblioteca/') && path !== '/biblioteca/') return 'library_item';
   // Apuntes de una clase compartida: el enlace abre la clase, nunca viaja a la analítica.
   if (/^\/clase\/[^/]+\/$/.test(path)) return 'shared_class';
-  const routes: Record<string, string> = { '/upc-compra-ucal/': 'ucal', '/ucal/': 'ucal', '/profes/upc/': 'professor_directory', '/profes/resenas/': 'professor_reviews', '/biblioteca/': 'library', '/app/biblioteca/': 'library_app', '/opiniones-campus/': 'campus_reviews', '/app/resenas/': 'campus_reviews', '/about/': 'about', '/contacto/': 'contact', '/terminos/': 'terms', '/no-afiliacion/': 'independence', '/': 'home', '/app/': 'app', '/app/asistente/': 'assistant', '/app/plus/': 'plus', '/app/copilot/': 'connect', '/app/perfil/': 'profile', '/app/turnitin/': 'turnitin_app', '/turnitin/': 'turnitin', '/profes/': 'professors', '/campus-cli/': 'cli', '/blackboard-upc/': 'blackboard_upc', '/blackboard-chatgpt/': 'chatgpt', '/blackboard-cli/': 'terminal', '/blackboard-mcp/': 'mcp', '/privacidad/': 'privacy', '/campito/': 'campito' };
+  const routes: Record<string, string> = { '/upc-compra-ucal/': 'ucal', '/ucal/': 'ucal', '/profes/resenas/': 'professor_reviews', '/biblioteca/': 'library', '/app/biblioteca/': 'library_app', '/opiniones-campus/': 'campus_reviews', '/app/resenas/': 'campus_reviews', '/about/': 'about', '/contacto/': 'contact', '/terminos/': 'terms', '/no-afiliacion/': 'independence', '/': 'home', '/app/': 'app', '/app/asistente/': 'assistant', '/app/plus/': 'plus', '/app/copilot/': 'connect', '/app/perfil/': 'profile', '/app/turnitin/': 'turnitin_app', '/turnitin/': 'turnitin', '/profes/': 'professors', '/campus-cli/': 'cli', '/blackboard-upc/': 'blackboard_upc', '/blackboard-chatgpt/': 'chatgpt', '/blackboard-cli/': 'terminal', '/blackboard-mcp/': 'mcp', '/privacidad/': 'privacy', '/campito/': 'campito' };
   return routes[path] ?? (path.startsWith('/blog/') ? 'blog' : path.startsWith('/blackboard-mcp/') ? 'mcp' : 'other');
 }
