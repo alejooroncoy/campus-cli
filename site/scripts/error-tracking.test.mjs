@@ -21,11 +21,29 @@ assert.equal(new Set(fingerprints).size, 1, 'Equivalent Chromium, Firefox and Sa
 const elsewhere = new TypeError(); elsewhere.stack = 'fail@https://campus.analytics.test/_astro/app.js:13:8';
 assert.notEqual(browserException(elsewhere, 'window_error', 'https://campus.analytics.test').$exception_fingerprint, fingerprints[0]);
 
+const eventOnly=browserException(null,'window_error','https://campus.analytics.test',{
+  filename:'https://campus.analytics.test/_astro/app.js',lineno:19,colno:7,message:'private student message',
+});
+assert.deepEqual(eventOnly.$exception_list[0].stacktrace?.frames,[{filename:'/_astro/app.js',lineno:19,colno:7,in_app:true}]);
+assert.equal(JSON.stringify(eventOnly).includes('private'),false);
+const opaque=browserException(null,'window_error','https://campus.analytics.test',{message:'Script error.',filename:''});
+const resize=browserException(null,'window_error','https://campus.analytics.test',{
+  message:'ResizeObserver loop completed with undelivered notifications.',filename:'https://campus.analytics.test/',
+});
+assert.equal(opaque.exception_code,'opaque_script');assert.equal(resize.exception_code,'resize_observer_loop');
+assert.notEqual(opaque.$exception_fingerprint,resize.$exception_fingerprint);
+for(const filename of ['https://external.example/private.js','https://campus.analytics.test/_astro/app.js?token=private','data:text/javascript,private']){
+  const value=browserException(null,'window_error','https://campus.analytics.test',{filename,lineno:1,colno:2,message:'private'});
+  assert.equal(value.$exception_list[0].stacktrace,undefined);assert.equal(JSON.stringify(value).includes('private'),false);
+}
+
 const { outputFiles } = await build({ stdin: { contents: `
   import { track, analyticsSession } from './src/scripts/analytics.ts';
   window.runErrors = () => {
     analyticsSession({ authenticated: true, plan: 'free', analyticsId: 'campus:fixture_account_123', analyticsAudience: 'test' });
     track('campus_flow_failed', { step: 'question', error_kind: 'rejected', message: 'private message' });
+    window.dispatchEvent(new ErrorEvent('error', { error: null, message: 'private event-only message',
+      filename: 'https://campus.analytics.test/_astro/event-only.js', lineno: 17, colno: 3 }));
     setTimeout(() => { throw new TypeError('private runtime message'); }, 0);
     setTimeout(() => { Promise.reject('private rejection value'); }, 0);
   };
@@ -52,7 +70,8 @@ try {
         const body = JSON.parse((bytes[0] === 0x1f ? gunzipSync(bytes) : bytes).toString());
         events.push(...(body.batch ?? (Array.isArray(body) ? body : [body])));
         await route.fulfill({ contentType: 'application/json', body: '{"status":"Ok"}' });
-        if (new Set(events.filter(e => e.event === '$exception').map(e => e.properties.exception_source)).size === 3) done();
+        if (events.filter(e => e.event === '$exception').length >= 4
+          && new Set(events.filter(e => e.event === '$exception').map(e => e.properties.exception_source)).size === 3) done();
         return;
       }
     }
@@ -66,7 +85,7 @@ try {
   try { await Promise.race([received, new Promise((_, reject) => { timer = setTimeout(() => reject(Error('Missing exception sources: ' + JSON.stringify(events))), 15_000); })]); }
   finally { clearTimeout(timer); }
   const exceptions = events.filter(e => e.event === '$exception');
-  assert.equal(exceptions.length, 3, 'Each handled or unhandled failure is captured once');
+  assert.equal(exceptions.length, 4, 'Each handled, stack-less or unhandled failure is captured once');
   assert.equal(events.filter(e => e.event === 'campus_flow_failed').length, 1, 'Preserve the existing product event');
   for (const { properties: props } of exceptions) {
     assert.equal(props.distinct_id, 'campus:fixture_account_123');
@@ -77,7 +96,10 @@ try {
     assert.ok(props.$exception_list.length);
     assert.equal(JSON.stringify(props).includes('private'), false);
   }
-  const runtime = exceptions.find(e => e.properties.exception_source === 'window_error').properties;
+  const eventOnly = exceptions.find(e => e.properties.exception_frames.some(frame => frame.filename === '/_astro/event-only.js')).properties;
+  assert.equal(eventOnly.exception_origin,'first_party');
+  assert.deepEqual(eventOnly.exception_frames,[{filename:'/_astro/event-only.js',lineno:17,colno:3,in_app:true}]);
+  const runtime = exceptions.find(e => e.properties.exception_source === 'window_error' && e.properties.$exception_list[0].type === 'TypeError').properties;
   assert.equal(runtime.$exception_list[0].type, 'TypeError');
   assert.ok(runtime.$exception_list[0].stacktrace.frames.some(frame => frame.filename === '/_astro/error-fixture.js'));
   assert.equal(runtime.$exception_handled, false);

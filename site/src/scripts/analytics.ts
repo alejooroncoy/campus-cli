@@ -9,7 +9,7 @@ import type { AnalyticsClient } from './analytics-client';
 import { webEvents, safeWebProperties, webPageProperties, ScrollDepth } from './web-analytics.ts';
 import { startWebVitals } from './performance-analytics.ts';
 import { safeSurveyProperties, surveyEvents, surveyPersonProperties, PLUS_QA_SURVEY_ID, plusSurveyIdForAudience, plusSurveyQaRequested, classesSurveyIdForAudience, classFeedbackSurveyIdForAudience } from './plus-survey-contract.ts';
-import { browserException, safeExceptionProperties, startBrowserErrorTracking } from './error-tracking.ts';
+import { browserException, safeExceptionProperties, startBrowserErrorTracking, type BrowserErrorDetails } from './error-tracking.ts';
 
 const allowedEvent = (event: string) => event === '$exception' || events.has(event) || webEvents.has(event) || surveyEvents.has(event);
 const eventProperties = (event: string, properties: Record<string, unknown>) => {
@@ -174,9 +174,9 @@ export function track(event: string, properties: Record<string, unknown> = {}): 
   else if (key && host) { queue = [...queue.slice(-99), item]; persistQueue(); }
   if (event === 'campus_flow_failed') track('$exception', { ...item.properties, exception_source: 'handled_flow' });
 }
-export function captureException(error: unknown, source = 'handled_flow', properties: Record<string, unknown> = {}): void {
+export function captureException(error: unknown, source = 'handled_flow', properties: Record<string, unknown> = {}, details?: BrowserErrorDetails): void {
   if (!browser) return;
-  try { track('$exception', { ...properties, ...browserException(error, source, location.origin) }); }
+  try { track('$exception', { ...properties, ...browserException(error, source, location.origin, details) }); }
   catch { /* Error reporting must never create another unhandled error. */ }
 }
 // Variantes de experimentos ya vistas en esta página: viajan en cada evento que sigue
@@ -398,4 +398,5 @@ export function setupAnalytics(): void {
 }
 
 // Install before the lazy analytics SDK finishes, so startup errors queue too.
-if (browser && typeof window.addEventListener === 'function') startBrowserErrorTracking(window, captureException);
+if (browser && typeof window.addEventListener === 'function') startBrowserErrorTracking(window,
+  (error, source, details) => captureException(error, source, {}, details));
