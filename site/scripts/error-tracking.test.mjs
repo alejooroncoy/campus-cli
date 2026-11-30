@@ -3,6 +3,24 @@ import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import { gunzipSync } from 'node:zlib';
 
+const contractBundle = await build({ entryPoints: ['src/scripts/error-tracking.ts'], bundle: true, format: 'esm', write: false });
+const { browserException } = await import(`data:text/javascript;base64,${Buffer.from(contractBundle.outputFiles[0].text).toString('base64')}`);
+const fingerprints = [];
+for (const stack of [
+  'TypeError: private message\n    at fail (https://campus.analytics.test/_astro/app.js:12:8)',
+  'fail@https://campus.analytics.test/_astro/app.js:12:8',
+  'https://campus.analytics.test/_astro/app.js:12:8',
+]) {
+  const error = new TypeError('private message'); error.stack = stack;
+  const props = browserException(error, 'window_error', 'https://campus.analytics.test');
+  assert.deepEqual(props.$exception_list[0].stacktrace.frames, [{ filename: '/_astro/app.js', lineno: 12, colno: 8, in_app: true }]);
+  assert.equal(JSON.stringify(props).includes('private'), false);
+  fingerprints.push(props.$exception_fingerprint);
+}
+assert.equal(new Set(fingerprints).size, 1, 'Equivalent Chromium, Firefox and Safari frames group together');
+const elsewhere = new TypeError(); elsewhere.stack = 'fail@https://campus.analytics.test/_astro/app.js:13:8';
+assert.notEqual(browserException(elsewhere, 'window_error', 'https://campus.analytics.test').$exception_fingerprint, fingerprints[0]);
+
 const { outputFiles } = await build({ stdin: { contents: `
   import { track, analyticsSession } from './src/scripts/analytics.ts';
   window.runErrors = () => {
