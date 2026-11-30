@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clock, duration, highlight, limaDate, turns } from '../src/lib/campu-live-notes.ts';
+import { clock, downloadName, duration, highlight, limaDate, transcriptText, turns } from '../src/lib/campu-live-notes.ts';
 
 const audio = (startMs, text, extra = {}) => ({ id: 'audio:' + startMs, kind: 'audio', startMs, endMs: startMs + 9000, status: 'ready', text, ...extra });
 
@@ -40,4 +40,20 @@ test('la búsqueda se resalta sin interpretar HTML ni expresiones', () => {
     { text: 'El ', match: false }, { text: 'trabajo', match: true }, { text: ' final y el ', match: false }, { text: 'TRABAJO', match: true },
   ]);
   assert.deepEqual(highlight('a+b <i>', 'a+b'), [{ text: 'a+b', match: true }, { text: ' <i>', match: false }]);
+});
+
+test('la transcripción descargada lleva cada turno con su minuto y un nombre de archivo seguro', () => {
+  const list = turns([
+    { id: 'a', kind: 'audio', startMs: 0, endMs: 60000, status: 'ready', audioSource: 'tab', text: 'El avance se entrega el viernes.', speaker: { name: 'Ana Pérez', role: 'teacher' } },
+    { id: 'b', kind: 'audio', startMs: 61000, endMs: 79000, status: 'ready', audioSource: 'tab', text: 'En grupo de cuatro.', speaker: { name: 'Ana Pérez', role: 'teacher' } },
+    { id: 'c', kind: 'chat', startMs: 90000, endMs: 90000, text: '¿en pdf?', author: 'Luis' },
+    { id: 'd', kind: 'gap', startMs: 100000, endMs: 160000, text: 'pausa sin voz' },
+  ]);
+  const text = transcriptText({ course: 'Gestión Ágil', recordedAt: '2026-11-27T19:00:00.000Z', durationMs: 540000, list });
+  assert.match(text, /^Gestión Ágil\nViernes/);
+  assert.match(text, /9 min/);
+  assert.match(text, /\[0:00\] Profesor · Ana Pérez\nEl avance se entrega el viernes\.\n\[1:01\] En grupo de cuatro\./);
+  assert.match(text, /\[1:30\] Luis \(chat\): ¿en pdf\?/);
+  assert.equal(downloadName('Taller: A/B "final"', '2026-11-28T03:00:00.000Z', 'txt'), 'Campito - Taller  A B  final - 2026-11-27.txt');
+  assert.equal(downloadName('', null, 'pdf'), 'Campito - Clase.pdf');
 });
