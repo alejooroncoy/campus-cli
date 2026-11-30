@@ -9,12 +9,16 @@ import type { AnalyticsClient } from './analytics-client';
 import { webEvents, safeWebProperties, webPageProperties, ScrollDepth } from './web-analytics.ts';
 import { startWebVitals } from './performance-analytics.ts';
 import { safeSurveyProperties, surveyEvents, surveyPersonProperties, PLUS_QA_SURVEY_ID, plusSurveyIdForAudience, plusSurveyQaRequested, classesSurveyIdForAudience, classFeedbackSurveyIdForAudience } from './plus-survey-contract.ts';
+import { browserException, safeExceptionProperties, startBrowserErrorTracking } from './error-tracking.ts';
 
-const allowedEvent = (event: string) => events.has(event) || webEvents.has(event) || surveyEvents.has(event);
-const eventProperties = (event: string, properties: Record<string, unknown>) => ({
-  ...safeAnalyticsProperties(properties), ...(webEvents.has(event) ? safeWebProperties(properties) : {}),
-  ...safeSurveyProperties(event, properties),
-});
+const allowedEvent = (event: string) => event === '$exception' || events.has(event) || webEvents.has(event) || surveyEvents.has(event);
+const eventProperties = (event: string, properties: Record<string, unknown>) => {
+  const safe = safeAnalyticsProperties(properties);
+  return { ...safe, ...(webEvents.has(event) ? safeWebProperties(properties) : {}),
+    ...safeSurveyProperties(event, properties),
+    ...(event === '$exception' ? safeExceptionProperties({ ...properties, page: safe.page, step: safe.step, error_kind: safe.error_kind }) : {}),
+  };
+};
 
 // Conversion events carry the first observed entry channel (see docs/posthog-web-analytics.md).
 const entryEvents = new Set(['campus_account_access_completed', 'campus_plus_checkout_viewed', 'campus_plus_checkout_started',
@@ -168,6 +172,12 @@ export function track(event: string, properties: Record<string, unknown> = {}): 
     console.debug('[Campus analytics · local]', JSON.stringify(item));
   } else if (client) client.capture(item.event, item.properties);
   else if (key && host) { queue = [...queue.slice(-99), item]; persistQueue(); }
+  if (event === 'campus_flow_failed') track('$exception', { ...item.properties, exception_source: 'handled_flow' });
+}
+export function captureException(error: unknown, source = 'handled_flow', properties: Record<string, unknown> = {}): void {
+  if (!browser) return;
+  try { track('$exception', { ...properties, ...browserException(error, source, location.origin) }); }
+  catch { /* Error reporting must never create another unhandled error. */ }
 }
 // Variantes de experimentos ya vistas en esta página: viajan en cada evento que sigue
 // (por ejemplo, el clic de instalación) para que PostHog compare las versiones.
@@ -386,3 +396,6 @@ export function setupAnalytics(): void {
       position: Array.from(details.parentElement?.querySelectorAll('details') ?? []).indexOf(details) + 1 });
   }, true);
 }
+
+// Install before the lazy analytics SDK finishes, so startup errors queue too.
+if (browser && typeof window.addEventListener === 'function') startBrowserErrorTracking(window, captureException);
