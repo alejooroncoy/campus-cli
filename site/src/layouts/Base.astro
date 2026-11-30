@@ -28,7 +28,8 @@ interface Props {
   robots?: string;
   analytics?: boolean;
   keywords?: string[];
-  headerAction?: { label: string; href: string };
+  /** phoneHref: destino en pantallas táctiles (lo aplica la isla de la página). */
+  headerAction?: { label: string; href: string; phoneHref?: string };
 }
 
 const {
@@ -111,7 +112,7 @@ const {
         <a href="/profes/">Profesores</a>
       </nav>
       <div class="site-header__actions">
-        <a class="button button--small" href={headerAction.href}>{headerAction.label} <svg class="cp-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></a>
+        <a class="button button--small" href={headerAction.href} data-phone-href={headerAction.phoneHref}>{headerAction.label} <svg class="cp-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></a>
         <details class="site-menu">
           <summary role="button" aria-label="Menú de navegación"><svg class="site-menu__mobile-icon" viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg></summary>
           <div class="site-menu__panel">

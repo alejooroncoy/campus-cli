@@ -14,8 +14,9 @@ const store = 'https://chromewebstore.google.com/detail/dhkmcgkafhfhelolngmdgepi
   robots="noindex,nofollow"
   ogTitle="Te compartieron los apuntes de una clase"
   ogDescription="Resumen, tareas con su fecha y la transcripción completa, tomados por Campito."
-  ogImageAlt="Campito, la extensión de Campus para tus clases de UClass."
-  headerAction={{ label: 'Agregar Campito', href: store }}>
+  ogImage="https://campuscli.com/assets/og-clase-compartida.jpg"
+  ogImageAlt="Campito saluda junto al texto «Te compartieron los apuntes de una clase»: resumen, tareas y fechas, transcripción."
+  headerAction={{ label: 'Agregar Campito', href: store, phoneHref: '/campito/' }}>
   <main class="shared-class classes">
     <SharedClass client:load storeUrl={store} trial={campitoTrialEnabled} />
   </main>
