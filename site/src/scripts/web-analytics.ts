@@ -32,6 +32,21 @@ export function engageCampaign(search: string): Record<string, string> {
     || content.length !== 1 || !engageContents.has(content[0])) return {};
   return { utm_source: source[0], utm_medium: medium[0], utm_campaign: campaign[0], utm_content: content[0] };
 }
+// Cuentas aliadas que publican contenido pagado (memes universitarios). Solo esta lista cerrada:
+// basta `utm_source` exacto; el resto de la consulta se ignora y nunca se exporta.
+export const partnerSources: Record<string, string | undefined> = {
+  ulimenito: 'ulima', jateoupc: 'upc', jateousil: undefined, jateopucp: undefined,
+};
+export function partnerCampaign(search: string): Record<string, string> {
+  const sources = new URLSearchParams(search).getAll('utm_source');
+  if (sources.length !== 1 || !Object.hasOwn(partnerSources, sources[0])) return {};
+  return { utm_source: sources[0], utm_medium: 'partner', utm_campaign: 'partner' };
+}
+/** Universidad sugerida por la cuenta aliada de la que llegó la visita (sin guardar nada). */
+export function partnerUniversity(search: string): string | undefined {
+  const source = partnerCampaign(search).utm_source;
+  return source ? partnerSources[source] : undefined;
+}
 const whatsappCampaignLabels = {
   utm_source: 'whatsapp',
   utm_medium: 'social',
@@ -74,6 +89,9 @@ export function safeWebProperties(input: Record<string, unknown>): Record<string
     && engageContents.has(input.utm_content)) {
     safe.utm_source = input.utm_source; safe.utm_medium = input.utm_medium;
     safe.utm_campaign = input.utm_campaign; safe.utm_content = input.utm_content;
+  } else if (typeof input.utm_source === 'string' && Object.hasOwn(partnerSources, input.utm_source)
+    && input.utm_medium === 'partner' && input.utm_campaign === 'partner') {
+    safe.utm_source = input.utm_source; safe.utm_medium = 'partner'; safe.utm_campaign = 'partner';
   } else if (Object.entries(whatsappCampaignLabels).every(([key, value]) => input[key] === value)) {
     Object.assign(safe, whatsappCampaignLabels);
   }
@@ -144,5 +162,5 @@ export function webPageProperties(pathname: string, siteOrigin: string, referrer
   const path = paths[analyticsPage(pathname)] ?? paths.other;
   return safeWebProperties({ $current_url: siteOrigin, $pathname: path,
     $referrer: referrer || '$direct', $device_type: width < 761 ? 'Mobile' : width < 1200 ? 'Tablet' : 'Desktop',
-    ...marketingCampaign(search), ...engageCampaign(search), ...whatsappCampaign(search) });
+    ...marketingCampaign(search), ...engageCampaign(search), ...whatsappCampaign(search), ...partnerCampaign(search) });
 }
