@@ -11,7 +11,9 @@ function framesFrom(error: unknown, origin: string): Frame[] {
   const stack = error instanceof Error ? error.stack : undefined;
   if (typeof stack !== 'string') return [];
   const frames: Frame[] = [];
-  for (const line of stack.split('\n').slice(1, 51)) {
+  // V8 has a message header; Firefox/Safari start with the throwing frame.
+  // The matcher ignores headers without discarding either browser's frame.
+  for (const line of stack.split('\n').slice(0, 51)) {
     const match = line.match(/(https?:\/\/[^\s()]+):(\d+):(\d+)\)?$/);
     if (!match) continue;
     try {
