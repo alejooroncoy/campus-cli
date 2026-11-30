@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import { chromium } from 'playwright';
+import { gunzipSync } from 'node:zlib';
+
+const contractBundle = await build({ entryPoints: ['src/scripts/error-tracking.ts'], bundle: true, format: 'esm', write: false });
+const { browserException } = await import(`data:text/javascript;base64,${Buffer.from(contractBundle.outputFiles[0].text).toString('base64')}`);
+const fingerprints = [];
+for (const stack of [
+  'TypeError: private message\n    at fail (https://campus.analytics.test/_astro/app.js:12:8)',
+  'fail@https://campus.analytics.test/_astro/app.js:12:8',
+  'https://campus.analytics.test/_astro/app.js:12:8',
+]) {
+  const error = new TypeError('private message'); error.stack = stack;
+  const props = browserException(error, 'window_error', 'https://campus.analytics.test');
+  assert.deepEqual(props.$exception_list[0].stacktrace.frames, [{ filename: '/_astro/app.js', lineno: 12, colno: 8, in_app: true }]);
+  assert.equal(JSON.stringify(props).includes('private'), false);
+  fingerprints.push(props.$exception_fingerprint);
+}
+assert.equal(new Set(fingerprints).size, 1, 'Equivalent Chromium, Firefox and Safari frames group together');
+const elsewhere = new TypeError(); elsewhere.stack = 'fail@https://campus.analytics.test/_astro/app.js:13:8';
+assert.notEqual(browserException(elsewhere, 'window_error', 'https://campus.analytics.test').$exception_fingerprint, fingerprints[0]);
+
+const { outputFiles } = await build({ stdin: { contents: `
+  import { track, analyticsSession } from './src/scripts/analytics.ts';
+  window.runErrors = () => {
+    analyticsSession({ authenticated: true, plan: 'free', analyticsId: 'campus:fixture_account_123', analyticsAudience: 'test' });
+    track('campus_flow_failed', { step: 'question', error_kind: 'rejected', message: 'private message' });
+    setTimeout(() => { throw new TypeError('private runtime message'); }, 0);
+    setTimeout(() => { Promise.reject('private rejection value'); }, 0);
+  };
+`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', platform: 'browser', write: false,
+  define: { 'import.meta.env': JSON.stringify({ DEV: false, PUBLIC_POSTHOG_KEY: 'phc_' + 'A'.repeat(43) }) } });
+const browser = await chromium.launch({ headless: true });
+try {
+  const context = await browser.newContext({ serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' });
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'webdriver', { get: () => false });
+    Object.defineProperty(navigator, 'userAgentData', { get: () => ({ brands: [{ brand: 'Chromium', version: '140' }] }) });
+  });
+  const page = await context.newPage(), events = [], unexpected = [];
+  let done;
+  const received = new Promise(resolve => { done = resolve; });
+  await page.route('**/*', async route => {
+    const req = route.request(), url = new URL(req.url());
+    if (url.origin === 'https://campus.analytics.test') {
+      if (url.pathname === '/_astro/error-fixture.js') return route.fulfill({ contentType: 'text/javascript', body: outputFiles[0].text });
+      if (url.pathname === '/app/asistente/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><script type="module" src="/_astro/error-fixture.js"></script>' });
+      if (url.pathname === '/c-events/batch/') {
+        assert.equal(req.headers().cookie, undefined);
+        const bytes = req.postDataBuffer();
+        const body = JSON.parse((bytes[0] === 0x1f ? gunzipSync(bytes) : bytes).toString());
+        events.push(...(body.batch ?? (Array.isArray(body) ? body : [body])));
+        await route.fulfill({ contentType: 'application/json', body: '{"status":"Ok"}' });
+        if (new Set(events.filter(e => e.event === '$exception').map(e => e.properties.exception_source)).size === 3) done();
+        return;
+      }
+    }
+    unexpected.push(url.origin + url.pathname);
+    await route.abort();
+  });
+  await page.goto('https://campus.analytics.test/app/asistente/?code=private-oauth');
+  await page.waitForFunction(() => typeof window.runErrors === 'function');
+  await page.evaluate(() => window.runErrors());
+  let timer;
+  try { await Promise.race([received, new Promise((_, reject) => { timer = setTimeout(() => reject(Error('Missing exception sources: ' + JSON.stringify(events))), 15_000); })]); }
+  finally { clearTimeout(timer); }
+  const exceptions = events.filter(e => e.event === '$exception');
+  assert.equal(exceptions.length, 3, 'Each handled or unhandled failure is captured once');
+  assert.equal(events.filter(e => e.event === 'campus_flow_failed').length, 1, 'Preserve the existing product event');
+  for (const { properties: props } of exceptions) {
+    assert.equal(props.distinct_id, 'campus:fixture_account_123');
+    assert.equal(props.page, 'assistant');
+    assert.equal(props.analytics_audience, 'test');
+    assert.ok(props.$session_id);
+    assert.match(props.$exception_fingerprint, /^campus-web:[a-f0-9]{8}$/);
+    assert.ok(props.$exception_list.length);
+    assert.equal(JSON.stringify(props).includes('private'), false);
+  }
+  const runtime = exceptions.find(e => e.properties.exception_source === 'window_error').properties;
+  assert.equal(runtime.$exception_list[0].type, 'TypeError');
+  assert.ok(runtime.$exception_list[0].stacktrace.frames.some(frame => frame.filename === '/_astro/error-fixture.js'));
+  assert.equal(runtime.$exception_handled, false);
+  assert.deepEqual(unexpected, []);
+  console.log('Real browser and SDK: runtime, rejected promise and handled flow become native issues with shared identity/session and no private text. All ingestion intercepted locally.');
+} finally { await browser.close(); }
