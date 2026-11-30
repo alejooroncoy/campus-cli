@@ -84,15 +84,33 @@ export function universitySwitcher(current){
 export function directoryBody(data){
  const university=universityOf(data),base=directoryPath(university.slug);
  const pageURL=n=>`${base}?${new URLSearchParams({...data.query?{q:data.query}:{},...n>1?{page:String(n)}:{}})}`;
- return `<nav class="prof-public__crumbs">${link('/profes/resenas/','Reseñas de estudiantes')}${icon('arrow-right')}<span>Profesores ${e(university.shortName)}</span></nav>${universitySwitcher(university.slug)}<header><p class="prof-public__eyebrow">${icon('graduation-cap')} Catálogo de profesores${university.slug==='upc'?'':` · ${e(university.name)}`}</p><h1>Encuentra a tu profesor ${e(university.shortName)}</h1><p>${university.slug==='upc'?'Busca su ficha, consulta sus cursos y ciclos, y lee opiniones de estudiantes.':'Busca su ficha, consulta sus cursos y lee opiniones de estudiantes.'}</p></header><form class="prof-public__search" action="${base}" method="get"><label for="catalog-query">Nombre del profesor o del curso</label><div><input id="catalog-query" name="q" type="search" maxlength="100" value="${e(data.query)}" placeholder="Ej. Morales o Cálculo"><button class="button">${icon('search')} Buscar</button></div></form><p class="prof-public__muted">${e(data.total.toLocaleString('es-PE'))} ${data.total===1?'profesor':'profesores'}${data.query?(data.total===1?' que coincide con tu búsqueda':' que coinciden con tu búsqueda'):' en el catálogo'}. Opiniones y puntuaciones de todas las fuentes aparecen en una sola ficha.</p><section class="prof-public__directory" aria-label="Profesores encontrados">${data.professors.map(p=>{const count=Number(p.publicRatingSourceCount??0),average=p.publicAverageRating==null?null:Number(p.publicAverageRating);return `<article><span class="prof-public__avatar">${icon('graduation-cap')}</span><div><h2>${link(professorPath(p.slug,university.slug),e(p.name))}</h2><p>${p.courses.length?e(p.courses.join(' · ')):'Cursos por completar'}</p><small>${count&&average!=null?`${starRow(average)} ${e(displayScore(average))}/10 · ${count} ${count===1?'fuente':'fuentes'}`:'Aún sin puntuaciones públicas'}</small></div>${link(professorPath(p.slug,university.slug),`${icon('arrow-right')}<span class="visually-hidden">Ver ficha de ${e(p.name)}</span>`)}</article>`;}).join('')||'<p>No encontramos profesores. Prueba con otro apellido o curso.</p>'}</section><nav class="prof-public__pagination" aria-label="Páginas de profesores">${data.page>1?link(pageURL(data.page-1),`${icon('arrow-left')} Anterior`):'<span></span>'}<span>Página ${data.page} de ${data.pages}</span>${data.page<data.pages?link(pageURL(data.page+1),`Siguiente ${icon('arrow-right')}`):'<span></span>'}</nav>`;
+ return `<nav class="prof-public__crumbs">${link('/profes/resenas/','Reseñas de estudiantes')}${icon('arrow-right')}<span>Profesores ${e(university.shortName)}</span></nav>${universitySwitcher(university.slug)}<header><p class="prof-public__eyebrow">${icon('graduation-cap')} Catálogo de profesores${university.slug==='upc'?'':` · ${e(university.name)}`}</p><h1>Encuentra a tu profesor ${e(university.shortName)}</h1><p>${hasTeachingHistory(university.slug)?'Busca su ficha, consulta sus cursos y ciclos, y lee opiniones de estudiantes.':'Busca su ficha, consulta sus cursos y lee opiniones de estudiantes.'}</p></header><form class="prof-public__search" action="${base}" method="get"><label for="catalog-query">Nombre del profesor o del curso</label><div><input id="catalog-query" name="q" type="search" maxlength="100" value="${e(data.query)}" placeholder="Ej. Morales o Cálculo"><button class="button">${icon('search')} Buscar</button></div></form><p class="prof-public__muted">${e(data.total.toLocaleString('es-PE'))} ${data.total===1?'profesor':'profesores'}${data.query?(data.total===1?' que coincide con tu búsqueda':' que coinciden con tu búsqueda'):' en el catálogo'}. Opiniones y puntuaciones de todas las fuentes aparecen en una sola ficha.</p><section class="prof-public__directory" aria-label="Profesores encontrados">${data.professors.map(p=>{const count=Number(p.publicRatingSourceCount??0),average=p.publicAverageRating==null?null:Number(p.publicAverageRating);return `<article><span class="prof-public__avatar">${icon('graduation-cap')}</span><div><h2>${link(professorPath(p.slug,university.slug),e(p.name))}</h2><p>${p.courses.length?e(p.courses.join(' · ')):'Cursos por completar'}</p><small>${count&&average!=null?`${starRow(average)} ${e(displayScore(average))}/10 · ${count} ${count===1?'fuente':'fuentes'}`:'Aún sin puntuaciones públicas'}</small></div>${link(professorPath(p.slug,university.slug),`${icon('arrow-right')}<span class="visually-hidden">Ver ficha de ${e(p.name)}</span>`)}</article>`;}).join('')||'<p>No encontramos profesores. Prueba con otro apellido o curso.</p>'}</section><nav class="prof-public__pagination" aria-label="Páginas de profesores">${data.page>1?link(pageURL(data.page-1),`${icon('arrow-left')} Anterior`):'<span></span>'}<span>Página ${data.page} de ${data.pages}</span>${data.page<data.pages?link(pageURL(data.page+1),`Siguiente ${icon('arrow-right')}`):'<span></span>'}</nav>`;
 }
 export function bannerTermLabel(term){
  const match=String(term).match(/^(\d{4})(10|20|15|22|25)$/);
  return match?`${match[1]}-${['10','15'].includes(match[2])?'1':'2'}`:String(term);
 }
+// Historial docente de otras universidades: cada una solo muestra su fuente oficial y la UPC nunca la ve.
+const ULIMA_SOURCE='ulima_transparencia',ULIMA_SOURCE_LABEL='Transparencia Ulima';
+const TEACHING_SOURCES=Object.freeze({ulima:Object.freeze([ULIMA_SOURCE])});
+const FOREIGN_TEACHING_SOURCES=new Set(Object.values(TEACHING_SOURCES).flat());
+/** Cursos dictados que corresponden a la universidad de la ficha; la UPC conserva su fallback a bannerCourses. */
+export function teachingCoursesOf(data){
+ const list=data?.teachingCourses??data?.bannerCourses,university=universityOf(data);
+ if(hasUPCSources(data))return Array.isArray(list)?list.filter(course=>!FOREIGN_TEACHING_SOURCES.has(course?.source)):list;
+ const allowed=TEACHING_SOURCES[university.slug]??[];
+ return Array.isArray(list)?list.filter(course=>allowed.includes(course?.source)):[];
+}
+const hasTeachingHistory=slug=>slug==='upc'||Boolean(TEACHING_SOURCES[slug]);
 function teachingTermInfo(course){
  const term=String(course.term??'');
  if(course.status==='upcoming')return {label:'Oferta próxima',sortKey:'9999',program:''};
+ if(course.source===ULIMA_SOURCE){
+  // La Ulima publica el ciclo como AAAA-N (N = 0, 1 o 2); el backend también manda term AAAAN0.
+  const fromLabel=String(course.label??'').trim().match(/^(\d{4})-([0-2])$/),fromTerm=term.match(/^(\d{4})([0-2])0$/),match=fromLabel??fromTerm;
+  const program=teachingProgram(course,null);
+  return match?{label:`${match[1]}-${match[2]}`,sortKey:`${match[1]}-${match[2]}`,program}:{label:'no publicado',sortKey:'',program};
+ }
  if(course.source==='upc_postgrado')return {label:'Ciclo no publicado',sortKey:'',program:''};
  if(course.source==='upc_syllabus'){
   const match=term.match(/^(\d{4})(00|01|02)$/);
@@ -110,13 +128,21 @@ function teachingTermInfo(course){
 }
 /** Programa de un curso: el código manda (1F EPE, 2x Postgrado); si no, el ciclo. */
 function teachingProgram(course,period){
+ if(course.source===ULIMA_SOURCE){
+  // La Ulima usa el grado tal cual («Pregrado», «Posgrado»); sin dato, Pregrado.
+  const degree=normalizeLabel(course.program);
+  if(degree==='pregrado'||!degree)return 'Pregrado';
+  // Maestrías, doctorados y cualquier otro grado de la Ulima son posgrado.
+  return 'Posgrado';
+ }
  const code=String(course.code??'').toUpperCase();
  if(course.source==='upc_postgrado'||/^2[A-Z]/.test(code)||period.program==='Postgrado')return 'Postgrado';
  if(/^1F/.test(code)||period.program==='EPE-WS')return 'EPE';
  if(period.program==='Extraacad')return 'Extraacadémico';
  return 'Pregrado';
 }
-const PROGRAM_ORDER=['Pregrado','EPE','Postgrado','Extraacadémico'];
+const PROGRAM_ORDER=['Pregrado','EPE','Postgrado','Posgrado','Extraacadémico'];
+const programRank=name=>{const index=PROGRAM_ORDER.indexOf(name);return index<0?PROGRAM_ORDER.length:index;};
 /** Programas en los que enseña: el que más cursos tiene primero; el ciclo más reciente desempata. */
 export function teachingPrograms(teachingCourses){
  const stats=new Map();
@@ -127,16 +153,24 @@ export function teachingPrograms(teachingCourses){
   if(String(period.sortKey).localeCompare(entry.latest)>0)entry.latest=String(period.sortKey);
   stats.set(program,entry);
  }
- return [...stats].sort(([pa,a],[pb,b])=>b.courses.size-a.courses.size||b.latest.localeCompare(a.latest)||PROGRAM_ORDER.indexOf(pa)-PROGRAM_ORDER.indexOf(pb)).map(([program])=>program);
+ return [...stats].sort(([pa,a],[pb,b])=>b.courses.size-a.courses.size||b.latest.localeCompare(a.latest)||programRank(pa)-programRank(pb)).map(([program])=>program);
 }
 function validTeachingURL(url,source,document=false){
  try{const u=new URL(url);if(u.username||u.password||u.search||u.hash)return false;
   if(source==='upc_syllabus')return u.origin==='https://repositorioacademico.upc.edu.pe'&&(document?/^\/server\/api\/core\/bitstreams\/[a-f0-9-]{36}\/content$/:/^\/handle\/10757\/\d+$/).test(u.pathname);
   if(source==='upc_postgrado')return !document&&u.origin==='https://postgrado.upc.edu.pe'&&u.pathname==='/landings/cursos-de-especializacion/finanzas-y-contabilidad/gestion-del-riesgo/';
+  // Solo el portal de transparencia de la Ulima o su reporte público en Zoho Creator.
+  if(source===ULIMA_SOURCE)return !document&&(((u.origin==='https://www.ulima.edu.pe'||u.origin==='https://ulima.edu.pe')&&/^\/la-universidad\/transparencia-universitaria(\/[A-Za-z0-9._~-]+)*\/?$/.test(u.pathname))||(u.origin==='https://creatorapp.zohopublic.com'&&/^\/universidaddelima\/[A-Za-z0-9._~\/-]+$/.test(u.pathname)));
   return !document&&u.href==='https://banner.upc.edu.pe/StudentRegistrationSsb/ssb/classSearch/classSearch';
  }catch{return false;}
 }
 function teachingSourceLinks(course){
+ if(course.source===ULIMA_SOURCE){
+  // El enlace lleva la URL ya normalizada, no la cadena tal como llegó.
+  const href=validTeachingURL(course.sourceUrl,ULIMA_SOURCE)?new URL(course.sourceUrl).href:null;
+  const reference=href?`<a href="${e(href)}" target="_blank" rel="noopener noreferrer">${ULIMA_SOURCE_LABEL} ${icon('arrow-up-right')}<span class="visually-hidden"> (abre en otra pestaña)</span></a>`:ULIMA_SOURCE_LABEL;
+  return `<small class="prof-public__course-source">Fuente: ${reference}</small>`;
+ }
  const syllabus=course.source==='upc_syllabus',postgrado=course.source==='upc_postgrado',source=syllabus?'upc_syllabus':postgrado?'upc_postgrado':'banner',label=syllabus?'Sílabo UPC':postgrado?'UPC Postgrado':'Banner';
  const url=course.sourceUrl??(!syllabus&&!postgrado?'https://banner.upc.edu.pe/StudentRegistrationSsb/ssb/classSearch/classSearch':null);
  const reference=validTeachingURL(url,source)?`<a href="${e(url)}" target="_blank" rel="noopener noreferrer">${label} ${icon('arrow-up-right')}<span class="visually-hidden"> (abre en otra pestaña)</span></a>`:label;
@@ -144,8 +178,20 @@ function teachingSourceLinks(course){
  return `<small class="prof-public__course-source">Fuente: ${reference}${pdf}</small>`;
 }
 const VISIBLE_TERMS=2,VISIBLE_COURSES=6;
+const SPANISH_CONNECTORS=new Set(['a','al','con','de','del','e','el','en','la','las','lo','los','o','para','por','u','y']);
+/** «CARRERA DE INGENIERÍA CIVIL» → «Ingeniería Civil». Un texto que ya viene con mayúsculas y minúsculas solo pierde el prefijo. */
+export function academicProgramLabel(value){
+ const text=String(value??'').replace(/\s+/g,' ').trim().replace(/^carrera\s+(profesional\s+)?de\s+/i,'').slice(0,120);
+ if(!text)return '';
+ const capital=word=>word.charAt(0).toLocaleUpperCase('es')+word.slice(1);
+ if(text!==text.toLocaleUpperCase('es'))return capital(text);
+ return text.toLocaleLowerCase('es').split(' ').map((word,i)=>i>0&&/^(i{1,3}|iv|v|ix|x)$/.test(word)?word.toLocaleUpperCase('es'):i>0&&SPANISH_CONNECTORS.has(word)?word:word.split('-').map(capital).join('-')).join(' ');
+}
 function courseItemHTML(course){
- return `<li data-teaching-source="${e(course.source??'banner')}" data-source-term="${e(course.term??'')}"><strong>${e(course.name)}</strong><small>${course.code?`${e(course.code)} · `:'Código no publicado · '}${course.status==='upcoming'?'Inicio de clases: próximamente':course.period.label?`Ciclo ${e(course.period.label)}`:'Ciclo no publicado'}${course.period.program?` · ${e(course.period.program)}`:''}</small>${teachingSourceLinks(course)}</li>`;
+ const careers=[...new Set((course.academicPrograms??[course.academicProgram]).map(academicProgramLabel).filter(Boolean))];
+ // La Ulima no publica códigos: repetir «Código no publicado» en cada curso no aporta.
+ const code=course.code?`${e(course.code)} · `:course.source===ULIMA_SOURCE?'':'Código no publicado · ';
+ return `<li data-teaching-source="${e(course.source??'banner')}" data-source-term="${e(course.term??'')}"><strong>${e(course.name)}</strong>${careers.length?`<small class="prof-public__course-careers">${careers.map(e).join(' · ')}</small>`:''}<small>${code}${course.status==='upcoming'?'Inicio de clases: próximamente':course.period.label?`Ciclo ${e(course.period.label)}`:'Ciclo no publicado'}${course.period.program?` · ${e(course.period.program)}`:''}</small>${teachingSourceLinks(course)}</li>`;
 }
 function termGroupHTML([label,items]){
  const sorted=[...items].sort((a,b)=>String(a.name).localeCompare(String(b.name),'es')),shown=sorted.slice(0,VISIBLE_COURSES),rest=sorted.slice(VISIBLE_COURSES);
@@ -161,13 +207,16 @@ function programPanelHTML(groups){
 export function bannerCoursesSection(teachingCourses,catalogCourses=[],role=null,note=null){
  const programs=new Map(),used=new Set(),seen=new Set();
  for(const course of teachingCourses??[]){
-  const period=teachingTermInfo(course),key=[course.source??'banner',course.term,course.code,course.code?'':normalizeLabel(course.name),course.sourceUrl??''].join('|');
+  const period=teachingTermInfo(course),key=[course.source??'banner',course.term,period.label,course.code,course.code?'':normalizeLabel(course.name),course.sourceUrl??'',normalizeLabel(course.academicProgram)].join('|');
   if(seen.has(key))continue;seen.add(key);
   const program=teachingProgram(course,period);
   if(!programs.has(program))programs.set(program,new Map());
   const groups=programs.get(program);
   if(!groups.has(period.label))groups.set(period.label,[]);
-  groups.get(period.label).push({...course,period});
+  // El mismo curso en el mismo ciclo para varias carreras (Ulima) es un solo elemento con todas sus carreras.
+  const same=course.academicProgram?groups.get(period.label).find(item=>item.source===course.source&&!item.code&&!course.code&&normalizeLabel(item.name)===normalizeLabel(course.name)):null;
+  if(same){same.academicPrograms.push(course.academicProgram);continue;}
+  groups.get(period.label).push({...course,period,academicPrograms:course.academicProgram?[course.academicProgram]:[]});
   if(course.code)used.add(String(course.code).toLowerCase());
  }
  const order=teachingPrograms(teachingCourses);
@@ -181,7 +230,7 @@ export function bannerCoursesSection(teachingCourses,catalogCourses=[],role=null
  const other=(catalogCourses??[]).filter(course=>!((course.code&&used.has(String(course.code).toLowerCase()))||(!course.code&&(teachingCourses??[]).some(b=>normalizeLabel(b.name)===normalizeLabel(course.name)))));
  const otherHTML=other.length?`<details class="prof-public__catalog-details"><summary>Otros cursos asociados${icon('arrow-down')}</summary><p class="prof-public__help">La fuente no indica el ciclo de estos cursos.</p><ul class="prof-public__courses">${other.map(course=>`<li><strong>${e(course.name)}</strong>${course.code?`<small>${e(course.code)}</small>`:''}</li>`).join('')}</ul></details>`:'';
  const unavailable=!Array.isArray(teachingCourses),empty=!content&&!otherHTML;
- return `<section id="cursos" class="prof-public__panel prof-public__banner-courses"><h2>${icon('book-open')} Cursos</h2>${content?`<p class="prof-public__help">Mostramos el código y el ciclo cuando la fuente los publica.</p>${content}`:''}${otherHTML}${empty?`<p class="prof-public__help">${unavailable?'No pudimos cargar los cursos de este profesor.':role==='clinical_instructor'?'No da clases, pero es instructor clínico de Medicina: acompaña a los estudiantes en sus prácticas en hospital.':String(note??'').trim()?e(String(note).trim()):'Aún no hay cursos asociados a este profesor.'}</p>`:''}</section>`;
+ return `<section id="cursos" class="prof-public__panel prof-public__banner-courses"><h2>${icon('book-open')} Cursos</h2>${content?`<p class="prof-public__help">${(teachingCourses??[]).some(course=>course.source===ULIMA_SOURCE)?'Ciclo y carrera según el portal de transparencia de la Universidad de Lima.':'Mostramos el código y el ciclo cuando la fuente los publica.'}</p>${content}`:''}${otherHTML}${empty?`<p class="prof-public__help">${unavailable?'No pudimos cargar los cursos de este profesor.':role==='clinical_instructor'?'No da clases, pero es instructor clínico de Medicina: acompaña a los estudiantes en sus prácticas en hospital.':String(note??'').trim()?e(String(note).trim()):'Aún no hay cursos asociados a este profesor.'}</p>`:''}</section>`;
 }
 const normalizeLabel=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 
@@ -295,8 +344,8 @@ export function profileSEO(data){
  const name=data.professor.name,ratings=profileRatings(data),university=universityOf(data),short=university.shortName;
  const comments=unifiedReviewItems(data,ratings).filter(item=>!item.summary&&String(item.text??'').trim()).length;
  const average=combinedRating(data,ratings).average,rating=average==null?'':displayScore(average);
- // Banner y los sílabos son de la UPC: en otra universidad solo cuentan los cursos del catálogo.
- const teaching=hasUPCSources(data)?data.teachingCourses??data.bannerCourses??[]:[];
+ // Banner y los sílabos son de la UPC; la Ulima tiene su portal de transparencia. Cada ficha solo cuenta los suyos.
+ const teaching=teachingCoursesOf(data)??[];
  const courses=new Set(teaching.map(c=>c.code||c.name)).size||(data.courses??[]).length;
  const programs=teachingPrograms(teaching);
  const opinions=`${comments} ${comments===1?'opinión':'opiniones'}`;
@@ -325,7 +374,7 @@ const askPanel=name=>`<aside class="prof-public__connect prof-public__ask" aria-
 
 export function profileBody(data){
  const p=data.professor,ratings=profileRatings(data),score=combinedRating(data,ratings),university=universityOf(data);
- const teaching=hasUPCSources(data)?data.teachingCourses??data.bannerCourses:[];
+ const teaching=teachingCoursesOf(data);
  return `<div class="prof-public__profile" data-professor-profile data-university="${e(university.slug)}">
  <nav class="prof-public__crumbs" aria-label="Ruta de navegación">${link(directoryPath(university.slug),`${icon('arrow-left')} Profesores ${e(university.shortName)}`)}<span>/</span><span>${e(p.name)}</span></nav>
  <header class="prof-public__profile-header"><div><p class="prof-public__eyebrow">Profesor · ${e(university.shortName)}</p><h1>${e(p.name)}</h1><p class="prof-public__muted">Experiencias de estudiantes para elegir mejor.</p>${(()=>{const programs=teachingPrograms(teaching);return programs.length?`<ul class="prof-public__programs" aria-label="Programas en los que enseña">${programs.map(name=>`<li>${e(name)}</li>`).join('')}</ul>`:'';})()}<div class="prof-public__summary"><span>${score.average===null?icon('star'):`${starRow(score.average)} <strong>${e(displayScore(score.average))}/10</strong>`}${score.average===null?'Sin puntuaciones públicas':'promedio conjunto de fuentes'}</span><span>${score.sourceCount} ${score.sourceCount===1?'fuente':'fuentes'} con puntuaciones</span></div></div><div class="prof-public__header-actions">${link(writingURL(p.slug,university.slug),`${icon('file-text')} Escribir una reseña`,'button prof-public__button-secondary')}<span class="prof-public__help">Tu nombre no se muestra.</span></div></header>
