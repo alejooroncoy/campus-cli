@@ -44,6 +44,11 @@ export async function professorsPage(request,{fetchData=fetch,loadTemplate=()=>r
  if(university&&university.slug!=='upc')params.set('university',university.slug);
  try{
   const result=await fetchPublic(fetchData,params);
+  // Ficha fusionada con otra: el backend responde 404 con movedTo y la URL vieja pasa a la que quedó.
+  if(result.status===404&&match&&!legacy){
+   const moved=await result.clone().json().then(body=>body?.movedTo,()=>null);
+   if(typeof moved==='string'&&validSlug(moved)&&moved!==match[1])return new Response(null,{status:301,headers:{Location:`${professorPath(moved,university.slug)}${match[2]?'escribir/':''}`,'Cache-Control':'public, max-age=3600'}});
+  }
   if(!result.ok)return new Response(result.status===404?'Profesor o página no encontrados':'No pudimos cargar esta página. Vuelve a intentarlo.',{status:[400,404].includes(result.status)?result.status:503,headers:{'Cache-Control':'no-store','X-Robots-Tag':'noindex'}});
   const data=await result.json();
   // El enlace antiguo ?professorId= era de la UPC: la redirección no sale de ella.
