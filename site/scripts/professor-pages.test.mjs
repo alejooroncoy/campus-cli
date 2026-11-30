@@ -574,3 +574,24 @@ test('UPC: los cursos de la Ulima nunca aparecen y la ficha queda idéntica',()=
  const upn=profileBody({...base,universitySlug:'upn',teachingCourses:[...upcCourses,intruder]});
  assert.doesNotMatch(upn,/Estática|Diseño y Patrones|Transparencia Ulima/);assert.match(upn,/Aún no hay cursos asociados/);
 });
+
+test('una ficha fusionada redirige con 301 a la que la absorbió',async()=>{
+ const moved=(movedTo,status=404)=>async(url)=>{
+  const u=new URL(url);assert.equal(u.hostname,'profes.campuscli.com');
+  return Response.json({error:'Profesor no encontrado.',movedTo},{status});
+ };
+ const go=(path,fetchData)=>professorsPage(new Request('https://campuscli.com'+path),{fetchData,loadTemplate:async()=>''});
+ let r=await go('/profes/ulima/jesus-cossa-cabanillas/',moved('jesus-alberto-cossa'));
+ assert.equal(r.status,301);assert.equal(r.headers.get('location'),'/profes/ulima/jesus-alberto-cossa/');
+ r=await go('/profes/ulima/jesus-cossa-cabanillas/escribir/',moved('jesus-alberto-cossa'));
+ assert.equal(r.status,301);assert.equal(r.headers.get('location'),'/profes/ulima/jesus-alberto-cossa/escribir/');
+ r=await go('/profes/upc/ana-vieja/',moved('ana-prueba'));
+ assert.equal(r.headers.get('location'),'/profes/upc/ana-prueba/');
+ // Un destino inválido, el mismo slug o un 404 sin destino siguen siendo 404.
+ for(const target of ['../../evil','https://evil.example/x','jesus-cossa-cabanillas',undefined,42]){
+  r=await go('/profes/ulima/jesus-cossa-cabanillas/',moved(target));assert.equal(r.status,404,String(target));assert.equal(r.headers.get('location'),null);
+ }
+ r=await go('/profes/ulima/jesus-cossa-cabanillas/',async()=>new Response('no json',{status:404}));assert.equal(r.status,404);
+ // Solo un 404 del backend redirige; un 503 no.
+ r=await go('/profes/ulima/jesus-cossa-cabanillas/',moved('jesus-alberto-cossa',503));assert.equal(r.status,503);
+});
