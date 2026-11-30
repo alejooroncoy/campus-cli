@@ -114,6 +114,9 @@ assert.equal(analyticsPage('/app/asistente/'), 'assistant');
 assert.equal(analyticsPage('/app/asistente/c/private-id/'), 'assistant');
 assert.equal(analyticsPage('/app/profes/c/private-id/'), 'assistant');
 assert.equal(analyticsPage('/private-unrecognized-route'), 'other');
+// Clase compartida: el enlace abre la clase; nunca viaja en la página ni en la URL del evento.
+assert.equal(analyticsPage('/clase/AbCdEfGhIjKlMnOpQrStUv/'), 'shared_class');
+assert.ok(!JSON.stringify(webPageProperties('/clase/AbCdEfGhIjKlMnOpQrStUv/', 'https://campuscli.com', 'https://campuscli.com/clase/AbCdEfGhIjKlMnOpQrStUv/', 400)).includes('AbCdEfGhIjKlMnOpQrStUv'));
 assert.equal(analyticsPage('/app/perfil/'), 'profile');
 // Public acquisition pages must be distinguishable without exporting raw URLs.
 for (const [path, page] of [
