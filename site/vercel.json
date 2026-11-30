@@ -145,6 +145,14 @@
       "destination": "/api/professors/?route=/profes/upc/:path*/"
     },
     {
+      "source": "/profes/:university(upn|ulima|palermo|ucv)/",
+      "destination": "/api/professors/?route=/profes/:university/"
+    },
+    {
+      "source": "/profes/:university(upn|ulima|palermo|ucv)/:path*/",
+      "destination": "/api/professors/?route=/profes/:university/:path*/"
+    },
+    {
       "source": "/profes/sitemap.xml",
       "destination": "/api/professors/?route=/profes/sitemap.xml"
     },

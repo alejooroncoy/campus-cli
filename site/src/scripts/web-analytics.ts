@@ -1,4 +1,5 @@
-import { analyticsPage } from './analytics-contract.ts';
+import { analyticsPage, analyticsUniversity } from './analytics-contract.ts';
+import { PROFESSOR_UNIVERSITY_SLUGS } from '../lib/professor-universities.mjs';
 
 export const webEvents = new Set(['$pageview', '$pageleave', '$web_vitals']);
 const scrollFields = ['last_scroll', 'max_scroll', 'last_content', 'max_content'];
@@ -57,7 +58,11 @@ const paths: Record<string, string> = {
   mcp: '/blackboard-mcp/', blog: '/blog/', privacy: '/privacidad/', about: '/about/',
   contact: '/contacto/', terms: '/terminos/', independence: '/no-afiliacion/', other: '/:other/',
 };
-const validPath = (value: unknown) => typeof value === 'string' && Object.values(paths).includes(value);
+// Las fichas de profesores llevan la universidad (familia cerrada) en la ruta; la UPC conserva /profes/upc/.
+const professorFamilies = ['professor_directory', 'professor_profile', 'professor_review_form'];
+const professorPath = (page: string, university: string) => paths[page].replace('/profes/upc/', `/profes/${university}/`);
+const validPaths = new Set([...Object.values(paths), ...PROFESSOR_UNIVERSITY_SLUGS.flatMap(university => professorFamilies.map(page => professorPath(page, university)))]);
+const validPath = (value: unknown) => typeof value === 'string' && validPaths.has(value);
 const origin = (value: unknown): string | undefined => {
   if (typeof value !== 'string') return;
   try { const url = new URL(value); if (url.protocol === 'https:' || url.protocol === 'http:') return url.origin; } catch { /* Optional. */ }
@@ -141,7 +146,8 @@ export class ScrollDepth {
 }
 
 export function webPageProperties(pathname: string, siteOrigin: string, referrer: string, width: number, search = '') {
-  const path = paths[analyticsPage(pathname)] ?? paths.other;
+  const page = analyticsPage(pathname), university = analyticsUniversity(pathname);
+  const path = university && professorFamilies.includes(page) ? professorPath(page, university) : paths[page] ?? paths.other;
   return safeWebProperties({ $current_url: siteOrigin, $pathname: path,
     $referrer: referrer || '$direct', $device_type: width < 761 ? 'Mobile' : width < 1200 ? 'Tablet' : 'Desktop',
     ...marketingCampaign(search), ...engageCampaign(search), ...whatsappCampaign(search) });

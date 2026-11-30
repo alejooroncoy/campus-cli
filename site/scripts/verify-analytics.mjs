@@ -88,6 +88,18 @@ for (const search of ['?utm_source=meta&utm_campaign=private-name', '?utm_source
 assert.deepEqual(safeWebProperties({utm_source:'meta',utm_campaign:'private@example.org'}), {});
 const landing = webPageProperties('/', 'https://campuscli.com', '', 1000, '?utm_source=meta&utm_campaign=123456789&code=private');
 assert.equal(landing.utm_campaign, '123456789'); assert.equal(JSON.stringify(landing).includes('private'), false);
+// Professor pages keep their university (closed family) but never the professor slug; UPC paths are unchanged.
+for (const [path, expected] of [
+  ['/profes/upc/', '/profes/upc/'], ['/profes/upc/luis-vives/', '/profes/upc/:professor/'],
+  ['/profes/upn/luis-vives/escribir/', '/profes/upn/:professor/escribir/'], ['/profes/palermo/', '/profes/palermo/'],
+  ['/profes/ucv/luis-vives/?code=private', '/profes/ucv/:professor/'], ['/profes/pucp/luis-vives/', '/:other/'],
+]) {
+  const props = webPageProperties(path, 'https://campuscli.com', '', 1000);
+  assert.equal(props.$pathname, expected, path); assert.equal(props.$current_url, 'https://campuscli.com' + expected);
+  assert.equal(JSON.stringify(props).includes('luis-vives'), false);
+}
+assert.equal(safeWebProperties({ $current_url: 'https://campuscli.com', $pathname: '/profes/ulima/:professor/' }).$pathname, '/profes/ulima/:professor/');
+assert.equal(safeWebProperties({ $current_url: 'https://campuscli.com', $pathname: '/profes/ulima/luis-vives/' }).$pathname, undefined);
 assert.deepEqual(safeAnalyticsProperties({ current_plan: 'plus', selected_plan: 'free', remaining: 100, authenticated: true,
   email: 'private@example.org', message: 'private question', receipt: 'base64', $current_url: '/?code=private',
   page: 'private-course', toString: 'private', duration_ms: Infinity, limit: -1 }), {
@@ -115,6 +127,10 @@ for (const [path, page] of [
   ['/profes/upc/', 'professor_directory'],
   ['/profes/upc/luis-vives', 'professor_profile'],
   ['/profes/upc/luis-vives/escribir/?code=private#private', 'professor_review_form'],
+  ['/profes/upn/', 'professor_directory'],
+  ['/profes/ulima/luis-vives/', 'professor_profile'],
+  ['/profes/palermo/luis-vives/escribir/', 'professor_review_form'],
+  ['/profes/ucv/luis-vives', 'professor_profile'],
   ['/profes/resenas/', 'professor_reviews'],
   ['/biblioteca/', 'library'], ['/biblioteca/trabajo-privado/', 'library_item'],
   ['/app/biblioteca/', 'library_app'], ['/opiniones-campus/', 'campus_reviews'],
@@ -127,6 +143,8 @@ for (const [path, page] of [
 assert.deepEqual(safeAnalyticsProperties({ example: 'professor_reviews', selection_method: 'quick', prompt: 'private' }), { example: 'professor_reviews', selection_method: 'quick' });
 assert.deepEqual(safeAnalyticsProperties({ example: 'private question', selection_method: 'private' }), {});
 assert.equal(analyticsPage('/profes/upc/private/private/?code=secret'), 'other');
+assert.equal(analyticsPage('/profes/pucp/luis-vives/'), 'other', 'Only the closed list of universities is a professor family');
+assert.equal(analyticsPage('/profes/ulima/private/private/'), 'other');
 const storage = new Map(); const remote = [];
 globalThis.window = {}; globalThis.location = { hostname: '127.0.0.1', pathname: '/', origin: 'http://127.0.0.1:4336' };
 globalThis.sessionStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) };
