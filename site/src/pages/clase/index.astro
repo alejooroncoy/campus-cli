@@ -45,6 +45,18 @@ const store = 'https://chromewebstore.google.com/detail/dhkmcgkafhfhelolngmdgepi
   .shared-class-actions small { font-size: 13px; line-height: 1.5; color: var(--app-muted); }
   .shared-class-secondary { color: var(--app-link); font-weight: 600; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
   .shared-class a:focus-visible, .shared-class button:focus-visible { outline: 2px solid var(--app-link); outline-offset: 3px; }
+  .shared-class-toolbar { position: static; padding: 4px 0 12px; }
+  .shared-class .campu-download button { min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--app-line); background: var(--app-paper); color: var(--app-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .shared-class .campu-download button:hover { border-color: var(--app-link); color: var(--app-link); }
+  /* Sin cuenta: la forma de los apuntes detrás de un velo y la invitación encima. */
+  .shared-class-locked { display: grid; margin-top: 8px; }
+  .shared-class-locked > * { grid-area: 1 / 1; }
+  .shared-class-veil { filter: blur(7px); opacity: .55; user-select: none; pointer-events: none; padding-bottom: 24px; }
+  .shared-class-gate { align-self: center; justify-self: center; width: min(100%, 440px); display: grid; justify-items: center; gap: 10px; text-align: center; padding: 26px 22px; border-radius: 22px; background: rgba(255,255,255,.94); border: 1px solid var(--app-line); box-shadow: 0 18px 50px rgba(16,42,58,.14); }
+  .shared-class-gate img { width: 64px; height: 64px; object-fit: contain; }
+  .shared-class-gate h2 { margin: 0; font-size: 21px; line-height: 1.25; letter-spacing: -.02em; }
+  .shared-class-gate p { margin: 0 0 6px; font-size: 15px; line-height: 1.55; color: var(--app-muted); }
+  .shared-class-gate .shared-class-button { width: 100%; justify-content: center; }
   @media (max-width: 560px) {
     .shared-class { padding-top: 16px; }
     .shared-class-invite { flex-direction: column; gap: 10px; padding: 18px; }

@@ -5,6 +5,8 @@ export const events = new Set([
   'campus_calendar_feed_created','campus_calendar_feed_opened','campus_calendar_feed_reset','campus_calendar_feed_removed',
   // Compartir los apuntes de una clase de Campito: crear el enlace, mandarlo (cómo, nunca a quién) y desactivarlo.
   'campus_class_share_created','campus_class_share_sent','campus_class_share_disabled',
+  // Quien recibe el enlace sin cuenta va a crearla; descargar la transcripción (formato, nunca el texto).
+  'campus_class_shared_signup_started','campus_class_transcript_downloaded',
   'campus_agent_examples_viewed','campus_agent_example_started',
   'campus_agent_followup_saved','campus_agent_support_opened',
   'campus_guest_signup_invite_viewed','campus_guest_signup_started','campus_guest_signup_dismissed',
@@ -42,6 +44,8 @@ const categories: Record<string, readonly string[]> = {
   guest_sample_arm:['sample','gate'],
   selection_method:['quick','search','saved'],
   share_method:['native','copy','whatsapp'],
+  download_format:['txt','pdf'],
+  download_source:['owner','shared'],
   failure_reason:['wrong_answer','incorrect_information','not_found','technical_problem','other'],
   analytics_audience:['customer','internal','test','unknown'],
   plus_step:['guest','ready','university','payment','pending','active','rejected','unavailable','loading'],
