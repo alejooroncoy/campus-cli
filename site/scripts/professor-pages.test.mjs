@@ -541,12 +541,20 @@ test('Ulima: los cursos en mayúsculas del portal se muestran con mayúscula ini
   ['MARKETING B2B','Marketing B2B'],['MODELADO Y ANIMACIÓN 3D','Modelado y Animación 3D'],['SISTEMAS ERP','Sistemas ERP'],
   ['GERENCIA DE PERSONAS/ HR MANAGEMENT','Gerencia de Personas/ HR Management'],['DEVOPS','DevOps'],['CAD AVANZADO','CAD Avanzado'],
   ['Estática','Estática'],['',''],
+  ['DERECHO XV','Derecho XV'],['DERECHO CIVIL XIV','Derecho Civil XIV'],['VI CONGRESO','VI Congreso'],['MATEMÁTICA II.','Matemática II.'],['SISTEMAS ERP.','Sistemas ERP.'],
+  ['UI/UX','UI/UX'],['ATENCIÓN 24/7','Atención 24/7'],['PLANEAMIENTO ESTRATÉGICO I /STRATEGIC PLANNING I','Planeamiento Estratégico I / Strategic Planning I'],['TEORÍA DE, Y PARA','Teoría de, y para'],
  ])assert.equal(courseNameLabel(raw),label,raw);
  assert.equal(academicProgramLabel('CARRERA DE INGENIERIA INDUSTRIAL'),'Ingeniería Industrial');
  assert.equal(academicProgramLabel('MAESTRIA EN TRIBUTACION Y POLITICA FISCAL'),'Maestría en Tributación y Política Fiscal');
+ assert.equal(academicProgramLabel('Gestión y Administracion'),'Gestión y Administración');
  const html=profileBody({universitySlug:'ulima',professor:{id:9002,slug:'p',name:'P'},courses:[],reviews:[],stats:{reviewCount:0,ratingCount:0,averageRating:null},externalRatings:[],catalogReviews:null,
   teachingCourses:[{source:'ulima_transparencia',term:'202610',label:'2026-1',program:'Pregrado',academicProgram:'CARRERA DE INGENIERIA INDUSTRIAL',code:null,name:'PROCESOS INDUSTRIALES',sourceUrl:'https://www.ulima.edu.pe/la-universidad/transparencia-universitaria'}]});
  assert.match(html,/<strong>Procesos Industriales<\/strong><small class="prof-public__course-careers">Ingeniería Industrial<\/small>/);assert.doesNotMatch(html,/PROCESOS INDUSTRIALES/);
+ // El catálogo de la Ulima («Otros cursos asociados» y el selector de la reseña) también.
+ const catalog={universitySlug:'ulima',professor:{id:9004,slug:'r',name:'R'},courses:[{id:7,name:'GERENCIA B2B',code:null}],reviews:[],stats:{reviewCount:0,ratingCount:0,averageRating:null},externalRatings:[],catalogReviews:null,teachingCourses:[]};
+ assert.match(profileBody(catalog),/<strong>Gerencia B2B<\/strong>/);
+ const {formBody}=await import('../src/lib/professor-pages.mjs');
+ assert.match(formBody(catalog),/<option value="7">Gerencia B2B<\/option>/);
  // Los nombres de la UPC no se tocan.
  const upc=profileBody({professor:{id:9003,slug:'q',name:'Q'},courses:[],reviews:[],stats:{reviewCount:0,ratingCount:0,averageRating:null},externalRatings:[],catalogReviews:null,teachingCourses:[{source:'banner',term:'202620',code:'1ASI0771',name:'DISEÑO Y PATRONES'}]});
  assert.match(upc,/DISEÑO Y PATRONES/);
