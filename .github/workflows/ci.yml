@@ -19,9 +19,15 @@ concurrency:
 
 jobs:
   build-and-test:
-    runs-on: ubuntu-latest
-    # Install browsers explicitly after the non-browser checks. Tests use local
-    # fixtures; university SSO and production credentials are never needed.
+    runs-on: ubuntu-24.04
+    # The official image supplies browser system libraries without live APT
+    # downloads (the Ubuntu mirror repeatedly timed out). Keep the version in
+    # sync with site/package-lock.json: https://playwright.dev/docs/docker
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --ipc=host
+    # Install each lockfile's browser builds after the non-browser checks.
+    # Tests use local fixtures; university SSO and production secrets are not needed.
     env:
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       POSTHOG_DISABLED: 1
@@ -52,20 +58,12 @@ jobs:
       - run: npm --prefix site run test:analytics
       - name: Production provenance and anti-rollback release checks
         run: node --test site/scripts/production-release.test.mjs
-      - name: Configure Ubuntu dependency downloads
-        run: |
-          printf 'Acquire::http::Timeout "30";\nAcquire::https::Timeout "30";\nAcquire::Retries "1";\n' | sudo tee /etc/apt/apt.conf.d/99-campus-ci-network >/dev/null
-          # The Azure mirror repeatedly stalls while installing browser fonts.
-          # Keep APT signature verification and use Ubuntu's official HTTPS mirror.
-          if [ -f /etc/apt/apt-mirrors.txt ]; then
-            printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
-          fi
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install chromium
         timeout-minutes: 5
       - name: Local university login capture (Chromium fixture)
         run: node scripts/relay-login-browser-smoke.cjs
       - name: Install site browsers (Chromium and WebKit)
-        run: npm --prefix site exec -- playwright install --with-deps chromium webkit
+        run: npm --prefix site exec -- playwright install chromium webkit
         timeout-minutes: 5
       - name: Student tools and review invitation funnel
         run: npm --prefix site run test:student-tools
