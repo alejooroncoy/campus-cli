@@ -1,5 +1,6 @@
 /**
- * Quien hace clic en «Conectar con ChatGPT/Claude/Gemini» sale del sitio y su IA
+ * Quien hace clic en «Conectar con ChatGPT/Claude/Gemini» (o va a /app/copilot/ a copiar
+ * la URL del conector) conecta su IA, y su IA
  * le pide iniciar sesión en mcp.campuscli.com, no en la app: el navegador nunca
  * llama a `identify`. Esta cookie le lleva al relay el ID anónimo de PostHog
  * (un UUID aleatorio, sin datos personales) para que, al saber qué cuenta
