@@ -10,6 +10,7 @@ import { webEvents, safeWebProperties, webPageProperties, ScrollDepth } from './
 import { startWebVitals } from './performance-analytics.ts';
 import { safeSurveyProperties, surveyEvents, surveyPersonProperties, PLUS_QA_SURVEY_ID, plusSurveyIdForAudience, plusSurveyQaRequested, classesSurveyIdForAudience, classFeedbackSurveyIdForAudience } from './plus-survey-contract.ts';
 import { browserException, safeExceptionProperties, startBrowserErrorTracking, type BrowserErrorDetails } from './error-tracking.ts';
+import { webVisitorCookie } from './web-visitor-link.ts';
 
 const allowedEvent = (event: string) => event === '$exception' || events.has(event) || webEvents.has(event) || surveyEvents.has(event);
 const eventProperties = (event: string, properties: Record<string, unknown>) => {
@@ -381,6 +382,13 @@ export function setupAnalytics(): void {
     const intent = support ? 'support' : store ? 'install' : loc === 'professor_profile' && target === 'assistant' ? 'ask' : target === 'plus' ? managingPlus ? 'navigate' : 'plus' : plan ?? (target === 'auth' ? 'signup' : target === 'connect' ? 'connect' : ['turnitin_app', 'turnitin'].includes(target) ? 'turnitin' : target === 'app' && loc !== 'app' ? 'trial' : 'navigate');
     if (['trial', 'free', 'plus'].includes(intent)) {
       try { sessionStorage.setItem('campus-selected-plan', intent); } catch { /* Optional. */ }
+    }
+    // Va a conectar su IA: un enlace a ChatGPT/Claude/Gemini o la página /app/copilot/ (target
+    // 'connect'), desde donde copia la URL del conector. Si inicia sesión desde su IA y no en la
+    // app, el relay une esta visita con su cuenta.
+    if (target === 'connect' && !local) {
+      const cookie = webVisitorCookie(client?.anonymous_id(), location.hostname);
+      if (cookie) { try { document.cookie = cookie; } catch { /* Optional. */ } }
     }
     if (target === 'auth') {
       if (!local && key && !identity) rememberEntry(key, true);
