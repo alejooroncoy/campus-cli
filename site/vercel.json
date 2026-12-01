@@ -75,10 +75,6 @@
   ],
   "rewrites": [
     {
-      "source": "/api/matricula/:path*",
-      "destination": "https://profes.campuscli.com/api/matricula/:path*"
-    },
-    {
       "source": "/c-events/static/:path(.*)",
       "destination": "https://us-assets.i.posthog.com/static/:path"
     },
@@ -89,6 +85,10 @@
     {
       "source": "/c-events/:path(.*)",
       "destination": "https://us.i.posthog.com/:path"
+    },
+    {
+      "source": "/api/matricula/:path*",
+      "destination": "https://profes.campuscli.com/api/matricula/:path*"
     },
     {
       "source": "/cal/:file",
