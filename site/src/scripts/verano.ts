@@ -221,3 +221,6 @@ if (hoja && panel) {
   hoja.addEventListener('touchend', soltar);
   hoja.addEventListener('touchcancel', soltar);
 }
+
+// Módulo propio: sus variables no chocan con las de otros scripts de página (form, etc.).
+export {};
