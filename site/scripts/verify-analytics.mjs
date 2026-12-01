@@ -131,6 +131,7 @@ assert.deepEqual(safeAnalyticsProperties({ current_plan: 'plus', selected_plan: 
 assert.deepEqual(safeAnalyticsProperties({failure_reason:'not_found',callback_requested:true,whatsappPhone:'+51999999999',phone:'+51999999999',details:'private complaint',whatsappConsent:true}),{failure_reason:'not_found',callback_requested:true});
 assert.deepEqual(safeAnalyticsProperties({failure_reason:'private complaint'}),{});
 assert.deepEqual(safeAnalyticsProperties({location:'professor_profile',target:'assistant',intent:'ask',slug:'ana-prueba'}),{location:'professor_profile',target:'assistant',intent:'ask'});
+assert.deepEqual(safeAnalyticsProperties({location:'review_gate',target:'auth',intent:'signup'}),{location:'review_gate',target:'auth',intent:'signup'},'The review gate sign-up keeps its own location');
 assert.equal(analyticsPage('/app/asistente/'), 'assistant');
 assert.equal(analyticsPage('/app/asistente/c/private-id/'), 'assistant');
 assert.equal(analyticsPage('/app/profes/c/private-id/'), 'assistant');
