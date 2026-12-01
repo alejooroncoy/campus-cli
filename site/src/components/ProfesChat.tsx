@@ -20,6 +20,7 @@ import type { ChatTransport, UIMessage, UIMessageChunk } from "ai";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactElement } from "react";
 import { getCampusSession, getCampusProfilePreview, type CampusSession } from "../scripts/campus-session";
 import { assignGuestSampleArm, guestSampleOffered } from "../scripts/guest-sample";
+import { takePrefilledQuestion } from "../scripts/prefilled-question";
 
 import { createConversationCache } from "../scripts/conversation-cache";
 
@@ -776,6 +777,7 @@ export default function ProfesChat() {
   const mobileHistoryDialog = useRef<HTMLDialogElement>(null);
   const conversationDrafts = useRef(createConversationDrafts());
   const draftEditedBeforeSession = useRef(false);
+  const prefilledQuestion = useRef("");
   const pageCache = useRef(createConversationCache(fetchConversationPage));
   const conversationSnapshots = useRef(new Map<string, { messages: UIMessage[]; hasMore: boolean; cursor: string | null; top: number }>());
   const navigationVersion = useRef(0);
@@ -920,9 +922,14 @@ export default function ProfesChat() {
     let storage: Storage | undefined;
     try { storage = sessionStorage; } catch { /* Private browsing may deny storage. */ }
     const currentId = currentConversationIdRef.current;
+    const edited = draftEditedBeforeSession.current;
     const savedDrafts = restoreConversationDrafts(owner,storage,conversationDrafts.current,
-      draftEditedBeforeSession.current,currentId,textarea.current?.value ?? '');
+      edited,currentId,textarea.current?.value ?? '');
     draftEditedBeforeSession.current = false;
+    // La pregunta que trajo el enlace gana al borrador guardado de una consulta nueva: es lo que acaba de elegir.
+    // Si ya la cambió mientras cargaba la sesión, manda lo que escribió (restoreConversationDrafts lo adoptó).
+    if (prefilledQuestion.current && currentId === null && !edited) savedDrafts.set(null, prefilledQuestion.current);
+    prefilledQuestion.current = "";
     conversationDrafts.current = savedDrafts;
     setInput(savedDrafts.get(currentId));
   }
@@ -1002,6 +1009,11 @@ export default function ProfesChat() {
         setLoadingConversation(false);
       });
     }
+    // Una ficha de profesor abre el asistente con la pregunta escrita. Se aplica al conocer la cuenta
+    // (restoreAccessDraft): así queda en sus borradores y, si tiene que entrar, viaja con el paso a la cuenta.
+    // Siempre se quita de la URL; en una consulta ya abierta no se usa (y «Nueva consulta» no la arrastra).
+    const prefilled = takePrefilledQuestion();
+    if (prefilled && !routeConversationId) { prefilledQuestion.current = prefilled; setInput(prefilled); }
     getCampusSession()
       .then(async session => {
         if (!mounted) return;
@@ -1457,6 +1469,7 @@ export default function ProfesChat() {
         <p className="app-profile-entry__eyebrow">TU CUENTA GRATIS · CAMPUS FREE</p>
         <h1 id="assistant-login-title">Entra para hablar con {CHARACTER_NAME}.</h1>
         <p className="app-profile-entry__lead">Crea tu cuenta gratis o inicia sesión. Campus Free incluye 25 consultas de bienvenida.</p>
+        {input.trim() ? <p className="app-profile-entry__question" data-saved-question><span>Tu pregunta queda guardada para cuando entres:</span> «{input.trim()}»</p> : null}
         <a className="app-button app-profile-entry__button" onClick={() => markGuestDraftHandoff()} href={getLoginUrl()}>Crear cuenta o iniciar sesión</a>
         <p className="app-profile-entry__note">Las consultas de bienvenida no se renuevan cada mes.</p>
         <CharacterGreeting className="app-profile-entry__campu" />

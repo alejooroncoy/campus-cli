@@ -1484,6 +1484,24 @@ button:disabled {
   font-size: 14px;
   line-height: 1.55;
 }
+.app-profile-entry__question {
+  margin: 18px auto 0;
+  max-width: 420px;
+  padding: 12px 14px;
+  border: 1px solid var(--app-line);
+  border-radius: 10px;
+  color: var(--app-ink);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.app-profile-entry__question span {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--app-muted);
+  font-size: 12px;
+}
 .app-profile-entry__button {
   display: flex;
   width: 100%;
