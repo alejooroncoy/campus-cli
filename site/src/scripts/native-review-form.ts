@@ -1,3 +1,4 @@
+import { track, analyticsSession } from './analytics';
 import {DEFAULT_PROFESSOR_UNIVERSITY,professorUniversity,sessionMatchesUniversity} from '../lib/professor-universities.mjs';
 // La universidad de la ficha la fija el servidor en data-university; sin ella (HTML anterior), la UPC.
 const pageUniversity=(element:HTMLElement|null|undefined)=>professorUniversity(element?.dataset.university)??professorUniversity(DEFAULT_PROFESSOR_UNIVERSITY)!;
@@ -32,6 +33,7 @@ function initReviewForm(){
     const p=document.createElement('p');p.textContent=`Confirma ${university.shortName} como tu universidad en Mi perfil para dejar una reseña de este profesor.`;
     const a=document.createElement('a');a.className='button';a.href=`/app/perfil/?universidad=pendiente&return=${encodeURIComponent(location.pathname)}`;a.textContent='Ir a Mi perfil';gate.append(p,a);step(1);return;
    }
+   if (!preview) { analyticsSession(data); track('campus_review_form_started'); }
    gate.hidden=true;editor.hidden=false;step(2);
    try{const saved=JSON.parse(sessionStorage.getItem(key)??'null');if(saved)for(const name of ['text','rating','term','courseId','courseName'])if(typeof saved[name]==='string')field(name).value=saved[name];syncCustomCourse();}catch{}
   }catch{gate.textContent='No pudimos comprobar tu cuenta. Recarga la página para volver a intentarlo.';}
@@ -46,6 +48,7 @@ function initReviewForm(){
   const courseLabel=course.value==='__other__'?courseName.value.trim():course.value?course.selectedOptions[0].textContent:'Curso no indicado';
   find('[data-review-context]').textContent=[courseLabel,field('term').value?`Ciclo ${field('term').value}`:null].filter(Boolean).join(' · ');
   find('[data-review-score]').textContent=field('rating').value?`Valoración al profesor: ${field('rating').value}/10`:'Sin puntuación numérica';
+  if (!preview) track('campus_review_previewed');
   editor.hidden=true;confirm.hidden=false;step(3);confirm.querySelector('h2')!.setAttribute('tabindex','-1');confirm.querySelector('h2')!.focus();confirm.scrollIntoView({block:'start'});
  });
  find('[data-review-edit]').addEventListener('click',()=>{if(sending)return;confirm.hidden=true;editor.hidden=false;error.hidden=true;step(2);field('text').focus();});
@@ -56,9 +59,10 @@ function initReviewForm(){
    const input={professorId:Number(root.dataset.professorId),text:field('text').value.trim(),...(courseSelect.value&&courseSelect.value!=='__other__'?{courseId:Number(courseSelect.value)}:{}),...(courseSelect.value==='__other__'?{courseName:courseName.value.trim()}:{}),...(field('rating').value?{rating:Number(field('rating').value)}:{}),...(field('term').value?{term:field('term').value}:{})};
    let message='Simulación completada. No se ha guardado ni publicado ninguna reseña.';
    if(!preview){const response=await fetch('/api/app/profes/reviews/',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(input),signal:AbortSignal.timeout(15000)});const result=await response.json();if(!response.ok)throw new Error(result.error??'No pudimos recibir la reseña.');message=result.message;}
+   if (!preview) track('campus_review_received');
    confirm.hidden=true;done.hidden=false;find('[data-review-done-title]').textContent=preview?'Prueba del formulario completada':'Reseña recibida';find('[data-review-done-message]').textContent=message;
    try{sessionStorage.removeItem(key);}catch{}done.scrollIntoView({block:'start'});
-  }catch(cause){showError(cause instanceof Error&&cause.name==='TimeoutError'?'No pudimos confirmar la recepción. Comprueba la ficha antes de volver a enviar.':cause instanceof Error?cause.message:'No pudimos enviar tu reseña.');}
+  }catch(cause){if (!preview) track('campus_review_failed'); showError(cause instanceof Error&&cause.name==='TimeoutError'?'No pudimos confirmar la recepción. Comprueba la ficha antes de volver a enviar.':cause instanceof Error?cause.message:'No pudimos enviar tu reseña.');}
   finally{sending=false;button.disabled=false;button.removeAttribute('aria-busy');}
  });
  void session();

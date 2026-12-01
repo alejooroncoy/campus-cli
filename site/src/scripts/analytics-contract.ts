@@ -18,6 +18,8 @@ export const events = new Set([
   'campus_agent_response_received','campus_agent_activity','campus_agent_interrupted',
   'campus_memory_viewed', 'campus_plus_checkout_viewed', 'campus_plus_receipt_selected', 'campus_plus_submit_started', 'campus_plus_status_viewed', 'campus_plus_payment_copied',
   'campus_page_viewed', 'campus_section_viewed', 'campus_cta_clicked',
+  'campus_tool_started', 'campus_tool_completed', 'campus_tool_result_invalid', 'campus_tool_copied',
+  'campus_review_form_started', 'campus_review_previewed', 'campus_review_received', 'campus_review_failed',
   'campus_details_opened', 'campus_university_step_viewed', 'campus_university_selected',
   // Home: universidad elegida en el selector y pedidos de una universidad sin Campus (solo el código, nunca el nombre).
   'campus_home_university_selected', 'campus_university_requested',
@@ -44,6 +46,8 @@ const experimentValue = (key: string, value: unknown, input: Record<string, unkn
 const categories: Record<string, readonly string[]> = {
   example:['professor_reviews','course_professors','grade_workbook','study_plan','academic_work'],
   guest_sample_arm:['sample','gate'],
+  calculation_mode: ['credits', 'percentages'],
+  tool: ['average', 'thesis', 'figure', 'study', 'courses', 'apa_format', 'apa_rules'],
   selection_method:['quick','search','saved'],
   share_method:['native','copy','whatsapp'],
   download_format:['txt','pdf'],
@@ -54,9 +58,9 @@ const categories: Record<string, readonly string[]> = {
   activity:['connecting','search','course','reviews','answer','academic','grades'],
   feedback_kind:['agent','plus'],reason:['resolved','not_resolved','price','unclear_value','payment_difficult','not_needed','technical_problem','other'],
   home_university: ['upc', 'upn', 'ulima', 'palermo', 'otra'],
-  page: ['shared_class', 'home', 'ucal', 'app', 'assistant', 'connect', 'profile', 'turnitin_app', 'plus', 'turnitin', 'professors', 'blackboard_upc', 'chatgpt', 'terminal', 'cli', 'mcp', 'blog', 'privacy', 'professor_directory', 'professor_profile', 'professor_review_form', 'professor_reviews', 'library', 'library_item', 'library_app', 'campus_reviews', 'about', 'contact', 'terms', 'independence', 'campito', 'other'],
-  target: ['ucal', 'app', 'assistant', 'connect', 'profile', 'turnitin_app', 'plus', 'turnitin', 'professors', 'blackboard_upc', 'chatgpt', 'terminal', 'cli', 'mcp', 'blog', 'privacy', 'professor_directory', 'professor_profile', 'professor_review_form', 'professor_reviews', 'library', 'library_item', 'library_app', 'campus_reviews', 'about', 'contact', 'terms', 'independence', 'campito', 'other', 'plans', 'features', 'whatsapp', 'auth', 'campito_install', 'google', 'outlook', 'apple', 'copy'],
-  location: ['header', 'hero', 'trial', 'free', 'plus', 'features', 'research', 'onboarding', 'faq', 'closing', 'footer', 'app', 'professor_profile', 'other'],
+  page: ['tools', 'tool_average', 'tool_thesis', 'tool_figure', 'tool_study', 'tool_courses', 'tool_apa_format', 'tool_apa_rules', 'shared_class', 'home', 'ucal', 'app', 'assistant', 'connect', 'profile', 'turnitin_app', 'plus', 'turnitin', 'professors', 'blackboard_upc', 'chatgpt', 'terminal', 'cli', 'mcp', 'blog', 'privacy', 'professor_directory', 'professor_profile', 'professor_review_form', 'professor_reviews', 'library', 'library_item', 'library_app', 'campus_reviews', 'about', 'contact', 'terms', 'independence', 'campito', 'other'],
+  target: ['tools', 'tool_average', 'tool_thesis', 'tool_figure', 'tool_study', 'tool_courses', 'tool_apa_format', 'tool_apa_rules', 'ucal', 'app', 'assistant', 'connect', 'profile', 'turnitin_app', 'plus', 'turnitin', 'professors', 'blackboard_upc', 'chatgpt', 'terminal', 'cli', 'mcp', 'blog', 'privacy', 'professor_directory', 'professor_profile', 'professor_review_form', 'professor_reviews', 'library', 'library_item', 'library_app', 'campus_reviews', 'about', 'contact', 'terms', 'independence', 'campito', 'other', 'plans', 'features', 'whatsapp', 'auth', 'campito_install', 'google', 'outlook', 'apple', 'copy'],
+  location: ['header', 'hero', 'trial', 'free', 'plus', 'features', 'research', 'onboarding', 'faq', 'closing', 'footer', 'app', 'professor_profile', 'tool_result', 'tool_footer', 'review_invite', 'other'],
   section: ['plans', 'features', 'assignments', 'in_class', 'exam_review', 'research', 'onboarding', 'faq', 'closing'],
   intent: ['trial', 'free', 'plus', 'connect', 'turnitin', 'signup', 'support', 'navigate', 'ask', 'install'],
   selected_plan: ['trial', 'free', 'plus'], current_plan: ['guest', 'free', 'plus', 'unavailable'],
@@ -121,6 +125,8 @@ export function analyticsPage(path: string): string {
   // Classify public route families without exporting names, slugs or document IDs.
   const professor = path.match(professorRoute);
   if (professor) return professor[3] ? 'professor_review_form' : professor[2] ? 'professor_profile' : 'professor_directory';
+  const tools: Record<string, string> = { '/herramientas/': 'tools', '/herramientas/promedio-ponderado/': 'tool_average', '/herramientas/citar-tesis-apa-7/': 'tool_thesis', '/herramientas/citar-figura-apa-7/': 'tool_figure', '/herramientas/estudiar-pdf/': 'tool_study', '/herramientas/cursos-verano-electivos/': 'tool_courses', '/herramientas/formato-apa-7/': 'tool_apa_format', '/herramientas/normas-apa-7ma-edicion/': 'tool_apa_rules' };
+  if (tools[path]) return tools[path];
   if (path.startsWith('/biblioteca/') && path !== '/biblioteca/') return 'library_item';
   // Apuntes de una clase compartida: el enlace abre la clase, nunca viaja a la analítica.
   if (/^\/clase\/[^/]+\/$/.test(path)) return 'shared_class';

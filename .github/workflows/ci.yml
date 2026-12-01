@@ -67,6 +67,9 @@ jobs:
       - name: Install site browsers (Chromium and WebKit)
         run: npm --prefix site exec -- playwright install --with-deps chromium webkit
         timeout-minutes: 5
+      - name: Student tools and review invitation funnel
+        run: npm --prefix site run test:student-tools
+        timeout-minutes: 2
       - name: Imported README viewer
         run: npm --prefix site run test:library-readme
         timeout-minutes: 2
