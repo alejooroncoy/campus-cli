@@ -40,6 +40,9 @@ tmp/
 # El código de campus-cli es abierto; el plan de distribución no.
 marketing/
 
+# Documentos de trabajo en docs/: viven en local, no en el repo público.
+docs/*.md
+
 # Campus Connect native build outputs
 /.tmp/
 /connect-artifact/

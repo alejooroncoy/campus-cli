@@ -15,7 +15,7 @@
   con un commit de reversión en `main`, con los checks normales.
 - Verificar `https://campuscli.com/build-info.json` contra el SHA publicado.
 
-Consulta [docs/site-production.md](docs/site-production.md) para el procedimiento.
+El procedimiento detallado está en `docs/site-production.md`, documento local que no se versiona.
 
 This CLI/MCP server gives agents direct access to a student's university campus systems. Today only Blackboard Learn (UPC Aula Virtual) is implemented — all its tools use the `blackboard_` prefix. Use it to help students check their courses, assignments, grades, and download materials — all without opening a browser. (Future: `canvas_*`, `moodle_*` for other universities — not implemented yet.)
 
@@ -121,7 +121,7 @@ GET /learn/api/public/v1/courses/{courseId}/contents/{id}/attachments/{id}/downl
 
 ## Mi Mundo UPN
 
-Use the 19 `upn_*` tools for portal academic and administrative reads. Reuse the existing UPN session; local explicit login is `campus login --university upn-pe`, while `campus login` keeps UPC as default. A session from another university must fail rather than switch accounts automatically. See [Mi Mundo UPN](docs/mi-mundo-upn.md) for the full CLI/MCP list.
+Use the 19 `upn_*` tools for portal academic and administrative reads. Reuse the existing UPN session; local explicit login is `campus login --university upn-pe`, while `campus login` keeps UPC as default. A session from another university must fail rather than switch accounts automatically. The full CLI/MCP list is in the local, unversioned `docs/mi-mundo-upn.md`.
 
 - `upn_get_profile` supplies the declared cycle and current career. Neither this profile nor a single registered program establishes past career changes.
 - Resolve courses with `upn_list_courses` before `upn_get_grades`, `upn_get_attendance` or `upn_get_course_schedule`. UPN course codes are not Blackboard IDs. Preserve raw `00` values with publication status unknown; do not invent a final posted grade.
@@ -132,4 +132,4 @@ Use the 19 `upn_*` tools for portal academic and administrative reads. Reuse the
 
 ## Mi UPC (UPC)
 
-Usa `miupc_*` para matrícula, notas, horarios, inasistencias, avance, pagos y trámites con la sesión UPC guardada. Consulta **ambas** `miupc_list_procedure_requests` y `miupc_list_legacy_procedure_requests` al revisar solicitudes: son sistemas separados. No afirmar que no hay trámites porque una sola bandeja está vacía. `PROCEDE` no equivale a entregado. No deducir tardanzas de los totales de asistencia: el contador no está disponible. Catálogos, precios, requisitos y botones no prueban elegibilidad ni cupos. Mantén separados Mi UPC, historial oficial Banner y evaluación/retroalimentación Blackboard. Consulta [docs/mi-upc.md](docs/mi-upc.md) para cobertura y límites. Las 31 herramientas solo leen; no crean solicitudes, vistas previas, pagos ni reservas.
+Usa `miupc_*` para matrícula, notas, horarios, inasistencias, avance, pagos y trámites con la sesión UPC guardada. Consulta **ambas** `miupc_list_procedure_requests` y `miupc_list_legacy_procedure_requests` al revisar solicitudes: son sistemas separados. No afirmar que no hay trámites porque una sola bandeja está vacía. `PROCEDE` no equivale a entregado. No deducir tardanzas de los totales de asistencia: el contador no está disponible. Catálogos, precios, requisitos y botones no prueban elegibilidad ni cupos. Mantén separados Mi UPC, historial oficial Banner y evaluación/retroalimentación Blackboard. La cobertura y los límites están en `docs/mi-upc.md`, documento local que no se versiona. Las 31 herramientas solo leen; no crean solicitudes, vistas previas, pagos ni reservas.

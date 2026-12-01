@@ -89,14 +89,14 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
       for (const key of ['grade', 'credits', 'result', 'course', 'text', 'name', 'email']) assert.equal(key in item.properties, false);
       assert.ok(!JSON.stringify(item).includes('Curso privado'));
     }
-    const evidence = resolve('../output/seo-resenas-2026-12-01'); await mkdir(evidence, { recursive: true });
+    const evidence = resolve('../output/student-tools-e2e'); await mkdir(evidence, { recursive: true });
     for (const width of [320, 390, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `Calculator fits ${width}px`);
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('[data-calculator]').screenshot({ path: resolve(evidence, 'calculadora-movil.png') });
-    await page.goto(origin + '/profes/upc/?utm_source=email&utm_campaign=2026120101');
+    await page.goto(origin + '/profes/upc/?utm_source=email&utm_campaign=123456');
     assert.match(await page.locator('[data-review-invite]').innerText(), /Tu nombre no se muestra/);
     await page.getByRole('link', { name: 'Elegir profesor para mi reseña' }).click();
     await page.getByRole('heading', { name: 'Docente de prueba' }).getByRole('link').click();
