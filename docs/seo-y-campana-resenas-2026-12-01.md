@@ -51,3 +51,5 @@ Los borradores, filtros aplicados y estados del proveedor se conservan en `outpu
 Analítica y transporte real del SDK, con solicitudes interceptadas localmente; 50 pruebas de fichas públicas; suite de aplicación; build y comprobación de Astro; recorrido de calculadora y de reseña en memoria. La nueva prueba de navegador comprueba créditos, nota cero, suma de porcentajes, estado obsoleto, privacidad de eventos, anchos de 320/390/768/1280 px y que revisar no publique antes de confirmar. El CI ejecuta esta prueba tras instalar Chromium.
 
 No se publicaron reseñas de prueba ni se modificaron notas académicas. Las métricas posteriores a la publicación permiten evaluar el resultado; no garantizan mejoras de posiciones ni de conversión.
+
+El CI inicial falló dos veces al descargar fuentes de `archive.ubuntu.com`, antes de ejecutar las pruebas de navegador. El trabajo usa ahora la imagen oficial `mcr.microsoft.com/playwright:v1.64.1-noble`, con sus bibliotecas de sistema incluidas. Conserva la instalación de los navegadores de cada lockfile y todos los checks; no omite las pruebas ni cambia el flujo protegido de producción.
