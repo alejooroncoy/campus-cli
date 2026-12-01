@@ -598,7 +598,7 @@ test('la ficha ofrece preguntas listas con el profesor y su curso más reciente,
  const html=profileBody(withTerms);
  const urls=[...html.matchAll(/href="(\/app\/asistente\/\?pregunta=[^"]+)"/g)].map(([,url])=>decodeURIComponent(new URL(url.replaceAll('&amp;','&'),'https://campuscli.com').searchParams.get('pregunta')));
  assert.deepEqual(urls,['¿Cómo evalúa Juan Carlos Morales Arevalo en Base de Datos?','¿Quién más dicta Base de Datos y cómo lo califican?','¿Qué dicen los estudiantes de Juan Carlos Morales Arevalo?']);
- assert.match(html,/¿Vas a llevar un curso con Juan Carlos Morales Arevalo\?/);assert.match(html,/href="\/app\/copilot\/"/);
+ assert.equal(html.match(/href="\/app\/asistente\/\?pregunta=[^"]+" rel="nofollow"/g).length,3,'No crawl budget on noindex app URLs'); assert.match(html,/¿Vas a llevar un curso con Juan Carlos Morales Arevalo\?/);assert.match(html,/href="\/app\/copilot\/"/);
  // Un solo bloque: ya no están los dos recuadros genéricos.
  assert.equal(html.match(/prof-public__connect/g).length,2,'Solo el bloque nuevo (y su ícono) usan la clase');assert.doesNotMatch(html,/Que tu IA te cuente/);
  // Sin cursos, las preguntas usan solo el nombre; el nombre del estudiante no cuenta.

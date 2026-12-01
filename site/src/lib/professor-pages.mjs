@@ -403,7 +403,7 @@ export function profileSEO(data){
 // /app/asistente/ con la pregunta escrita (?pregunta=); el invitado sin muestra la ve guardada en la
 // pantalla de acceso y la recupera al entrar. El clic lo mide analytics.ts como campus_cta_clicked con
 // location "professor_profile", target "assistant" e intent "ask"; el enlace a /app/copilot/ queda con
-// target "connect".
+// target "connect". Los enlaces llevan nofollow: son una URL distinta por profesor hacia una app con noindex.
 export const ASK_QUESTION_MAX=300;
 export function askQuestionURL(question){return `/app/asistente/?pregunta=${encodeURIComponent(question)}`;}
 /** Curso para las preguntas: el del ciclo más reciente (la oferta próxima primero) o, sin historial, el del catálogo. */
@@ -419,7 +419,7 @@ export function askQuestions(name,course){
 }
 const askPanel=data=>{
  const name=data.professor.name,questions=askQuestions(name,askCourse(data));
- return `<aside class="prof-public__connect prof-public__ask" aria-labelledby="ask-title"><span class="prof-public__connect-icon">${icon('sparkles')}</span><div><h2 id="ask-title">¿Vas a llevar un curso con ${e(name)}?</h2><p>Pregúntale a Campus. Responde con lo que dicen los estudiantes en todas las fuentes y con los cursos que dicta.</p><ul class="prof-public__ask-questions">${questions.map(question=>`<li>${link(askQuestionURL(question),`<span>${e(question)}</span>${icon('arrow-right')}`)}</li>`).join('')}</ul><p class="prof-public__ask-connect">¿Usas ChatGPT, Claude o Gemini? ${link('/app/copilot/','Conecta Campus a tu IA')} y pregúntale desde ahí.</p></div></aside>`;
+ return `<aside class="prof-public__connect prof-public__ask" aria-labelledby="ask-title"><span class="prof-public__connect-icon">${icon('sparkles')}</span><div><h2 id="ask-title">¿Vas a llevar un curso con ${e(name)}?</h2><p>Pregúntale a Campus. Responde con lo que dicen los estudiantes en todas las fuentes y con los cursos que dicta.</p><ul class="prof-public__ask-questions">${questions.map(question=>`<li><a href="${e(askQuestionURL(question))}" rel="nofollow"><span>${e(question)}</span>${icon('arrow-right')}</a></li>`).join('')}</ul><p class="prof-public__ask-connect">¿Usas ChatGPT, Claude o Gemini? ${link('/app/copilot/','Conecta Campus a tu IA')} y pregúntale desde ahí.</p></div></aside>`;
 };
 
 export function profileBody(data){
