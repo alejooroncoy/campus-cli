@@ -25,8 +25,14 @@ function initReviewForm(){
    const data=preview?{authenticated:true,universityConfirmed:true,university:{name:university.name,shortName:university.shortName}}:await fetch('/api/app/session/',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(10000)}).then(r=>{if(!r.ok)throw new Error();return r.json();});
    gate.replaceChildren();
    if(!data.authenticated){
-    const p=document.createElement('p');p.textContent='Inicia sesión con Campus para escribir tu reseña. Volverás a este profesor después de entrar.';
-    const login=document.createElement('a');login.className='button';login.href=`/api/app/auth/start?return=${encodeURIComponent(location.pathname)}`;login.textContent='Iniciar sesión con Campus';gate.append(p,login);step(1);return;
+    // Sin cuenta: se explica por qué se pide y qué gana con ella antes del botón. El clic lo mide
+    // analytics.ts como campus_cta_clicked con location "review_gate" y target "auth".
+    const title=document.createElement('h2');title.textContent='Tu reseña es anónima y la cuenta es gratis';
+    const list=document.createElement('ul');list.className='prof-public__gate-points';
+    for(const text of ['Publicamos tu experiencia sin tu nombre, correo ni teléfono.','Pedimos una cuenta para evitar reseñas falsas o repetidas.','Con la misma cuenta le preguntas a Campus por cualquier profesor o curso.']){const li=document.createElement('li');li.textContent=text;list.append(li);}
+    const login=document.createElement('a');login.className='button';login.href=`/api/app/auth/start?return=${encodeURIComponent(location.pathname)}`;login.textContent='Crear cuenta gratis y escribir';
+    const note=document.createElement('p');note.className='prof-public__help';note.textContent='¿Ya tienes cuenta? Entra con el mismo botón. Después vuelves a este profesor.';
+    gate.append(title,list,login,note);step(1);return;
    }
    // Solo reseña quien confirmó la misma universidad que la ficha (UPC en /profes/upc/, UPN en /profes/upn/…).
    if(!data.universityConfirmed||!sessionMatchesUniversity(data.university,university.slug)){

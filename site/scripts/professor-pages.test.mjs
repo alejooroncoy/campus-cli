@@ -348,14 +348,12 @@ test('la ficha indexable lleva ProfilePage y la que no, solo migas de pan',async
  assert.match(con,/<title>Ana Prueba \(UPC\): 7\/10 · 3 opiniones \| Campus<\/title>/);
 });
 
-test('profile invites visitors to ask Campus (primary) and to connect their AI (secondary), only on the profile page',()=>{
+test('profile invites visitors to ask Campus with ready questions and to connect their AI, only on the profile page',()=>{
  const body=profileBody(data);
- assert.equal(body.match(/href="\/app\/asistente\/"/g)?.length,1);assert.match(body,/Pregúntale a Campus por Juan Carlos Morales Arevalo/);assert.match(body,/class="button"[^>]*href="\/app\/asistente\/"|href="\/app\/asistente\/"[^>]*class="button"/);
- assert.equal(body.match(/href="\/app\/copilot\/"/g)?.length,1);assert.match(body,/Conectar mi IA/);
- assert.match(body,/class="button prof-public__button-secondary" href="\/app\/copilot\/"|href="\/app\/copilot\/"[^>]*prof-public__button-secondary/,'connect becomes secondary so ask is the only primary action');
+ assert.equal(body.match(/href="\/app\/asistente\/\?pregunta=/g)?.length,3);assert.match(body,/¿Vas a llevar un curso con Juan Carlos Morales Arevalo\?/);
+ assert.equal(body.match(/href="\/app\/copilot\/"/g)?.length,1);assert.match(body,/Conecta Campus a tu IA/);
  assert.match(body,/class="button prof-public__button-secondary"[^>]*>[^<]*<svg[\s\S]*?Escribir una reseña/,'review button stays secondary');
  assert.ok(body.indexOf('prof-public__ask')<body.indexOf('prof-public__columns'),'CTA must appear above the reviews');
- assert.ok(body.indexOf('prof-public__ask')<body.indexOf('Conectar mi IA'),'ask comes before connect');
  assert.doesNotMatch(body.match(/prof-public__ask[\s\S]*?<\/aside>/)[0],/ - |—/,'no dash separators in copy');
  for(const other of [formBody(data),directoryBody({professors:[],query:'',total:0,page:1,pages:1})]){assert.doesNotMatch(other,/\/app\/copilot\/|\/app\/asistente\/|prof-public__ask/);}
 });
@@ -594,4 +592,18 @@ test('una ficha fusionada redirige con 301 a la que la absorbió',async()=>{
  r=await go('/profes/ulima/jesus-cossa-cabanillas/',async()=>new Response('no json',{status:404}));assert.equal(r.status,404);
  // Solo un 404 del backend redirige; un 503 no.
  r=await go('/profes/ulima/jesus-cossa-cabanillas/',moved('jesus-alberto-cossa',503));assert.equal(r.status,503);
+});
+test('la ficha ofrece preguntas listas con el profesor y su curso más reciente, que abren el asistente con la pregunta escrita',()=>{
+ const withTerms={...data,bannerCourses:[{name:'Taller de Proyecto I',code:'SI100',term:'202520',source:'banner'},{name:'Base de Datos',code:'SI400',term:'202620',source:'banner'}]};
+ const html=profileBody(withTerms);
+ const urls=[...html.matchAll(/href="(\/app\/asistente\/\?pregunta=[^"]+)"/g)].map(([,url])=>decodeURIComponent(new URL(url.replaceAll('&amp;','&'),'https://campuscli.com').searchParams.get('pregunta')));
+ assert.deepEqual(urls,['¿Cómo evalúa Juan Carlos Morales Arevalo en Base de Datos?','¿Quién más dicta Base de Datos y cómo lo califican?','¿Qué dicen los estudiantes de Juan Carlos Morales Arevalo?']);
+ assert.match(html,/¿Vas a llevar un curso con Juan Carlos Morales Arevalo\?/);assert.match(html,/href="\/app\/copilot\/"/);
+ // Un solo bloque: ya no están los dos recuadros genéricos.
+ assert.equal(html.match(/prof-public__connect/g).length,2,'Solo el bloque nuevo (y su ícono) usan la clase');assert.doesNotMatch(html,/Que tu IA te cuente/);
+ // Sin cursos, las preguntas usan solo el nombre; el nombre del estudiante no cuenta.
+ const bare=profileBody({...data,courses:[],bannerCourses:[]});
+ assert.match(bare,/pregunta=%C2%BFC%C3%B3mo%20eval%C3%BAa%20Juan%20Carlos%20Morales%20Arevalo%3F/);assert.doesNotMatch(bare,/Quién más dicta/);
+ // Un nombre con HTML no rompe el enlace.
+ const hostile=profileBody({...data,professor:{...data.professor,name:'Ana "<b>'}});assert.doesNotMatch(hostile,/<b>/);assert.match(hostile,/pregunta=[^"]*%22%3Cb%3E/);
 });

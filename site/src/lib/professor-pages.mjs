@@ -399,15 +399,28 @@ export function profileSEO(data){
  while(parts.length>1&&parts.join(' ').length>160)parts.pop();
  return {title,description:fit(parts.join(' '),160)};
 }
-// Invitación a instalar el MCP desde las fichas: el tráfico de Google llega con una pregunta
-// sobre un profesor y hoy se va sin un siguiente paso. El clic lo mide analytics.ts como
-// campus_cta_clicked con target "connect" (ruta /app/copilot/) en la familia professor_profile.
-const connectPanel=()=>`<aside class="prof-public__connect" aria-label="Conectar Campus a tu IA"><span class="prof-public__connect-icon">${icon('message-circle')}</span><div><h2>Que tu IA te cuente cómo es este profesor</h2><p>Conecta Campus a ChatGPT, Claude o Gemini y pregúntale por sus opiniones y cursos, o por tus propias notas, sin salir del chat.</p></div>${link('/app/copilot/',`Conectar mi IA ${icon('arrow-right')}`,'button prof-public__button-secondary')}</aside>`;
-
-// Camino a una cuenta desde la ficha: /app/asistente/ ofrece la pregunta de muestra al invitado cuando el
-// backend la tiene (brazo sample) y, si no, la pantalla de acceso. El clic lo mide analytics.ts como
-// campus_cta_clicked con location "professor_profile", target "assistant" e intent "ask".
-const askPanel=name=>`<aside class="prof-public__connect prof-public__ask" aria-label="Preguntar a Campus por este profesor"><span class="prof-public__connect-icon">${icon('sparkles')}</span><div><h2>Pregúntale a Campus por ${e(name)}</h2><p>Dinos qué quieres saber, por ejemplo cómo evalúa o si conviene con tu horario, y Campus responde con lo que dicen los estudiantes.</p></div>${link('/app/asistente/',`Preguntar a Campus ${icon('arrow-right')}`,'button')}</aside>`;
+// Llamado de la ficha: preguntas listas sobre este profesor y su curso más reciente. Cada una abre
+// /app/asistente/ con la pregunta escrita (?pregunta=); el invitado sin muestra la ve guardada en la
+// pantalla de acceso y la recupera al entrar. El clic lo mide analytics.ts como campus_cta_clicked con
+// location "professor_profile", target "assistant" e intent "ask"; el enlace a /app/copilot/ queda con
+// target "connect".
+export const ASK_QUESTION_MAX=300;
+export function askQuestionURL(question){return `/app/asistente/?pregunta=${encodeURIComponent(question)}`;}
+/** Curso para las preguntas: el del ciclo más reciente (la oferta próxima primero) o, sin historial, el del catálogo. */
+function askCourse(data){
+ const teaching=(teachingCoursesOf(data)??[]).filter(course=>String(course?.name??'').trim()).map(course=>({name:String(course.name).trim(),key:teachingTermInfo(course).sortKey}));
+ teaching.sort((a,b)=>String(b.key).localeCompare(String(a.key)));
+ return teaching[0]?.name??catalogCoursesOf(data).map(course=>String(course?.name??'').trim()).find(Boolean)??null;
+}
+export function askQuestions(name,course){
+ const list=course?[`¿Cómo evalúa ${name} en ${course}?`,`¿Quién más dicta ${course} y cómo lo califican?`,`¿Qué dicen los estudiantes de ${name}?`]
+  :[`¿Cómo evalúa ${name}?`,`¿Cómo explica ${name} y cuánto exige?`,`¿Qué dicen los estudiantes de ${name}?`];
+ return list.filter(question=>question.length<=ASK_QUESTION_MAX);
+}
+const askPanel=data=>{
+ const name=data.professor.name,questions=askQuestions(name,askCourse(data));
+ return `<aside class="prof-public__connect prof-public__ask" aria-labelledby="ask-title"><span class="prof-public__connect-icon">${icon('sparkles')}</span><div><h2 id="ask-title">¿Vas a llevar un curso con ${e(name)}?</h2><p>Pregúntale a Campus. Responde con lo que dicen los estudiantes en todas las fuentes y con los cursos que dicta.</p><ul class="prof-public__ask-questions">${questions.map(question=>`<li>${link(askQuestionURL(question),`<span>${e(question)}</span>${icon('arrow-right')}`)}</li>`).join('')}</ul><p class="prof-public__ask-connect">¿Usas ChatGPT, Claude o Gemini? ${link('/app/copilot/','Conecta Campus a tu IA')} y pregúntale desde ahí.</p></div></aside>`;
+};
 
 export function profileBody(data){
  const p=data.professor,ratings=profileRatings(data),score=combinedRating(data,ratings),university=universityOf(data);
@@ -415,8 +428,7 @@ export function profileBody(data){
  return `<div class="prof-public__profile" data-professor-profile data-university="${e(university.slug)}">
  <nav class="prof-public__crumbs" aria-label="Ruta de navegación">${link(directoryPath(university.slug),`${icon('arrow-left')} Profesores ${e(university.shortName)}`)}<span>/</span><span>${e(p.name)}</span></nav>
  <header class="prof-public__profile-header"><div><p class="prof-public__eyebrow">Profesor · ${e(university.shortName)}</p><h1>${e(p.name)}</h1><p class="prof-public__muted">Experiencias de estudiantes para elegir mejor.</p>${(()=>{const programs=teachingPrograms(teaching);return programs.length?`<ul class="prof-public__programs" aria-label="Programas en los que enseña">${programs.map(name=>`<li>${e(name)}</li>`).join('')}</ul>`:'';})()}<div class="prof-public__summary"><span>${score.average===null?icon('star'):`${starRow(score.average)} <strong>${e(displayScore(score.average))}/10</strong>`}${score.average===null?'Sin puntuaciones públicas':'promedio conjunto de fuentes'}</span><span>${score.sourceCount} ${score.sourceCount===1?'fuente':'fuentes'} con puntuaciones</span></div></div><div class="prof-public__header-actions">${link(writingURL(p.slug,university.slug),`${icon('file-text')} Escribir una reseña`,'button prof-public__button-secondary')}<span class="prof-public__help">Tu nombre no se muestra.</span></div></header>
- ${askPanel(p.name)}
- ${connectPanel()}
+ ${askPanel(data)}
  <nav class="prof-public__section-nav" aria-label="En esta ficha">${link('#resenas','Opiniones y puntuaciones')}${link('#cursos','Cursos')}</nav>
  <div class="prof-public__columns"><div class="prof-public__feed">${profileReviewsSection(data,ratings)}</div>
  <aside class="prof-public__sidebar" aria-label="Información del profesor">${bannerCoursesSection(teaching,catalogCoursesOf(data),p.role,p.teachingNote)}<section class="prof-public__panel prof-public__about"><h2>Sobre estas opiniones</h2><p>Las reseñas y respuestas de Campus se escriben con una cuenta. El nombre del estudiante es privado.</p><p class="prof-public__muted">El promedio combina las fuentes en escala de 0 a 10; las notas de 1 a 5 se convierten proporcionalmente. Cada opinión indica su fuente.</p></section>
