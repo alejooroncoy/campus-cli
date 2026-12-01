@@ -155,3 +155,27 @@ export function highlight(text: string, query: string): { text: string; match: b
 
 export const sessionStateLabel = (state: string) =>
   ({ listening: '● Escuchando', paused: 'En pausa' } as Record<string, string>)[state] ?? 'Clase terminada';
+
+/** Nombre de archivo para descargar los apuntes: «Campito - Curso - 2026-11-27.txt». */
+export function downloadName(course: string | undefined, iso: string | null | undefined, ext: 'txt' | 'pdf') {
+  const name = (course || 'Clase').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80);
+  let day = '';
+  try { if (iso) day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(new Date(iso)); } catch {}
+  return `Campito - ${name}${day ? ' - ' + day : ''}.${ext}`;
+}
+
+/** La transcripción como texto plano: cada turno con su minuto, como en pantalla. */
+export function transcriptText(opts: { course: string; recordedAt?: string | null; durationMs?: number; list: Turn[] }) {
+  const meta = [limaDate(opts.recordedAt ?? undefined), opts.durationMs ? duration(opts.durationMs) : ''].filter(Boolean).join(' · ');
+  const out = [opts.course, meta, 'Transcripción automática de Campito, sin revisión humana. Los nombres salen del indicador de UClass.', ''];
+  for (const t of opts.list) {
+    if (t.type === 'gap') out.push(`[${clock(t.start)}–${clock(t.end)}] (${t.text})`, '');
+    else if (t.type === 'chat') out.push(`[${clock(t.start)}] ${t.author} (chat): ${t.text}`, '');
+    else {
+      out.push(`[${clock(t.start)}] ${t.who.label}`);
+      t.paragraphs.forEach((p, i) => { if (p.parts.length) out.push((i ? `[${clock(p.start)}] ` : '') + p.parts.join(' ')); });
+      out.push('');
+    }
+  }
+  return out.join('\n');
+}

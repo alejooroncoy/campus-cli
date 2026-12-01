@@ -66,8 +66,8 @@ const faqMarkdown = (items: readonly Pair[]) => items.map(([q, a]) => `### ${q}\
 
 /** Datos de cada página que comparten el HTML, el Markdown y llms-full.txt. */
 export const formatMeta = {
-  title: "Formato APA 7.ª edición: revisa tu trabajo",
-  description: "Pega este texto en tu IA y revisa interlineado, sangrías, márgenes, citas y referencias antes de entregar. Beta, no es una guía oficial.",
+  title: "Formato APA 7 en Word",
+  description: "Interlineado doble, márgenes de 2,54 cm y sangría de 1,27 cm. Sigue los pasos de Word o copia el texto para tu IA. Beta, no es una guía oficial.",
   canonical: "https://campuscli.com/herramientas/formato-apa-7/",
 } as const;
 

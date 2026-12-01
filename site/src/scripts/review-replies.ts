@@ -1,5 +1,8 @@
 import {replyCard,reviewCard} from '../lib/professor-pages.mjs';
+import {DEFAULT_PROFESSOR_UNIVERSITY,professorUniversity,sessionMatchesUniversity} from '../lib/professor-universities.mjs';
 type Reply = {id:number;text:string;createdAt:string;authorLabel:string};
+// La ficha declara su universidad en data-university; sin ella (HTML anterior), la UPC.
+const profileUniversity=()=>professorUniversity(document.querySelector<HTMLElement>('[data-professor-profile]')?.dataset.university)??professorUniversity(DEFAULT_PROFESSOR_UNIVERSITY)!;
 const node=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',className='')=>{
  const el=document.createElement(tag);el.textContent=text;el.className=className;return el;
 };
@@ -20,13 +23,14 @@ function initReplies(){
    const reviewId=Number(id.slice('review-'.length));
    if(!list||!Number.isSafeInteger(reviewId)||reviewId<1||reviewId>=2147483647)return null;
    const url=new URL('/api/app/profes/community/',location.origin);
-   url.search=new URLSearchParams({professorId:list.dataset.professorId!,beforeId:String(reviewId+1),limit:'1'}).toString();
+   const university=profileUniversity();
+   url.search=new URLSearchParams({professorId:list.dataset.professorId!,beforeId:String(reviewId+1),limit:'1',...university.slug==='upc'?{}:{university:university.slug}}).toString();
    const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(10000)});
    if(!response.ok)throw new Error('Review unavailable');
    const data=await response.json(),review=data.reviews?.[0];
    if(review?.id!==reviewId||review.professorId!==Number(list.dataset.professorId))return null;
    if(!root!.isConnected)return null;
-   if(!document.getElementById(id))list.insertAdjacentHTML('beforeend',reviewCard(review,{profile:true}));
+   if(!document.getElementById(id))list.insertAdjacentHTML('beforeend',reviewCard({...review,universitySlug:university.slug},{profile:true}));
    return document.getElementById(id);
   })();
   pendingAnchors.set(id,work);
@@ -98,9 +102,10 @@ function bindThread(thread:HTMLDetailsElement){
     const a=node('a','Entrar para responder','prof-public__text-button');a.href=`/api/app/auth/start?return=${encodeURIComponent(`${location.pathname}#review-${id}`)}`;
     composer.append(node('p','Lee libremente. Para responder, entra con tu cuenta Campus.','prof-public__help'),a);return;
    }
-   if(!session.universityConfirmed||session.university?.shortName!=='UPC'){
+   const university=profileUniversity();
+   if(!session.universityConfirmed||!sessionMatchesUniversity(session.university,university.slug)){
     const a=node('a','Confirmar mi universidad','prof-public__text-button');a.href=`/app/perfil/?universidad=pendiente&return=${encodeURIComponent(location.pathname)}`;
-    composer.append(node('p','Confirma UPC en tu perfil para participar.','prof-public__help'),a);return;
+    composer.append(node('p',`Confirma ${university.shortName} en tu perfil para participar.`,'prof-public__help'),a);return;
    }
    const form=node('form','','prof-public__reply-form'),label=node('label','Tu respuesta');
    const text=node('textarea');text.id=`reply-text-${id}`;text.name='text';text.rows=3;text.minLength=2;text.maxLength=1000;text.required=true;text.placeholder='Haz una pregunta o comparte algo que ayude.';label.htmlFor=text.id;

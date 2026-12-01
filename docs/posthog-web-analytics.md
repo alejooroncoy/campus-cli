@@ -91,6 +91,16 @@ PostHog, filtra el evento `$pageview` por `utm_source = whatsapp` y
 usuarios únicos mide el alcance observado en el sitio. Esta campaña registra
 visitas y sigue las mismas reglas de privacidad y atribución que Viva Engage.
 
+Las cuentas aliadas que publican contenido pagado (memes universitarios) se
+identifican solo por `utm_source` exacto de una lista cerrada: `ulimenito`,
+`jateoupc`, `jateousil` y `jateopucp`. La vista de entrada registra esa fuente con
+`utm_medium=partner` y `utm_campaign=partner`; cualquier otro parámetro se
+ignora. Para medirla, filtra `$pageview` por `utm_medium = partner` y agrupa por
+`utm_source`. Si la cuenta corresponde a una universidad con Campus (ULIMENITO →
+U. de Lima, jateoupc → UPC) y la persona no eligió antes su universidad, la home
+la muestra ya seleccionada, sin guardarla. Esta atribución registra visitas; no
+cambia el origen de acceso (`entry_*`) ni la atribución de pagos.
+
 Las vistas y salidas incluyen el agente de usuario del navegador en
 `$raw_user_agent`, para que PostHog pueda clasificar tráfico automatizado. Sin él,
 PostHog clasifica el agente vacío como Automation.

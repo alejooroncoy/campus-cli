@@ -1,8 +1,12 @@
 import { assistantReturnPath, connectAiHref } from './assistant-handoff';
+import { PROFESSOR_UNIVERSITY_SLUGS } from '../lib/professor-universities.mjs';
+
+// Fichas de profesores de cualquier universidad con catálogo público (lista cerrada).
+const professorReturn = new RegExp(`^/profes/(?:${PROFESSOR_UNIVERSITY_SLUGS.join('|')})/[a-z0-9]+(?:-[a-z0-9]+)*/(?:escribir/)?$`);
 
 export function universityReturnPath(value: string | null): string | null {
   if (!value) return null;
-  if (value.length < 220 && /^\/profes\/upc\/[a-z0-9]+(?:-[a-z0-9]+)*\/(?:escribir\/)?$/.test(value)) return value;
+  if (value.length < 220 && professorReturn.test(value)) return value;
   const chat = assistantReturnPath(value);
   if (chat) return chat;
   if (value === '/app/') return '/app/asistente/';
