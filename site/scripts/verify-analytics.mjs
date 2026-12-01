@@ -374,4 +374,7 @@ listeners.get('click')({target:new ProviderLink('https://campuscli.com/profes/')
 assert.equal(document.cookie,undefined,'Un enlace interno no va a iniciar sesión desde la IA');
 listeners.get('click')({target:new ProviderLink('https://claude.ai/settings/connectors')});
 assert.equal(document.cookie,webVisitorCookie(anonymousVisitor,'campuscli.com'));
-console.log('Conexión desde la IA: la cookie del visitante anónimo solo sale en un clic hacia ChatGPT/Claude/Gemini y nunca con una cuenta identificada.');
+document.cookie=undefined;
+listeners.get('click')({target:new ProviderLink('https://campuscli.com/app/copilot/')});
+assert.equal(document.cookie,webVisitorCookie(anonymousVisitor,'campuscli.com'),'Desde /app/copilot/ copia la URL del conector para su IA');
+console.log('Conexión desde la IA: la cookie del visitante anónimo solo sale en un clic hacia ChatGPT/Claude/Gemini o /app/copilot/ y nunca con una cuenta identificada.');

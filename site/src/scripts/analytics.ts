@@ -383,7 +383,9 @@ export function setupAnalytics(): void {
     if (['trial', 'free', 'plus'].includes(intent)) {
       try { sessionStorage.setItem('campus-selected-plan', intent); } catch { /* Optional. */ }
     }
-    // Va a iniciar sesión desde su IA, no en la app: el relay une esta visita con su cuenta.
+    // Va a conectar su IA: un enlace a ChatGPT/Claude/Gemini o la página /app/copilot/ (target
+    // 'connect'), desde donde copia la URL del conector. Si inicia sesión desde su IA y no en la
+    // app, el relay une esta visita con su cuenta.
     if (target === 'connect' && !local) {
       const cookie = webVisitorCookie(client?.anonymous_id(), location.hostname);
       if (cookie) { try { document.cookie = cookie; } catch { /* Optional. */ } }
