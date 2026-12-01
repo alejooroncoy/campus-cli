@@ -97,25 +97,33 @@ function pintar() {
     const cuerpo = col.querySelector<HTMLElement>('[data-dia-cuerpo]');
     if (!cuerpo) return;
     cuerpo.replaceChildren();
-    // Los bloques que se pisan van lado a lado (carriles), para que se lean los dos.
+    // Banner repite a veces la misma reunión (mismo día, hora y lugar): un solo bloque por NRC y rango.
+    const vistos = new Set<string>();
     const delDia = elegidas.flatMap((e) => e.bloques.filter((x) => x.dia === dia).map((b) => ({ e, b })))
+      .filter(({ e, b }) => { const clave = `${e.crn}|${b.ini}|${b.fin}`; if (vistos.has(clave)) return false; vistos.add(clave); return true; })
       .sort((x, y) => x.b.ini - y.b.ini || y.b.fin - x.b.fin);
+    // Los bloques que se pisan van lado a lado (carriles), para que se lean los dos.
+    // Todo un grupo de bloques encadenados comparte el mismo número de carriles: si
+    // cada bloque lo calculara por su cuenta, sus posiciones no coincidirían y se taparían.
     const finCarril: number[] = [];
-    const carril = delDia.map(({ b }) => {
+    const carril: number[] = [];
+    const grupo: number[] = [];
+    const carrilesDeGrupo: number[] = [];
+    let finGrupo = -Infinity;
+    delDia.forEach(({ b }, k) => {
+      if (b.ini >= finGrupo) { carrilesDeGrupo.push(0); finCarril.length = 0; }
+      finGrupo = Math.max(finGrupo, b.fin);
       let i = finCarril.findIndex((f) => f <= b.ini);
       if (i === -1) { i = finCarril.length; finCarril.push(0); }
       finCarril[i] = b.fin;
-      return i;
+      carril[k] = i;
+      grupo[k] = carrilesDeGrupo.length - 1;
+      carrilesDeGrupo[grupo[k]] = Math.max(carrilesDeGrupo[grupo[k]], i + 1);
     });
-    const anchoDe = (k: number) => {
-      const { b } = delDia[k];
-      const juntos = delDia.map((x, j) => ({ x, j })).filter(({ x }) => x.b.ini < b.fin && b.ini < x.b.fin);
-      return Math.max(...juntos.map(({ j }) => carril[j])) + 1;
-    };
     delDia.forEach(({ e, b }, k) => {
       const bloque = document.createElement('div');
       const cruza = mapa.has(e.crn);
-      const carriles = anchoDe(k);
+      const carriles = carrilesDeGrupo[grupo[k]];
       bloque.className = `vh-bloque vh-bloque--${e.mod}${cruza ? ' cruza' : ''}`;
       bloque.style.top = `${((b.ini - INICIO) / (FIN - INICIO)) * 100}%`;
       bloque.style.height = `${Math.max(((b.fin - b.ini) / (FIN - INICIO)) * 100, 4)}%`;

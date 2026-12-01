@@ -124,6 +124,9 @@ document.addEventListener('click', (e) => { if (combo && !combo.contains(e.targe
 
 form?.addEventListener('input', aplicar);
 form?.addEventListener('change', aplicar);
+// Los filtros se aplican al escribir: Enter no debe enviar el formulario ni recargar la página.
+// Va aquí y no como onsubmit en el HTML porque la CSP de producción bloquea los manejadores en línea.
+form?.addEventListener('submit', (e) => { e.preventDefault(); aplicar(); });
 document.querySelector('[data-limpiar]')?.addEventListener('click', () => {
   form?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((c) => { c.checked = false; });
   elegirCarrera('');
