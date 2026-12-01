@@ -24,13 +24,13 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
   <section class="app-page-heading app-page-heading--compact connector-heading">
     <p class="app-kicker">Conector Campus</p>
     <h1>Conecta Campus a tu IA.</h1>
-    <p>Añade Campus como plugin a tu ChatGPT, Claude u otra IA compatible para consultar Blackboard UPC desde allí. El asistente web de Campus se usa por separado.</p>
-    <div class="connector-explainer" role="img" aria-label="Tu IA usa el conector Campus para consultar tus cursos y tareas de Blackboard UPC, después de autorizar tu cuenta.">
+    <p>Añade Campus como plugin a tu ChatGPT, Claude u otra IA compatible para consultar tu Aula Virtual desde allí. El asistente web de Campus se usa por separado.</p>
+    <div class="connector-explainer" role="img" aria-label="Tu IA usa el conector Campus para consultar tus cursos y tareas de tu Aula Virtual, después de autorizar tu cuenta.">
       <div class="connector-explainer__node"><span class="connector-explainer__providers" aria-hidden="true"><img src="/assets/openai-mark.svg" width="22" height="22" alt="" /><img src="/assets/claude-mark.svg" width="22" height="22" alt="" /></span><strong>Tu IA</strong><span>Tu chat habitual</span></div>
       <svg class="connector-explainer__arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
       <div class="connector-explainer__node"><img src="/assets/campus-logo.webp" width="30" height="30" alt="" /><strong>Campus</strong><span>El conector</span></div>
       <svg class="connector-explainer__arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
-      <div class="connector-explainer__node"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><use href="/assets/lucide.svg#book-open"></use></svg><strong>Tus cursos</strong><span>Blackboard UPC</span></div>
+      <div class="connector-explainer__node"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><use href="/assets/lucide.svg#book-open"></use></svg><strong>Tus cursos</strong><span>Tu Aula Virtual</span></div>
     </div>
   </section>
 
@@ -58,7 +58,8 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
         <li><strong>Inicia sesión en ChatGPT</strong><p>Usa tu cuenta de ChatGPT. La opción de añadir servidores puede depender de tu cuenta y sus permisos.</p></li>
         <li><strong>Abre el formulario</strong><p>Pulsa “Abrir ChatGPT”. En Plugins, pulsa “+” y elige añadir un servidor MCP personalizado.</p></li>
         <li><strong>Introduce los datos</strong><p>Copia estos datos en el formulario, añade una descripción y crea el plugin.</p><div class="connector-copy"><div class="connector-copy__row"><div><span>Nombre</span><strong>{connectorName}</strong></div><button type="button" data-copy-value={connectorName} data-copy-label="Nombre" aria-label="Copiar nombre Campus">Copiar</button></div><div class="connector-copy__row"><div><span>URL del servidor</span><code>{connectorUrl}</code></div><button type="button" data-copy-value={connectorUrl} data-copy-label="URL" aria-label="Copiar URL de Campus">Copiar</button></div><p data-copy-status role="status" aria-live="polite"></p></div></li>
-        <li><strong>Autoriza y empieza</strong><p>Instala y conecta el plugin, autoriza tu cuenta Campus y selecciónalo con @ en una conversación. Prueba: “Muéstrame mis cursos”.</p></li>
+        <li><strong>Autoriza y entra a tu Aula Virtual</strong><p>Instala y conecta el plugin. Se abre una ventana de Campus: entra con tu cuenta Campus y, en esa misma ventana, inicia sesión en tu Aula Virtual. Termina ahí sin volver a copiar los datos; al acabar regresas a ChatGPT. Si ya la conectaste antes, este login no aparece.</p></li>
+        <li><strong>Empieza</strong><p>Selecciona Campus con @ en una conversación y prueba: “Muéstrame mis cursos”.</p></li>
       </ol>
       <p class="app-connector-card__note">Si no aparece la opción, comprueba los permisos de tu cuenta o espacio de trabajo. <a href="https://developers.openai.com/plugins/deploy/connect-chatgpt" target="_blank" rel="noopener noreferrer">Ver la guía de OpenAI</a>.</p>
     </div>
@@ -72,7 +73,8 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
         <li><strong>Inicia sesión en Claude</strong><p>La conexión personalizada también funciona con su plan gratuito.</p></li>
         <li><strong>Abre el conector</strong><p>Pulsa “Conectar”. Claude abrirá el formulario con Campus y su URL ya completados.</p></li>
         <li><strong>Revisa y añade</strong><p>Claude avisa que los datos vienen de un enlace externo: comprueba que la URL sea esta y pulsa “Continue” y luego “Add”. Si necesitas escribirlos a mano, cópialos aquí.</p><div class="connector-copy"><div class="connector-copy__row"><div><span>Nombre</span><strong>{connectorName}</strong></div><button type="button" data-copy-value={connectorName} data-copy-label="Nombre" aria-label="Copiar nombre Campus">Copiar</button></div><div class="connector-copy__row"><div><span>URL del servidor</span><code>{connectorUrl}</code></div><button type="button" data-copy-value={connectorUrl} data-copy-label="URL" aria-label="Copiar URL de Campus">Copiar</button></div><p data-copy-status role="status" aria-live="polite"></p></div></li>
-        <li><strong>Autoriza y empieza</strong><p>Conecta tu cuenta Campus y prueba “Muéstrame mis cursos”.</p></li>
+        <li><strong>Autoriza y entra a tu Aula Virtual</strong><p>Se abre una ventana de Campus: entra con tu cuenta Campus y, en esa misma ventana, inicia sesión en tu Aula Virtual. Termina ahí sin volver a copiar los datos; al acabar regresas a Claude. Si ya la conectaste antes, este login no aparece.</p></li>
+        <li><strong>Empieza</strong><p>Abre un chat y prueba: “Muéstrame mis cursos”.</p></li>
       </ol>
       <p class="app-connector-card__note">¿No se abre el formulario? En Claude ve a Plugins → Add → Add custom connector. <a href="/blog/conectar-blackboard-claude-campus/">Ver guía →</a></p>
     </div>
@@ -85,7 +87,8 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
       <ol class="app-connector-steps">
         <li><strong>Abre Gemini</strong><p>Pulsa “Copiar URL y abrir” y elige “Create custom app”.</p></li>
         <li><strong>Pega la URL</strong><p>Pégala en “MCP Server URL” y pulsa “Next”. Si no se copió al abrir Gemini, cópiala aquí.</p><div class="connector-copy"><div class="connector-copy__row"><div><span>URL del servidor</span><code>{connectorUrl}</code></div><button type="button" data-copy-value={connectorUrl} data-copy-label="URL" aria-label="Copiar URL de Campus">Copiar</button></div><p data-copy-status role="status" aria-live="polite"></p></div></li>
-        <li><strong>Empieza a preguntar</strong><p>Autoriza Campus, abre un chat y selecciona @Campus. Prueba: “Muéstrame mis cursos”.</p></li>
+        <li><strong>Autoriza y entra a tu Aula Virtual</strong><p>Se abre una ventana de Campus: entra con tu cuenta Campus y, en esa misma ventana, inicia sesión en tu Aula Virtual. Termina ahí sin volver a copiar los datos; al acabar regresas a Gemini. Si ya la conectaste antes, este login no aparece.</p></li>
+        <li><strong>Empieza a preguntar</strong><p>Abre un chat y selecciona @Campus. Prueba: “Muéstrame mis cursos”.</p></li>
       </ol>
       <p class="app-connector-card__note">Si ya usas @Campus Relay, sigue con esa app.</p>
       <details class="app-connector-card__note"><summary>Disponibilidad y requisitos</summary><p>Google exige 18 años o más, cuenta personal, Estados Unidos, inglés y Guardar actividad activado. No está anunciado para todas las cuentas de Perú. <a href="/blog/conectar-blackboard-gemini-campus/">Ver guía →</a></p></details>
@@ -116,7 +119,7 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
     </a>
   </section>
 
-  <p class="app-connector-footnote">Autorizarás tu Aula Virtual al usar Campus desde tu IA. Campus nunca necesita que escribas tu contraseña universitaria aquí.</p>
+  <p class="app-connector-footnote">Tu Aula Virtual se autoriza en la ventana segura de Campus que abre tu IA al añadir el conector. En esta página nunca escribes tu contraseña universitaria.</p>
 </AppShell>
 <script>
   import {assistantReturnPath} from '../../../scripts/assistant-handoff';
