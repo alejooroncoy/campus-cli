@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile, stat, mkdir } from 'node:fs/promises';
+import { resolve, extname, sep } from 'node:path';
+import { chromium } from 'playwright';
+import { professorsPage } from '../api/professors.js';
+
+const root = resolve('dist');
+const universitySlug = 'upc';
+const professor = { id: 999999, slug: 'docente-de-prueba', name: 'Docente de prueba' };
+const fixture = { universitySlug, professor, reviews: [], courses: [], teachingCourses: [], externalRatings: [],
+  professors: [{ ...professor, courses: [] }], page: 1, pages: 1, total: 1 };
+const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' };
+const posts = [];
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  try {
+    if (url.pathname === '/api/app/session/') {
+      res.setHeader('content-type', 'application/json');
+      return res.end(JSON.stringify({ authenticated: true, universityConfirmed: true,
+        university: { name: 'Universidad Peruana de Ciencias Aplicadas', shortName: 'UPC' },
+        analyticsId: 'campus:google:123456789012345678901', analyticsAudience: 'test', plusTest: true, plan: 'free' }));
+    }
+    if (url.pathname === '/api/app/profes/reviews/' && req.method === 'POST') {
+      let body = ''; for await (const chunk of req) body += chunk;
+      posts.push(JSON.parse(body));
+      res.writeHead(201, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ message: 'Reseña recibida en memoria.' }));
+    }
+    if (url.pathname.startsWith('/api/')) { res.writeHead(404); return res.end('{}'); }
+    if (url.pathname.startsWith('/profes/upc/')) {
+      const response = await professorsPage(new Request(`http://127.0.0.1${url.pathname}${url.search}`),
+        { fetchData: async () => Response.json(structuredClone(fixture)) });
+      res.writeHead(response.status, Object.fromEntries(response.headers));
+      return res.end(await response.text());
+    }
+    let file = resolve(root, '.' + decodeURIComponent(url.pathname));
+    if (!file.startsWith(root + sep)) throw Error('path');
+    if ((await stat(file)).isDirectory()) file = resolve(file, 'index.html');
+    res.setHeader('content-type', mime[extname(file)] ?? 'application/octet-stream');
+    res.end(await readFile(file));
+  } catch { res.writeHead(404); res.end('Not found'); }
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const origin = `http://127.0.0.1:${server.address().port}`;
+console.log(`Local fixtures: ${origin}`);
+if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
+  console.log('Only local fixtures: no external accounts, messages or reviews are changed.');
+} else {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    await context.route('**/*', route => route.request().url().startsWith(origin) ? route.continue() : route.abort());
+    const page = await context.newPage();
+    const errors = []; page.on('pageerror', error => errors.push(error.message));
+    await page.goto(origin + '/herramientas/promedio-ponderado/');
+    const inputs = page.locator('[data-rows] .calc-row');
+    await inputs.nth(0).locator('input').nth(0).fill('Curso privado');
+    await inputs.nth(0).locator('input').nth(1).fill('16');
+    await inputs.nth(0).locator('input').nth(2).fill('3');
+    await inputs.nth(1).locator('input').nth(1).fill('18');
+    await inputs.nth(1).locator('input').nth(2).fill('2');
+    await page.locator('[data-calculate]').click();
+    assert.equal(await page.locator('[data-result] strong').innerText(), '16.80');
+    assert.equal(await page.locator('[data-tool-result-cta]').isVisible(), true);
+    await inputs.nth(0).locator('input').nth(1).fill('0');
+    assert.equal(await page.locator('[data-tool-result-cta]').isVisible(), false, 'An edited result must not keep a stale next step');
+    await page.locator('[data-calculate]').click();
+    assert.equal(await page.locator('[data-result] strong').innerText(), '7.20', 'A zero grade is included');
+    await page.locator('[data-calculation-mode]').selectOption('percentages');
+    await inputs.nth(0).locator('input').nth(1).fill('10');
+    await inputs.nth(0).locator('input').nth(2).fill('30');
+    await inputs.nth(1).locator('input').nth(1).fill('20');
+    await inputs.nth(1).locator('input').nth(2).fill('60');
+    await page.locator('[data-calculate]').click();
+    assert.equal(await page.locator('[data-result] strong').innerText(), '—', '90% is incomplete, not a normalized final grade');
+    assert.equal(await page.locator('[data-tool-result-cta]').isVisible(), false);
+    await inputs.nth(1).locator('input').nth(2).fill('70');
+    await page.locator('[data-calculate]').click();
+    assert.equal(await page.locator('[data-result] strong').innerText(), '17.00');
+    assert.equal(await page.locator('[data-tool-result-cta]').isVisible(), true);
+    const events = await page.evaluate(() => JSON.parse(sessionStorage.getItem('campus-analytics-debug') ?? '[]'));
+    assert.ok(events.some(item => item.event === 'campus_tool_completed' && item.properties.calculation_mode === 'percentages'));
+    assert.ok(events.some(item => item.event === 'campus_tool_result_invalid'));
+    const toolEvents = events.filter(item => item.event.startsWith('campus_tool_'));
+    for (const item of toolEvents) {
+      assert.equal(item.properties.tool, 'average');
+      assert.equal(item.properties.page, 'tool_average');
+      for (const key of ['grade', 'credits', 'result', 'course', 'text', 'name', 'email']) assert.equal(key in item.properties, false);
+      assert.ok(!JSON.stringify(item).includes('Curso privado'));
+    }
+    const evidence = resolve('../output/student-tools-e2e'); await mkdir(evidence, { recursive: true });
+    for (const width of [320, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `Calculator fits ${width}px`);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('[data-calculator]').screenshot({ path: resolve(evidence, 'calculadora-movil.png') });
+    await page.goto(origin + '/profes/upc/?utm_source=email&utm_campaign=123451');
+    assert.match(await page.locator('[data-review-invite]').innerText(), /Tu nombre no se muestra/);
+    await page.getByRole('link', { name: 'Elegir profesor para mi reseña' }).click();
+    await page.getByRole('heading', { name: 'Docente de prueba' }).getByRole('link').click();
+    await page.locator('[data-review-invite]').click();
+    await page.locator('[name=text]').fill('Explica con ejemplos claros y revisa ejercicios en cada clase.');
+    await page.getByRole('button', { name: 'Revisar mi reseña' }).click();
+    assert.equal(posts.length, 0, 'Previewing must not publish the review');
+    await page.getByRole('button', { name: 'Confirmar y enviar' }).click();
+    await page.getByRole('heading', { name: 'Reseña recibida', exact: true }).waitFor();
+    assert.equal(posts.length, 1);
+    const reviewEvents = await page.evaluate(() => JSON.parse(sessionStorage.getItem('campus-analytics-debug') ?? '[]'));
+    for (const event of ['campus_review_form_started', 'campus_review_previewed', 'campus_review_received']) assert.ok(reviewEvents.some(item => item.event === event), event);
+    for (const event of reviewEvents.filter(item => item.event.startsWith('campus_review_'))) assert.equal('text' in event.properties, false);
+    assert.deepEqual(errors, []);
+    console.log('Student tools and reviews: credit weighting, zero grade, 100% validation, stale state, responsive layout, redacted telemetry and explicit review confirmation passed. No production writes.');
+  } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
+}

@@ -1,4 +1,5 @@
 import { track } from './analytics';
+import { partnerUniversity } from './web-analytics';
 /**
  * Movimiento de la home (rediseño de noviembre 2026, maqueta A en public/maqueta/a.html).
  *
@@ -202,7 +203,10 @@ function universityPicker(root: HTMLElement): void {
   };
   let saved: string | null = null;
   try { saved = localStorage.getItem(UNI_KEY); } catch { /* Sin almacenamiento, sin elección guardada. */ }
-  apply(saved && UNIS[saved] ? saved : null);
+  // Quien llega desde una cuenta aliada de su universidad (p. ej. ULIMENITO) ve su universidad, sin guardarla:
+  // una elección hecha antes en este navegador manda.
+  const suggested = partnerUniversity(location.search);
+  apply(saved && UNIS[saved] ? saved : suggested && UNIS[suggested] ? suggested : null);
   buttons.forEach((b) => b.addEventListener('click', () => {
     const uni = b.dataset.uniOpt ?? null;
     apply(uni);
