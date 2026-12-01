@@ -34,6 +34,15 @@ assert.deepEqual(safeAnalyticsProperties({ client_shell: 'android_app' }), { cli
 assert.deepEqual(safeAnalyticsProperties({ client_shell: 'Samsung SM-A515F' }), {});
 const webBundle = await build({ entryPoints: ['src/scripts/web-analytics.ts'], bundle: true, format: 'esm', write: false });
 const { metaCampaign, engageCampaign, partnerCampaign, partnerUniversity, safeWebProperties, webPageProperties, ScrollDepth } = await import(`data:text/javascript;base64,${Buffer.from(webBundle.outputFiles[0].text).toString('base64')}`);
+for (const [slug, family] of [['promedio-ponderado','tool_average'],['citar-tesis-apa-7','tool_thesis'],['citar-figura-apa-7','tool_figure'],['estudiar-pdf','tool_study'],['cursos-verano-electivos','tool_courses'],['formato-apa-7','tool_apa_format'],['normas-apa-7ma-edicion','tool_apa_rules']]) {
+  const path = `/herramientas/${slug}/`;
+  assert.equal(analyticsPage(path + '?email=private@example.test#private'), family);
+  const view = webPageProperties(path, 'https://campuscli.com', '', 390);
+  assert.equal(view.$pathname, path);
+  assert.equal(view.$current_url, 'https://campuscli.com' + path);
+  assert.deepEqual(safeAnalyticsProperties({ tool: family === 'tool_average' ? 'average' : 'private', page: family, grade: 18, credits: 4, course: 'Private course', result: 16 }), { ...(family === 'tool_average' ? {tool:'average'} : {}), page: family });
+}
+assert.equal(analyticsPage('/herramientas/private-slug/'), 'other');
 assert.deepEqual(safeWebProperties({
   $web_vitals_LCP_value: 1234, $web_vitals_CLS_value: 0.05, $web_vitals_INP_value: Infinity,
   $web_vitals_FCP_value: -1, $web_vitals_LCP_event: { entries: [{ name: 'private' }], attribution: { url: 'private' } },

@@ -1,3 +1,4 @@
+import { track } from './analytics';
 // Botón «Copiar texto para mi IA» de las páginas de APA 7 (formato y normas).
 // Descarga el archivo estático una vez, lo copia al portapapeles y, si el navegador lo impide,
 // lo muestra en un cuadro de texto para copiarlo a mano.
@@ -58,12 +59,16 @@ async function copyToClipboard(): Promise<string> {
   return text;
 }
 
+const tool = document.querySelector('[data-tool]')?.getAttribute('data-tool') === 'normas-apa-7ma-edicion' ? 'apa_rules' : 'apa_format';
+let started = false;
 button?.addEventListener('click', async () => {
+  if (!started) { started = true; track('campus_tool_started', { tool }); }
   button.setAttribute('aria-busy', 'true'); // sin `disabled`: así el foco no se pierde
   say('Preparando el texto…');
   try {
     try {
       await copyToClipboard();
+      track('campus_tool_completed', { tool }); track('campus_tool_copied', { tool });
       say('Copiado. Pégalo en tu asistente de IA y adjunta tu trabajo.');
     } catch {
       showManualCopy(await loadText());

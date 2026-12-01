@@ -1,19 +1,20 @@
 <main class="doc-page" data-toc data-toc-title="En esta página">
   <nav class="crumbs" aria-label="Ruta de navegación"><ol><li><a href="/">Inicio</a></li><li><a href="/blog/">Recursos y guías</a></li><li aria-current="page">Blackboard CLI</li></ol></nav>
   <p class="eyebrow">Blackboard CLI · Open source</p><h1>Blackboard, directo en tu terminal.</h1>
-  <p>Consulta tus cursos, tareas y notas de Blackboard UPC desde la terminal. El CLI es gratuito y de código abierto; necesitas Node.js y acceso a tu Aula Virtual.</p>
-  <pre class="code"><code>npm install -g campus-cli@2.0.0
+  <p>Consulta tus cursos, tareas y notas de Blackboard UPC desde la terminal. Campus CLI 3.x es el cliente de terminal del servicio de Campus. Necesitas Node.js 22.13 o superior, una cuenta Campus y acceso a tu Aula Virtual. Las consultas requieren conexión a internet y usan el plan y el cupo de tu cuenta.</p>
+  <pre class="code"><code>npm install -g campus-cli@3
 campus login
-campus courses
-campus assignments
-campus grades</code></pre>
+campus status
+campus courses list
+campus assignments list &lt;courseId&gt;
+campus grades &lt;courseId&gt;</code></pre>
   <a class="button" href="https://github.com/alejooroncoy/campus-cli">Ver el repositorio</a> <a class="button" href="/app/">Entrar a Campus</a>
-  <h2 id="comandos-disponibles">Comandos disponibles</h2><ul><li><strong>campus login</strong>: autentica tu sesión institucional.</li><li><strong>campus courses</strong>: lista tus cursos.</li><li><strong>campus assignments</strong>: muestra tareas y fechas.</li><li><strong>campus grades</strong>: consulta tus calificaciones.</li></ul>
+  <h2 id="comandos-disponibles">Comandos disponibles</h2><ul><li><strong>campus login</strong>: autoriza tu cuenta Campus y captura la sesión universitaria con tu consentimiento.</li><li><strong>campus courses list</strong>: lista tus cursos.</li><li><strong>campus assignments list &lt;courseId&gt;</strong>: muestra tareas y fechas.</li><li><strong>campus grades &lt;courseId&gt;</strong>: consulta tus calificaciones.</li></ul>
   <h2 id="blackboard-cli-mcp">Blackboard CLI + MCP</h2><p>El CLI es para trabajar desde la terminal. <a class="prose-link" href="/blackboard-mcp/">El servidor Blackboard MCP</a> permite que asistentes compatibles utilicen las mismas herramientas de Campus desde un chat. Puedes elegir la interfaz que encaje mejor con tu flujo; para saber qué revisar cada semana antes de automatizarlo, lee <a class="prose-link" href="/blog/organizar-tu-semana-blackboard/">la guía para organizar tu semana en Blackboard sin perder fechas</a>.</p>
   <h2 id="sin-terminal">¿Y si no usas la terminal?</h2>
-  <p>El CLI es gratis y de código abierto, pero necesita Node.js y una línea de comandos, y solo funciona con clientes de escritorio. Si prefieres preguntar desde ChatGPT o Claude en el navegador, o desde el móvil, esa es <a class="prose-link" href="/blackboard-chatgpt/">la versión de Campus que no instalas nada</a>.</p>
+  <p>Si prefieres preguntar desde ChatGPT o Claude en el navegador o el móvil, sigue <a class="prose-link" href="/blackboard-chatgpt/">la guía de conexión sin terminal</a>. Tanto la terminal como los asistentes consultan el servicio de Campus y conservan sus controles de plan y cupo.</p>
 
-  <h2 id="importante">Importante</h2><p>Campus es un proyecto independiente y no está afiliado a Blackboard ni UPC. La compatibilidad actual está enfocada en Blackboard UPC. Revisa el repositorio para la documentación y cambios más recientes.</p>
+  <h2 id="sesion-y-plan">Tu sesión y tu plan</h2><p>El navegador de tu equipo captura la sesión universitaria. Solo tras tu consentimiento, Campus recibe las cookies del campus, verifica tu identidad y las almacena cifradas. Las consultas se ejecutan en su servicio, no en tu equipo. Si la sesión vence, repite <code>campus login</code>; si falta cupo o necesitas un plan, la terminal muestra la respuesta del servicio. <a class="prose-link" href="/#planes">Ver planes de Campus</a>.</p><h2 id="importante">Importante</h2><p>Campus es un proyecto independiente y no está afiliado a Blackboard ni UPC. La compatibilidad actual está enfocada en Blackboard UPC. Revisa el repositorio para la documentación y cambios más recientes.</p>
 
   <aside class="related" aria-labelledby="related-title">
     <h2 id="related-title">Sigue explorando</h2>
