@@ -44,6 +44,62 @@ export function limaDate(iso: string | undefined) {
   }
 }
 
+// Los formateadores se crean una vez: la lista se vuelve a pintar varias veces por segundo mientras se graba.
+const limaParts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Lima', year: 'numeric', month: 'numeric', day: 'numeric' });
+const dayThisYear = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', weekday: 'long', day: 'numeric', month: 'short' });
+const dayOtherYear = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+const timeOfDay = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: 'numeric', minute: '2-digit' });
+/** Día en Perú como año y «año-mes-día», leído por partes (no depende de cómo cada navegador escriba la fecha). */
+function limaDay(date: Date) {
+  const part = (type: string) => limaParts.formatToParts(date).find((p) => p.type === type)?.value ?? '';
+  return { year: part('year'), key: `${part('year')}-${part('month')}-${part('day')}` };
+}
+/** Hoy y ayer en Perú. Perú no cambia de horario: un día antes son siempre 24 h. */
+const limaToday = (now: Date) => ({ today: limaDay(now), yesterday: limaDay(new Date(now.getTime() - 86_400_000)).key });
+function dayLabel(iso: string | undefined, { today, yesterday }: ReturnType<typeof limaToday>) {
+  const date = new Date(iso ?? '');
+  if (!iso || Number.isNaN(date.getTime())) return 'Sin fecha';
+  const day = limaDay(date);
+  if (day.key === today.key) return 'Hoy';
+  if (day.key === yesterday) return 'Ayer';
+  const text = (day.year === today.year ? dayThisYear : dayOtherYear).format(date).replace(/\./g, '');
+  return text.charAt(0).toLocaleUpperCase('es') + text.slice(1);
+}
+/** Título del grupo de un día en la lista de clases, en hora de Perú: «Hoy», «Ayer», «Viernes, 27 nov» (año solo si no es el actual). */
+export function limaDayLabel(iso: string | undefined, now = new Date()) {
+  return dayLabel(iso, limaToday(now));
+}
+/** Hora de la clase en Perú: «7:03 p. m.». */
+export function limaTime(iso: string | undefined) {
+  const date = new Date(iso ?? '');
+  return !iso || Number.isNaN(date.getTime()) ? '' : timeOfDay.format(date);
+}
+/** Agrupa por día en el orden en que llegan (más reciente primero). Un día que reaparece más abajo se une a su grupo. */
+export function groupByDay<T>(list: T[], when: (item: T) => string | undefined, now = new Date()) {
+  const days = limaToday(now), groups = new Map<string, T[]>();
+  for (const item of list) {
+    const label = dayLabel(when(item), days);
+    const group = groups.get(label);
+    if (group) group.push(item); else groups.set(label, [item]);
+  }
+  return [...groups].map(([label, items]) => ({ label, items }));
+}
+
+/** Desplazamiento sin animación para quien pidió menos movimiento. Solo en el navegador. */
+export const scrollBehavior = (): ScrollBehavior => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+
+/** Pestaña con la que abre Mis clases cuando hay clases grabadas y de UClass. */
+export function firstSource({ recordedLatest, uclassLatest, needsAttention, opened }: {
+  recordedLatest?: string; uclassLatest?: string;
+  /** Hay una grabación que aún vive solo en este navegador, se interrumpió o no se pudo transcribir: no se esconde tras otra pestaña. */
+  needsAttention: boolean;
+  /** El alumno ya abrió una clase grabada: no se le cambia la lista mientras la escucha. */
+  opened: boolean;
+}): 'recorded' | 'uclass' {
+  if (needsAttention || opened) return 'recorded';
+  return Date.parse(uclassLatest ?? '') > Date.parse(recordedLatest ?? '') ? 'uclass' : 'recorded';
+}
+
 // Quién habla: tu micrófono, la etiqueta docente de UClass, un nombre visible
 // (probable, no verificado) o, sin señal, la sala.
 export function speakerOf(e: LiveEntry): Speaker {
