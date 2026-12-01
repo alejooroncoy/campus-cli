@@ -1,11 +1,15 @@
 ---
-import { dias, horario, modalidad, resumenCurso, sede, type Curso } from '../lib/verano';
+import { BASE, areaLegible, carrerasDeCurso, dias, horario, modalidad, resumenCurso, sede, type Curso } from '../lib/verano';
 interface Props { curso: Curso; etiqueta?: string; carreras?: string[]; abierto?: boolean }
 const { curso, etiqueta, carreras = [], abierto = false } = Astro.props;
 const r = resumenCurso(curso);
 const plano = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const buscar = plano(`${curso.title} ${curso.code} ${curso.sections.flatMap((s) => [...s.profesores, s.crn]).join(' ')}`);
+const buscar = plano(`${curso.title} ${curso.code} ${curso.sections.flatMap((s) => [...s.profesores, s.crn]).join(' ')} ${carrerasDeCurso(curso.code).map((c) => c.nombre).join(' ')} ${curso.area ?? ''}`);
 const mods = [...new Set(curso.sections.map((s) => s.modalidad))];
+const deCarreras = carrerasDeCurso(curso.code);
+const visibles = deCarreras.slice(0, 2);
+const resto = deCarreras.length - visibles.length;
+const area = areaLegible(curso.area);
 ---
 <details class="vc" data-curso data-q={buscar} data-carreras={carreras.join(' ')} open={abierto}>
   <summary>
@@ -14,12 +18,23 @@ const mods = [...new Set(curso.sections.map((s) => s.modalidad))];
       <span class="vc-ciclo" data-ciclo hidden></span>
       <strong>{curso.title}</strong>
       <small>{curso.code}</small>
+      <span class="vc-carreras">
+        {deCarreras.length
+          ? <>{visibles.map((c) => <span>{c.nombre} <em>· ciclo {c.ciclo}</em></span>)}{resto > 0 && <span class="vc-mas">+{resto} {resto === 1 ? 'carrera' : 'carreras'}</span>}</>
+          : <span class="vc-area">{area ? <>{area} <em>· área en Banner</em></> : 'Fuera de las mallas publicadas'}</span>}
+      </span>
     </span>
     <span class="vc-meta">
       <span class="vc-mods">{mods.map((m) => <span class={`vc-mod vc-mod--${m}`}>{modalidad(m)}</span>)}</span>
       <b><span data-n>{r.secciones}</span> <span data-n-label>{r.secciones === 1 ? 'sección' : 'secciones'}</span></b>
     </span>
   </summary>
+  {(deCarreras.length > 2 || (deCarreras.length && area)) && (
+    <p class="vc-todas">
+      {deCarreras.length > 2 && <>Se lleva en: {deCarreras.map((c, i) => <>{i > 0 && ', '}<a href={`${BASE}${c.slug}/`}>{c.nombre}</a> <span>(ciclo {c.ciclo})</span></>)}. </>}
+      {area && <>Área en Banner: <b>{area}</b>.</>}
+    </p>
+  )}
   <ul class="vc-secciones" aria-label={`Secciones de ${curso.title}`}>
     {curso.sections.map((s) => (
       <li class={`vs vs--${s.modalidad}`} data-seccion data-mod={s.modalidad} data-sedes={s.sedes.join(' ')} data-dias={dias(s).join(' ')}

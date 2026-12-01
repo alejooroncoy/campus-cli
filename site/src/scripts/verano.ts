@@ -172,3 +172,52 @@ document.addEventListener('click', async (e) => {
 });
 
 aplicar();
+
+// Deslizar hacia abajo para cerrar la hoja de filtros (celular).
+// Se arrastra desde la barrita o desde cualquier parte si la hoja ya está arriba del todo.
+const hoja = panel?.querySelector<HTMLElement>('.vf-grupos');
+if (hoja && panel) {
+  let inicioY = 0, ultimoY = 0, ultimoT = 0, velocidad = 0, arrastrando = false;
+  const fondo = () => panel; // el fondo oscuro es el ::before del panel
+  hoja.addEventListener('touchstart', (e) => {
+    if (!movil.matches || !panel.open) return;
+    const t = e.touches[0];
+    const enBarrita = t.clientY - hoja.getBoundingClientRect().top < 36;
+    if (!enBarrita && hoja.scrollTop > 0) return;
+    if ((e.target as HTMLElement).closest('.vf-combo-pop')) return;
+    inicioY = ultimoY = t.clientY; ultimoT = performance.now(); velocidad = 0; arrastrando = true;
+    hoja.style.transition = 'none';
+  }, { passive: true });
+  hoja.addEventListener('touchmove', (e) => {
+    if (!arrastrando) return;
+    const y = e.touches[0].clientY;
+    const delta = y - inicioY;
+    if (delta <= 0) { hoja.style.transform = ''; return; }
+    const ahora = performance.now();
+    velocidad = (y - ultimoY) / Math.max(ahora - ultimoT, 1);
+    ultimoY = y; ultimoT = ahora;
+    e.preventDefault();
+    hoja.style.transform = `translateY(${delta}px)`;
+    fondo().style.setProperty('--v-fondo', String(Math.max(0.15, 1 - delta / 400)));
+  }, { passive: false });
+  const soltar = () => {
+    if (!arrastrando) return;
+    arrastrando = false;
+    const delta = ultimoY - inicioY;
+    hoja.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)';
+    if (delta > 110 || (delta > 30 && velocidad > 0.6)) {
+      hoja.style.transform = 'translateY(100%)';
+      setTimeout(() => {
+        panel.open = false;
+        hoja.style.transition = ''; hoja.style.transform = '';
+        fondo().style.removeProperty('--v-fondo');
+      }, 220);
+    } else {
+      hoja.style.transform = '';
+      fondo().style.removeProperty('--v-fondo');
+      setTimeout(() => { hoja.style.transition = ''; }, 220);
+    }
+  };
+  hoja.addEventListener('touchend', soltar);
+  hoja.addEventListener('touchcancel', soltar);
+}

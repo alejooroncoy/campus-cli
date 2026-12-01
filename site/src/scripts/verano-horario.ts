@@ -213,5 +213,69 @@ document.querySelector('[data-horario-copiar]')?.addEventListener('click', async
   } catch { /* sin portapapeles */ }
 });
 
+// «Guardar en mi cuenta Campus»: con sesión, se guarda como un horario de la cuenta
+// (el mismo que usa la matrícula de Campus). Sin sesión, se entra y al volver se guarda solo.
+const PENDIENTE = 'campus-verano-2027-guardar';
+const TOKEN = 'campus-verano-2027-token';
+const botonCuenta = document.querySelector<HTMLButtonElement>('[data-horario-cuenta]');
+const textoCuenta = document.querySelector<HTMLElement>('[data-horario-cuenta-texto]');
+const estadoCuenta = document.querySelector<HTMLElement>('[data-horario-cuenta-estado]');
+const avisar = (msg: string) => { if (estadoCuenta) { estadoCuenta.hidden = false; estadoCuenta.textContent = msg; } };
+
+async function conSesion() {
+  try {
+    const r = await fetch('/api/matricula/sesion', { credentials: 'same-origin', cache: 'no-store' });
+    return r.ok && (await r.json())?.authenticated === true;
+  } catch { return false; }
+}
+
+async function guardarEnCuenta() {
+  if (!elegidas.length || !botonCuenta) return;
+  botonCuenta.disabled = true;
+  if (textoCuenta) textoCuenta.textContent = 'Guardando…';
+  try {
+    if (!(await conSesion())) {
+      try { localStorage.setItem(PENDIENTE, '1'); } catch { /* nada */ }
+      location.href = `/api/app/auth/start?return=${encodeURIComponent('/upc/verano-2027/matricula/')}`;
+      return;
+    }
+    let token: string | undefined;
+    try { token = localStorage.getItem(TOKEN) || undefined; } catch { /* nada */ }
+    const r = await fetch('/api/matricula/horarios/guardar', {
+      method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token, label: 'Verano 2027', crns: elegidas.map((e) => e.crn), courses: elegidas.map((e) => ({ codigo: e.codigo, titulo: e.titulo })) }),
+    });
+    if (!r.ok) throw new Error(String(r.status));
+    const data = await r.json().catch(() => ({}));
+    try { if (data?.token) localStorage.setItem(TOKEN, data.token); localStorage.removeItem(PENDIENTE); } catch { /* nada */ }
+    if (textoCuenta) textoCuenta.textContent = 'Guardado en tu cuenta';
+    if (estadoCuenta) {
+      estadoCuenta.hidden = false;
+      estadoCuenta.textContent = 'Listo: tu horario «Verano 2027» quedó en tu cuenta Campus. ';
+      const ver = document.createElement('a');
+      ver.href = 'https://profes.campuscli.com/matricula';
+      ver.textContent = 'Ver mis horarios guardados';
+      estadoCuenta.append(ver);
+    }
+  } catch {
+    if (textoCuenta) textoCuenta.textContent = 'Guardar en mi cuenta Campus';
+    avisar('No pudimos guardarlo. Revisa que los NRC sigan disponibles e inténtalo otra vez.');
+  } finally {
+    botonCuenta.disabled = false;
+  }
+}
+botonCuenta?.addEventListener('click', () => void guardarEnCuenta());
+
+// De vuelta del login con un guardado pendiente: se guarda y se muestra el horario.
+let pendiente = false;
+try { pendiente = localStorage.getItem(PENDIENTE) === '1'; } catch { /* nada */ }
+if (pendiente && elegidas.length) {
+  dialogo?.showModal();
+  void conSesion().then((dentro) => {
+    if (dentro) void guardarEnCuenta();
+    else { try { localStorage.removeItem(PENDIENTE); } catch { /* nada */ } }
+  });
+}
+
 pintar();
 export {};

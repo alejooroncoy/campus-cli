@@ -4,7 +4,7 @@ import data from '../data/upc-verano-2027.json';
 
 export type Bloque = { dia: number; inicio: string; fin: string; lugar: string | null };
 export type Seccion = { crn: string; modalidad: string; sedes: string[]; profesores: string[]; cupos: number | null; bloques: Bloque[] };
-export type Curso = { code: string; title: string; sections: Seccion[] };
+export type Curso = { code: string; title: string; sections: Seccion[]; area?: string };
 export type CursoMalla = { codigo: string | null; nombre: string; tipo: string; en_verano: string[] };
 export type Carrera = { slug: string; nombre: string; anio_malla: number | null; ciclos: { ciclo: number; cursos: CursoMalla[] }[] };
 
@@ -69,12 +69,28 @@ export function sedesFiltro() {
 }
 
 /** Para cada código, en qué carreras y ciclo de la malla aparece ("slug:ciclo"). */
+let porCursoCache: Map<string, Set<string>> | null = null;
 export function carrerasPorCurso() {
+  if (porCursoCache) return porCursoCache;
   const m = new Map<string, Set<string>>();
   for (const c of verano.carreras) for (const { ciclo, cursos } of c.ciclos) for (const x of cursos) for (const code of x.en_verano) {
     m.set(code, (m.get(code) ?? new Set()).add(`${c.slug}:${ciclo}`));
   }
+  porCursoCache = m;
   return m;
+}
+
+const nombres = new Map(verano.carreras.map((c) => [c.slug, c.nombre]));
+/** Carreras de un curso, sin repetir (con el primer ciclo en que aparece), ordenadas por nombre. */
+export function carrerasDeCurso(code: string) {
+  const porSlug = new Map<string, number>();
+  for (const par of carrerasPorCurso().get(code) ?? []) {
+    const [slug, ciclo] = par.split(':');
+    const n = Number(ciclo);
+    if (!porSlug.has(slug) || n < porSlug.get(slug)!) porSlug.set(slug, n);
+  }
+  return [...porSlug].map(([slug, ciclo]) => ({ slug, ciclo, nombre: nombres.get(slug) ?? slug }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 }
 
 export const dias = (s: Seccion) => [...new Set(s.bloques.map((b) => b.dia))].sort();
@@ -99,4 +115,27 @@ export function cursosDeCarrera(carrera: Carrera) {
   }
   const total = carrera.ciclos.reduce((n, c) => n + c.cursos.filter((x) => x.codigo || x.tipo !== 'electivo').length, 0);
   return { ofrecidos, pendientes, total };
+}
+
+
+// Área de la materia en Banner (subjectDescription), legible: «CIENCIAS DE LA COMPUTACION» → «Ciencias de la Computación».
+const TILDES: Record<string, string> = {
+  computacion: 'Computación', administracion: 'Administración', comunicacion: 'Comunicación', economia: 'Economía',
+  ingenieria: 'Ingeniería', psicologia: 'Psicología', musica: 'Música', diseno: 'Diseño', gestion: 'Gestión',
+  informacion: 'Información', matematica: 'Matemática', matematicas: 'Matemáticas', fisica: 'Física', quimica: 'Química',
+  biologia: 'Biología', nutricion: 'Nutrición', educacion: 'Educación', politicas: 'Políticas', electronica: 'Electrónica',
+  mecatronica: 'Mecatrónica', hoteleria: 'Hotelería', gastronomia: 'Gastronomía', odontologia: 'Odontología',
+  traduccion: 'Traducción', interpretacion: 'Interpretación', arquitectura: 'Arquitectura', humanidades: 'Humanidades',
+  tecnologia: 'Tecnología', estadistica: 'Estadística', enfermeria: 'Enfermería', farmacia: 'Farmacia', escenicas: 'Escénicas',
+  basicas: 'Básicas', idiomas: 'Idiomas', investigacion: 'Investigación', fotografia: 'Fotografía', publicidad: 'Publicidad',
+};
+const MENORES = new Set(['y', 'e', 'de', 'del', 'el', 'la', 'las', 'los', 'en', 'para']);
+export function areaLegible(raw?: string) {
+  if (!raw) return '';
+  return raw.toLowerCase().split(/(\s+)/).map((w, i) => {
+    if (!/[a-záéíóúñ]/.test(w)) return w;
+    const base = w.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (i > 0 && MENORES.has(base)) return w;
+    return TILDES[base] ?? w.charAt(0).toUpperCase() + w.slice(1);
+  }).join('');
 }

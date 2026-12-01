@@ -28,7 +28,7 @@ for (const p of pendientes) porCiclo.set(p.ciclo, [...(porCiclo.get(p.ciclo) ?? 
 ---
 <Base title={title} description={description} canonical={url} schemas={schemas}
   ogTitle={`Verano 2027: cursos de ${carrera.nombre}`} headerAction={{ label: 'Probar Campus', href: '/?utm_source=verano-2027&utm_medium=web' }}>
-  <link slot="head" rel="stylesheet" href="/verano.css?v=10" />
+  <link slot="head" rel="stylesheet" href="/verano.css?v=29" />
   <main class="verano">
     <nav class="v-migas" aria-label="Ruta"><a href={BASE}>Cursos de verano 2027 UPC</a><span aria-hidden="true">/</span><span>{carrera.nombre}</span></nav>
     <header class="v-hero">
@@ -37,6 +37,11 @@ for (const p of pendientes) porCiclo.set(p.ciclo, [...(porCiclo.get(p.ciclo) ?? 
       <p class="v-lead"><strong>{ofrecidos.length} de los {total} cursos</strong> de tu malla tienen secciones en verano, con {nSecciones} secciones en total. Filtra por modalidad, sede y los días que puedes.</p>
       <p class="v-sello">Actualizado el {actualizado} · Malla oficial{carrera.anio_malla ? ` publicada en ${carrera.anio_malla}` : ''}</p>
     </header>
+
+    <aside class="v-franja-aviso" aria-label="Antes de matricularte">
+      <span class="v-aviso-i" aria-hidden="true">!</span>
+      <p><strong>Antes de matricularte:</strong> Usamos la malla oficial publicada{carrera.anio_malla ? ` en ${carrera.anio_malla}` : ''}. Si empezaste la carrera antes, tus cursos o códigos pueden variar; lo que ves en tu matrícula manda. Los cupos son de la fecha de actualización. Campus no está afiliado a la UPC. Los datos vienen de la programación pública de Banner y de las mallas oficiales publicadas.</p>
+    </aside>
 
     <div class="v-layout">
       <aside class="v-lado"><VeranoFiltros /><VeranoHorario /></aside>
@@ -63,20 +68,22 @@ for (const p of pendientes) porCiclo.set(p.ciclo, [...(porCiclo.get(p.ciclo) ?? 
             </div>
           </section>
         )}
-
-        <aside class="v-aviso">
-          <h2>Sobre tu malla</h2>
-          <p>Usamos la malla oficial publicada{carrera.anio_malla ? ` en ${carrera.anio_malla}` : ''}. Si empezaste la carrera antes, tus cursos o códigos pueden variar; lo que ves en tu matrícula manda. Los cupos son de la fecha de actualización.</p>
-          <p>Campus no está afiliado a la UPC. Los datos vienen de la programación pública de Banner y de las mallas oficiales publicadas.</p>
-        </aside>
-
-        <section class="v-cta">
-          <h2>Que tu IA te arme el horario</h2>
-          <p>Con Campus, ChatGPT, Gemini o Claude cruzan tu avance con esta programación: te dicen qué te conviene llevar en verano y te arman el horario sin cruces, con los NRC.</p>
-          <a class="v-boton" href={`/?utm_source=verano-2027&utm_medium=web&utm_campaign=${carrera.slug}`}>Conectar mi IA con Campus</a>
-        </section>
       </section>
     </div>
+
+    <section class="v-franja-ia" aria-labelledby="v-franja-ia-titulo">
+      <img src="/assets/campu/campito-tarea-v1-256.webp" alt="" width="96" height="96" loading="lazy" />
+      <div class="v-franja-ia-texto">
+        <p class="v-franja-ia-tag">¿Prefieres preguntarle a tu IA?</p>
+        <h2 id="v-franja-ia-titulo">Conecta ChatGPT, Gemini o Claude con Campus</h2>
+        <ul class="v-franja-ia-ejemplos">
+        <li><p class="v-cta-dice">«¿Qué cursos de mi carrera abren en verano?»</p><p class="v-cta-recibe"><span aria-hidden="true">→</span> Te lista los de tu malla que tienen secciones</p></li>
+        <li><p class="v-cta-dice">«¿Cuál me conviene llevar según lo que me falta?»</p><p class="v-cta-recibe"><span aria-hidden="true">→</span> Cruza tu avance con la oferta de verano</p></li>
+        <li><p class="v-cta-dice">«Ármame un horario sin cruces y sin viernes»</p><p class="v-cta-recibe"><span aria-hidden="true">→</span> Te arma el horario con los NRC</p></li>
+        </ul>
+      </div>
+      <a class="v-boton" href={`/?utm_source=verano-2027&utm_medium=web&utm_campaign=${carrera.slug}`}>Conectar mi IA</a>
+    </section>
   </main>
   <script>import '../../../../scripts/verano.ts'; import '../../../../scripts/verano-horario.ts';</script>
 </Base>

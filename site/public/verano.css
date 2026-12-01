@@ -15,6 +15,13 @@
 .v-lead strong{color:var(--ink)}
 .v-sello{margin:14px 0 0;font-size:14px;color:var(--muted)}
 
+.v-hero-acciones{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:22px}
+.v-hero-acciones span{color:var(--muted);font-size:15px}
+.v-boton-matricula{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 22px;border-radius:14px;background:var(--ink);color:#fff;font-weight:700;text-decoration:none;transition:background-color .15s,transform .15s}
+.v-boton-matricula:hover{background:#1d3e52}
+.v-boton-matricula:active{transform:scale(.98)}
+.v-boton-matricula:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.v-boton-matricula .vs-i{width:18px;height:18px}
 /* Distribución */
 .v-layout{display:grid;grid-template-columns:280px minmax(0,1fr);gap:32px;align-items:start;margin-top:clamp(28px,4vw,44px)}
 .v-lado{position:sticky;top:96px;display:grid;gap:12px}
@@ -260,3 +267,197 @@
 @keyframes v-despliega{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.vh-hoja,.vh::backdrop,.vh-bloque,.vh-abrir-n{animation:none!important}.vf-combo-pop,.vf-grupos,.vf-panel::before{animation:none!important}.vf-combo-btn,.vf-combo-chev,.vc>summary::after,.vf-panel>summary::after,.v-carreras a,.vf-chip span,.vs-nrc{transition:none}}
 
+
+/* Matrícula dentro de Campus: la app ocupa el resto de la pantalla bajo el encabezado. */
+.v-matricula{width:min(1440px,calc(100% - 24px));margin:0 auto;padding:12px 0 24px}
+.v-matricula-migas{margin-bottom:10px}
+.v-matricula-app{display:block;width:100%;height:calc(100dvh - 150px);min-height:620px;border:1px solid var(--line);border-radius:18px;background:var(--paper);box-shadow:0 18px 40px -30px rgba(16,42,58,.45)}
+@media (max-width:860px){.v-matricula{width:100%;padding:8px 0 0}.v-matricula-migas{padding:0 16px}.v-matricula-app{border-radius:0;border-left:0;border-right:0;height:calc(100dvh - 120px)}}
+
+/* Aviso y llamado a la IA al inicio, lado a lado en escritorio. */
+.v-inicio{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:clamp(24px,3vw,36px)}
+.v-inicio .v-aviso,.v-inicio .v-cta{margin-top:0}
+.v-inicio .v-aviso h2,.v-inicio .v-cta h2{font-size:clamp(20px,2.2vw,24px)}
+@media (max-width:860px){.v-inicio{grid-template-columns:1fr}}
+
+/* Login antes de la matrícula */
+.v-matricula [hidden]{display:none!important}
+.v-matricula-cargando{margin:60px auto;text-align:center;color:var(--muted)}
+.v-login{max-width:520px;margin:clamp(32px,8vh,80px) auto;padding:clamp(24px,4vw,36px);text-align:center;background:var(--paper);border:1px solid var(--line);border-radius:22px;box-shadow:0 18px 40px -30px rgba(16,42,58,.45);animation:v-aparece .25s ease-out both}
+.v-login-i{width:44px;height:44px;color:var(--sky)}
+.v-login h1{margin:12px 0 0;font-size:clamp(24px,3vw,30px);letter-spacing:-.01em}
+.v-login p{margin:10px 0 22px;color:var(--muted);line-height:1.55}
+.v-login-volver{display:block;margin-top:16px;color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+@media (prefers-reduced-motion:reduce){.v-login{animation:none}}
+
+/* «Que tu IA te arme el verano» con el lenguaje de la tarjeta Plus de la home:
+   tarjeta clara blanco→celeste, contorno celeste y botón píldora con flecha. */
+.v-cta{position:relative;padding:clamp(24px,3vw,30px) clamp(22px,3vw,28px);border-radius:24px;color:var(--ink);background:linear-gradient(180deg,#fff,var(--sky-pale));border:1px solid #b9e6f4;outline:2px solid var(--sky);outline-offset:4px;box-shadow:0 30px 60px -44px rgba(16,42,58,.55)}
+.v-inicio .v-cta{margin:6px}
+.v-cta h2{margin:6px 0 0;color:var(--ink);padding-right:96px}
+.v-cta-campito{position:absolute;top:14px;right:16px;width:88px;height:88px;object-fit:contain;filter:drop-shadow(0 10px 14px rgba(16,42,58,.18))}
+.v-cta .v-cta-tag{display:inline-flex;margin:0;padding:4px 10px;border-radius:999px;background:var(--sky-pale);border:1px solid #b9e6f4;color:#0b6a86;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.v-cta p.v-cta-texto{margin:8px 0 0;color:var(--muted);max-width:52ch;padding-right:80px}
+.v-cta-ejemplo{margin-top:16px;padding:14px 16px;border-radius:14px;background:#fff;box-shadow:0 1px 0 rgba(16,42,58,.04)}
+.v-cta-ejemplo p{margin:0;color:var(--ink)}
+.v-cta-ejemplo .v-cta-dice{font-style:italic;color:#506d7f;line-height:1.45}
+.v-cta-ejemplo .v-cta-recibe{margin-top:6px;font-weight:600}
+.v-cta-recibe span{color:var(--sky)}
+.v-cta .v-boton{position:relative;display:flex;align-items:center;justify-content:center;min-height:56px;margin-top:18px;padding:0 64px 0 26px;border-radius:999px;background:var(--night);color:#fff;font-weight:600;font-size:16px;box-shadow:0 14px 28px -14px rgba(17,38,51,.6),inset 0 1px 0 rgba(255,255,255,.18);transition:transform .2s ease,box-shadow .2s}
+.v-cta .v-boton::after{content:"";position:absolute;right:6px;top:50%;width:44px;height:44px;margin-top:-22px;border-radius:50%;background:var(--sky) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23112633' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/20px no-repeat;transition:transform .2s ease}
+.v-cta .v-boton:hover{background:var(--night);transform:translateY(-2px)}
+.v-cta .v-boton:hover::after{transform:translateX(3px)}
+@media (max-width:520px){.v-cta-campito{width:64px;height:64px}.v-cta h2{padding-right:64px}.v-cta p.v-cta-texto{padding-right:0}}
+@media (prefers-reduced-motion:reduce){.v-cta .v-boton,.v-cta .v-boton::after{transition:none}}
+
+/* «Antes de matricularte» como nota compacta, con su altura natural junto a la tarjeta de la IA. */
+.v-inicio{align-items:start}
+.v-inicio .v-aviso{padding:20px 22px;border-radius:20px;background:#fffaf1;border:1px solid #f3dfb8}
+.v-inicio .v-aviso h2{display:flex;align-items:center;gap:10px;font-size:18px;margin:0}
+.v-aviso-i{flex:none;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:var(--warm);color:var(--night);font-size:15px;font-weight:800}
+.v-aviso ul{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.v-aviso li{position:relative;padding-left:16px;font-size:15px;line-height:1.55;color:#3d5563}
+.v-aviso li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:#e0a24a}
+
+/* «Armar mi matrícula de verano» con el mismo lenguaje que el botón de Plus: píldora y flecha en círculo. */
+.v-boton-matricula{position:relative;gap:10px;min-height:58px;padding:0 66px 0 24px;border-radius:999px;background:var(--night);font-size:17px;font-weight:600;box-shadow:0 14px 28px -14px rgba(17,38,51,.6),inset 0 1px 0 rgba(255,255,255,.18);transition:transform .2s ease,box-shadow .2s}
+.v-boton-matricula::after{content:"";position:absolute;right:7px;top:50%;width:44px;height:44px;margin-top:-22px;border-radius:50%;background:var(--sky) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23112633' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/20px no-repeat;transition:transform .2s ease}
+.v-boton-matricula:hover{background:var(--night);transform:translateY(-2px);box-shadow:0 18px 32px -14px rgba(17,38,51,.65),inset 0 1px 0 rgba(255,255,255,.18)}
+.v-boton-matricula:hover::after{transform:translateX(3px)}
+.v-boton-matricula .vs-i{width:20px;height:20px;color:var(--sky)}
+.v-hero-acciones span{max-width:34ch}
+@media (max-width:520px){.v-hero-acciones .v-boton-matricula{width:100%;justify-content:flex-start}}
+@media (prefers-reduced-motion:reduce){.v-boton-matricula,.v-boton-matricula::after{transition:none}}
+
+/* Portada en dos caminos de la misma altura: «Tú mismo» + aviso a la izquierda, «Con tu IA» a la derecha. */
+.v-inicio{align-items:stretch;gap:20px}
+.v-inicio-izq{display:flex;flex-direction:column;gap:16px;min-width:0}
+.v-arma{flex:1;display:flex;flex-direction:column;align-items:flex-start;padding:clamp(22px,3vw,28px);border-radius:24px;background:var(--paper);border:1px solid var(--line);box-shadow:0 24px 50px -44px rgba(16,42,58,.5)}
+.v-arma-tag{margin:0;padding:4px 10px;border-radius:999px;background:var(--canvas);border:1px solid var(--line);color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.v-arma h2{margin:10px 0 0;font-size:clamp(20px,2.2vw,24px);letter-spacing:-.01em}
+.v-arma p:not(.v-arma-tag){margin:8px 0 0;color:var(--muted);line-height:1.55;max-width:44ch}
+.v-arma .v-boton-matricula{margin-top:auto;padding-top:0;align-self:stretch;justify-content:center}
+.v-arma p:not(.v-arma-tag)+.v-boton-matricula{margin-top:18px}
+.v-inicio .v-cta{margin:6px 6px 6px 0;display:flex;flex-direction:column}
+.v-inicio .v-cta .v-boton{margin-top:auto}
+.v-inicio .v-cta .v-cta-ejemplo{margin-bottom:18px}
+.v-inicio .v-aviso li{font-size:14px}
+.v-inicio .v-cta .v-cta-tag{align-self:flex-start}
+
+/* Tres preguntas de ejemplo, como «En clase / Antes del examen / Tus trabajos» en la tarjeta Plus. */
+.v-cta-ejemplos{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
+.v-cta-ejemplos li{padding:12px 14px;border-radius:14px;background:#fff;box-shadow:0 1px 0 rgba(16,42,58,.04)}
+.v-cta .v-cta-ejemplos p{margin:0;padding:0}
+.v-cta .v-cta-ejemplos .v-cta-dice{font-style:italic;color:#506d7f;line-height:1.4;font-size:15px}
+.v-cta .v-cta-ejemplos .v-cta-recibe{margin-top:4px;font-weight:600;color:var(--ink);font-size:15px}
+.v-inicio .v-cta .v-boton{margin-top:auto}
+.v-inicio .v-cta .v-cta-ejemplos{margin-bottom:18px}
+
+/* A qué carreras pertenece cada curso. */
+.vc-carreras{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
+.vc-carreras span{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;background:var(--canvas);border:1px solid var(--line);font-size:12.5px;font-weight:600;color:#33505f}
+.vc-carreras em{font-style:normal;font-weight:500;color:var(--muted);margin-left:3px}
+.vc-carreras .vc-mas{background:var(--sky-pale);border-color:#b9e6f4;color:#0b6a86}
+.vc-carreras .vc-sin{background:none;border:0;padding:0;font-weight:500;color:var(--muted)}
+.vc-todas{margin:0;padding:0 18px 12px;font-size:13.5px;line-height:1.6;color:var(--muted)}
+.vc-todas a{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.vc-todas span{color:var(--muted)}
+
+/* Arrastre de la hoja: el fondo se aclara al bajarla y el gesto no selecciona texto. */
+@media (max-width:860px){
+  .vf-panel[open]::before{opacity:var(--v-fondo,1)}
+  .vf-panel[open]>.vf-grupos{-webkit-user-select:none;user-select:none;touch-action:pan-y}
+  .vf-panel[open]>.vf-grupos::before{width:44px;height:5px;margin:6px 0 4px;background:#c9d6dc}
+}
+@media (max-width:860px){.vf-panel[open]:not(.cerrando)>.vf-grupos{animation-fill-mode:backwards}}
+.vc-carreras .vc-area{background:#f6efe3;border-color:#f1d7aa;color:#7a5313}
+.vc-carreras .vc-area em{color:#9a7333}
+.vc-todas b{color:var(--ink)}
+
+/* Marco de la matrícula: fondo de la app y carga con Campito en vez de un blanco. */
+.v-matricula-marco{position:relative;height:calc(100dvh - 150px);min-height:620px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#f5f7f8;box-shadow:0 18px 40px -30px rgba(16,42,58,.45)}
+.v-matricula-marco .v-matricula-app{position:absolute;inset:0;width:100%;height:100%;min-height:0;border:0;border-radius:0;box-shadow:none;background:#f5f7f8;opacity:0;transition:opacity .35s ease}
+.v-matricula-marco.lista .v-matricula-app{opacity:1}
+.v-matricula-carga{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;padding:24px;background:#f5f7f8;transition:opacity .35s ease,visibility .35s}
+.v-matricula-marco.lista .v-matricula-carga{opacity:0;visibility:hidden}
+.v-matricula-carga img{width:96px;height:96px;object-fit:contain;animation:v-flota 1.6s ease-in-out infinite}
+.v-matricula-carga p{margin:0;font-weight:700;color:var(--ink)}
+@keyframes v-flota{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.v-esqueleto{width:min(560px,80vw);margin-top:14px;display:grid;gap:10px}
+.v-esq-barra,.v-esq-cuerpo span{display:block;border-radius:12px;background:linear-gradient(90deg,#e8eef1 25%,#f3f7f8 50%,#e8eef1 75%);background-size:200% 100%;animation:v-brillo 1.3s linear infinite}
+.v-esq-barra{height:44px}
+.v-esq-cuerpo{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+.v-esq-cuerpo span{height:110px}
+.v-esq-cuerpo span:last-child{grid-column:1/-1;height:70px}
+@keyframes v-brillo{from{background-position:200% 0}to{background-position:-200% 0}}
+@media (max-width:860px){.v-matricula-marco{border-radius:0;border-left:0;border-right:0;height:calc(100dvh - 120px)}}
+@media (prefers-reduced-motion:reduce){.v-matricula-carga img,.v-esq-barra,.v-esq-cuerpo span{animation:none}.v-matricula-marco .v-matricula-app,.v-matricula-carga{transition:none}}
+
+/* Un solo camino arriba: botón principal + aviso en franja. La IA queda al final, como alternativa. */
+.v-portada{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:24px}
+.v-portada p{margin:0;max-width:52ch;color:var(--muted);line-height:1.5}
+.v-portada .v-boton-matricula{min-height:60px;font-size:18px}
+.v-franja-aviso{display:flex;align-items:flex-start;gap:12px;margin-top:22px;padding:14px 18px;border-radius:16px;background:#fffaf1;border:1px solid #f3dfb8}
+.v-franja-aviso p{margin:0;font-size:14.5px;line-height:1.55;color:#3d5563}
+.v-franja-aviso strong{color:var(--ink)}
+.v-franja-aviso .v-aviso-i{margin-top:1px}
+
+.v-franja-ia{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:18px 24px;margin-top:40px;padding:clamp(20px,3vw,28px);border-radius:24px;background:linear-gradient(180deg,#fff,var(--sky-pale));border:1px solid #b9e6f4;box-shadow:0 24px 50px -44px rgba(16,42,58,.5)}
+.v-franja-ia img{width:96px;height:96px;object-fit:contain;filter:drop-shadow(0 10px 14px rgba(16,42,58,.18))}
+.v-franja-ia-tag{margin:0;color:#0b6a86;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.v-franja-ia h2{margin:4px 0 0;font-size:clamp(19px,2vw,22px);letter-spacing:-.01em}
+.v-franja-ia-ejemplos{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.v-franja-ia-ejemplos li{padding:10px 12px;border-radius:12px;background:#fff}
+.v-franja-ia-ejemplos p{margin:0;font-size:13.5px;line-height:1.4}
+.v-franja-ia-ejemplos .v-cta-dice{font-style:italic;color:#506d7f}
+.v-franja-ia-ejemplos .v-cta-recibe{margin-top:4px;font-weight:600;color:var(--ink)}
+.v-franja-ia-ejemplos .v-cta-recibe span{color:var(--sky)}
+.v-franja-ia .v-boton{position:relative;display:inline-flex;align-items:center;min-height:54px;margin:0;padding:0 62px 0 24px;border-radius:999px;background:var(--night);color:#fff;font-weight:600;white-space:nowrap;box-shadow:0 14px 28px -14px rgba(17,38,51,.6),inset 0 1px 0 rgba(255,255,255,.18);transition:transform .2s ease}
+.v-franja-ia .v-boton::after{content:"";position:absolute;right:6px;top:50%;width:42px;height:42px;margin-top:-21px;border-radius:50%;background:var(--sky) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23112633' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/20px no-repeat;transition:transform .2s ease}
+.v-franja-ia .v-boton:hover{background:var(--night);transform:translateY(-2px)}
+.v-franja-ia .v-boton:hover::after{transform:translateX(3px)}
+@media (max-width:1080px){.v-franja-ia{grid-template-columns:auto minmax(0,1fr)}.v-franja-ia .v-boton{grid-column:1/-1;justify-self:start}.v-franja-ia-ejemplos{grid-template-columns:1fr}}
+@media (max-width:560px){.v-franja-ia{grid-template-columns:1fr}.v-franja-ia img{width:72px;height:72px}.v-franja-ia .v-boton{justify-self:stretch;justify-content:center}.v-portada .v-boton-matricula{width:100%;justify-content:center}}
+@media (prefers-reduced-motion:reduce){.v-franja-ia .v-boton,.v-franja-ia .v-boton::after{transition:none}}
+
+/* La matrícula en la misma página de verano. */
+.v-matricula-en-pagina{margin-top:28px;scroll-margin-top:96px}
+.v-matricula-cabecera{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 20px;margin-bottom:12px}
+.v-matricula-cabecera h2{margin:0;font-size:clamp(22px,2.6vw,28px);letter-spacing:-.01em}
+.v-matricula-cabecera p{margin:0;color:var(--muted);max-width:60ch}
+.v-matricula-en-pagina [hidden]{display:none!important}
+.v-matricula-en-pagina .v-matricula-marco{height:min(860px,calc(100dvh - 120px))}
+.v-login--en-pagina{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:18px 24px;max-width:none;margin:0;text-align:left;padding:clamp(20px,3vw,28px);border-radius:24px;background:linear-gradient(180deg,#fff,var(--sky-pale));border:1px solid #b9e6f4;outline:2px solid var(--sky);outline-offset:4px;box-shadow:0 24px 50px -44px rgba(16,42,58,.5)}
+.v-login--en-pagina img{width:88px;height:88px;object-fit:contain}
+.v-login--en-pagina h3{margin:0;font-size:clamp(19px,2vw,22px)}
+.v-login--en-pagina p{margin:6px 0 0;color:var(--muted);line-height:1.5}
+@media (max-width:760px){.v-login--en-pagina{grid-template-columns:1fr;text-align:center;justify-items:center}.v-login--en-pagina .v-boton-matricula{width:100%;justify-content:center}}
+.v-barra .v-subtitulo{font-size:clamp(20px,2.2vw,24px)}
+
+/* Con sesión, la matrícula es lo único: la lista pública (que la app ya trae) se oculta. */
+.v-con-sesion .verano .v-layout,.v-con-sesion .verano .v-bloque{display:none}
+.v-con-sesion .v-matricula-en-pagina .v-matricula-marco{height:calc(100dvh - 110px);min-height:680px}
+
+/* Sin sesión no hay «otra sección»: solo una franja sobre la lista que invita a entrar. */
+html:not(.v-con-sesion) .v-matricula-cabecera{display:none}
+.v-login--en-pagina{grid-template-columns:auto minmax(0,1fr) auto;gap:12px 18px;padding:12px 14px 12px 12px;border-radius:16px;outline:0;background:var(--sky-pale);border:1px solid #b9e6f4;box-shadow:none}
+.v-login--en-pagina img{width:48px;height:48px}
+.v-login--en-pagina p{margin:0;color:var(--ink);line-height:1.45}
+.v-login--en-pagina .v-boton-matricula{min-height:50px;padding:0 58px 0 20px;font-size:16px;white-space:nowrap}
+.v-login--en-pagina .v-boton-matricula::after{width:38px;height:38px;margin-top:-19px;right:6px;background-size:18px}
+@media (max-width:760px){.v-login--en-pagina{grid-template-columns:auto minmax(0,1fr);text-align:left;justify-items:start}.v-login--en-pagina .v-boton-matricula{grid-column:1/-1;width:100%;justify-content:center}}
+
+/* Guardar el horario: en la cuenta Campus o con tu IA. */
+.vh-pie{flex-direction:column;align-items:stretch;gap:14px}
+.vh-pie-fila{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.vh-guardar{padding-top:14px;border-top:1px dashed var(--line)}
+.vh-guardar-titulo{margin:0 0 10px;font-size:13px;font-weight:800;letter-spacing:.02em;color:var(--muted)}
+.vh-guardar-opciones{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vh-opcion{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);font:inherit;text-align:left;text-decoration:none;cursor:pointer;transition:border-color .15s,background-color .15s}
+.vh-opcion:hover{border-color:var(--sky);background:var(--sky-pale)}
+.vh-opcion:disabled{cursor:wait;opacity:.7}
+.vh-opcion b{font-size:15px}
+.vh-opcion span{font-size:13px;line-height:1.4;color:var(--muted)}
+.vh-guardar-estado{margin:10px 0 0;font-size:13px;color:var(--ink)}
+@media (max-width:560px){.vh-guardar-opciones{grid-template-columns:1fr}}
+.vh-guardar-estado a{color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:3px}
