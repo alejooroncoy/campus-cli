@@ -922,11 +922,13 @@ export default function ProfesChat() {
     let storage: Storage | undefined;
     try { storage = sessionStorage; } catch { /* Private browsing may deny storage. */ }
     const currentId = currentConversationIdRef.current;
+    const edited = draftEditedBeforeSession.current;
     const savedDrafts = restoreConversationDrafts(owner,storage,conversationDrafts.current,
-      draftEditedBeforeSession.current,currentId,textarea.current?.value ?? '');
+      edited,currentId,textarea.current?.value ?? '');
     draftEditedBeforeSession.current = false;
     // La pregunta que trajo el enlace gana al borrador guardado de una consulta nueva: es lo que acaba de elegir.
-    if (prefilledQuestion.current && currentId === null) savedDrafts.set(null, prefilledQuestion.current);
+    // Si ya la cambió mientras cargaba la sesión, manda lo que escribió (restoreConversationDrafts lo adoptó).
+    if (prefilledQuestion.current && currentId === null && !edited) savedDrafts.set(null, prefilledQuestion.current);
     prefilledQuestion.current = "";
     conversationDrafts.current = savedDrafts;
     setInput(savedDrafts.get(currentId));
@@ -1009,8 +1011,9 @@ export default function ProfesChat() {
     }
     // Una ficha de profesor abre el asistente con la pregunta escrita. Se aplica al conocer la cuenta
     // (restoreAccessDraft): así queda en sus borradores y, si tiene que entrar, viaja con el paso a la cuenta.
-    const prefilled = routeConversationId ? "" : takePrefilledQuestion();
-    if (prefilled) { prefilledQuestion.current = prefilled; setInput(prefilled); }
+    // Siempre se quita de la URL; en una consulta ya abierta no se usa (y «Nueva consulta» no la arrastra).
+    const prefilled = takePrefilledQuestion();
+    if (prefilled && !routeConversationId) { prefilledQuestion.current = prefilled; setInput(prefilled); }
     getCampusSession()
       .then(async session => {
         if (!mounted) return;
