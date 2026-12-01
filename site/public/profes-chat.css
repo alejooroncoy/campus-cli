@@ -1345,6 +1345,7 @@
 .app-chat-markdown li > p { margin-bottom: 6px; }
 .app-chat-markdown a { color: var(--app-link); text-decoration: underline; text-underline-offset: 3px; }
 .app-chat-markdown a:focus-visible { outline: 2px solid var(--app-link); outline-offset: 3px; }
+.app-chat-markdown a.app-chat-connect-blackboard { display: flex; width: fit-content; margin: 10px 0; color: var(--app-ink); text-decoration: none; }
 .app-chat-markdown blockquote { margin: 16px 0; padding-left: 16px; border-left: 3px solid var(--app-line); color: var(--app-muted); }
 .app-chat-markdown pre { max-width: 100%; overflow-x: auto; padding: 16px; border-radius: 10px; background: var(--app-paper); border: 1px solid var(--app-line); }
 .app-chat-markdown code { font-size: .88em; }

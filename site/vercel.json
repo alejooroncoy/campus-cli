@@ -95,6 +95,10 @@
       "destination": "https://mcp.campuscli.com/v1/calendar/:file"
     },
     {
+      "source": "/clase/:token([A-Za-z0-9_-]{22})/",
+      "destination": "/clase/"
+    },
+    {
       "source": "/app/novedades/:id([0-9a-fA-F-]{36})/",
       "destination": "/app/novedades/"
     },
@@ -152,6 +156,14 @@
     {
       "source": "/profes/upc/:path*/",
       "destination": "/api/professors/?route=/profes/upc/:path*/"
+    },
+    {
+      "source": "/profes/:university(upn|ulima|palermo|ucv)/",
+      "destination": "/api/professors/?route=/profes/:university/"
+    },
+    {
+      "source": "/profes/:university(upn|ulima|palermo|ucv)/:path*/",
+      "destination": "/api/professors/?route=/profes/:university/:path*/"
     },
     {
       "source": "/profes/sitemap.xml",
@@ -373,6 +385,15 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/clase/:path*",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
         }
       ]
     },

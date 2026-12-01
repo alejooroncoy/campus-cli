@@ -2,7 +2,7 @@
 <!-- Portada: {{CHARACTER_NAME}} como acompañante -->
 <section class="shell hv-hero" aria-labelledby="titulo">
   <span class="uni-pill rise" style="--d:0s"><i aria-hidden="true"></i>Hecho por estudiantes · para universitarios</span>
-  <h1 id="titulo" data-words><span>Conoce a {{CHARACTER_NAME}},</span> <span class="hl">tu bestie en clase.</span></h1>
+  <h1 id="titulo" data-words><span data-for="upc pedir">Conoce a {{CHARACTER_NAME}},</span> <span class="hl" data-for="upc pedir">tu bestie en clase.</span><!-- demo:start --><span data-for="otra" hidden>Tu IA con</span> <span class="hl" data-for="otra" hidden>todo tu curso.</span><!-- demo:end --></h1>
   <p class="lead rise" style="--d:.55s">Haz tus trabajos con todo tu curso: los materiales de Blackboard y lo que dijo el profe en clase, en la IA que ya usas.</p>
   <div class="uni-pick rise" style="--d:.62s" role="radiogroup" aria-labelledby="uni-pick-t" data-uni-pick hidden><span class="uni-pick__label" id="uni-pick-t">¿De qué universidad eres?</span><span class="sr-only" role="status" data-uni-status></span><div class="uni-pick__opts"><button type="button" data-uni-opt="upc" role="radio" aria-checked="false">UPC</button><button type="button" data-uni-opt="upn" role="radio" aria-checked="false">UPN</button><button type="button" data-uni-opt="ulima" role="radio" aria-checked="false">U. de Lima</button><button type="button" data-uni-opt="palermo" role="radio" aria-checked="false">Palermo</button><button type="button" data-uni-opt="otra" role="radio" aria-checked="false">Otra</button></div></div>
   <div class="actions rise" style="--d:.7s"><a class="btn btn--primary" href="/campito/" data-for="upc"><svg class="chrome" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#4285F4"/><path d="M24 2a22 22 0 0 1 19.05 11H24a11 11 0 0 0-9.53 5.5L5 13A22 22 0 0 1 24 2z" fill="#EA4335"/><path d="M43.05 13A22 22 0 0 1 24 46l9.53-16.5A11 11 0 0 0 33.53 18.5 11 11 0 0 0 35 24c0-4.07-2.2-7.62-5.47-9.53z" fill="#FBBC05"/><path d="M5 13l9.47 16.5A11 11 0 0 0 24 35l-9.53 11A22 22 0 0 1 5 13z" fill="#34A853"/><circle cx="24" cy="24" r="9" fill="#fff"/><circle cx="24" cy="24" r="7" fill="#4285F4"/></svg>Agregar {{CHARACTER_NAME}} a Chrome</a><a class="btn btn--primary" href="/app/copilot/" data-for="otra" hidden>Conectar mi IA <svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></a><a class="btn btn--ghost" href="/app/copilot/" data-for="upc">Conectar mi IA</a></div>
@@ -144,9 +144,9 @@
       <span class="badge">Recomendado</span>
       <h3>Campus Plus</h3>
       <p class="plus-lead">Para quien estudia, a veces trabaja y no quiere quedarse atrás.</p>
-      <p class="plus-promo" data-promo-until="2026-12-14T05:00:00Z"><span class="plus-promo__tag">Finales</span><span class="plus-promo__body"><span class="plus-promo__text">50% de descuento</span><span class="plus-promo__left" data-promo-countdown="2026-12-14T05:00:00Z">hasta el 13 de diciembre</span></span></p>
-      <p class="plus-price" data-promo-until="2026-12-14T05:00:00Z"><s><span class="sr-only">Antes </span>S/10</s><span class="sr-only">, ahora</span> <b>S/5</b> <small>tu primer mes · luego S/10 al mes</small></p>
-      <p class="plus-price" data-promo-after="2026-12-14T05:00:00Z" hidden><s><span class="sr-only">Antes </span>S/15</s><span class="sr-only">, ahora</span> <b>S/10</b> <small>al mes · unos S/0,33 al día</small></p>
+      <p class="plus-promo" data-promo-until="2026-12-20T05:00:00Z"><span class="plus-promo__tag">Finales</span><span class="plus-promo__body"><span class="plus-promo__text">50% de descuento</span><span class="plus-promo__left" data-promo-countdown="2026-12-20T05:00:00Z">hasta el 19 de diciembre</span></span></p>
+      <p class="plus-price" data-promo-until="2026-12-20T05:00:00Z"><s><span class="sr-only">Antes </span>S/10</s><span class="sr-only">, ahora</span> <b>S/5</b> <small>tu primer mes · luego S/10 al mes</small></p>
+      <p class="plus-price" data-promo-after="2026-12-20T05:00:00Z" hidden><s><span class="sr-only">Antes </span>S/15</s><span class="sr-only">, ahora</span> <b>S/10</b> <small>al mes · unos S/0,33 al día</small></p>
       <p class="plus-founder">Precio de fundador para los primeros 25 · luego S/15</p>
       <ul class="plus-moments">
         <li data-for="upc"><span class="plus-when">En clase <span class="plus-chip">UClass · UPC</span></span><!-- demo:start --><span class="plus-say">«Me distraje un segundo y el profe ya cambió de tema»</span><!-- demo:end --><span class="plus-get">{{CHARACTER_NAME}} te dice qué te perdiste</span></li>
@@ -154,7 +154,7 @@
         <li><span class="plus-when">Tus trabajos</span><!-- demo:start --><span class="plus-say">«¿Dónde estaba la rúbrica?»</span><!-- demo:end --><span class="plus-get">Tu IA lo encuentra en tu Blackboard, sin límite</span></li>
       </ul>
       <p class="plus-extra">Y además: resumen de tu semana por WhatsApp, 100 consultas al día con {{CHARACTER_NAME}} y fuentes para tu tesis <span class="exp-mini">experimental</span>.</p>
-      <a class="plus-cta" href="/app/plus/" data-promo-until="2026-12-14T05:00:00Z">Quiero Plus por S/5</a><a class="plus-cta" href="/app/plus/" data-promo-after="2026-12-14T05:00:00Z" hidden>Quiero Plus por S/10</a>
+      <a class="plus-cta" href="/app/plus/" data-promo-until="2026-12-20T05:00:00Z">Quiero Plus por S/5</a><a class="plus-cta" href="/app/plus/" data-promo-after="2026-12-20T05:00:00Z" hidden>Quiero Plus por S/10</a>
       <ul class="plus-safe"><li>Sin tarjeta</li><li>Yape o Plin</li><li>Sin cobro automático</li></ul>
     </article>
   </div>

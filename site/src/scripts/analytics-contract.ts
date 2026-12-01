@@ -1,8 +1,14 @@
+import { PROFESSOR_UNIVERSITY_SLUGS } from '../lib/professor-universities.mjs';
+
 // Explicit event/property contracts: never export text, URLs with parameters,
 // academic content, file names, email, OAuth codes or receipts.
 export const events = new Set([
   'campus_proactive_notice_opened','campus_proactive_context_copied','campus_proactive_preferences_saved','campus_proactive_deleted',
   'campus_calendar_feed_created','campus_calendar_feed_opened','campus_calendar_feed_reset','campus_calendar_feed_removed',
+  // Compartir los apuntes de una clase de Campito: crear el enlace, mandarlo (cómo, nunca a quién) y desactivarlo.
+  'campus_class_share_created','campus_class_share_sent','campus_class_share_disabled',
+  // Quien recibe el enlace sin cuenta va a crearla; descargar la transcripción (formato, nunca el texto).
+  'campus_class_shared_signup_started','campus_class_transcript_downloaded',
   'campus_agent_examples_viewed','campus_agent_example_started',
   'campus_agent_followup_saved','campus_agent_support_opened',
   'campus_guest_signup_invite_viewed','campus_guest_signup_started','campus_guest_signup_dismissed',
@@ -12,6 +18,8 @@ export const events = new Set([
   'campus_agent_response_received','campus_agent_activity','campus_agent_interrupted',
   'campus_memory_viewed', 'campus_plus_checkout_viewed', 'campus_plus_receipt_selected', 'campus_plus_submit_started', 'campus_plus_status_viewed', 'campus_plus_payment_copied',
   'campus_page_viewed', 'campus_section_viewed', 'campus_cta_clicked',
+  'campus_tool_started', 'campus_tool_completed', 'campus_tool_result_invalid', 'campus_tool_copied',
+  'campus_review_form_started', 'campus_review_previewed', 'campus_review_received', 'campus_review_failed',
   'campus_details_opened', 'campus_university_step_viewed', 'campus_university_selected',
   // Home: universidad elegida en el selector y pedidos de una universidad sin Campus (solo el código, nunca el nombre).
   'campus_home_university_selected', 'campus_university_requested',
@@ -38,16 +46,21 @@ const experimentValue = (key: string, value: unknown, input: Record<string, unkn
 const categories: Record<string, readonly string[]> = {
   example:['professor_reviews','course_professors','grade_workbook','study_plan','academic_work'],
   guest_sample_arm:['sample','gate'],
+  calculation_mode: ['credits', 'percentages'],
+  tool: ['average', 'thesis', 'figure', 'study', 'courses', 'apa_format', 'apa_rules'],
   selection_method:['quick','search','saved'],
+  share_method:['native','copy','whatsapp'],
+  download_format:['txt','pdf'],
+  download_source:['owner','shared'],
   failure_reason:['wrong_answer','incorrect_information','not_found','technical_problem','other'],
   analytics_audience:['customer','internal','test','unknown'],
   plus_step:['guest','ready','university','payment','pending','active','rejected','unavailable','loading'],
   activity:['connecting','search','course','reviews','answer','academic','grades'],
   feedback_kind:['agent','plus'],reason:['resolved','not_resolved','price','unclear_value','payment_difficult','not_needed','technical_problem','other'],
   home_university: ['upc', 'upn', 'ulima', 'palermo', 'otra'],
-  page: ['home', 'ucal', 'app', 'assistant', 'connect', 'profile', 'turnitin_app', 'plus', 'turnitin', 'professors', 'blackboard_upc', 'chatgpt', 'terminal', 'cli', 'mcp', 'blog', 'privacy', 'professor_directory', 'professor_profile', 'professor_review_form', 'professor_reviews', 'library', 'library_item', 'library_app', 'campus_reviews', 'about', 'contact', 'terms', 'independence', 'campito', 'other'],
-  target: ['ucal', 'app', 'assistant', 'connect', 'profile', 'turnitin_app', 'plus', 'turnitin', 'professors', 'blackboard_upc', 'chatgpt', 'terminal', 'cli', 'mcp', 'blog', 'privacy', 'professor_directory', 'professor_profile', 'professor_review_form', 'professor_reviews', 'library', 'library_item', 'library_app', 'campus_reviews', 'about', 'contact', 'terms', 'independence', 'campito', 'other', 'plans', 'features', 'whatsapp', 'auth', 'campito_install', 'google', 'outlook', 'apple', 'copy'],
-  location: ['header', 'hero', 'trial', 'free', 'plus', 'features', 'research', 'onboarding', 'faq', 'closing', 'footer', 'app', 'professor_profile', 'other'],
+  page: ['tools', 'tool_average', 'tool_thesis', 'tool_figure', 'tool_study', 'tool_courses', 'tool_apa_format', 'tool_apa_rules', 'shared_class', 'home', 'ucal', 'app', 'assistant', 'connect', 'profile', 'turnitin_app', 'plus', 'turnitin', 'professors', 'blackboard_upc', 'chatgpt', 'terminal', 'cli', 'mcp', 'blog', 'privacy', 'professor_directory', 'professor_profile', 'professor_review_form', 'professor_reviews', 'library', 'library_item', 'library_app', 'campus_reviews', 'about', 'contact', 'terms', 'independence', 'campito', 'other'],
+  target: ['tools', 'tool_average', 'tool_thesis', 'tool_figure', 'tool_study', 'tool_courses', 'tool_apa_format', 'tool_apa_rules', 'ucal', 'app', 'assistant', 'connect', 'profile', 'turnitin_app', 'plus', 'turnitin', 'professors', 'blackboard_upc', 'chatgpt', 'terminal', 'cli', 'mcp', 'blog', 'privacy', 'professor_directory', 'professor_profile', 'professor_review_form', 'professor_reviews', 'library', 'library_item', 'library_app', 'campus_reviews', 'about', 'contact', 'terms', 'independence', 'campito', 'other', 'plans', 'features', 'whatsapp', 'auth', 'campito_install', 'google', 'outlook', 'apple', 'copy'],
+  location: ['header', 'hero', 'trial', 'free', 'plus', 'features', 'research', 'onboarding', 'faq', 'closing', 'footer', 'app', 'professor_profile', 'tool_result', 'tool_footer', 'review_invite', 'review_gate', 'other'],
   section: ['plans', 'features', 'assignments', 'in_class', 'exam_review', 'research', 'onboarding', 'faq', 'closing'],
   intent: ['trial', 'free', 'plus', 'connect', 'turnitin', 'signup', 'support', 'navigate', 'ask', 'install'],
   selected_plan: ['trial', 'free', 'plus'], current_plan: ['guest', 'free', 'plus', 'unavailable'],
@@ -98,13 +111,25 @@ export function clientShell(scope: NativeShell | undefined = typeof window === '
   const platform = scope?.ReactNativeWebView ? scope.CampusNative?.platform : undefined;
   return platform === 'android' ? 'android_app' : platform === 'ios' ? 'ios_app' : 'web';
 }
+// Fichas públicas de profesores: /profes/<universidad>/, /profes/<universidad>/<profesor>/ y su /escribir/.
+// La universidad sale de la lista cerrada; el slug del profesor nunca sale de esta función.
+const professorRoute = new RegExp(`^/profes/(${PROFESSOR_UNIVERSITY_SLUGS.join('|')})/(?:([a-z0-9]+(?:-[a-z0-9]+)*)/(escribir/)?)?$`);
+const normalizedPath = (path: string) => path.split(/[?#]/, 1)[0].replace(/\/$/, '') + '/';
+/** Universidad de una ruta de fichas (upc, upn, ulima, palermo o ucv); undefined fuera de esas rutas. */
+export function analyticsUniversity(path: string): string | undefined {
+  return normalizedPath(path).match(professorRoute)?.[1];
+}
 export function analyticsPage(path: string): string {
-  path = path.split(/[?#]/, 1)[0].replace(/\/$/, '') + '/';
+  path = normalizedPath(path);
   if (/^\/app\/(?:profes|asistente)\//.test(path)) return 'assistant';
   // Classify public route families without exporting names, slugs or document IDs.
-  if (/^\/profes\/upc\/[a-z0-9]+(?:-[a-z0-9]+)*\/escribir\/$/.test(path)) return 'professor_review_form';
-  if (/^\/profes\/upc\/[a-z0-9]+(?:-[a-z0-9]+)*\/$/.test(path)) return 'professor_profile';
+  const professor = path.match(professorRoute);
+  if (professor) return professor[3] ? 'professor_review_form' : professor[2] ? 'professor_profile' : 'professor_directory';
+  const tools: Record<string, string> = { '/herramientas/': 'tools', '/herramientas/promedio-ponderado/': 'tool_average', '/herramientas/citar-tesis-apa-7/': 'tool_thesis', '/herramientas/citar-figura-apa-7/': 'tool_figure', '/herramientas/estudiar-pdf/': 'tool_study', '/herramientas/cursos-verano-electivos/': 'tool_courses', '/herramientas/formato-apa-7/': 'tool_apa_format', '/herramientas/normas-apa-7ma-edicion/': 'tool_apa_rules' };
+  if (tools[path]) return tools[path];
   if (path.startsWith('/biblioteca/') && path !== '/biblioteca/') return 'library_item';
-  const routes: Record<string, string> = { '/upc-compra-ucal/': 'ucal', '/ucal/': 'ucal', '/profes/upc/': 'professor_directory', '/profes/resenas/': 'professor_reviews', '/biblioteca/': 'library', '/app/biblioteca/': 'library_app', '/opiniones-campus/': 'campus_reviews', '/app/resenas/': 'campus_reviews', '/about/': 'about', '/contacto/': 'contact', '/terminos/': 'terms', '/no-afiliacion/': 'independence', '/': 'home', '/app/': 'app', '/app/asistente/': 'assistant', '/app/plus/': 'plus', '/app/copilot/': 'connect', '/app/perfil/': 'profile', '/app/turnitin/': 'turnitin_app', '/turnitin/': 'turnitin', '/profes/': 'professors', '/campus-cli/': 'cli', '/blackboard-upc/': 'blackboard_upc', '/blackboard-chatgpt/': 'chatgpt', '/blackboard-cli/': 'terminal', '/blackboard-mcp/': 'mcp', '/privacidad/': 'privacy', '/campito/': 'campito' };
+  // Apuntes de una clase compartida: el enlace abre la clase, nunca viaja a la analítica.
+  if (/^\/clase\/[^/]+\/$/.test(path)) return 'shared_class';
+  const routes: Record<string, string> = { '/upc-compra-ucal/': 'ucal', '/ucal/': 'ucal', '/profes/resenas/': 'professor_reviews', '/biblioteca/': 'library', '/app/biblioteca/': 'library_app', '/opiniones-campus/': 'campus_reviews', '/app/resenas/': 'campus_reviews', '/about/': 'about', '/contacto/': 'contact', '/terminos/': 'terms', '/no-afiliacion/': 'independence', '/': 'home', '/app/': 'app', '/app/asistente/': 'assistant', '/app/plus/': 'plus', '/app/copilot/': 'connect', '/app/perfil/': 'profile', '/app/turnitin/': 'turnitin_app', '/turnitin/': 'turnitin', '/profes/': 'professors', '/campus-cli/': 'cli', '/blackboard-upc/': 'blackboard_upc', '/blackboard-chatgpt/': 'chatgpt', '/blackboard-cli/': 'terminal', '/blackboard-mcp/': 'mcp', '/privacidad/': 'privacy', '/campito/': 'campito' };
   return routes[path] ?? (path.startsWith('/blog/') ? 'blog' : path.startsWith('/blackboard-mcp/') ? 'mcp' : 'other');
 }

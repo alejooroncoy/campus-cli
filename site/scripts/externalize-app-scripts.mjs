@@ -34,5 +34,8 @@ export async function externalizeAppScripts(root) {
     }
   }
   await visit(join(root, 'app'));
+  // Apuntes de una clase compartida (/clase/): página pública con isla de React.
+  const shared = join(root, 'clase');
+  if (await readdir(shared).then(() => true, () => false)) await visit(shared);
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) await externalizeAppScripts(new URL('../dist/', import.meta.url).pathname);

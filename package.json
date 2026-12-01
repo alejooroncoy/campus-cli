@@ -24,7 +24,6 @@
     "run.js",
     "scripts/mendeley-connect.cjs",
     "README.md",
-    "docs/relay-client.md",
     "CHANGELOG.md",
     "SECURITY.md"
   ],

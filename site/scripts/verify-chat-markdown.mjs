@@ -32,6 +32,11 @@ for(const difficulty of [0,7.13,10]){
  assert.doesNotMatch(card,/\/ 5|de 1 a 5/);
 }
 assert.doesNotMatch(renderProfessor({name:'Sin puntuación',reviews:0}),/Dificultad:|app-prof-score__value/);
-console.log('Chat Markdown: adjacent course table, accessible columns, zero, pending, lists, links and safe output passed.');
+// El enlace de conexión de Blackboard sale como botón con texto fijo; cualquier otro enlace sigue igual.
+const connect=render('Tu conexión necesita renovarse. [Conectar Blackboard](https://mcp.campuscli.com/reconnect/AbCdEfGhIjKlMnOpQrStUv_-0123456789abcdefghi?utm_source=sdk&utm_medium=mcp) y vuelve aquí.');
+assert.match(connect,/<a class="app-button app-chat-connect-blackboard" href="https:\/\/mcp\.campuscli\.com\/reconnect\/AbCdEfGhIjKlMnOpQrStUv_-0123456789abcdefghi\?utm_source=sdk&amp;utm_medium=mcp">Conectar mi Aula Virtual/);
+for(const other of ['https://evil.example/reconnect/AbCdEfGhIjKlMnOpQrStUv','http://mcp.campuscli.com/reconnect/AbCdEfGhIjKlMnOpQrStUv','https://mcp.campuscli.com/reconnect/corto','https://mcp.campuscli.com/mcp'])
+ assert.doesNotMatch(render(`[enlace](${other})`),/app-chat-connect-blackboard/,other);
+console.log('Chat Markdown: adjacent course table, accessible columns, zero, pending, lists, links, the Blackboard connect button and safe output passed.');
 
 } finally { await rm(scratch,{recursive:true,force:true}); }

@@ -1,0 +1,66 @@
+---
+import Base from '../../layouts/Base.astro';
+import SharedClass from '../../components/SharedClass';
+import { campitoTrialEnabled } from '../../../feature-flags.mjs';
+import '../../styles/class-recordings.css';
+
+// Apuntes de una clase compartida con un enlace (/clase/<enlace>/, reescrito
+// aquí en vercel.json). Lo abre cualquiera que tenga el enlace: no se indexa.
+const store = 'https://chromewebstore.google.com/detail/dhkmcgkafhfhelolngmdgepiddjmphld?utm_source=campuscli&utm_medium=compartir&utm_campaign=clase_compartida';
+---
+<Base title="Te compartieron los apuntes de una clase | Campito"
+  description="Resumen, tareas con su fecha y la transcripción de una clase de UClass, tomados por Campito."
+  canonical="https://campuscli.com/clase/"
+  robots="noindex,nofollow"
+  ogTitle="Te compartieron los apuntes de una clase"
+  ogDescription="Resumen, tareas con su fecha y la transcripción completa, tomados por Campito."
+  ogImage="https://campuscli.com/assets/og-clase-compartida.jpg"
+  ogImageAlt="Campito saluda junto al texto «Te compartieron los apuntes de una clase»: resumen, tareas y fechas, transcripción."
+  headerAction={{ label: 'Agregar Campito', href: store, phoneHref: '/campito/' }}>
+  <main class="shared-class classes">
+    <SharedClass client:load storeUrl={store} trial={campitoTrialEnabled} />
+  </main>
+</Base>
+<style is:global>
+  .shared-class {
+    --app-canvas:#f4f8f8; --app-paper:#ffffff; --app-line:#d4e1e6; --app-ink:#102a3a; --app-muted:#506d7f;
+    --app-accent:#17b6e7; --app-link:#087fa4; --app-sky-pale:#e2f6fb; --app-mint:#d9f1e8; --app-green:#087f5b;
+    max-width: 860px; margin: 0 auto; padding: 28px 16px 56px; display: grid; gap: 20px;
+  }
+  .shared-class .classes-eyebrow { display: block; margin-bottom: 8px; }
+  .shared-class-title { margin: 0 0 10px; font-size: clamp(24px, 4vw, 34px); letter-spacing: -.035em; line-height: 1.15; overflow-wrap: anywhere; }
+  .shared-class-task { grid-template-columns: 14px 1fr auto; }
+  .shared-class-task > span { color: var(--app-muted); padding-top: 2px; }
+  .shared-class .shared-class-section { font-size: 16px; letter-spacing: 0; margin: 22px 0 8px; }
+  .shared-class-note { margin-top: 22px; border-top: 1px solid var(--app-line); padding-top: 14px; font-size: 12px; }
+  .shared-class-ask > p { font-size: 15px; line-height: 1.65; margin: 6px 0 16px; }
+  .shared-class-invite { display: flex; gap: 18px; align-items: flex-start; padding: 22px; border-radius: 20px; background: var(--app-sky-pale); border: 1px solid #c4e9f4; }
+  .shared-class-invite--inline { margin-top: 6px; }
+  .shared-class-invite img { flex-shrink: 0; width: 72px; height: 72px; object-fit: contain; }
+  .shared-class-invite h2 { margin: 0 0 6px; font-size: 20px; letter-spacing: -.025em; line-height: 1.25; }
+  .shared-class-invite p { margin: 0 0 14px; font-size: 15px; line-height: 1.6; color: var(--app-ink); }
+  .shared-class-actions { display: flex; gap: 10px 18px; flex-wrap: wrap; align-items: center; }
+  .shared-class-button { display: inline-flex; align-items: center; min-height: 46px; padding: 0 20px; border-radius: 12px; background: var(--app-link); color: #fff; font-weight: 600; text-decoration: none; }
+  .shared-class-button:hover { background: #066b8b; }
+  .shared-class-actions small { font-size: 13px; line-height: 1.5; color: var(--app-muted); }
+  .shared-class-secondary { color: var(--app-link); font-weight: 600; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+  .shared-class a:focus-visible, .shared-class button:focus-visible { outline: 2px solid var(--app-link); outline-offset: 3px; }
+  .shared-class-toolbar { position: static; padding: 4px 0 12px; }
+  .shared-class .campu-download button { min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--app-line); background: var(--app-paper); color: var(--app-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .shared-class .campu-download button:hover { border-color: var(--app-link); color: var(--app-link); }
+  /* Sin cuenta: la forma de los apuntes detrás de un velo y la invitación encima. */
+  .shared-class-locked { display: grid; margin-top: 8px; }
+  .shared-class-locked > * { grid-area: 1 / 1; }
+  .shared-class-veil { filter: blur(7px); opacity: .55; user-select: none; pointer-events: none; padding-bottom: 24px; }
+  .shared-class-gate { align-self: center; justify-self: center; width: min(100%, 440px); display: grid; justify-items: center; gap: 10px; text-align: center; padding: 26px 22px; border-radius: 22px; background: rgba(255,255,255,.94); border: 1px solid var(--app-line); box-shadow: 0 18px 50px rgba(16,42,58,.14); }
+  .shared-class-gate img { width: 64px; height: 64px; object-fit: contain; }
+  .shared-class-gate h2 { margin: 0; font-size: 21px; line-height: 1.25; letter-spacing: -.02em; }
+  .shared-class-gate p { margin: 0 0 6px; font-size: 15px; line-height: 1.55; color: var(--app-muted); }
+  .shared-class-gate .shared-class-button { width: 100%; justify-content: center; }
+  @media (max-width: 560px) {
+    .shared-class { padding-top: 16px; }
+    .shared-class-invite { flex-direction: column; gap: 10px; padding: 18px; }
+    .shared-class-invite img { width: 56px; height: 56px; }
+    .shared-class-button { width: 100%; justify-content: center; }
+  }
+</style>
