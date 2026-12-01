@@ -52,7 +52,7 @@ All notable changes to `campus-cli` (formerly `blackboard-upc`) will be document
 - `campus login` (alias `campus account login`) autoriza la identidad Campus con PKCE y abre Playwright local para el login universitario y MFA. Con consentimiento, envía únicamente cookies del campus; el relay verifica la identidad y almacena la sesión cifrada antes de emitir acceso MCP.
 - El cliente distribuye Playwright para login, pero excluye proveedores de consultas, sesiones universitarias heredadas y los exports de biblioteca 2.x. El backend mantiene su artefacto privado de núcleo fijado por versión.
 - El catálogo MCP, recursos, instrucciones y confirmaciones provienen del relay. `tools list` y `tools call` exponen ese catálogo; las descargas usan tickets autorizados del relay.
-- El relay actual ofrece lecturas de Blackboard; envíos, borradores y escrituras directas deben hacerse en Aula Virtual. Véase la [compatibilidad 3.x](docs/relay-client.md).
+- El relay actual ofrece lecturas de Blackboard; envíos, borradores y escrituras directas deben hacerse en Aula Virtual.
 
 ### Fixed
 - Las pruebas de ritmo de solicitudes retargetean únicamente el transporte interno y mantienen la protección de origen activa.

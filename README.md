@@ -67,7 +67,7 @@ campus tools call campus_mendeley_connect
 campus api GET /learn/api/public/v1/users/me
 ```
 
-El relay actual ofrece lecturas de Blackboard. Las entregas y borradores se realizan en Aula Virtual; la CLI no ejecuta envíos ni cambios directos. La compatibilidad y los comandos que cambiaron se detallan en [la migración al relay](docs/relay-client.md).
+El relay actual ofrece lecturas de Blackboard. Las entregas y borradores se realizan en Aula Virtual; la CLI no ejecuta envíos ni cambios directos.
 
 ## Descargas
 
@@ -116,6 +116,6 @@ npm pack --dry-run
 
 El código fuente de los proveedores anteriores se conserva para mantener el núcleo privado y sus pruebas. La distribución npm 3.x incluye únicamente el cliente del relay y utilidades de descarga; no incluye el motor de consultas universitarias, sesiones heredadas ni los antiguos subpaths de biblioteca. El único módulo de universidad del cliente realiza la captura temporal de login. El backend hospedado continúa utilizando su artefacto de núcleo fijado por versión; no debe sustituirse por este paquete cliente.
 
-Consulta [la documentación histórica 2.x](docs/cli-v2-legacy.md), [la migración 3.x](docs/relay-client.md) y [el registro de cambios](CHANGELOG.md).
+Consulta [el registro de cambios](CHANGELOG.md).
 
 Licencia ISC. Los términos del servicio hospedado y sus controles de acceso son independientes de la licencia del cliente.

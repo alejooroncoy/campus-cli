@@ -21,7 +21,7 @@ const eventProperties = (event: string, properties: Record<string, unknown>) => 
   };
 };
 
-// Conversion events carry the first observed entry channel (see docs/posthog-web-analytics.md).
+// Conversion events carry the first observed entry channel (detalle en docs/posthog-web-analytics.md, documento local).
 const entryEvents = new Set(['campus_tool_completed', 'campus_tool_copied', 'campus_review_form_started', 'campus_review_previewed', 'campus_review_received', 'campus_account_access_completed', 'campus_plus_checkout_viewed', 'campus_plus_checkout_started',
   'campus_plus_submit_started', 'campus_turnitin_submit_started', 'campus_turnitin_submitted']);
 type Event = { event: string; properties: Record<string, unknown> };
