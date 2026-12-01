@@ -63,6 +63,10 @@ function whatsappCampaign(search: string): Record<string, string> {
 }
 // These are route families, never user-provided paths, slugs or conversation IDs.
 const paths: Record<string, string> = {
+  tools: '/herramientas/', tool_average: '/herramientas/promedio-ponderado/',
+  tool_thesis: '/herramientas/citar-tesis-apa-7/', tool_figure: '/herramientas/citar-figura-apa-7/',
+  tool_study: '/herramientas/estudiar-pdf/', tool_courses: '/herramientas/cursos-verano-electivos/',
+  tool_apa_format: '/herramientas/formato-apa-7/', tool_apa_rules: '/herramientas/normas-apa-7ma-edicion/',
   home: '/', ucal: '/upc-compra-ucal/', app: '/app/', assistant: '/app/asistente/', connect: '/app/copilot/',
   profile: '/app/perfil/', plus: '/app/plus/', turnitin_app: '/app/turnitin/',
   turnitin: '/turnitin/', campito: '/campito/', professors: '/profes/', professor_directory: '/profes/upc/',

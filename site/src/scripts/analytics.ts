@@ -22,7 +22,7 @@ const eventProperties = (event: string, properties: Record<string, unknown>) => 
 };
 
 // Conversion events carry the first observed entry channel (see docs/posthog-web-analytics.md).
-const entryEvents = new Set(['campus_account_access_completed', 'campus_plus_checkout_viewed', 'campus_plus_checkout_started',
+const entryEvents = new Set(['campus_tool_completed', 'campus_tool_copied', 'campus_review_form_started', 'campus_review_previewed', 'campus_review_received', 'campus_account_access_completed', 'campus_plus_checkout_viewed', 'campus_plus_checkout_started',
   'campus_plus_submit_started', 'campus_turnitin_submit_started', 'campus_turnitin_submitted']);
 type Event = { event: string; properties: Record<string, unknown> };
 const browser = typeof window !== 'undefined' && typeof location !== 'undefined'
@@ -285,6 +285,9 @@ export function resetAnalytics(forgetCampaign = false): void {
   seen = new Set();
 }
 function locationFor(element: Element): string {
+  if (element.closest('[data-tool-result-cta]')) return 'tool_result';
+  if (element.closest('.tools-bottom')) return 'tool_footer';
+  if (element.closest('[data-review-invite]')) return 'review_invite';
   if (element.closest('.site-header')) return 'header';
   if (element.closest('.footer')) return 'footer';
   if (element.closest('.cp-plan--plus, .home-v2 .plan--plus')) return 'plus';
