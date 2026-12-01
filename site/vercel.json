@@ -3,6 +3,11 @@
   "outputDirectory": "dist",
   "redirects": [
     {
+      "source": "/upc/verano-2027/matricula/",
+      "destination": "/upc/verano-2027/",
+      "permanent": false
+    },
+    {
       "source": "/ucal/",
       "destination": "/upc-compra-ucal/",
       "permanent": true
@@ -80,6 +85,10 @@
     {
       "source": "/c-events/:path(.*)",
       "destination": "https://us.i.posthog.com/:path"
+    },
+    {
+      "source": "/api/matricula/:path*",
+      "destination": "https://profes.campuscli.com/api/matricula/:path*"
     },
     {
       "source": "/cal/:file",

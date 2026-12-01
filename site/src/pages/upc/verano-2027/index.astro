@@ -1,0 +1,83 @@
+---
+import Base from '../../../layouts/Base.astro';
+import VeranoCurso from '../../../components/VeranoCurso.astro';
+import VeranoFiltros from '../../../components/VeranoFiltros.astro';
+import VeranoHorario from '../../../components/VeranoHorario.astro';
+import { BASE, ORIGIN, carrerasPorCurso, cursosDeCarrera, fechaActualizado, verano } from '../../../lib/verano';
+
+const url = ORIGIN + BASE;
+const cursos = Object.values(verano.cursos).sort((a, b) => a.title.localeCompare(b.title, 'es'));
+const carreras = [...verano.carreras].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+  .map((c) => ({ slug: c.slug, nombre: c.nombre, n: cursosDeCarrera(c).ofrecidos.length }));
+const porCurso = carrerasPorCurso();
+const actualizado = fechaActualizado();
+const title = 'Cursos de verano 2027 UPC: secciones, horarios y profesores | Campus';
+const description = `Qué cursos abre la UPC en el verano 2027: ${cursos.length} cursos y ${verano.secciones} secciones con NRC, horario, sede y profesor. Filtra por carrera, modalidad, sede y días. Actualizado el ${actualizado}.`;
+const schemas = [
+  { '@context': 'https://schema.org', '@type': 'WebPage', '@id': url + '#webpage', url, name: title, description,
+    inLanguage: 'es-PE', dateModified: verano.actualizado.slice(0, 10), isPartOf: { '@id': ORIGIN + '/#website' },
+    about: ['cursos de verano UPC', 'verano 2027', 'matrícula UPC', 'horarios UPC'] },
+  { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Inicio', item: ORIGIN + '/' },
+    { '@type': 'ListItem', position: 2, name: 'Cursos de verano 2027 UPC', item: url } ] },
+];
+---
+<Base title={title} description={description} canonical={url} schemas={schemas}
+  ogTitle="Cursos de verano 2027 UPC" headerAction={{ label: 'Probar Campus', href: '/?utm_source=verano-2027&utm_medium=web' }}>
+  <link slot="head" rel="stylesheet" href="/verano.css?v=29" />
+  <main class="verano">
+    <header class="v-hero">
+      <p class="v-eyebrow">UPC · Pregrado · Verano 2027</p>
+      <h1>¿Qué cursos abren en verano?</h1>
+      <p class="v-lead">Los {cursos.length} cursos y {verano.secciones} secciones que la UPC publicó en Banner, con horario, sede y profesor. Filtra por tu carrera y los días que puedes, agrega secciones y arma tu horario sin cruces.</p>
+      <p class="v-sello">Actualizado el {actualizado} · Fuente: programación pública de Banner</p>
+    </header>
+
+    <aside class="v-franja-aviso" aria-label="Antes de matricularte">
+      <span class="v-aviso-i" aria-hidden="true">!</span>
+      <p><strong>Antes de matricularte:</strong> Banner solo publica las secciones con cupo libre, y la programación puede cambiar hasta la matrícula. Si un curso no aparece aquí, no significa que no se vaya a dictar: revisa Banner o pregunta en tu facultad. Los cupos son de la fecha de actualización. Campus no está afiliado a la UPC. Los datos vienen de la programación pública de Banner y de las mallas oficiales publicadas.</p>
+    </aside>
+
+    <div class="v-layout">
+      <aside class="v-lado">
+        <VeranoFiltros carreras={carreras} />
+        <VeranoHorario />
+        <a class="v-enlace-carrera" data-enlace-carrera hidden href="#"></a>
+      </aside>
+
+      <section class="v-resultados" aria-labelledby="titulo-resultados">
+        <div class="v-barra">
+          <h2 id="titulo-resultados" class="v-subtitulo">Cursos de verano</h2>
+          <p class="v-total" data-total aria-live="polite">{cursos.length} cursos · {verano.secciones} secciones</p>
+        </div>
+        <p class="v-vacio" data-vacio hidden>Ningún curso coincide con esos filtros. Prueba quitando un día o una sede.</p>
+        <div class="v-lista" data-lista>
+          {cursos.map((curso) => <VeranoCurso curso={curso} carreras={[...(porCurso.get(curso.code) ?? [])]} />)}
+        </div>
+      </section>
+    </div>
+
+    <section class="v-franja-ia" aria-labelledby="v-franja-ia-titulo">
+      <img src="/assets/campu/campito-tarea-v1-256.webp" alt="" width="96" height="96" loading="lazy" />
+      <div class="v-franja-ia-texto">
+        <p class="v-franja-ia-tag">¿Prefieres preguntarle a tu IA?</p>
+        <h2 id="v-franja-ia-titulo">Conecta ChatGPT, Gemini o Claude con Campus</h2>
+        <ul class="v-franja-ia-ejemplos">
+        <li><p class="v-cta-dice">«¿Qué cursos de mi carrera abren en verano?»</p><p class="v-cta-recibe"><span aria-hidden="true">→</span> Te lista los de tu malla que tienen secciones</p></li>
+        <li><p class="v-cta-dice">«¿Cuál me conviene llevar según lo que me falta?»</p><p class="v-cta-recibe"><span aria-hidden="true">→</span> Cruza tu avance con la oferta de verano</p></li>
+        <li><p class="v-cta-dice">«Ármame un horario sin cruces y sin viernes»</p><p class="v-cta-recibe"><span aria-hidden="true">→</span> Te arma el horario con los NRC</p></li>
+        </ul>
+      </div>
+      <a class="v-boton" href="/?utm_source=verano-2027&utm_medium=web&utm_campaign=cta">Conectar mi IA</a>
+    </section>
+
+    <section class="v-bloque" aria-labelledby="carreras">
+      <h2 id="carreras">Cursos de verano por carrera</h2>
+      <p class="v-nota">Cuántos cursos de la malla oficial de cada carrera tienen secciones en verano.</p>
+      <ul class="v-carreras">
+        {carreras.map((c) => <li><a href={`${BASE}${c.slug}/`}><span>{c.nombre}</span><b>{c.n}</b></a></li>)}
+      </ul>
+    </section>
+  </main>
+  <script>import '../../../scripts/verano.ts'; import '../../../scripts/verano-horario.ts';</script>
+</Base>
