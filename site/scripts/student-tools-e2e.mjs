@@ -96,7 +96,7 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('[data-calculator]').screenshot({ path: resolve(evidence, 'calculadora-movil.png') });
-    await page.goto(origin + '/profes/upc/?utm_source=email&utm_campaign=123451');
+    await page.goto(origin + '/profes/upc/?utm_source=email&utm_campaign=123456');
     assert.match(await page.locator('[data-review-invite]').innerText(), /Tu nombre no se muestra/);
     await page.getByRole('link', { name: 'Elegir profesor para mi reseña' }).click();
     await page.getByRole('heading', { name: 'Docente de prueba' }).getByRole('link').click();
