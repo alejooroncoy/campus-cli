@@ -53,8 +53,24 @@ function tableSections() {
   };
 }
 
+/**
+ * El enlace temporal que abre el login del Aula Virtual. En el texto era un
+ * enlace más, y quien lo necesitaba pulsaba «Conectar Campus a tu IA» (arriba
+ * del chat), que es otra cosa: añadir Campus a ChatGPT, Claude o Gemini. Ese
+ * enlace vencía sin abrirse. Como botón, es la acción obvia de la respuesta.
+ */
+export function isBlackboardConnectLink(href?: string): boolean {
+  if (!href) return false;
+  try {
+    const url = new URL(href);
+    return url.protocol === 'https:' && url.hostname === 'mcp.campuscli.com' && /^\/reconnect\/[A-Za-z0-9_-]{16,}$/.test(url.pathname);
+  } catch { return false; }
+}
+
 const components: Components = {
-  a:({href,children})=><a href={href==='/app/copilot/'&&typeof window!=='undefined'?connectAiHref(window.location.pathname):href}>{children}</a>,
+  a:({href,children})=>isBlackboardConnectLink(href)
+    ? <a className="app-button app-chat-connect-blackboard" href={href}>Conectar mi Aula Virtual <span aria-hidden="true">→</span></a>
+    : <a href={href==='/app/copilot/'&&typeof window!=='undefined'?connectAiHref(window.location.pathname):href}>{children}</a>,
   table: ({ children }) => (
     <div className="app-academic-table" role="region" aria-label="Tabla de la respuesta" tabIndex={0}>
       <table>{children}</table>
