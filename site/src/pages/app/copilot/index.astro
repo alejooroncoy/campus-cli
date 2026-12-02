@@ -1,5 +1,6 @@
 ---
 import AppShell from "../../../layouts/AppShell.astro";
+import {CHARACTER_NAME} from "../../../lib/character.mjs";
 const connectorName = "Campus";
 const connectorUrl = "https://mcp.campuscli.com/mcp";
 // Claude solo rellena el formulario desde /customize/connectors; /new con #settings ya no lo abre.
@@ -33,6 +34,18 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
       <div class="connector-explainer__node"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><use href="/assets/lucide.svg#book-open"></use></svg><strong>Tus cursos</strong><span>Tu Aula Virtual</span></div>
     </div>
   </section>
+
+  {/* En celular la mayoría se iba en segundos: ChatGPT, Claude y Gemini añaden
+      conectores desde su web, y eso se hace mejor en una computadora. */}
+  <aside class="connector-mobile-note" aria-labelledby="connector-mobile-title">
+    <h2 id="connector-mobile-title">¿Estás en el celular?</h2>
+    <p>ChatGPT, Claude y Gemini añaden conectores desde su web, y es mucho más fácil en una computadora. Mándate este enlace y termínalo ahí, o pregúntale a {CHARACTER_NAME} mientras tanto.</p>
+    <div class="connector-mobile-note__actions">
+      <button class="app-button" type="button" data-connector-share>Mandarme el enlace</button>
+      <a class="app-button app-button--secondary" href="/app/asistente/">Preguntar a {CHARACTER_NAME}</a>
+    </div>
+    <p class="connector-mobile-note__status" data-connector-share-status role="status" aria-live="polite"></p>
+  </aside>
 
   <section class="app-connector-account" data-copilot-account data-state="loading" aria-busy="true" aria-labelledby="copilot-account-title">
     <div class="app-connector-account__content">
@@ -140,6 +153,25 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
     const guide=document.getElementById(id);
     if(guide instanceof HTMLDetailsElement)guide.open=true;
   }
+  function bindConnectorShare(){
+    const button=document.querySelector<HTMLButtonElement>('[data-connector-share]');
+    const status=document.querySelector<HTMLElement>('[data-connector-share-status]');
+    if(!button||button.dataset.bound)return;
+    button.dataset.bound='true';
+    const url=`${location.origin}/app/copilot/`;
+    button.addEventListener('click',async()=>{
+      try{
+        if(navigator.share){await navigator.share({title:'Conectar Campus a tu IA',url});return;}
+        await navigator.clipboard.writeText(url);
+        if(status)status.textContent='Enlace copiado. Pégatelo en un chat o correo y ábrelo en tu computadora.';
+      }catch(error){
+        if(error instanceof DOMException&&error.name==='AbortError')return;
+        if(status)status.textContent=`No se pudo copiar. Abre ${url} en tu computadora.`;
+      }
+    });
+  }
+  bindConnectorShare();
+  document.addEventListener('astro:page-load',bindConnectorShare);
   restoreConnectorGuide();
   window.addEventListener('hashchange',restoreConnectorGuide);
   document.addEventListener('astro:page-load',restoreConnectorGuide);
@@ -162,6 +194,16 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
   .connector-explainer__node strong { font-size:14px; color:var(--app-ink); line-height:1.3; }
   .connector-explainer__node span:not(.connector-explainer__providers) { font-size:12px; line-height:1.4; color:var(--app-muted); }
   .connector-explainer svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; color:var(--app-muted); }
+  .connector-mobile-note { display:none; }
+  @media (max-width:760px) and (pointer:coarse) {
+    .connector-mobile-note { display:block; margin:18px 0 4px; padding:16px; border:1px solid var(--app-line); border-radius:12px; background:var(--app-canvas); }
+    .connector-mobile-note h2 { margin:0 0 6px; font-size:15px; color:var(--app-ink); }
+    .connector-mobile-note p { margin:0; font-size:13px; line-height:1.55; color:var(--app-muted); }
+    .connector-mobile-note__actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+    .connector-mobile-note__actions .app-button { flex:1 1 140px; min-height:44px; }
+    .connector-mobile-note__status:empty { display:none; }
+    .connector-mobile-note__status:not(:empty) { margin-top:8px; color:var(--app-link); }
+  }
   .connector-plus-action { background:var(--app-ink); border-color:var(--app-ink); color:white; text-align:center; min-height:48px; }
   .connector-plus-action:hover { background:#1f485b; border-color:#1f485b; color:white; }
   @media(max-width:480px) { .connector-explainer { gap:5px; margin-top:18px; padding:14px 0; } .connector-explainer__node strong { font-size:13px; } .connector-explainer__node span:not(.connector-explainer__providers) { font-size:11px; } [data-copilot-account] .app-connector-account__actions { width:100%; } .connector-plus-action { width:100%; box-sizing:border-box; } }
