@@ -1,5 +1,22 @@
 ---
-// Keep existing marketing and sign-in entry links pointed at /app/.
-// The assistant remains on its existing route so saved conversations keep working.
-return Astro.redirect('/app/asistente/', 301);
+// La entrada de la app. En el celular abre en «Hoy» (tu semana y los accesos); en la
+// compu, en el chat de Campito, como antes. Los enlaces de marketing y del login siguen
+// apuntando a /app/, y las conversaciones guardadas viven en /app/asistente/.
 ---
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Campus</title>
+<script is:inline>
+  (function () {
+    var movil = window.matchMedia && window.matchMedia("(max-width: 700px)").matches;
+    location.replace((movil ? "/app/novedades/" : "/app/asistente/") + location.search + location.hash);
+  })();
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=/app/asistente/"></noscript>
+</head>
+<body><a href="/app/asistente/">Abrir Campus</a></body>
+</html>
