@@ -99,8 +99,8 @@
       "destination": "https://us.i.posthog.com/:path"
     },
     {
-      "source": "/api/matricula/:path*",
-      "destination": "https://profes.campuscli.com/api/matricula/:path*"
+      "source": "/api/matricula/:path*/",
+      "destination": "https://profes.campuscli.com/api/matricula/:path*/"
     },
     {
       "source": "/cal/:file",
