@@ -1,0 +1,21 @@
+---
+interface Props { id: string }
+const { id } = Astro.props;
+---
+<section class="v-cuenta" aria-labelledby={`${id}-titulo`}>
+  <h2 id={`${id}-titulo`}>Guarda tu horario gratis</h2>
+  <p>Crea tu cuenta Campus y consulta tu horario de verano desde cualquier dispositivo.</p>
+  <label class="v-cuenta-consentimiento" for={`${id}-plus`}>
+    <input id={`${id}-plus`} type="checkbox" data-plus-consent />
+    <span>Quiero que Campus me contacte por correo sobre Campus Plus para verano 2027. <small>Es opcional. Puedes retirar tu autorización aquí cuando quieras.</small></span>
+  </label>
+  <p class="v-cuenta-estado" data-plus-status role="status" aria-live="polite"></p>
+  <button type="button" class="v-cuenta-reintentar" data-plus-retry hidden>Reintentar guardar mi elección</button>
+  <button type="button" class="v-cuenta-guardar" data-horario-cuenta disabled>
+    <span data-horario-cuenta-texto>Crear cuenta y guardar horario</span>
+    <svg class="vs-i" aria-hidden="true"><use href="/assets/lucide.svg#arrow-right" /></svg>
+  </button>
+  <p class="v-cuenta-ayuda" data-cuenta-ayuda>Agrega al menos una sección para guardar tu horario.</p>
+  <p class="vh-guardar-estado" data-horario-cuenta-estado role="status" hidden></p>
+  <a class="v-cuenta-privacidad" href="/privacidad/">Cómo cuidamos tus datos</a>
+</section>

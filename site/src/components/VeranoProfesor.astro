@@ -1,0 +1,23 @@
+---
+import matches from '../data/upc-verano-profes.json';
+interface Props { name: string }
+const { name } = Astro.props;
+const profile = (matches.byName as Record<string, { id: number; slug: string; name: string }>)[name];
+---
+{profile ? (
+  <details class="v-profesor" data-profesor-id={profile.id} data-profesor-nombre={profile.name}>
+    <summary>
+      <span class="v-profesor-nombre">{name}</span>
+      <span class="v-profesor-resumen" data-profesor-resumen>Ver calificaciones y comentarios</span>
+      <svg class="vs-i" aria-hidden="true"><use href="/assets/lucide.svg#chevron-down" /></svg>
+    </summary>
+    <div class="v-profesor-contenido">
+      <p class="v-profesor-nota">Opiniones sobre el profesor; pueden corresponder a otros cursos o ciclos. Cada fuente conserva su propia escala.</p>
+      <div data-profesor-fuentes><p>Abre esta sección para consultar las opiniones disponibles.</p></div>
+      <p data-profesor-estado role="status" aria-live="polite"></p>
+      <button type="button" class="v-profesor-reintentar" data-profesor-reintentar hidden>Volver a cargar opiniones</button>
+      <a class="v-profesor-ficha" href={`/profes/upc/${profile.slug}/`}>Ver ficha completa del profesor</a>
+      <noscript><p>Activa JavaScript para ver las calificaciones aquí o abre la ficha completa.</p></noscript>
+    </div>
+  </details>
+) : <span class="v-profesor-sin-ficha">{name}<small>Sin ficha de opiniones confirmada</small></span>}

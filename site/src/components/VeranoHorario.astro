@@ -1,12 +1,13 @@
 ---
 // Armador de horario: botón para abrirlo y panel con calendario, cruces y NRC.
 // La lógica (bloques, cruces, calendario) viene del sistema de matrícula de campus-profes.
+import VeranoCuenta from './VeranoCuenta.astro';
 const horas = Array.from({ length: 17 }, (_, i) => 7 + i);
 const dias = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 ---
 <button type="button" class="vh-abrir" data-horario-abrir aria-haspopup="dialog">
   <svg class="vs-i" aria-hidden="true"><use href="/assets/lucide.svg#calendar-days" /></svg>
-  <span class="vh-abrir-texto">Mi horario</span>
+  <span class="vh-abrir-texto">Mi horario <small>Guárdalo gratis en tu cuenta</small></span>
   <b class="vh-abrir-n" data-horario-n>0</b>
 </button>
 
@@ -55,20 +56,7 @@ const dias = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
         </button>
         <button type="button" class="vh-vaciar" data-horario-vaciar>Vaciar</button>
       </div>
-      <div class="vh-guardar">
-        <p class="vh-guardar-titulo">¿Lo quieres guardar?</p>
-        <div class="vh-guardar-opciones">
-          <button type="button" class="vh-opcion" data-horario-cuenta>
-            <b data-horario-cuenta-texto>Guardar en mi cuenta Campus</b>
-            <span>Lo ves en Mi matrícula de Campus, desde cualquier dispositivo.</span>
-          </button>
-          <a class="vh-opcion" href="/?utm_source=verano-2027&utm_medium=web&utm_campaign=horario">
-            <b>Pídeselo a tu IA</b>
-            <span>Conecta ChatGPT, Gemini o Claude y te lo arma con tu malla.</span>
-          </a>
-        </div>
-        <p class="vh-guardar-estado" data-horario-cuenta-estado role="status" hidden></p>
-      </div>
+      <VeranoCuenta id="verano-cuenta-horario" />
     </footer>
   </div>
 </dialog>

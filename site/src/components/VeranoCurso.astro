@@ -1,5 +1,6 @@
 ---
 import { BASE, areaLegible, carrerasDeCurso, dias, horario, modalidad, resumenCurso, sede, type Curso } from '../lib/verano';
+import VeranoProfesor from './VeranoProfesor.astro';
 interface Props { curso: Curso; etiqueta?: string; carreras?: string[]; abierto?: boolean }
 const { curso, etiqueta, carreras = [], abierto = false } = Astro.props;
 const r = resumenCurso(curso);
@@ -47,7 +48,7 @@ const area = areaLegible(curso.area);
         </div>
         <div class="vs-datos">
           <span>{modalidad(s.modalidad)}{s.sedes.length ? ` · ${s.sedes.map(sede).join(', ')}` : ''}</span>
-          <span><svg class="vs-i" aria-hidden="true"><use href="#vi-user" /></svg>{s.profesores.length ? s.profesores.join(' · ') : 'Profesor por asignar'}</span>
+          <div class="vs-profesores" aria-label="Profesores y opiniones">{s.profesores.length ? s.profesores.map(name => <VeranoProfesor name={name} />) : <span>Profesor por asignar</span>}</div>
           {s.cupos != null && <span><svg class="vs-i" aria-hidden="true"><use href="#vi-seat" /></svg>{s.cupos} cupos</span>}
         </div>
         <div class="vs-acciones">
