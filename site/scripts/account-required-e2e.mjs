@@ -83,8 +83,15 @@ try {
     const imageBox = await mascot.boundingBox();
     const buttonBox = await page.getByRole('link', {name:'Crear cuenta o iniciar sesión',exact:true}).boundingBox();
     assert.ok(imageBox.y >= buttonBox.y + buttonBox.height);
-    const navigation = width < 700 ? page.locator('.app-mobile-nav') : page.locator('nav[aria-label="Plataforma"]');
-    assert.equal(await navigation.getByRole('link', {name:'Campito',exact:true}).count(), 1);
+    if (width < 700) {
+      // En el celular Campito ya no es una pestaña: es la barra flotante, que no sale en su propio chat.
+      const navigation = page.locator('.app-mobile-nav');
+      assert.equal(await navigation.getByRole('link', {name:'Hoy',exact:true}).count(), 1);
+      assert.equal(await navigation.getByRole('link', {name:'Campito',exact:true}).count(), 0);
+      assert.equal(await page.locator('.app-campito-pill').count(), 0);
+    } else {
+      assert.equal(await page.locator('nav[aria-label="Plataforma"]').getByRole('link', {name:'Campito',exact:true}).count(), 1);
+    }
 
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await mkdir('.test-results/account-required', {recursive:true});
