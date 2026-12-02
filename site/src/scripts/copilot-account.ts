@@ -20,6 +20,7 @@ const unavailable = (): AccountView => ({
 });
 
 // Display only. Permissions and limits remain enforced by the server.
+// The free MCP trial (15 queries) is campus-profes `mcpFree`; production uses that default.
 export function copilotAccountView(session: CampusSession | "loading" | "error"): AccountView {
   if (session === "loading") return {
     state: "loading", label: "Comprobando…", description: "Estamos comprobando tu cuenta y tu plan de Campus.",
@@ -27,7 +28,7 @@ export function copilotAccountView(session: CampusSession | "loading" | "error")
   if (session === "error" || session.accessUnavailable) return unavailable();
   if (session.authenticated === false) return {
     state: "guest", label: "Sin iniciar sesión",
-    description: "Crea tu cuenta gratis o inicia sesión. Después podrás activar Plus y añadir el conector a tu IA.",
+    description: "Crea tu cuenta gratis o inicia sesión. Con la cuenta gratis ya puedes probar el conector: 15 consultas en tu IA, aparte de las de la web. Con Plus no tienen límite.",
     action: { label: "Crear cuenta o entrar", href: "/api/app/auth/start?return=%2Fapp%2Fcopilot%2F" },
   };
   if (session.authenticated !== true) return unavailable();
@@ -48,7 +49,7 @@ export function copilotAccountView(session: CampusSession | "loading" | "error")
     label: plan === "plus" ? session.plusTest ? "Campus Plus · prueba" : "Campus Plus" : "Campus Free",
     description: plan === "plus"
       ? "Tu plan incluye el conector. Elige tu IA, añade Campus y autoriza esta misma cuenta."
-      : "Activa Campus Plus para usar el conector. Tu plan de ChatGPT o Claude se paga aparte.",
+      : "Puedes probar el conector gratis: tienes 15 consultas en tu IA, aparte de las de la web. Con Plus no tienen límite.",
     usage: validUsage ? `En la web: ${usage.remaining} de ${usage.limit} consultas disponibles${usage.period === "day" ? " hoy" : ""}.` : undefined,
     action: { label: "Ver mi cuenta", href: "/app/perfil/" },
     upgrade: plan === "free",
