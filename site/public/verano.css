@@ -490,6 +490,8 @@ html:not(.v-con-sesion) .v-matricula-cabecera{display:none}
 .v-profesor-sin-ficha small{display:block;font-size:14px;color:var(--muted)}
 
 /* Guardar la selección no depende de autorizar contacto comercial. */
+.v-lado>.vh-abrir{order:-1}
+@media(max-width:860px){.v-lado>.vh-abrir{order:0}}
 .vh-abrir-texto small{display:block;font-size:12px;font-weight:400;margin-top:3px}
 .v-cuenta{margin-top:18px;padding-top:18px;border-top:1px solid var(--line);color:var(--ink)}
 .v-cuenta h2{font-size:20px;line-height:1.25;letter-spacing:-.02em;margin:0 0 8px}
