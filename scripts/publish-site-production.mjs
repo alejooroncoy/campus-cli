@@ -34,10 +34,17 @@ export async function publishSite({revision, github, vercel, liveInfo, wait = ms
   // Sin filtros en la URL (`status`, `head_sha`, `branch`, `event`): GitHub tarda minutos u horas en indexarlos
   // para una ejecución recién terminada y la lista sale vacía (pasó el 2026-12-02 con más de una hora de retraso).
   // La lista sin filtros sí trae la ejecución al momento; commit, rama, evento, estado y conclusión se comprueban abajo.
-  const runs = (await github(`${repo}/actions/workflows/ci.yml/runs?per_page=100`)).workflow_runs ?? [];
-  if (!runs.some(run => run.head_sha === revision && run.head_branch === 'main' && run.event === 'push'
+  // Sin filtros, las ejecuciones de PRs comparten la lista: se recorren páginas hasta dar con la de main o agotarla.
+  const passed = run => run.head_sha === revision && run.head_branch === 'main' && run.event === 'push'
     && run.status === 'completed' && run.conclusion === 'success'
-    && run.head_repository?.full_name === policy.repository)) throw Error('CI has not passed for this exact main revision.');
+    && run.head_repository?.full_name === policy.repository;
+  let ciPassed = false;
+  for (let page = 1; page <= 10 && !ciPassed; page++) {
+    const runs = (await github(`${repo}/actions/workflows/ci.yml/runs?per_page=100&page=${page}`)).workflow_runs ?? [];
+    ciPassed = runs.some(passed);
+    if (runs.length < 100) break;
+  }
+  if (!ciPassed) throw Error('CI has not passed for this exact main revision.');
 
   let deployment;
   for (let attempt=0;attempt<attempts;attempt++) {

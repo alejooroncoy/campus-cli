@@ -22,7 +22,12 @@ function fixture(options={}) {
   const github=async path=>{
     if(path.includes('/git/ref/')){mainReads++;return {object:{sha:options.stale||options.advanceMain&&mainReads>=3?previous:revision}};}
     // El índice de GitHub para los filtros va con retraso: con status=, head_sha=, branch= o event=, una ejecución recién terminada no aparece.
-    if(path.includes('/actions/'))return {workflow_runs:options.indexLag&&/[?&](status|head_sha|branch|event)=/.test(path)?[]:[run]};
+    if(path.includes('/actions/')){
+      if(options.indexLag&&/[?&](status|head_sha|branch|event)=/.test(path))return {workflow_runs:[]};
+      // Con muchas ejecuciones de PRs, la de main puede caer en la segunda página.
+      if(options.runOnPage2){const prRun={...run,head_sha:previous,event:'pull_request',head_branch:'codex/otro'};return {workflow_runs:/[?&]page=1(&|$)/.test(path)?Array(100).fill(prRun):[run]};}
+      return {workflow_runs:[run]};
+    }
     if(path.includes('/compare/'))return {status:options.comparison??'ahead'};
     throw Error('Unexpected GitHub request '+path);
   };
@@ -39,6 +44,10 @@ function fixture(options={}) {
 }
 test('publishes a just-finished CI run that GitHub has not indexed by any filter yet',async()=>{
   const f=fixture({indexLag:true});await publishSite(f.input);
+  assert.deepEqual(f.mutations,[{path:'/v2/deployments/dpl_candidate/aliases',body:{alias:'campuscli.com'}}]);
+});
+test('finds the main CI run beyond the first page of PR runs',async()=>{
+  const f=fixture({runOnPage2:true});await publishSite(f.input);
   assert.deepEqual(f.mutations,[{path:'/v2/deployments/dpl_candidate/aliases',body:{alias:'campuscli.com'}}]);
 });
 test('only checked current main can move the production domain and auto-aliasing stays off',async()=>{
