@@ -29,7 +29,7 @@ const area = areaLegible(curso.area);
       <b><span data-n>{r.secciones}</span> <span data-n-label>{r.secciones === 1 ? 'sección' : 'secciones'}</span></b>
     </span>
   </summary>
-  {(deCarreras.length > 2 || (deCarreras.length && area)) && (
+  {(deCarreras.length > 2 || (deCarreras.length > 0 && Boolean(area))) && (
     <p class="vc-todas">
       {deCarreras.length > 2 && <>Se lleva en: {deCarreras.map((c, i) => <>{i > 0 && ', '}<a href={`${BASE}${c.slug}/`}>{c.nombre}</a> <span>(ciclo {c.ciclo})</span></>)}. </>}
       {area && <>Área en Banner: <b>{area}</b>.</>}
