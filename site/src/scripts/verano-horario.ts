@@ -239,7 +239,7 @@ const contacto = initSummerInterest(pendiente, value => { autenticado = value; p
 
 async function conSesion() {
   try {
-    const r = await fetch('/api/matricula/sesion', { credentials: 'same-origin', cache: 'no-store' });
+    const r = await fetch('/api/matricula/sesion/', { credentials: 'same-origin', cache: 'no-store' });
     if (!r.ok) throw Error('session_unavailable');
     return (await r.json())?.authenticated === true;
   } catch { throw Error('session_unavailable'); }
@@ -265,7 +265,7 @@ async function guardarEnCuenta() {
     contacto.authenticated(true);
     let token: string | undefined;
     try { token = localStorage.getItem(TOKEN) || undefined; } catch { /* nada */ }
-    const r = await fetch('/api/matricula/horarios/guardar', {
+    const r = await fetch('/api/matricula/horarios/guardar/', {
       method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ token, label: 'Verano 2027', crns: seleccion.map((e) => e.crn), courses: seleccion.map((e) => ({ codigo: e.codigo, titulo: e.titulo })) }),
       signal: AbortSignal.timeout(12000),
