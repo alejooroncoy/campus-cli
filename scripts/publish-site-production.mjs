@@ -33,10 +33,15 @@ export async function publishSite({revision, github, vercel, liveInfo, wait = ms
   }
   // Sin filtro `status` en la URL: GitHub tarda minutos u horas en indexar `status=completed` para una
   // ejecución recién terminada y la lista sale vacía. El estado y la conclusión se comprueban abajo, run por run.
-  const runs = (await github(`${repo}/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=${revision}&per_page=10`)).workflow_runs ?? [];
-  if (!runs.some(run => run.head_sha === revision && run.head_branch === 'main' && run.event === 'push'
+  // El filtro `head_sha` también va con retraso (el 2026-12-02 devolvió 0 por más de una hora para un
+  // commit con CI verde). Si sale vacío, se revisan las últimas ejecuciones de push a main sin ese filtro:
+  // las mismas condiciones de abajo siguen exigiendo este commit exacto.
+  const passed = run => run.head_sha === revision && run.head_branch === 'main' && run.event === 'push'
     && run.status === 'completed' && run.conclusion === 'success'
-    && run.head_repository?.full_name === policy.repository)) throw Error('CI has not passed for this exact main revision.');
+    && run.head_repository?.full_name === policy.repository;
+  let runs = (await github(`${repo}/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=${revision}&per_page=10`)).workflow_runs ?? [];
+  if (!runs.some(passed)) runs = (await github(`${repo}/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=20`)).workflow_runs ?? [];
+  if (!runs.some(passed)) throw Error('CI has not passed for this exact main revision.');
 
   let deployment;
   for (let attempt=0;attempt<attempts;attempt++) {

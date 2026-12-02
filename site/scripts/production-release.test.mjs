@@ -22,7 +22,7 @@ function fixture(options={}) {
   const github=async path=>{
     if(path.includes('/git/ref/')){mainReads++;return {object:{sha:options.stale||options.advanceMain&&mainReads>=3?previous:revision}};}
     // El índice de GitHub para status= va con retraso: con ese filtro, una ejecución recién terminada no aparece.
-    if(path.includes('/actions/'))return {workflow_runs:options.statusIndexLag&&/[?&]status=/.test(path)?[]:[run]};
+    if(path.includes('/actions/'))return {workflow_runs:options.statusIndexLag&&/[?&]status=/.test(path)||options.shaIndexLag&&/[?&]head_sha=/.test(path)?[]:[run]};
     if(path.includes('/compare/'))return {status:options.comparison??'ahead'};
     throw Error('Unexpected GitHub request '+path);
   };
@@ -39,6 +39,10 @@ function fixture(options={}) {
 }
 test('publishes a just-finished CI run that GitHub has not indexed by status yet',async()=>{
   const f=fixture({statusIndexLag:true});await publishSite(f.input);
+  assert.deepEqual(f.mutations,[{path:'/v2/deployments/dpl_candidate/aliases',body:{alias:'campuscli.com'}}]);
+});
+test('publishes when GitHub has not indexed the CI run by commit yet',async()=>{
+  const f=fixture({shaIndexLag:true});await publishSite(f.input);
   assert.deepEqual(f.mutations,[{path:'/v2/deployments/dpl_candidate/aliases',body:{alias:'campuscli.com'}}]);
 });
 test('only checked current main can move the production domain and auto-aliasing stays off',async()=>{
