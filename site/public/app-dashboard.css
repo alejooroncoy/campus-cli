@@ -2416,3 +2416,129 @@ button:disabled {
 
 /* Entradas del menú que solo se muestran dentro de la app (data-native-only). */
 .app-mobile-nav a[hidden],.sidebar-menu-btn[hidden]{display:none}
+
+/* Celular: tres pestañas (Hoy, Clases, Perfil), Campito como barra flotante encima y los demás accesos dentro de «Hoy». */
+.app-campito-pill,
+.hoy-accesos {
+  display: none;
+}
+@media (max-width: 700px) {
+  .app-mobile-nav {
+    padding: 8px 20px calc(10px + var(--app-safe-bottom));
+  }
+  .app-mobile-nav a {
+    grid-template-rows: 24px auto;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .app-mobile-nav a.is-active {
+    font-weight: 700;
+  }
+  .app-mobile-nav svg {
+    width: 22px;
+    height: 22px;
+  }
+  .app-main {
+    padding-bottom: calc(176px + var(--app-safe-bottom));
+  }
+  .app-main--profes {
+    padding-bottom: calc(106px + var(--app-safe-bottom));
+  }
+  .app-campito-pill {
+    position: fixed;
+    z-index: 31;
+    left: 14px;
+    right: 14px;
+    bottom: calc(var(--app-mobile-nav-height) + 10px);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 8px 8px 8px 10px;
+    border: 1px solid var(--app-line);
+    border-radius: 28px;
+    background: var(--app-paper);
+    color: var(--app-muted);
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: none;
+    box-shadow: 0 14px 30px -18px rgba(16, 42, 58, .55);
+  }
+  .app-campito-pill img {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+  }
+  .app-campito-pill span {
+    flex: 1;
+  }
+  .app-campito-pill b {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 18px;
+    background: var(--app-ink);
+    color: #fff;
+  }
+  .app-keyboard-open .app-campito-pill {
+    display: none;
+  }
+  .hoy-accesos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 10px 18px;
+  }
+  .hoy-acceso {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 10px 12px;
+    border: 1px solid var(--app-line);
+    border-radius: 16px;
+    background: var(--app-paper, #fff);
+    color: var(--app-ink, #102a3a);
+    font-size: 13px;
+    text-align: center;
+    text-decoration: none;
+  }
+  .hoy-acceso b {
+    font-weight: 600;
+  }
+  .hoy-acceso small {
+    display: none;
+  }
+  .hoy-acceso--horarios {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 0;
+    padding: 14px 16px;
+    border-color: #bfe3f1;
+    background: #e9f6fb;
+    text-align: left;
+  }
+  .hoy-acceso--horarios span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .hoy-acceso--horarios b {
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .hoy-acceso--horarios small {
+    display: block;
+    font-size: 13px;
+    color: var(--app-muted);
+  }
+  .hoy-acceso svg {
+    color: var(--app-link);
+  }
+}

@@ -3,6 +3,18 @@
   "outputDirectory": "dist",
   "redirects": [
     {
+      "source": "/app/",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Android|iPhone|iPod|Mobile).*"
+        }
+      ],
+      "destination": "/app/novedades/",
+      "permanent": false
+    },
+    {
       "source": "/upc/verano-2027/matricula/",
       "destination": "/upc/verano-2027/",
       "permanent": false

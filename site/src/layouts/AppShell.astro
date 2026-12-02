@@ -23,6 +23,15 @@ const nav = [
   ...(turnitinServiceEnabled ? [{ id: "turnitin", label: "Turnitin", href: "/app/turnitin/", icon: "file-text" }] : []),
   { id: "perfil", label: "Mi perfil", href: "/app/perfil/", icon: "user" },
 ];
+// En el celular la barra de abajo queda en tres: Hoy (tu semana y los accesos), Clases y Perfil.
+// Campito va como una barra flotante encima; Biblioteca, Turnitin, tus horarios y conectar tu IA
+// se abren desde «Hoy».
+const isActive = (id: string) => active === id || (id === "asistente" && active === "profes") || (id === "perfil" && (active === "suscripcion" || active === "copilot"));
+const mobileNav = [
+  { id: "calendario", label: "Hoy", href: "/app/novedades/", icon: "sun" },
+  { id: "clases", label: "Clases", href: "/app/clases/", icon: "book-open", nativeOnly: !(classRecordingsEnabled || active === "clases") },
+  { id: "perfil", label: "Perfil", href: "/app/perfil/", icon: "user" },
+];
 ---
 
 <!doctype html>
@@ -42,7 +51,7 @@ const nav = [
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Campus" />
-    <link rel="stylesheet" href="/app-dashboard.css?v=28" />
+    <link rel="stylesheet" href="/app-dashboard.css?v=29" />
     {isChat && <link rel="stylesheet" href="/profes-chat.css?v=38" />}
     <script is:inline async src="/campus-session-bootstrap.js?v=4"></script>
     {isChat && <script is:inline src="/campus-conversation-bootstrap.js?v=1" data-astro-rerun></script>}
@@ -86,13 +95,20 @@ const nav = [
         </main>
       </div>
 
+      {!isChat && (
+        <a class="app-campito-pill" href="/app/asistente/" transition:persist="app-campito-pill">
+          <img src="/assets/campu/campu-wave-v2-96.webp" srcset="/assets/campu/campu-wave-v2-96.webp 96w, /assets/campu/campu-wave-v2-192.webp 192w" sizes="32px" width="32" height="32" alt="" aria-hidden="true" />
+          <span>Pregúntale a {CHARACTER_NAME}…</span>
+          <b aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><use href="/assets/lucide.svg?v=3#arrow-right"></use></svg></b>
+        </a>
+      )}
       <nav class="app-mobile-nav" aria-label="Campus móvil" transition:persist="app-mobile-nav">
-        {nav.map((item) => (
-          <a href={item.href} hidden={item.nativeOnly || undefined} data-native-only={item.nativeOnly ? "" : undefined} class:list={{ "is-active": active === item.id || (item.id === "asistente" && active === "profes") || (item.id === "perfil" && active === "suscripcion") }} aria-current={active === item.id || (item.id === "asistente" && active === "profes") || (item.id === "perfil" && active === "suscripcion") ? "page" : undefined}>
-            {item.id === "asistente" ? (
-              <img class="app-mobile-nav__character" src="/assets/campu/campu-wave-v2-96.webp" srcset="/assets/campu/campu-wave-v2-96.webp 96w, /assets/campu/campu-wave-v2-192.webp 192w" sizes="28px" width="28" height="28" alt="" aria-hidden="true" />
+        {mobileNav.map((item) => (
+          <a href={item.href} hidden={item.nativeOnly || undefined} data-native-only={item.nativeOnly ? "" : undefined} class:list={{ "is-active": isActive(item.id) }} aria-current={isActive(item.id) ? "page" : undefined}>
+            {item.icon === "sun" ? (
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
             ) : (
-              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href={`/assets/lucide.svg?v=3#${item.icon}`}></use></svg>
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href={`/assets/lucide.svg?v=3#${item.icon}`}></use></svg>
             )}
             <span>{item.label}</span>
           </a>

@@ -3,6 +3,7 @@ import AppShell from '../../../layouts/AppShell.astro';
 import CampuUpdates from '../../../components/CampuUpdates';
 import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
 import WhatsAppStrip from '../../../components/WhatsAppStrip.astro';
+import { libraryServiceEnabled, turnitinServiceEnabled } from '../../../../feature-flags.mjs';
 ---
 <AppShell title="Tu calendario" active="calendario">
   <script is:inline>
@@ -33,6 +34,16 @@ import WhatsAppStrip from '../../../components/WhatsAppStrip.astro';
   </script>
   <div class="novedades-layout">
     <div class="novedades-main">
+      <!-- En el celular «Hoy» también es la puerta al resto de Campus (la barra de abajo solo tiene tres pestañas). -->
+      <nav class="hoy-accesos" aria-label="Accesos">
+        <a class="hoy-acceso hoy-acceso--horarios" href="https://profes.campuscli.com/matricula">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18M9 21V9"></path></svg>
+          <span><b>Mis horarios</b><small>Los que guardaste para tu matrícula</small></span>
+        </a>
+        {libraryServiceEnabled && <a class="hoy-acceso" href="/biblioteca/"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="/assets/lucide.svg?v=3#file-text"></use></svg><span><b>Biblioteca</b></span></a>}
+        {turnitinServiceEnabled && <a class="hoy-acceso" href="/app/turnitin/"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="/assets/lucide.svg?v=3#shield-check"></use></svg><span><b>Turnitin</b></span></a>}
+        <a class="hoy-acceso" href="/app/copilot/"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="/assets/lucide.svg?v=3#sparkles"></use></svg><span><b>Conectar tu IA</b></span></a>
+      </nav>
       <div class="novedades-strip"><WhatsAppStrip /></div>
       <!-- "Tus entregas en Google Calendar" debajo de WhatsApp: CampuUpdates elige el lugar. -->
       <div class="novedades-cal" data-cal-slot="main"></div>
