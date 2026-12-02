@@ -2441,7 +2441,8 @@ button:disabled {
   .app-main {
     padding-bottom: calc(176px + var(--app-safe-bottom));
   }
-  .app-main--profes {
+  .app-main--profes,
+  .app-main--clases {
     padding-bottom: calc(106px + var(--app-safe-bottom));
   }
   .app-campito-pill {

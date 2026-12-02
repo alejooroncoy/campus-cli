@@ -95,7 +95,8 @@ const mobileNav = [
         </main>
       </div>
 
-      {!isChat && (
+      {/* En el chat y en Mis clases no va: esas páginas ya tienen su caja para preguntar fija abajo. */}
+      {!isChat && active !== "clases" && (
         <a class="app-campito-pill" href="/app/asistente/" transition:persist="app-campito-pill">
           <img src="/assets/campu/campu-wave-v2-96.webp" srcset="/assets/campu/campu-wave-v2-96.webp 96w, /assets/campu/campu-wave-v2-192.webp 192w" sizes="32px" width="32" height="32" alt="" aria-hidden="true" />
           <span>Pregúntale a {CHARACTER_NAME}…</span>
