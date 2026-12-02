@@ -53,6 +53,7 @@ jobs:
       - run: npm --prefix site run build
       - run: npm --prefix site run check
       - run: npm --prefix site run test:app
+      - run: node --test site/scripts/verano-model.test.mjs site/scripts/verano-interest.test.mjs
       - run: npm --prefix site run test:product-reviews
       - run: npm --prefix site run test:ucal-waitlist
       - run: npm --prefix site run test:analytics
