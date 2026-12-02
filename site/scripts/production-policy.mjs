@@ -7,6 +7,13 @@ export const siteProduction = Object.freeze({
 });
 export const validRevision = value => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
 
+// Recuperación puntual autorizada el 2026-12-02. Nunca admite otro upload local.
+// Solo se activa con el ID explícito en un workflow_dispatch de Production.
+export const legacyProductionRecovery = Object.freeze({
+  deploymentId: 'dpl_2Z2nAp8d21LKjK9yXf72zcWVxXPj',
+  revision: 'eb2524d61ed79dce2f8bf21d58bf3b85db9b08fa',
+});
+
 export function assertProductionDeployment(deployment, revision) {
   const meta = deployment.meta ?? {};
   if (deployment.projectId !== siteProduction.projectId || deployment.source !== 'git'
