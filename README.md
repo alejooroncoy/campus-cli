@@ -6,6 +6,8 @@ Conecta tu universidad con tu terminal o asistente de IA. **Campus local vuelve 
 
 Campus es una integración no oficial. Blackboard, UPC y UPN no patrocinan este proyecto. Canvas y Moodle siguen en el roadmap.
 
+**¿Tu universidad usa Blackboard y Campus todavía no funciona allí?** [Pide soporte con un issue](https://github.com/alejooroncoy/campus-cli/issues/new?template=university-support.yml): no necesitas programar. Si quieres ayudar a adaptarlo, [los PR también son bienvenidos](CONTRIBUTING.md).
+
 ## Local gratuito y Campus Plus
 
 | | Campus local | Campus Plus hospedado |
@@ -113,6 +115,15 @@ Si ya usabas la CLI 3.0 con el relay, agrega `hosted` a los comandos y a los arg
 Las descargas MCP quedan bajo `~/Downloads/campus-cli` o `CAMPUS_DOWNLOAD_DIR`, en subdirectorios relativos, sin sobrescribir archivos. La CLI local conserva su opción de destino de descarga; el modo hospedado utiliza tickets temporales y su directorio protegido.
 
 La analítica de uso se puede desactivar con `POSTHOG_DISABLED=1`. Registra nombres de comandos/herramientas y resultados operativos, nunca cursos, tareas, calificaciones ni cookies.
+
+## Suma tu universidad
+
+Queremos que Campus llegue a más universidades y países que usan Blackboard.
+
+- **Quiero usarlo:** [abre una solicitud de soporte](https://github.com/alejooroncoy/campus-cli/issues/new?template=university-support.yml) con el nombre de tu universidad, país, enlace público al aula virtual y lo que necesitas consultar o el error que encuentras. Puedes abrir el issue aunque todavía no hayas instalado Campus.
+- **Quiero ayudar a adaptarlo:** [lee la guía para contribuir](CONTRIBUTING.md), haz un fork y envía un PR a `main` con el cambio, los pasos para comprobarlo y las pruebas que ejecutaste.
+
+No publiques contraseñas, cookies, tokens ni datos personales o académicos en issues, capturas o PR. La compatibilidad se confirma al probar cada universidad; pedir soporte o abrir un PR no la habilita automáticamente en el servicio de Campus.
 
 ## Desarrollo
 
