@@ -85,7 +85,7 @@ const schemas = [
       "name": `¿Qué es Campus Plus y cuánto cuesta?`,
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": `Campus Plus es el plan de pago de Campus: ${CHARACTER_NAME} en todas tus clases de UClass, consultas ilimitadas desde tu IA con tu Blackboard, 100 consultas diarias en la web y tus clases grabadas para repasar. El precio fundador es S/10 al mes para los primeros 25 usuarios de pago; al completar ese grupo, las nuevas suscripciones cuestan S/15 al mes desde el inicio. Las suscripciones de otras IA se pagan por separado.`
+        "text": `Campus Plus es el plan de pago de Campus: ${CHARACTER_NAME} en todas tus clases de UClass, consultas ilimitadas desde tu IA con tu Blackboard, 100 consultas diarias en la web y tus clases grabadas para repasar. Cuesta S/10 al mes. El CLI en tu PC es gratis con tu cuenta Campus. Las suscripciones de otras IA se pagan por separado.`
       }
     },
     {
@@ -117,7 +117,7 @@ const schemas = [
       "name": `¿Necesito crear una cuenta?`,
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": `Sí. Crea tu cuenta Campus o inicia sesión para hablar con ${CHARACTER_NAME}. Campus Free incluye 25 consultas de bienvenida en la web y 15 de prueba desde tu IA.`
+        "text": `Sí. Crea tu cuenta Campus o inicia sesión para hablar con ${CHARACTER_NAME}. Campus Free incluye 25 consultas de bienvenida en la web y 10 de prueba desde tu IA.`
       }
     },
     {
@@ -167,6 +167,7 @@ const schemas = [
   ogImageAlt={"Campus: matrícula, horarios y Blackboard UPC"}
   schemas={schemas}
 >
+  <link slot="head" rel="stylesheet" href="/campus-pricing.css?v=1" />
   <Fragment set:html={body} />
   <script src="../scripts/home.ts"></script>
   <link slot="head" rel="stylesheet" href="/campus-landing.css" />

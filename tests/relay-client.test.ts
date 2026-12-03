@@ -250,7 +250,7 @@ test('executable MCP and CLI require relay credentials even when legacy sessions
   fs.writeFileSync(path.join(home, '.blackboard-cli', 'session.json'), JSON.stringify({ userId: '_1_1', cookies: [], xsrfToken: 'legacy', expiresAt: Date.now() + 3600_000 }));
   fs.writeFileSync(path.join(home, '.blackboard-cli', 'account.json'), JSON.stringify({ accessToken: 'legacy', accessTokenExpiresAt: Date.now() + 3600_000 }));
   for (const args of [['courses', 'list', '--json'], ['mcp']]) {
-    await assert.rejects(exec(process.execPath, [...cliEntry, ...args], { env: { ...process.env, HOME: home }, timeout: 15_000 }), (error: any) => {
+    await assert.rejects(exec(process.execPath, [...cliEntry, 'hosted', ...args], { env: { ...process.env, HOME: home }, timeout: 15_000 }), (error: any) => {
       assert.match(error.stderr, /campus login/); assert.equal(error.stdout, ''); return true;
     });
   }
@@ -262,13 +262,13 @@ test('real stdio MCP and CLI forward the relay gate with no locally registered t
   new RelayCredentialStore(f.url, path.join(home, '.blackboard-cli', 'relay')).save(credentials);
   const env = Object.fromEntries(Object.entries({ ...process.env, HOME: home, CAMPUS_RELAY_URL: f.url.href }).filter((entry): entry is [string, string] => entry[1] !== undefined));
   const client = new Client({ name: 'stdio-fixture', version: '1' });
-  const transport = new StdioClientTransport({ command: process.execPath, args: [...cliEntry, 'mcp'], env, stderr: 'pipe' });
+  const transport = new StdioClientTransport({ command: process.execPath, args: [...cliEntry, 'hosted', 'mcp'], env, stderr: 'pipe' });
   t.after(() => client.close());
   await client.connect(transport);
   assert.equal(client.getServerVersion()?.name, 'paid-relay-fixture');
   assert.deepEqual((await client.listTools()).tools.map(tool => tool.name), ['paid_tool']);
   assert.deepEqual(await client.callTool({ name: 'paid_tool' }), f.payment);
-  const cli = await exec(process.execPath, [...cliEntry, 'courses', 'list', '--json'], { env, timeout: 15_000 });
+  const cli = await exec(process.execPath, [...cliEntry, 'hosted', 'courses', 'list', '--json'], { env, timeout: 15_000 });
   assert.deepEqual(JSON.parse(cli.stdout), f.payment);
   assert.ok(f.calls.filter(call => call.message).every(call => call.authorization === 'Bearer access-fixture'));
   assert.ok(f.calls.some(call => call.message?.method === 'tools/list' && call.version));
@@ -280,7 +280,7 @@ test('relay authorization, payment HTTP errors and outages never switch the CLI 
   new RelayCredentialStore(f.url, path.join(home, '.blackboard-cli', 'relay')).save(credentials);
   for (const status of [402, 403, 503]) {
     f.reject(status);
-    await assert.rejects(exec(process.execPath, [...cliEntry, 'courses', 'list', '--json'], {
+    await assert.rejects(exec(process.execPath, [...cliEntry, 'hosted', 'courses', 'list', '--json'], {
       env: { ...process.env, HOME: home, CAMPUS_RELAY_URL: f.url.href }, timeout: 15_000,
     }), (error: any) => {
       assert.equal(error.stdout, '');
@@ -291,11 +291,10 @@ test('relay authorization, payment HTTP errors and outages never switch the CLI 
   assert.ok(f.calls.filter(call => call.message).every(call => call.message.method === 'initialize'));
 });
 
-test('npm manifest ships only the relay client, with no direct providers or account-session exports', () => {
+test('npm manifest ships local providers and the hosted bridge without account-session library exports', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   assert.deepEqual(pkg.exports, { '.': './run.js' });
-  assert.ok(!pkg.files.includes('dist'));
-  assert.ok(pkg.files.every((file: string) => !/dist\/(providers|account|analytics)/.test(file)));
-  assert.ok(pkg.dependencies.playwright, 'Playwright is used only by local university login');
-  assert.ok(!pkg.dependencies.axios);
+  assert.ok(pkg.files.includes('dist'));
+  assert.ok(pkg.dependencies.playwright, 'Playwright is used by local university login');
+  assert.ok(pkg.dependencies.axios);
 });

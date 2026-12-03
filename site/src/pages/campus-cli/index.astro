@@ -40,19 +40,8 @@ const schemas = [
       "Acceso revocable"
     ],
     "offers": [
-      {
-        "@type": "Offer", "name": "Campus Free", "price": "0", "priceCurrency": "PEN",
-        "description": "Panel, reseñas de profesores y 25 consultas de bienvenida en la web y 15 de prueba en el conector MCP; no se renuevan cada mes."
-      },
-      {
-        "@type": "Offer", "name": "Campus Plus — primeros 25 de pago", "price": "10", "priceCurrency": "PEN",
-        "description": "S/10 al mes desde el primer mes para los primeros 25 usuarios de pago. Incluye 100 consultas diarias en la web y consultas ilimitadas por MCP.",
-        "availability": "https://schema.org/LimitedAvailability"
-      },
-      {
-        "@type": "Offer", "name": "Campus Plus — nuevas suscripciones después de los primeros 25", "price": "15", "priceCurrency": "PEN",
-        "description": "S/15 al mes desde el primer mes para nuevas suscripciones una vez completados los primeros 25 usuarios de pago."
-      }
+      {"@type":"Offer","name":"Campus CLI local","price":"0","priceCurrency":"PEN","description":"Consultas gratuitas en tu PC con cuenta Campus; 10 consultas hospedadas de prueba."},
+      {"@type":"Offer","name":"Campus Plus","price":"10","priceCurrency":"PEN","description":"S/10 por 30 días: conexión hospedada, grabaciones y Campito en clase según disponibilidad."}
     ],
     "provider": {
       "@type": "Organization",
@@ -101,7 +90,7 @@ const schemas = [
         "name": "¿Necesito otra cuenta para el MCP?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "No. Usa la misma cuenta Campus. Free incluye el panel, reseñas y 25 consultas de bienvenida en la web y 15 de prueba en el conector MCP. Plus incluye 100 consultas diarias en la web y consultas ilimitadas mediante MCP con tu IA compatible. Campus CLI también ofrece una terminal de código abierto."
+          "text": "No. Usa la misma cuenta Campus. Free incluye el panel, reseñas y 25 consultas de bienvenida en la web y 10 de prueba en el conector MCP. Plus incluye 100 consultas diarias en la web y consultas ilimitadas mediante MCP con tu IA compatible. Campus CLI también ofrece una terminal de código abierto."
         }
       },
       {

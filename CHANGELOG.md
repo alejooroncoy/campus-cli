@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.3.0] — 2026-12-03
+
+### Added
+- Free university queries on your PC with `campus` and `campus mcp`; Campus identity and a verified vault connection remain required.
+- Explicit `campus hosted` commands share the same account and university connection with Campus Plus. No automatic mode fallback.
+
+### Changed
+- Campus Plus costs S/10 per month, with 10 hosted trial queries. Local renewal keeps the vault and account-bound local session in sync.
+
+
 All notable changes to `campus-cli` (formerly `blackboard-upc`) will be documented here.
 
 ---
