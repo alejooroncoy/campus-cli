@@ -88,7 +88,7 @@
             "name": "¿Necesito instalar algo además de Cursor?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Solo Node.js 22 o superior. El comando npx descarga campus-cli la primera vez que se ejecuta."
+              "text": "Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando npx descarga el cliente; las consultas utilizan el relay y requieren el acceso y cupo de tu cuenta."
             }
           },
           {
@@ -96,7 +96,7 @@
             "name": "¿Qué hago si las herramientas no aparecen?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Cierra el cliente por completo y vuelve a abrirlo, verifica que el JSON no tenga comas de más y confirma que npx campus-cli mcp arranca sin error en la terminal."
+              "text": "Reinicia el cliente, comprueba el formato de su archivo de configuración y verifica que npx campus-cli@3 mcp arranque después de iniciar sesión."
             }
           }
         ]
@@ -192,7 +192,7 @@
             "name": "¿Necesito instalar algo además de Claude Code?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Solo Node.js 22 o superior. El comando npx descarga campus-cli la primera vez que se ejecuta."
+              "text": "Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando npx descarga el cliente; las consultas utilizan el relay y requieren el acceso y cupo de tu cuenta."
             }
           },
           {
@@ -200,7 +200,7 @@
             "name": "¿Qué hago si las herramientas no aparecen?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Cierra el cliente por completo y vuelve a abrirlo, verifica que el JSON no tenga comas de más y confirma que npx campus-cli mcp arranca sin error en la terminal."
+              "text": "Reinicia el cliente, comprueba el formato de su archivo de configuración y verifica que npx campus-cli@3 mcp arranque después de iniciar sesión."
             }
           }
         ]
@@ -296,7 +296,7 @@
             "name": "¿Necesito instalar algo además de Claude Desktop?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Solo Node.js 22 o superior. El comando npx descarga campus-cli la primera vez que se ejecuta."
+              "text": "Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando npx descarga el cliente; las consultas utilizan el relay y requieren el acceso y cupo de tu cuenta."
             }
           },
           {
@@ -304,7 +304,7 @@
             "name": "¿Qué hago si las herramientas no aparecen?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Cierra el cliente por completo y vuelve a abrirlo, verifica que el JSON no tenga comas de más y confirma que npx campus-cli mcp arranca sin error en la terminal."
+              "text": "Reinicia el cliente, comprueba el formato de su archivo de configuración y verifica que npx campus-cli@3 mcp arranque después de iniciar sesión."
             }
           }
         ]
@@ -400,7 +400,7 @@
             "name": "¿Necesito instalar algo además de OpenAI Codex CLI?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Solo Node.js 22 o superior. El comando npx descarga campus-cli la primera vez que se ejecuta."
+              "text": "Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando npx descarga el cliente; las consultas utilizan el relay y requieren el acceso y cupo de tu cuenta."
             }
           },
           {
@@ -408,7 +408,7 @@
             "name": "¿Qué hago si las herramientas no aparecen?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Cierra el cliente por completo y vuelve a abrirlo, verifica que el JSON no tenga comas de más y confirma que npx campus-cli mcp arranca sin error en la terminal."
+              "text": "Reinicia el cliente, comprueba el formato de su archivo de configuración y verifica que npx campus-cli@3 mcp arranque después de iniciar sesión."
             }
           }
         ]
@@ -504,7 +504,7 @@
             "name": "¿Necesito instalar algo además de GitHub Copilot en VS Code?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Solo Node.js 22 o superior. El comando npx descarga campus-cli la primera vez que se ejecuta."
+              "text": "Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando npx descarga el cliente; las consultas utilizan el relay y requieren el acceso y cupo de tu cuenta."
             }
           },
           {
@@ -512,7 +512,7 @@
             "name": "¿Qué hago si las herramientas no aparecen?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Cierra el cliente por completo y vuelve a abrirlo, verifica que el JSON no tenga comas de más y confirma que npx campus-cli mcp arranca sin error en la terminal."
+              "text": "Reinicia el cliente, comprueba el formato de su archivo de configuración y verifica que npx campus-cli@3 mcp arranque después de iniciar sesión."
             }
           }
         ]
@@ -608,7 +608,7 @@
             "name": "¿Necesito instalar algo además de Windsurf?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Solo Node.js 22 o superior. El comando npx descarga campus-cli la primera vez que se ejecuta."
+              "text": "Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando npx descarga el cliente; las consultas utilizan el relay y requieren el acceso y cupo de tu cuenta."
             }
           },
           {
@@ -616,7 +616,7 @@
             "name": "¿Qué hago si las herramientas no aparecen?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Cierra el cliente por completo y vuelve a abrirlo, verifica que el JSON no tenga comas de más y confirma que npx campus-cli mcp arranca sin error en la terminal."
+              "text": "Reinicia el cliente, comprueba el formato de su archivo de configuración y verifica que npx campus-cli@3 mcp arranque después de iniciar sesión."
             }
           }
         ]

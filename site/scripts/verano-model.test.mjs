@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { matchInstructors } from '../src/lib/instructor-name.mjs';
 import { summerOpinions } from '../src/lib/verano-opinions.mjs';
 import { pendingSummerContact, SUMMER_CONTACT_VERSION } from '../src/lib/summer-contact.mjs';
+import verano from '../src/data/upc-verano-2027.json' with { type: 'json' };
 
 test('profesores: nombre completo, homónimos, colisiones y nombres parciales', () => {
   const p = { id: 1, first_name: 'Ana María', last_name: 'Pérez Ruiz', full_name: 'Ana María Pérez Ruiz', slug: 'ana-perez-ruiz' };
@@ -40,4 +41,11 @@ test('elección de contacto: solo booleana explícita, versión vigente y retorn
   assert.equal(pendingSummerContact(raw(true), at - 1), undefined);
   assert.equal(pendingSummerContact('{bad', at), undefined);
   assert.equal(pendingSummerContact(JSON.stringify({ consent: true, version: 'old', at }), at), undefined);
+});
+
+test('créditos: cada curso de verano trae los suyos, entero y mayor que cero', () => {
+  // Banner marca los de crédito variable como «0 o N»; el 0 no es lo que vale el curso.
+  const malos = Object.values(verano.cursos).filter((c) => !Number.isInteger(c.creditos) || c.creditos <= 0).map((c) => c.code);
+  assert.deepEqual(malos, []);
+  assert.equal(verano.cursos['1AMA0465'].creditos, 4, 'Química: crédito variable 0 o 4');
 });

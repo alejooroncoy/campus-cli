@@ -1,0 +1,56 @@
+name: Soporte para otra universidad
+description: Pide compatibilidad con una universidad que usa Blackboard. No necesitas programar.
+title: "[Universidad] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Queremos que Campus funcione en más universidades y países.
+        Puedes pedir soporte aunque todavía no hayas instalado el CLI.
+        Este issue es público: no incluyas contraseñas, cookies, tokens, códigos de estudiante, notas ni archivos de sesión. Oculta esos datos en cualquier captura o error.
+  - type: input
+    id: university
+    attributes:
+      label: Universidad
+      description: Nombre completo de la universidad.
+      placeholder: Nombre de tu universidad
+    validations:
+      required: true
+  - type: input
+    id: country
+    attributes:
+      label: País
+      placeholder: País donde estudias
+    validations:
+      required: true
+  - type: input
+    id: campus_url
+    attributes:
+      label: Enlace público al aula virtual
+      description: Copia la dirección de entrada a Blackboard, sin parámetros de sesión ni tokens.
+      placeholder: https://aulavirtual.ejemplo.edu/
+    validations:
+      required: true
+  - type: dropdown
+    id: login_method
+    attributes:
+      label: ¿Cómo inicias sesión?
+      options:
+        - No lo sé
+        - Microsoft
+        - Google
+        - Formulario de Blackboard
+        - Otro sistema (explícalo abajo)
+  - type: textarea
+    id: request
+    attributes:
+      label: ¿Qué necesitas hacer o qué no funciona?
+      description: Cuéntanos qué quieres consultar. Si ya probaste Campus, indica el comando o herramienta, los pasos y el error sin datos privados.
+      placeholder: Quiero consultar mis tareas y fechas de entrega desde mi IA. Todavía no he instalado Campus.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Versión y entorno (opcional)
+      description: Si ya usas Campus, indica la versión (`campus --version`), tu sistema operativo y si ejecutas el CLI local o el conector hospedado. No adjuntes carpetas de configuración ni archivos de sesión.

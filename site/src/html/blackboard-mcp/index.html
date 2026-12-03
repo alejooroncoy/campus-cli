@@ -1,18 +1,29 @@
 <main class="doc-page" data-toc data-toc-title="En esta página">
   <nav class="crumbs" aria-label="Ruta de navegación"><ol><li><a href="/">Inicio</a></li><li><a href="/blog/">Recursos y guías</a></li><li aria-current="page">Blackboard MCP</li></ol></nav>
-  <p class="eyebrow">Blackboard MCP · Campus</p><h1>Tu Blackboard UPC, disponible para tu asistente de IA.</h1>
-  <p>MCP es el conector que permite a tu IA consultar Campus. Úsalo para preguntar por cursos, tareas, notas y materiales de Blackboard UPC.</p>
+  <h1>Blackboard MCP: conecta tu Aula Virtual UPC con IA.</h1>
+  <p>Blackboard MCP permite que un asistente compatible consulte tus cursos, tareas, fechas, notas y materiales de Blackboard UPC mediante Campus, con tu autorización. Elige la guía de tu asistente y empieza con una pregunta sobre tu curso.</p>
   <a class="button" href="/app/copilot/">Conectar Campus a tu IA</a>
   <p class="doc-entry-note"><strong>Guías de conexión:</strong> <a class="prose-link" href="/blog/conectar-blackboard-claude-campus/">Conectar con Claude</a> · <a class="prose-link" href="/blackboard-mcp/claude-desktop/">Configurar Claude Desktop</a> · <a class="prose-link" href="/blog/conectar-blackboard-gemini-campus/">Conectar con Gemini</a>.</p>
-  <p>Campus CLI 3.x y el conector MCP consultan el mismo servicio de Campus por internet. Las consultas usan el plan y el cupo de tu cuenta; instalar el cliente no habilita consultas gratuitas sin límite. <a class="prose-link" href="/#planes">Consulta los planes vigentes</a>.</p>
+  <p>Puedes probar el conector con el cupo incluido en Campus Free. La CLI 3.x y el conector alojado consultan el mismo relay de Campus: las consultas conservan el control de plan y cupo de tu cuenta. <a class="prose-link" href="/#planes">Consulta los planes vigentes</a>.</p>
   <p>Si buscas el acceso al Aula Virtual o ejemplos de tareas y notas, empieza por <a class="prose-link" href="/blackboard-upc/">Blackboard UPC con Campus</a>. Aquí encontrarás la configuración del conector y las guías para cada asistente.</p>
   <h2 id="que-puedes-hacer">¿Qué puedes hacer?</h2><div class="card"><ul><li>Ver tus cursos y próximos vencimientos.</li><li>Consultar calificaciones con el contexto de cada actividad.</li><li>Revisar anuncios y materiales publicados.</li><li>Preguntar en lenguaje natural desde ChatGPT, Claude u otro cliente MCP.</li></ul></div>
-  <h2 id="como-funciona">¿Cómo funciona?</h2><p>Conectas tu cuenta una vez. Campus guarda cifrada una sesión autorizada y revocable para consultar Blackboard UPC y devolver respuestas útiles a tu asistente. Tu campus institucional continúa siendo la fuente oficial.</p>
-  <h2 id="seguridad">Dónde se consulta tu información</h2><p>El inicio de sesión local abre el navegador de tu equipo. Tras tu consentimiento, se transfieren las cookies del campus al servicio de Campus, que verifica la identidad y las guarda cifradas. Las consultas se ejecutan allí; si necesitas renovar la conexión, vuelve a ejecutar <code>campus login</code>. La distribución 3.x no incluye un motor local de consultas.</p><h2 id="investigacion">También para tu tesis</h2><p>Con Campus Plus, conecta tu cuenta personal de Mendeley y pide guardar las referencias que elijas en tu biblioteca o en un grupo con acceso de escritura.</p><p>La <strong>lectura de fuentes es experimental</strong>: busca publicaciones con los proveedores académicos conectados y analiza el texto completo cuando esté accesible, usando páginas o secciones leídas para contrastar método, resultados y limitaciones. Si solo se lee un resumen o parte del documento, ese alcance debe quedar claro. <a class="prose-link" href="/campus-cli/#investigacion">Conoce las funciones para tesis y sus límites</a>.</p>
-  <h2 id="hecho-para-estudiantes-upc">Hecho para estudiantes UPC</h2><p>A diferencia de una integración genérica de Blackboard, Campus empieza por el flujo real del estudiante: tareas pendientes, fechas y notas que necesitas revisar durante la semana. Ese flujo está descrito paso a paso en <a class="prose-link" href="/blog/organizar-tu-semana-blackboard/">la guía para organizar tu semana en Blackboard sin perder fechas</a>. Si usas Gemini, sigue el tutorial de <a class="prose-link" href="/blog/conectar-blackboard-gemini-campus/">Gemini MCP para conectar Blackboard UPC</a>. Si prefieres trabajar desde la consola en vez de desde un asistente, la misma información está disponible en <a class="prose-link" href="/blackboard-cli/">Blackboard CLI, el cliente de terminal de Campus</a>.</p>
+  <h2 id="como-funciona">Cómo conectar Blackboard UPC con tu asistente</h2>
+  <ol>
+    <li>Entra a <a class="prose-link" href="/app/copilot/">Conectar Campus a tu IA en Campus</a> con tu cuenta.</li>
+    <li>Elige tu asistente y sigue la guía de conexión. Comprueba también los requisitos de su plan.</li>
+    <li>Autoriza Campus y conecta tu cuenta universitaria cuando se solicite. Puedes revocar esa conexión.</li>
+    <li>Prueba una pregunta concreta, como «¿Qué tareas tengo pendientes esta semana?» y contrasta la respuesta con las actividades publicadas.</li>
+  </ol>
+  <p>Campus consulta la información disponible en tu sesión. Si una fecha o un material todavía no está publicado, no puede confirmarlo. El Aula Virtual continúa siendo la fuente oficial.</p>
+  <h2 id="seguridad">Dónde se consulta tu información</h2><p>El inicio de sesión local abre el navegador de tu equipo. Tras tu consentimiento, se transfieren las cookies del campus al servicio de Campus, que verifica la identidad y las guarda cifradas. Las consultas se ejecutan allí; si necesitas renovar la conexión, vuelve a ejecutar <code>campus login</code>. La distribución 3.x no incluye un motor local de consultas.</p>
+  <h2 id="investigacion">También para tu tesis</h2><p>Con Campus Plus, conecta tu cuenta personal de Mendeley y pide guardar las referencias que elijas en tu biblioteca o en un grupo con acceso de escritura.</p><p>La <strong>lectura de fuentes es experimental</strong>: busca publicaciones con los proveedores académicos conectados y analiza el texto completo cuando esté accesible, usando páginas o secciones leídas para contrastar método, resultados y limitaciones. Si solo se lee un resumen o parte del documento, ese alcance debe quedar claro. <a class="prose-link" href="/campus-cli/#investigacion">Conoce las funciones para tesis y sus límites</a>.</p>
+  <h2 id="hecho-para-estudiantes-upc">Preguntas para empezar con tus cursos</h2>
+  <ul><li>«Lista las tareas publicadas de esta semana con su curso y fecha de entrega.»</li><li>«Muéstrame la nota y el puntaje máximo de cada actividad del curso.»</li><li>«Busca la consigna y la rúbrica publicadas de mi trabajo final.»</li></ul>
+  <p>Para organizar tus pendientes, sigue <a class="prose-link" href="/blog/organizar-tu-semana-blackboard/">la rutina semanal de Blackboard</a>. Si estás preparando tu matrícula, también puedes consultar <a class="prose-link" href="/profes/upc/">opiniones de profesores UPC</a> y <a class="prose-link" href="/herramientas/promedio-ponderado/">calcular tu promedio ponderado por créditos</a>.</p>
   <h2 id="clientes">Cómo conectarlo, según tu asistente</h2>
-  <p>Si usas <strong>ChatGPT, Claude o Gemini en el navegador o en el móvil</strong>, empieza en <a class="prose-link" href="/app/copilot/">Conectar Campus a tu IA</a>. La app muestra los pasos disponibles para tu asistente y tu cuenta.</p>
-  <p>Si tu cliente admite servidores MCP por stdio, puedes instalar el puente Campus CLI 3.x en tu equipo. El puente inicia el cliente; las consultas se procesan en el servicio de Campus con el mismo plan y cupo. Elige la guía de tu aplicación.</p>
+  <p>Si tu asistente admite MCP remoto con autorización, puedes conectarlo al servidor alojado sin instalar la CLI. Empieza por <a class="prose-link" href="/blackboard-chatgpt/">la guía de Blackboard en ChatGPT</a>, <a class="prose-link" href="/blog/conectar-blackboard-claude-campus/">la guía de Claude</a> o <a class="prose-link" href="/blog/conectar-blackboard-gemini-campus/">la guía de Gemini</a>.</p>
+  <p>La URL del servidor remoto es:</p><pre class="code"><code>https://mcp.campuscli.com/mcp</code></pre>
+  <p>Para clientes configurados por terminal o archivo, estas guías explican cómo ejecutar la CLI 3.x como conexión al mismo relay. El inicio de sesión y los controles de acceso siguen siendo necesarios.</p>
   <ul>
     <li><a href="/blackboard-mcp/claude-desktop/">Claude Desktop</a></li>
     <li><a href="/blackboard-mcp/claude-code/">Claude Code</a></li>
@@ -23,7 +34,11 @@
   </ul>
   <p>Y si todavía estás decidiendo, <a class="prose-link" href="/blackboard-mcp/alternativas/">la comparativa de servidores MCP para Blackboard</a> explica qué opciones existen y en qué se diferencian.</p>
 
-  <h2 id="preguntas-frecuentes">Preguntas frecuentes</h2><h3>¿Qué es Blackboard MCP?</h3><p>Es una forma estándar de exponer herramientas de Blackboard a un asistente de IA mediante Model Context Protocol.</p><h3>¿Campus está afiliado a Blackboard o UPC?</h3><p>No. Campus es un proyecto independiente compatible hoy con Blackboard UPC.</p>
+  <h2 id="problemas-de-conexion">Si no puedes conectar</h2>
+  <ul><li><strong>Sesión universitaria caducada:</strong> vuelve a conectar tu universidad desde Campus. En la terminal, ejecuta <code>campus login</code>.</li><li><strong>Plan o cupo:</strong> revisa el mensaje de acceso y las condiciones de tu cuenta en Campus. Cambiar al cliente de terminal no omite esos controles.</li><li><strong>URL o configuración:</strong> usa la URL MCP completa y comprueba el formato que necesita tu cliente. Una dirección web de la portada no es un servidor MCP.</li></ul>
+
+  <h2 id="preguntas-frecuentes">Preguntas frecuentes</h2>
+  __CAMPUS_BLACKBOARD_MCP_FAQ__
 
   <aside class="related" aria-labelledby="related-title">
     <h2 id="related-title">Sigue explorando</h2>

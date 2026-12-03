@@ -3,7 +3,8 @@
 // (mismo día y los rangos se pisan) y el resumen «A ↔ B» arriba del calendario.
 import { initSummerInterest } from './verano-interest';
 type Bloque = { dia: number; ini: number; fin: number };
-type Elegida = { crn: string; codigo: string; titulo: string; horario: string; lugar: string; mod: string; bloques: Bloque[] };
+// creditos es opcional: los horarios guardados antes de mostrar créditos no lo traen.
+type Elegida = { crn: string; codigo: string; titulo: string; creditos?: number; horario: string; lugar: string; mod: string; bloques: Bloque[] };
 
 const CLAVE = 'campus-verano-2027-horario';
 const INICIO = 7 * 60, FIN = 23 * 60;
@@ -17,11 +18,15 @@ const hora = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, 
 const filas = new Map<string, HTMLElement>();
 document.querySelectorAll<HTMLElement>('[data-seccion][data-crn]').forEach((li) => filas.set(li.dataset.crn!, li));
 
+// Créditos válidos: entero positivo. Lo demás (texto, NaN, negativos) cuenta como desconocido.
+const creditosValidos = (x: unknown) => (typeof x === 'number' && Number.isInteger(x) && x > 0 ? x : undefined);
+
 function desdeFila(li: HTMLElement): Elegida {
   return {
     crn: li.dataset.crn ?? '',
     codigo: li.dataset.codigo ?? '',
     titulo: li.dataset.titulo ?? '',
+    creditos: creditosValidos(Number(li.dataset.creditos)),
     horario: li.dataset.horario ?? '',
     lugar: li.dataset.lugar ?? '',
     mod: li.dataset.mod ?? '',
@@ -39,6 +44,13 @@ try {
   if (Array.isArray(guardado)) elegidas = guardado.filter((e) => e && typeof e.crn === 'string' && Array.isArray(e.bloques));
 } catch { /* sin almacenamiento: el horario vive solo en esta visita */ }
 const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(elegidas)); } catch { /* nada */ } };
+// Si la sección está en esta página, sus créditos mandan: completa los horarios guardados antes
+// de mostrar créditos y corrige los de una actualización anterior. Si no está, se conserva lo
+// guardado solo si es válido. Se guarda para que las otras páginas vean el total.
+if (elegidas.length) {
+  elegidas = elegidas.map((e) => ({ ...e, creditos: filas.has(e.crn) ? desdeFila(filas.get(e.crn)!).creditos : creditosValidos(e.creditos) }));
+  guardar();
+}
 
 const seCruzan = (a: Elegida, b: Elegida) => a.crn !== b.crn && a.bloques.some((x) => b.bloques.some((y) => x.dia === y.dia && x.ini < y.fin && y.ini < x.fin));
 /** Para cada NRC elegido, con qué cursos se cruza. */
@@ -68,8 +80,11 @@ function pintar() {
   const mapa = cruces();
   const n = elegidas.length;
   contadores.forEach((c) => { c.textContent = String(n); c.closest('.vh-abrir')?.classList.toggle('con-cursos', n > 0); });
+  // Total de créditos solo si se conocen todos: un total parcial engaña.
+  const conCreditos = elegidas.every((e) => typeof e.creditos === 'number');
+  const total = elegidas.reduce((s, e) => s + (e.creditos ?? 0), 0);
   if (resumen) resumen.textContent = n
-    ? `${n} ${n === 1 ? 'sección' : 'secciones'}${mapa.size ? ' · revisa los cruces' : ' · sin cruces'}`
+    ? `${n} ${n === 1 ? 'sección' : 'secciones'}${conCreditos ? ` · ${total} ${total === 1 ? 'crédito' : 'créditos'}` : ''}${mapa.size ? ' · revisa los cruces' : ' · sin cruces'}`
     : 'Agrega secciones con el botón «Agregar».';
   if (vacio) vacio.hidden = n > 0;
   if (marcoCalendario) marcoCalendario.hidden = n === 0;
@@ -147,7 +162,8 @@ function pintar() {
       const li = document.createElement('li');
       li.className = `vh-item vs--${e.mod}${mapa.has(e.crn) ? ' cruza' : ''}`;
       const info = document.createElement('div');
-      info.append(texto('strong', '', e.titulo), texto('span', 'vh-item-detalle', `${e.horario} · ${e.lugar}`));
+      const cr = typeof e.creditos === 'number' ? ` · ${e.creditos} ${e.creditos === 1 ? 'crédito' : 'créditos'}` : '';
+      info.append(texto('strong', '', e.titulo), texto('span', 'vh-item-detalle', `${e.horario} · ${e.lugar}${cr}`));
       if (mapa.has(e.crn)) info.append(texto('span', 'vh-item-cruce', `Se cruza con ${[...mapa.get(e.crn)!].join(', ')}`));
       const nrc = document.createElement('button');
       nrc.type = 'button'; nrc.className = 'vs-nrc'; nrc.dataset.nrc = e.crn; nrc.setAttribute('aria-label', `Copiar NRC ${e.crn}`);
