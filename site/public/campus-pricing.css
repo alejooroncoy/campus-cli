@@ -48,4 +48,4 @@
  .cp-plan-terms{font-size:12px}
 }
 .cp-plans__promo{width:fit-content;max-width:900px;margin:0 auto 24px}
-.cp-plan-table__was{color:var(--muted,#656e76);font-size:16px}
+.cp-plan-table thead .cp-plan-table__was{color:var(--muted,#656e76);font-size:16px}

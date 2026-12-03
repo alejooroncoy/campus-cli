@@ -8,6 +8,7 @@ import { chromium } from 'playwright';
 // Precio de finales: el primer mes a S/5 hasta el sábado 19 de diciembre (fin del día en Lima) y S/10 después.
 // Fija el reloj del navegador a cada lado del corte. Sirve el sitio ya construido.
 const PROMO_END = '2026-12-20T05:00:00.000Z';
+const promoText = 'S/5 tu primer mes (oferta hasta el 19 de diciembre), luego S/10 al mes';
 const LAST_MINUTE = Date.parse('2026-12-20T04:59:59.000Z'), OVER = Date.parse(PROMO_END);
 
 const bundled = await build({ entryPoints: [fileURLToPath(new URL('../src/scripts/plus-pricing.ts', import.meta.url))], bundle: true, format: 'esm', platform: 'node', write: false });
@@ -18,6 +19,8 @@ assert.equal(priceCopy(promoConfig, LAST_MINUTE), 'S/5 tu primer mes (oferta has
 assert.equal(priceCopy(promoConfig, OVER), null, 'Una respuesta en caché no estira la oferta');
 assert.equal(priceCopy(regularConfig, LAST_MINUTE), null);
 assert.equal(priceCopy({ enabled: true, ordersAvailable: true }, LAST_MINUTE), null, 'Un servidor sin precio deja el texto de S/10');
+assert.equal(priceCopy({ ...promoConfig, firstMonthCents: 750 }, LAST_MINUTE), 'S/7.50 tu primer mes (oferta hasta el 19 de diciembre), luego S/10 al mes');
+assert.equal(priceCopy({ ...promoConfig, firstMonthCents: 0 }, LAST_MINUTE), null, 'Nunca anuncia un primer mes gratis');
 
 const root = fileURLToPath(new URL('../dist', import.meta.url));
 const server = createServer(async (req, res) => {
@@ -63,6 +66,40 @@ try {
       await page.goto(base + '/app/plus/');
       await page.locator('[data-plus-view=guest]:visible').waitFor({ timeout: 15000 });
       const expected = label === 'promo' ? 'S/5 tu primer mes (oferta hasta el 19 de diciembre), luego S/10 al mes' : 'S/10 al mes';
+      for (const text of await page.locator('[data-plus-price]').allTextContents()) assert.equal(text, expected, `${label}: precio en Mi suscripción`);
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+    {
+      // Página abierta al pasar el corte: vuelve sola a S/10 sin recargar.
+      const context = await browser.newContext({ viewport, serviceWorkers: 'block' }), page = await context.newPage();
+      await page.clock.install({ time: LAST_MINUTE - 30000 });
+      await page.route('**/api/app/session**', route => route.fulfill({ json: { authenticated: false } }));
+      await page.route('**/api/app/plus/config', route => route.fulfill({ json: promoConfig }));
+      await page.route('**/api/**', route => /\/api\/app\/(session|plus\/config)/.test(route.request().url()) ? route.fallback() : route.fulfill({ json: {} }));
+      await page.goto(base + '/app/plus/');
+      await page.locator('[data-plus-view=guest]:visible').waitFor({ timeout: 15000 });
+      assert.equal(await page.locator('[data-plus-price]').first().textContent(), promoText);
+      await page.clock.runFor(60000);
+      for (const text of await page.locator('[data-plus-price]').allTextContents()) assert.equal(text, 'S/10 al mes', 'La oferta vence en la página abierta');
+      await context.close();
+    }
+    // Quien ya tuvo un mes pagado renueva a S/10: la oferta del primer mes no le aplica aunque siga vigente.
+    for (const [label, subscription, firstMonthCents, expected] of [
+      ['renovación', { cohort: 'standard', renewalCents: 1000, activeUntil: new Date(LAST_MINUTE - 3 * 86400000).toISOString() }, 1000, 'S/10 al mes'],
+      ['prueba de QA', { cohort: 'founder', renewalCents: 1000, activeUntil: new Date(LAST_MINUTE - 86400000).toISOString(), isTest: true }, 500, promoText],
+      ['nunca pagó', null, 500, promoText],
+      ['servidor sin firstMonthCents', null, undefined, 'S/10 al mes'],
+    ]) {
+      const context = await browser.newContext({ viewport, serviceWorkers: 'block' }), page = await context.newPage(), errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.clock.setFixedTime(LAST_MINUTE);
+      await page.route('**/api/app/session**', route => route.fulfill({ json: { authenticated: true, email: 'estudiante@example.test', plan: 'free', aiReady: true, universityConfirmed: true, profesAvailable: true, analyticsId: 'campus:fixture' } }));
+      await page.route('**/api/app/plus/config', route => route.fulfill({ json: promoConfig }));
+      await page.route('**/api/app/plus/state', route => route.fulfill({ json: { orders: [], subscription, firstMonthCents, subscriptionState: subscription ? 'expired' : 'none', renewableFrom: null, currentPlan: 'free', enabled: true, eligible: true, flowAvailable: true, admin: false, blocked: false, unavailable: false } }));
+      await page.route('**/api/**', route => /\/api\/app\/(session|plus\/(config|state))/.test(route.request().url()) ? route.fallback() : route.fulfill({ json: {} }));
+      await page.goto(base + '/app/plus/');
+      await page.locator('[data-plus-view=ready]:visible').waitFor({ timeout: 15000 });
       for (const text of await page.locator('[data-plus-price]').allTextContents()) assert.equal(text, expected, `${label}: precio en Mi suscripción`);
       assert.deepEqual(errors, []);
       await context.close();
