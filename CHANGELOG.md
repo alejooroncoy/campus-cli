@@ -1,6 +1,23 @@
 # Changelog
 
+## [3.3.0] — 2026-12-03
+
+### Added
+- Free university queries on your PC with `campus` and `campus mcp`; Campus identity and a verified vault connection remain required.
+- Explicit `campus hosted` commands share the same account and university connection with Campus Plus. No automatic mode fallback.
+
+### Changed
+- Campus Plus costs S/10 per month, with 10 hosted trial queries. Local renewal keeps the vault and account-bound local session in sync.
+
+
 All notable changes to `campus-cli` (formerly `blackboard-upc`) will be documented here.
+
+---
+
+## [3.2.2] — 2026-12-03
+
+### Fixed
+- El puente MCP reenvía correctamente las solicitudes modernas que no usan `initialize`. Cada solicitud conserva su cuerpo y credenciales e incluye las cabeceras de versión, método y nombre requeridas por el relay, evitando el rechazo HTTP 400 `version-header-missing`. Los nombres y URI Unicode se codifican sin perder contenido. Las solicitudes MCP anteriores y los intercambios OAuth conservan su comportamiento.
 
 ---
 

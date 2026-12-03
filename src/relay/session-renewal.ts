@@ -1,3 +1,4 @@
+import { saveVerifiedLocalCapture, type VerifiedLocalCapture } from './local-session.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import lockfile from 'proper-lockfile';
@@ -24,17 +25,18 @@ const STOP_WAIT_MS = 5_000;
 export type RenewalResult = 'renewed' | 'fresh' | 'not-enrolled' | 'unavailable';
 
 type RenewalOptions = {
-  url?: URL; store?: RelayCredentialStore; now?: number; signal?: AbortSignal;
+  url?: URL; store?: RelayCredentialStore; now?: number; signal?: AbortSignal; force?: boolean;
   capture?: (universityId: LoginUniversity, signal: AbortSignal) => Promise<LoginCapture>;
 };
 
 const withSignal = (timeoutMs: number, signal?: AbortSignal) =>
   signal ? AbortSignal.any([AbortSignal.timeout(timeoutMs), signal]) : AbortSignal.timeout(timeoutMs);
 
-function due(credentials: RelayCredentials | undefined, now: number): 'not-enrolled' | 'fresh' | 'due' | 'unauthorized' {
+function due(credentials: RelayCredentials | undefined, now: number, force = false): 'not-enrolled' | 'fresh' | 'due' | 'unauthorized' {
   const upload = credentials?.sessionUpload;
   if (!credentials?.tokens || !upload) return 'not-enrolled';
   if (now - upload.authorizedAt > RENEWAL_AUTHORIZATION_MS) return 'unauthorized';
+  if (force) return 'due';
   if (upload.nextAttemptAt !== undefined && now < upload.nextAttemptAt) return 'fresh';
   return upload.expiresAt - now > RENEW_BEFORE_MS ? 'fresh' : 'due';
 }
@@ -65,13 +67,13 @@ export async function renewRelaySession(options: RenewalOptions = {}): Promise<R
   try {
     const url = options.url ?? relayUrl();
     store = options.store ?? new RelayCredentialStore(url);
-    const first = due(store.load(), now);
+    const first = due(store.load(), now, options.force);
     if (first === 'not-enrolled' || first === 'fresh') return first;
     if (first === 'unauthorized') return 'unavailable';
     const outcome = await withRenewalLock(store, async (): Promise<RenewalResult> => {
       // Otro proceso pudo renovar mientras esperábamos el candado.
       const current = store!.load();
-      const again = due(current, now);
+      const again = due(current, now, options.force);
       if (again !== 'due') return again === 'unauthorized' ? 'unavailable' : again;
       const upload = current!.sessionUpload!;
       const universityId = loginUniversity(upload.universityId);
@@ -99,7 +101,10 @@ export async function renewRelaySession(options: RenewalOptions = {}): Promise<R
             const latest = store!.load();
             if (latest && sameLogin(latest) && tokens.scope?.split(/\s+/).includes('campus.read') === true) {
               store!.save({ ...latest, tokens: { ...tokens, ...(tokens.refresh_token ? {} : { refresh_token: latest.tokens?.refresh_token }) },
-                sessionUpload: { universityId, expiresAt, authorizedAt: upload.authorizedAt, nextAttemptAt: now + AFTER_SUCCESS_MS } });
+                sessionUpload: { ...upload, universityId, expiresAt, authorizedAt: upload.authorizedAt, nextAttemptAt: now + AFTER_SUCCESS_MS } });
+              if (upload.localExecution && upload.accountId) {
+                saveVerifiedLocalCapture({ ...payload, expiresAt, universityId, accountId: upload.accountId, relay: url.href });
+              }
               result = 'renewed';
             }
           }

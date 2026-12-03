@@ -31,7 +31,7 @@ function mount(){
   const flowLink=find<HTMLAnchorElement>('flow-link'),flowResume=find<HTMLButtonElement>('flow-resume');
   const flowPrice=(order:Order)=>{
     text('flow-amount',money(order.amountCents));
-    text('flow-renewal',`Luego ${money(order.renewalCents)} por mes, solo si renuevas.`);
+    text('flow-renewal',`Luego ${money(1000)} por mes, solo si renuevas.`);
   };
   /** A started QR payment reads as unfinished; a new one reads as the next step. */
   const flowCopy=(resuming:boolean)=>{
@@ -71,8 +71,8 @@ function mount(){
       text('filename','Seleccionar comprobante');
       find('file-feedback').hidden=true;input.removeAttribute('aria-invalid');
       text('copy','Copiar número');
-      text('offer',quote!.kind==='activation'&&quote!.amountCents<quote!.renewalCents?'PRECIO DE FINALES · TU PRIMER MES':quote!.cohort==='founder'?'FUNDADORES · PRIMEROS 25 DE PAGO':'CAMPUS PLUS');
-      text('amount',money(quote!.amountCents));text('pay-amount',money(quote!.amountCents));text('renewal',`Después, ${money(quote!.renewalCents)} al mes. Solo si decides renovar; sin cobros automáticos.`);
+      text('offer','CAMPUS PLUS');
+      text('amount',money(quote!.amountCents));text('pay-amount',money(quote!.amountCents));text('renewal',`Después, ${money(1000)} al mes. Solo si decides renovar; sin cobros automáticos.`);
       text('expiry',`Precio reservado hasta las ${new Date(quote!.expiresAt).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'})}. Si vence antes de pagar, vuelve a comprobar tu precio.`);
       text('phone',value.phone);text('holder',value.holder);show('payment');message();
       track('campus_plus_checkout_viewed',{offer:quote!.cohort,amount_cents:quote!.amountCents});

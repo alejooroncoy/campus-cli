@@ -11,7 +11,7 @@ import { relayUrl, relayFetch } from './config.js';
 export const LOGIN_REQUIRED = 'Inicia sesión en el relay de Campus: campus login. El acceso depende del plan y cupo de tu cuenta.';
 /** Autorización dada en `campus login` para volver a subir solo cookies de la universidad. */
 export type SessionUpload = {
-  universityId: string; expiresAt: number;
+  universityId: string; expiresAt: number; accountId?: string; localExecution?: true;
   /** Cuándo dio el estudiante el consentimiento (el último `campus login`); la renovación caduca a los 30 días. */
   authorizedAt: number;
   /** No se vuelve a intentar renovar antes de esta hora, ni tras un éxito ni tras un fallo. */
@@ -48,6 +48,8 @@ export class RelayCredentialStore {
     return { redirectUrl: value.redirectUrl, client: OAuthClientInformationSchema.parse(value.client),
       ...(value.tokens ? { tokens: OAuthTokensSchema.parse(value.tokens) } : {}),
       ...(validUpload ? { sessionUpload: { universityId: upload.universityId, expiresAt: upload.expiresAt, authorizedAt: upload.authorizedAt,
+        ...(typeof upload.accountId === 'string' && upload.accountId ? { accountId: upload.accountId } : {}),
+        ...(upload.localExecution === true ? { localExecution: true as const } : {}),
         ...(Number.isFinite(upload.nextAttemptAt) ? { nextAttemptAt: upload.nextAttemptAt } : {}) } } : {}) };
   }
   save(value: RelayCredentials): void {

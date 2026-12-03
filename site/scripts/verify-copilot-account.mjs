@@ -15,9 +15,9 @@ assert.match(copilotAccountView(guest).description, /crea tu cuenta gratis o ini
 assert.equal(copilotAccountView(guest).action.href, '/api/app/auth/start?return=%2Fapp%2Fcopilot%2F');
 assert.equal(copilotAccountView(free).label, 'Campus Free');
 // El plan gratis trae una prueba del conector: la página no puede decir que hace falta Plus.
-assert.match(copilotAccountView(free).description, /probar el conector gratis: tienes 15 consultas en tu IA/);
+assert.match(copilotAccountView(free).description, /probar el conector gratis: tienes 10 consultas en tu IA/);
 assert.doesNotMatch(copilotAccountView(free).description, /Activa Campus Plus para usar el conector/);
-assert.match(copilotAccountView(guest).description, /ya puedes probar el conector: 15 consultas/);
+assert.match(copilotAccountView(guest).description, /ya puedes probar el conector: 10 consultas/);
 assert.doesNotMatch(copilotAccountView(guest).description, /Después podrás activar Plus/);
 assert.equal(copilotAccountView(plus).label, 'Campus Plus', 'Using all daily queries must not downgrade a Plus account');
 assert.match(copilotAccountView(plus).usage, /0 de 100.*hoy/);

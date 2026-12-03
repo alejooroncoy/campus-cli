@@ -6,6 +6,12 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      legacy_deployment_id:
+        description: 'Recuperación puntual autorizada: ID exacto del despliegue CLI anterior; vacío en publicaciones normales'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -39,6 +45,7 @@ jobs:
       - name: Publish only a ready Git build of checked current main
         env:
           SITE_RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          SITE_RECOVER_LEGACY_DEPLOYMENT_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.legacy_deployment_id || '' }}
           GITHUB_TOKEN: ${{ github.token }}
           VERCEL_SITE_PUBLISH_TOKEN: ${{ secrets.VERCEL_SITE_PUBLISH_TOKEN }}
         run: node scripts/publish-site-production.mjs

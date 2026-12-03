@@ -1,19 +1,19 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.alejooroncoy/campus-cli",
-  "description": "Campus relay MCP client: authenticated access to courses, assignments, grades and materials.",
+  "description": "Free local Campus CLI/MCP with a required Campus account and optional hosted Plus.",
   "repository": {
     "url": "https://github.com/alejooroncoy/campus-cli",
     "source": "github"
   },
-  "version": "3.1.0",
+  "version": "3.3.0",
   "websiteUrl": "https://campuscli.com/blackboard-mcp/",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "campus-cli",
-      "version": "3.1.0",
+      "version": "3.3.0",
       "transport": {
         "type": "stdio"
       },

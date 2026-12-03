@@ -1,4 +1,6 @@
 export interface Session {
+  campusAccountId?: string;
+  campusRelayUrl?: string;
   /** Selected during MCP onboarding; legacy sessions without this field use UPC. */
   universityId?: string;
   cookies: Cookie[];

@@ -1,29 +1,23 @@
 {
   "name": "campus-cli",
-  "version": "3.2.1",
-  "description": "Cliente CLI y puente MCP del relay de Campus: cursos, tareas, notas y materiales con el acceso de tu cuenta.",
+  "version": "3.3.0",
+  "description": "CLI y servidor MCP local gratuito para tu universidad, con Campus Plus hospedado opcional.",
   "mcpName": "io.github.alejooroncoy/campus-cli",
   "main": "run.js",
   "exports": {
     ".": "./run.js"
   },
   "files": [
-    "dist/index.js",
-    "dist/index.d.ts",
-    "dist/browser-install.js",
-    "dist/browser-install.d.ts",
-    "dist/concurrency.js",
-    "dist/concurrency.d.ts",
-    "dist/relay",
-    "dist/mcp/server.js",
-    "dist/mcp/server.d.ts",
-    "dist/security/files.js",
-    "dist/security/files.d.ts",
-    "dist/security/urls.js",
-    "dist/security/urls.d.ts",
+    "dist",
     "run.js",
     "scripts/mendeley-connect.cjs",
+    "scripts/mendeley-connect-local.cjs",
     "README.md",
+    "docs/local-campus.md",
+    "docs/relay-client.md",
+    "docs/mi-upc.md",
+    "docs/mi-mundo-upn.md",
+    "docs/academic-research.md",
     "CHANGELOG.md",
     "SECURITY.md"
   ],
@@ -72,13 +66,7 @@
     "commander": "^15.0.0",
     "playwright": "^1.62.1",
     "proper-lockfile": "4.1.2",
-    "zod": "^4.4.3"
-  },
-  "devDependencies": {
-    "@types/node": "^26.4.0",
-    "@types/proper-lockfile": "4.1.4",
-    "tsx": "^4.23.12",
-    "typescript": "^7.0.2",
+    "zod": "^4.4.3",
     "axios": "^1.7.0",
     "entities": "^8.1.0",
     "fflate": "^0.8.3",
@@ -88,6 +76,13 @@
     "ora": "^9.4.1",
     "pdfjs-dist": "^6.3.289",
     "parse5": "8.0.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/server": "^2.4.0",
+    "@types/node": "^26.4.0",
+    "@types/proper-lockfile": "4.1.4",
+    "tsx": "^4.23.12",
+    "typescript": "^7.0.2"
   },
   "engines": {
     "node": ">=22.13.0 || >=24"

@@ -7,7 +7,7 @@ const plus={...free,plan:'plus',usage:{remaining:63,limit:100,period:'day'}};
 assert.equal(profileAccountView(free).label,'Campus Free');
 assert.match(profileAccountView(free).usage,/7 de 25/);
 assert.match(profileAccountView(free).note,/no se renuevan cada mes/);
-assert.match(profileAccountView(free).mcp,/15 consultas de prueba/);
+assert.match(profileAccountView(free).mcp,/10 consultas de prueba/);
 assert.equal(profileAccountView(plus).label,'Campus Plus');
 assert.equal(profileAccountView({...plus,plusTest:true}).label,'Campus Plus · prueba');
 assert.match(profileAccountView(plus).usage,/63 de 100.*hoy/);

@@ -168,9 +168,9 @@ test('review retains entitlement enforcement and validates incompatible selector
   }
 });
 
-test('npm relay client excludes the local academic loader and its library export', async () => {
+test('npm local client includes providers without a standalone academic library export', async () => {
   const pkg = JSON.parse(await readFile('package.json', 'utf8'));
-  assert.ok(!pkg.files.includes('dist'));
+  assert.ok(pkg.files.includes('dist'));
   assert.ok(!pkg.files.some((entry: string) => entry.startsWith('dist/providers/academic')));
   assert.equal(pkg.exports['./apa7-mcp-tools'], undefined);
 });

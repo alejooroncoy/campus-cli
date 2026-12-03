@@ -12,7 +12,7 @@ const carreras = [...verano.carreras].sort((a, b) => a.nombre.localeCompare(b.no
 const porCurso = carrerasPorCurso();
 const actualizado = fechaActualizado();
 const title = 'Cursos de verano 2027 UPC: secciones, horarios y profesores | Campus';
-const description = `Qué cursos abre la UPC en el verano 2027: ${cursos.length} cursos y ${verano.secciones} secciones con NRC, horario, sede y profesor. Filtra por carrera, modalidad, sede y días. Actualizado el ${actualizado}.`;
+const description = `Qué cursos abre la UPC en el verano 2027: ${cursos.length} cursos y ${verano.secciones} secciones con créditos, NRC, horario, sede y profesor. Filtra por carrera, modalidad, sede y días. Actualizado el ${actualizado}.`;
 const schemas = [
   { '@context': 'https://schema.org', '@type': 'WebPage', '@id': url + '#webpage', url, name: title, description,
     inLanguage: 'es-PE', dateModified: verano.actualizado.slice(0, 10), isPartOf: { '@id': ORIGIN + '/#website' },
@@ -24,12 +24,12 @@ const schemas = [
 ---
 <Base title={title} description={description} canonical={url} schemas={schemas}
   ogTitle="Cursos de verano 2027 UPC" headerAction={{ label: 'Probar Campus', href: '/?utm_source=verano-2027&utm_medium=web' }}>
-  <link slot="head" rel="stylesheet" href="/verano.css?v=29" />
+  <link slot="head" rel="stylesheet" href="/verano.css?v=31" />
   <main class="verano">
     <header class="v-hero">
       <p class="v-eyebrow">UPC · Pregrado · Verano 2027</p>
       <h1>¿Qué cursos abren en verano?</h1>
-      <p class="v-lead">Los {cursos.length} cursos y {verano.secciones} secciones que la UPC publicó en Banner, con horario, sede y profesor. Filtra por tu carrera y los días que puedes, agrega secciones y arma tu horario sin cruces.</p>
+      <p class="v-lead">Los {cursos.length} cursos y {verano.secciones} secciones que la UPC publicó en Banner, con créditos, horario, sede y profesor. Filtra por tu carrera y los días que puedes, agrega secciones y arma tu horario sin cruces.</p>
       <p class="v-sello">Actualizado el {actualizado} · Fuente: programación pública de Banner</p>
     </header>
 
@@ -79,5 +79,5 @@ const schemas = [
       </ul>
     </section>
   </main>
-  <script>import '../../../scripts/verano.ts'; import '../../../scripts/verano-horario.ts';</script>
+  <script>import '../../../scripts/verano.ts'; import '../../../scripts/verano-horario.ts'; import '../../../scripts/verano-profes.ts';</script>
 </Base>
