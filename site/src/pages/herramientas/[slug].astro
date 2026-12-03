@@ -4,7 +4,7 @@ import '../../styles/student-tools.css';
 
 export function getStaticPaths() {
 const pages = {
-  'promedio-ponderado': { tag: 'CALCULADORA · NOTAS', number: '01', title: 'Tu esfuerzo, en números claros.', headline: 'Calculadora de promedio ponderado UPC', description: 'Para calcular tu promedio ponderado UPC, multiplica la nota final de cada curso por sus créditos, suma los resultados y divide entre el total de créditos. Haz la simulación con tus notas.', label: 'PROMEDIO PONDERADO', source: 'https://explora.upc.edu.pe/como-se-promedia-mi-promedio-ponderado', sourceLabel: 'Cómo calcula el promedio la UPC', detail: 'Según Explora UPC, el cálculo incluye las asignaturas con nota cero y excluye aquellas en las que formalizaste el retiro. El promedio se expresa con dos decimales.', note: 'Es una simulación con los datos que ingresas. Confirma las reglas de tu universidad y tu resultado oficial.' },
+  'promedio-ponderado': { tag: 'CALCULADORA · NOTAS', number: '01', title: 'Tus notas y créditos, paso a paso.', headline: 'Calculadora de promedio ponderado UPC por créditos', description: 'Calcula tu promedio ponderado con las notas finales y los créditos de tus cursos. Usa la calculadora y sigue un ejemplo paso a paso, sin registrarte.', label: 'PROMEDIO PONDERADO', source: 'https://explora.upc.edu.pe/es_ES/como-se-promedia-mi-promedio-ponderado', sourceLabel: 'Cómo calcula el promedio la UPC', detail: 'Multiplicamos cada nota final por los créditos de ese curso, sumamos los productos y dividimos entre el total de créditos.', note: 'Es una simulación con los datos que ingresas. Confirma las reglas de tu universidad y tu resultado oficial.' },
   'citar-tesis-apa-7': { tag: 'GUÍA INTERACTIVA · APA 7', number: '02', title: 'Una buena idea merece una buena referencia.', headline: 'Cómo citar una tesis en APA 7', description: 'Para citar una tesis en APA 7, usa el apellido y el año en el texto. Si está en un repositorio, la referencia lleva autor, año, título, tipo de tesis, universidad, repositorio y URL.', label: 'REFERENCIAS APA 7', source: 'https://biblioteca.upc.edu.pe/citas-referencias-APA7/tesis', sourceLabel: 'Guía de tesis de la Biblioteca UPC', detail: 'El título de la tesis va en cursiva. Después se indica entre corchetes el tipo de tesis y la universidad; al final se añaden el nombre del repositorio y la URL.', note: 'Revisa los datos en la fuente original. Este ejemplo es para una tesis publicada en un repositorio; otros casos tienen reglas diferentes.' },
   'citar-figura-apa-7': { tag: 'GUÍA INTERACTIVA · APA 7', number: '03', title: 'Dale crédito a cada idea visual.', headline: 'Cómo citar una figura en APA 7', description: 'Para citar una figura en APA 7, coloca el número en negrita y el título en cursiva sobre la imagen. Si la reproduces o adaptas de otra fuente, atribúyela en una nota debajo e incluye su referencia.', label: 'FIGURAS APA 7', source: 'https://apastyle.apa.org/style-grammar-guidelines/tables-figures/figures', sourceLabel: 'Cómo presentar figuras según APA Style', detail: 'Menciona cada figura en el texto y numérala según su primera aparición. Usa un título breve que describa su contenido; agrega debajo las notas necesarias para entenderla y atribuir su procedencia.', note: 'La atribución y los permisos dependen de la fuente y el uso. Revisa los requisitos de tu institución.' },
   'estudiar-pdf': { tag: 'ESTUDIO · MATERIALES', number: '04', title: 'Menos vueltas. Más comprensión.', headline: 'Estudia mejor con tus materiales', description: 'Convierte tus lecturas en un plan de estudio: identifica ideas clave, verifica las fuentes y practica con preguntas.', label: 'ESTUDIAR CON PDF', source: 'https://campuscli.com/blackboard-upc/', sourceLabel: 'Conoce cómo Campus conecta con tu aula', detail: 'Empieza con tus materiales de clase, identifica los conceptos que necesitas comprender y vuelve al documento para comprobar cada respuesta.', note: 'La generación automática de resúmenes y preguntas está en exploración. Esta página muestra la idea y cómo estudiar con Campus hoy.' },
@@ -13,8 +13,17 @@ const pages = {
 return Object.entries(pages).map(([slug, page]) => ({params: {slug}, props: {page, slug}})); }
 const {page, slug} = Astro.props;
 const canonical = `https://campuscli.com/herramientas/${slug}/`;
+const calculatorFaqs = [
+  { question: '¿Qué cursos se incluyen en el promedio ponderado de la UPC?', answer: 'Según Explora UPC, se incluyen las asignaturas con calificación cero y se excluyen aquellas en las que formalizaste el retiro. Usa las notas finales y los créditos que correspondan a tu matrícula.' },
+  { question: '¿Puedo ingresar porcentajes de prácticas y exámenes?', answer: 'Sí. Elige «Nota de un curso, por porcentajes» e ingresa los pesos publicados en su sílabo; deben sumar 100 %. Para el promedio del ciclo, elige «Promedio del ciclo, por créditos» y usa las notas finales y los créditos de cada curso.' },
+  { question: '¿El resultado de la calculadora es mi promedio oficial?', answer: 'El resultado es una simulación con los datos que ingresas. Comprueba tus notas y créditos y consulta tu promedio oficial en los sistemas de tu universidad. No necesitas iniciar sesión para hacer este cálculo.' },
+];
+const schemas = slug === 'promedio-ponderado' ? [{
+  '@context': 'https://schema.org', '@type': 'FAQPage',
+  mainEntity: calculatorFaqs.map(({question, answer}) => ({'@type': 'Question', name: question, acceptedAnswer: {'@type': 'Answer', text: answer}})),
+}] : [];
 ---
-<Base title={`${page.headline} | Campus`} description={page.description} canonical={canonical}>
+<Base title={`${page.headline} | Campus`} description={page.description} canonical={canonical} schemas={schemas}>
 <main class="tools-page" data-tool={slug}>
   <div class="tools-wrap">
     <div class="tools-top"><a href="/herramientas/"><svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-left"></use></svg> Todas las herramientas</a><span>HECHO PARA TU CICLO</span></div>
@@ -28,16 +37,40 @@ const canonical = `https://campuscli.com/herramientas/${slug}/`;
         {slug === 'cursos-verano-electivos' && <div class="study-demo"><span class="demo-tag">ANTES DE ELEGIR</span><h2>Una buena matrícula empieza aquí.</h2><div class="study-item"><b>01</b><span><strong>Revisa tu malla</strong><small>Identifica cursos y requisitos pendientes.</small></span><svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></div><div class="study-item"><b>02</b><span><strong>Consulta la oferta oficial</strong><small>Verifica horarios, fechas y disponibilidad.</small></span><svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></div><div class="study-item"><b>03</b><span><strong>Organiza tus opciones</strong><small>Compara alternativas para tu próximo ciclo.</small></span><svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></div><a class="tools-primary" href="/upc/verano-2027/">Ver los cursos de verano 2027 UPC <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></a><p class="tools-footnote">Consulta tu universidad para confirmar vacantes y condiciones.</p></div>}
       </div>
     </section>
-    {slug === 'promedio-ponderado' && <section class="tools-explain" aria-labelledby="promedio-upc">
-      <div><p class="tools-eyebrow"><span></span>NOTAS FINALES Y CRÉDITOS</p><h2 id="promedio-upc">Cómo calcular<br/><em>tu promedio UPC.</em></h2></div>
-      <div>
-        <p><strong>Promedio ponderado = suma de (nota final × créditos) ÷ total de créditos.</strong></p>
-        <p>Por ejemplo, con un curso de 3 créditos y nota 16, y otro de 2 créditos y nota 18: <strong>(16 × 3 + 18 × 2) ÷ 5 = 16,80.</strong> Es un ejemplo de cálculo, no una nota oficial.</p>
-        <p>Incluye los cursos con nota cero y omite los cursos en los que formalizaste el retiro. Ingresa los créditos que corresponden a cada asignatura de tu ciclo.</p>
-        <p>El modo «Promedio del ciclo» utiliza <strong>notas finales y créditos</strong>. Para obtener la nota final de un solo curso con porcentajes de prácticas, exámenes o trabajos, elige «Nota de un curso, por porcentajes» y copia los pesos de su sílabo. Deben sumar 100 %. El resultado es una simulación antes del redondeo que aplique tu universidad.</p>
-        <p>Comprueba el método en <a href={page.source} target="_blank" rel="noopener noreferrer">Explora UPC</a> y contrasta la simulación con tu resultado oficial.</p>
-      </div>
-    </section>}
+    {slug === 'promedio-ponderado' && <>
+      <section class="tools-explain" aria-labelledby="promedio-upc">
+        <div><h2 id="promedio-upc">Cómo calcular tu promedio ponderado.</h2><p>Los cursos con más créditos tienen más peso en el resultado.</p></div>
+        <div>
+          <ol>
+            <li>Multiplica la nota final de cada curso por sus créditos.</li>
+            <li>Suma todos esos productos.</li>
+            <li>Divide la suma entre el total de créditos de los cursos incluidos.</li>
+          </ol>
+          <p class="tools-formula"><strong>Promedio ponderado = suma de (nota × créditos) ÷ total de créditos.</strong></p>
+          <div class="tools-example-table">
+            <table>
+              <caption>Ejemplo ilustrativo con tres cursos</caption>
+              <thead><tr><th scope="col">Curso</th><th scope="col">Nota</th><th scope="col">Créditos</th><th scope="col">Nota × créditos</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Matemática</th><td>16</td><td>4</td><td>64</td></tr>
+                <tr><th scope="row">Comunicación</th><td>18</td><td>3</td><td>54</td></tr>
+                <tr><th scope="row">Historia</th><td>14</td><td>2</td><td>28</td></tr>
+              </tbody>
+              <tfoot><tr><th scope="row">Total</th><td>—</td><td>9</td><td>146</td></tr></tfoot>
+            </table>
+          </div>
+          <p>El promedio es <strong>146 ÷ 9 = 16,22</strong>, mostrado con dos decimales. Puedes ingresar estos valores en la calculadora para comprobarlo.</p>
+        </div>
+      </section>
+      <section class="tools-explain tools-calculator-faq" aria-labelledby="preguntas-promedio">
+        <div><h2 id="preguntas-promedio">Preguntas sobre tu promedio.</h2><p>Comprueba qué datos necesitas antes de hacer las cuentas.</p></div>
+        <div>{calculatorFaqs.map(({question, answer}) => <section><h3>{question}</h3><p>{answer}</p></section>)}<p>Consulta la <a href={page.source} target="_blank" rel="noopener noreferrer">explicación oficial de Explora UPC</a>.</p></div>
+      </section>
+      <section class="tools-explain" aria-labelledby="despues-promedio">
+        <div><h2 id="despues-promedio">Prepara tu próximo paso.</h2></div>
+        <div><p>Si estás organizando tu matrícula, consulta las <a href="/profes/upc/">opiniones de profesores UPC</a> por nombre o curso. Durante el ciclo, puedes <a href="/blackboard-upc/">consultar tareas y notas de Blackboard con Campus</a>.</p></div>
+      </section>
+    </>}
     {slug === 'citar-figura-apa-7' && <section class="tools-explain" aria-labelledby="nombrar-figuras">
       <div><p class="tools-eyebrow"><span></span>NÚMERO, TÍTULO Y FUENTE</p><h2 id="nombrar-figuras">Cómo nombrar figuras<br/><em>en APA 7.</em></h2></div>
       <div>
@@ -62,7 +95,7 @@ const canonical = `https://campuscli.com/herramientas/${slug}/`;
       </div>
     </section>}
     {(slug === 'citar-figura-apa-7' || slug === 'citar-tesis-apa-7') && <nav class="tools-related" aria-label="Más ayuda para tu trabajo"><h2>Antes de entregar</h2><p><a href="/herramientas/formato-apa-7/">Revisar el formato APA en Word</a> · <a href={slug === 'citar-figura-apa-7' ? '/herramientas/citar-tesis-apa-7/' : '/herramientas/citar-figura-apa-7/'}>{slug === 'citar-figura-apa-7' ? 'Citar una tesis' : 'Citar una figura'}</a></p></nav>}
-    <section class="tools-explain"><div><p class="tools-eyebrow"><span></span>UN POCO MÁS DE CONTEXTO</p><h2>Lo importante,<br/><em>sin complicaciones.</em></h2></div><div><p>{page.detail}</p><p>{page.note}</p><a href={page.source} target="_blank" rel="noopener noreferrer">{page.sourceLabel} <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-up-right"></use></svg></a>{slug === 'cursos-verano-electivos' && <p>Para UPN, consulta <a href="https://www.upn.edu.pe/" target="_blank" rel="noopener noreferrer">UPN <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-up-right"></use></svg></a> y Mi Mundo UPN para información vigente.</p>}</div></section>
+    {slug !== 'promedio-ponderado' && <section class="tools-explain"><div><p class="tools-eyebrow"><span></span>UN POCO MÁS DE CONTEXTO</p><h2>Lo importante,<br/><em>sin complicaciones.</em></h2></div><div><p>{page.detail}</p><p>{page.note}</p><a href={page.source} target="_blank" rel="noopener noreferrer">{page.sourceLabel} <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-up-right"></use></svg></a>{slug === 'cursos-verano-electivos' && <p>Para UPN, consulta <a href="https://www.upn.edu.pe/" target="_blank" rel="noopener noreferrer">UPN <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-up-right"></use></svg></a> y Mi Mundo UPN para información vigente.</p>}</div></section>}
     <section class="tools-bottom"><span>CON TUS MATERIALES DEL CURSO</span><h2>{slug === 'promedio-ponderado' ? 'Consulta tus notas y tus próximas entregas.' : 'Revisa lo que pidió tu docente.'}</h2><p class="tools-bottom-note">Conecta tu universidad a Campus para consultar la información publicada de tus cursos. Empieza con la prueba disponible en tu cuenta.</p><a href="/app/">{slug === 'promedio-ponderado' ? 'Consultar mis notas' : 'Explorar Campus'} <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></a></section>
   </div>
 </main>
