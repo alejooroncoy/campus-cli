@@ -3,6 +3,7 @@ import { analyticsHeaders, track } from './analytics';
 import { uploadError } from './turnitin-upload';
 import type { CampusSession } from './campus-session';
 import { mountPlusSurvey } from './plus-survey.ts';
+import { priceCopy } from './plus-pricing.ts';
 
 /** La encuesta «¿qué te frena?» espera a que la persona haya mirado la oferta sin decidir; nunca compite con el primer clic. */
 const PLUS_SURVEY_DELAY_MS=20000;
@@ -98,7 +99,7 @@ function mount(){
       text('filename','Seleccionar comprobante');
       find('file-feedback').hidden=true;input.removeAttribute('aria-invalid');
       text('copy','Copiar número');
-      text('offer','CAMPUS PLUS');
+      text('offer',quote!.kind==='activation'&&quote!.amountCents<quote!.renewalCents?'PRECIO DE FINALES · TU PRIMER MES':'CAMPUS PLUS');
       text('amount',money(quote!.amountCents));text('pay-amount',money(quote!.amountCents));text('renewal',`Después, ${money(1000)} al mes. Solo si decides renovar; sin cobros automáticos.`);
       text('expiry',`Precio reservado hasta las ${new Date(quote!.expiresAt).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'})}. Si vence antes de pagar, vuelve a comprobar tu precio.`);
       text('phone',value.phone);text('holder',value.holder);show('payment');message();
@@ -154,6 +155,7 @@ function mount(){
     if(!quiet)message('Comprobando tu cuenta…',false,true);
     try{
       const [session,config]=await Promise.all([getCampusSession(true),api('config')]);if(disposed)return;
+      const offer=priceCopy(config);if(offer)root.querySelectorAll<HTMLElement>('[data-plus-price]').forEach(node=>{node.textContent=offer;});
       surveySession=session;
       find('qa').hidden=true;
       currentOwner=session.authenticated?session.analyticsId??session.email??'account':'guest';

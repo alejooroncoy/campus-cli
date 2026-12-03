@@ -9,7 +9,7 @@ import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
 <AppShell title="Mi suscripción" active="suscripcion">
   <link rel="stylesheet" href="/campus-plus.css?v=7" />
   <div class="plus-page" data-plus-root>
-    <section class="app-page-heading app-page-heading--compact"><p class="app-kicker">CAMPUS PLUS</p><h1>Mi suscripción</h1><p>Encuentra lo que explicó el profe y pregunta desde tu celular. S/10 al mes.</p></section>
+    <section class="app-page-heading app-page-heading--compact"><p class="app-kicker">CAMPUS PLUS</p><h1>Mi suscripción</h1><p>Encuentra lo que explicó el profe y pregunta desde tu celular. <span data-plus-price>S/10 al mes</span>.</p></section>
     <p class="plus-message" role="status" aria-live="polite" aria-atomic="true" aria-busy="true" data-plus-message data-loading="true"><span class="app-sr-only">Comprobando tu cuenta…</span><span class="app-skeleton plus-message__skeleton" aria-hidden="true"></span></p>
     <p class="plus-qa" role="note" data-plus-qa hidden><strong>Modo de prueba.</strong> Esta activación no tiene pago real, dura 24 horas y no realiza ningún cobro.</p>
     <section class="app-panel plus-subscription" data-plus-subscription hidden aria-labelledby="plus-sub-title">
@@ -22,7 +22,7 @@ import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
       <div class="plus-actions" data-plus-sub-actions hidden><button class="app-button" type="button" data-plus-renew hidden>Renovar 30 días</button><a class="app-button" data-plus-sub-connect href="/app/copilot/">Conectar Campus a tu IA</a><a class="app-text-link" href="/app/asistente/">Hablar con {CHARACTER_NAME}</a></div>
     </section>
     <section class="app-panel" data-plus-view="guest" hidden>
-      <h2>Primero, entra a tu cuenta Campus.</h2><p>Activa Campus Plus por S/10 al mes. Paga con Yape o Plin, sin cobro automático.</p>
+      <h2>Primero, entra a tu cuenta Campus.</h2><p>Activa Campus Plus por <span data-plus-price>S/10 al mes</span>. Paga con Yape o Plin, sin cobro automático.</p>
       <a class="app-button" data-astro-reload href="/api/app/auth/start?return=%2Fapp%2Fplus%2F">Crear cuenta o entrar</a>
       <p class="plus-muted">Crear tu cuenta no realiza ningún cobro.</p>
     </section>
