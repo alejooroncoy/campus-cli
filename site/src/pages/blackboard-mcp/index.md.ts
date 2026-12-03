@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import body from "../../html/blackboard-mcp/index.html?raw";
+import { blackboardMcpBody as body } from "../../lib/blackboard-mcp-page";
 import { htmlToMarkdown } from "../../lib/html-to-markdown";
 
 /**
