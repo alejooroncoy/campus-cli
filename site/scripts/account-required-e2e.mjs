@@ -49,15 +49,16 @@ try {
       return json({});
     });
     await page.goto(base + '/');
-    await page.locator('.home-v2 .plan--free').waitFor();
-    // Sin el flag de Campito, la tarjeta Gratis no ofrece la clase gratis.
-    if (process.env.CAMPUS_CAMPITO_TRIAL_ENABLED !== 'true') assert.equal(await page.locator('.home-v2 .plan--free a[href="/campito/"]').count(), 0);
-    if (width > 760) {
-      // offsetTop mide el layout, no la animación de entrada (las tarjetas suben 34 px al aparecer).
-      const free = await page.locator('.home-v2 .plan--free').evaluate(el => el.offsetTop);
-      const plus = await page.locator('.home-v2 .plan--plus').evaluate(el => el.offsetTop);
-      assert.ok(Math.abs(free - plus) < 2, 'Plan cards share a row after removing the trial');
-    }
+    const freePlan = page.locator('[data-plan-column="free"]');
+    const plusPlan = page.locator('[data-plan-column="plus"]');
+    await freePlan.waitFor();
+    assert.match(await freePlan.innerText(), /S\/0[\s\S]*en tu PC/);
+    assert.match(await plusPlan.innerText(), /S\/10[\s\S]*al mes/);
+    assert.equal(await page.locator('[data-free-plan-action]').getAttribute('href'), '/blackboard-cli/');
+    assert.equal(await page.locator('#planes .cp-plan-table__trial').innerText(), '10 de prueba');
+    const free = (await freePlan.boundingBox()).y;
+    const plus = (await plusPlan.boundingBox()).y;
+    assert.ok(Math.abs(free - plus) < 2, 'Free and Plus remain comparable on the same row');
     await page.goto(base + '/app/asistente/');
     await page.getByRole('heading', {name:'Entra para hablar con Campito.'}).waitFor();
     assert.equal(await page.getByRole('textbox', {name:'Escribe tu pregunta a Campito'}).count(), 0);
