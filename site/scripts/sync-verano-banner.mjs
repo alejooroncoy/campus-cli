@@ -1,0 +1,347 @@
+// Actualiza la programación pública de verano UPC (src/data/upc-verano-2027.json) desde Banner.
+//
+//   node scripts/sync-verano-banner.mjs            escribe el JSON si algo cambió
+//   node scripts/sync-verano-banner.mjs --dry-run  solo muestra el resumen
+//   --summary <archivo>                            deja el resumen en Markdown (para el PR)
+//
+// Banner responde sin sesión y con datos públicos. El buscador solo lista las secciones con
+// cupo libre: una sección que deja de salir puede estar llena, así que no se borra. Se pregunta
+// por su NRC y solo se retira si Banner dice que el NRC no existe y un NRC conocido sí responde.
+// Las mallas (`carreras`) no salen de Banner: se conservan y solo se ajusta `en_verano`.
+import { randomUUID } from 'node:crypto';
+import { readFile, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+
+export const BANNER = 'https://banner.upc.edu.pe/StudentRegistrationSsb/ssb';
+const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+const PAGE_SIZE = 500;
+const PAUSE_MS = 400;
+const TIMEOUT_MS = 30_000;
+const DATA_FILE = new URL('../src/data/upc-verano-2027.json', import.meta.url);
+
+// Banner manda «Dise&ntilde;o» y «&Aacute;ngel». Se decodifica a texto plano: la página lo pinta como texto.
+const MARKS = { acute: '́', grave: '̀', tilde: '̃', uml: '̈', circ: '̂', cedil: '̧' };
+const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ordm: 'º', ordf: 'ª', iexcl: '¡', iquest: '¿', deg: '°' };
+export function decodeEntities(value) {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)))
+    .replace(/&([a-z])(acute|grave|tilde|uml|circ|cedil);/gi, (_, letter, mark) => letter + MARKS[mark.toLowerCase()])
+    .replace(/&([a-z]+);/gi, (match, name) => NAMED[name.toLowerCase()] ?? match)
+    .normalize('NFC')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// Lunes = 1 … domingo = 7, como en la página.
+const DAYS = [['monday', 1], ['tuesday', 2], ['wednesday', 3], ['thursday', 4], ['friday', 5], ['saturday', 6], ['sunday', 7]];
+
+/** «MON Pabellón Externo/Virtual» es una clase con horario que no se dicta en el campus. */
+export const isVirtualPlace = (place) => /virtual|externo/i.test(place ?? '');
+/** «SMI PABELLON C SM» → «SMI». */
+export const campusCode = (place) => (place ?? '').trim().split(/\s+/)[0]?.toUpperCase() || null;
+
+/** Una fila del buscador de Banner → el curso y su sección, con la forma de `verano.ts`. */
+export function toSection(row) {
+  const seen = new Set();
+  const bloques = [];
+  const sedesSet = new Set();
+  let presencial = false;
+  // meetingsFaculty trae una entrada por docente con el mismo horario: se deduplica por contenido.
+  for (const entry of row.meetingsFaculty ?? []) {
+    const time = entry.meetingTime ?? {};
+    if (!time.beginTime || !time.endTime) continue;
+    let lugar = decodeEntities(time.buildingDescription) || null;
+    // Banner deja «Presencial» con el pabellón virtual de relleno cuando libera el aula: la clase
+    // sigue siendo en la sede, solo que sin aula publicada. No es virtual.
+    const enSede = /^presencial/i.test(decodeEntities(time.meetingTypeDescription)) || Boolean(lugar && !isVirtualPlace(lugar));
+    if (enSede && isVirtualPlace(lugar)) lugar = null;
+    const sede = enSede ? campusCode(lugar) ?? (decodeEntities(time.campus).toUpperCase() || null) : null;
+    let added = false;
+    for (const [name, dia] of DAYS) {
+      if (!time[name]) continue;
+      const bloque = { dia, inicio: time.beginTime, fin: time.endTime, lugar };
+      const key = `${dia}|${bloque.inicio}|${bloque.fin}|${bloque.lugar}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      bloques.push(bloque);
+      added = true;
+    }
+    if (added && enSede) { presencial = true; if (sede) sedesSet.add(sede); }
+  }
+  bloques.sort((a, b) => a.dia - b.dia || a.inicio.localeCompare(b.inicio) || a.fin.localeCompare(b.fin));
+
+  const modalidad = !bloques.length ? 'grabado'
+    : presencial ? 'presencial'
+      : bloques.some((b) => !b.lugar) ? 'sin_local'
+        : 'virtual';
+  const sedes = [...sedesSet].sort();
+  // El docente principal primero; el resto, en el orden de Banner.
+  const faculty = [...(row.faculty ?? [])].sort((a, b) => Number(Boolean(b.primaryIndicator)) - Number(Boolean(a.primaryIndicator)));
+  const profesores = [...new Set(faculty.map((f) => decodeEntities(f.displayName)).filter(Boolean))];
+  const cupos = Number.isInteger(row.seatsAvailable) ? Math.max(0, row.seatsAvailable) : null;
+
+  return {
+    code: `${row.subject ?? ''}${row.courseNumber ?? ''}`.replace(/\s+/g, '').toUpperCase(),
+    title: decodeEntities(row.courseTitle),
+    // Crédito variable («0 o 4»): vale el alto.
+    creditos: Number(row.creditHourHigh ?? row.creditHourLow ?? row.creditHours ?? 0) || 0,
+    area: decodeEntities(row.subjectDescription),
+    section: { crn: String(row.courseReferenceNumber ?? ''), modalidad, sedes, profesores, cupos, bloques },
+  };
+}
+
+const byCrn = (a, b) => Number(a.crn) - Number(b.crn) || a.crn.localeCompare(b.crn);
+const sortKeys = (obj) => Object.fromEntries(Object.entries(obj).sort(([a], [b]) => a.localeCompare(b)));
+
+/** Filas de Banner → `cursos`, ordenados por código y sus secciones por NRC. */
+export function buildCourses(rows) {
+  const courses = {};
+  for (const row of rows) {
+    const { code, title, creditos, area, section } = toSection(row);
+    if (!code || !section.crn) continue;
+    const course = courses[code] ??= { code, title, creditos, sections: [], area };
+    course.creditos = Math.max(course.creditos, creditos);
+    if (!course.sections.some((s) => s.crn === section.crn)) course.sections.push(section);
+  }
+  for (const course of Object.values(courses)) course.sections.sort(byCrn);
+  return sortKeys(courses);
+}
+
+/**
+ * Une lo que lista Banner hoy con lo que ya estaba publicado.
+ *
+ * `checks` dice qué pasó con cada NRC que dejó de listarse: 'missing' (Banner confirma que no
+ * existe), 'exists' (está, pero lleno; `cupos` trae los reales si se pudieron leer) o
+ * 'unknown'. Solo 'missing' retira. Lo demás conserva la sección tal como estaba.
+ */
+export function mergeOffering(previousCourses, freshCourses, checks = new Map()) {
+  const courses = structuredClone(freshCourses);
+  const listed = new Set(Object.values(freshCourses).flatMap((c) => c.sections.map((s) => s.crn)));
+  // Mismos docentes en otro orden no es un cambio: se conserva el orden publicado para no ensuciar el diff.
+  const previousTeachers = new Map(Object.values(previousCourses).flatMap((c) => c.sections.map((s) => [s.crn, s.profesores])));
+  for (const course of Object.values(courses)) {
+    for (const section of course.sections) {
+      const before = previousTeachers.get(section.crn);
+      if (before && before.length === section.profesores.length && before.every((p) => section.profesores.includes(p))) section.profesores = [...before];
+    }
+  }
+  const kept = [];
+  const retired = [];
+  for (const course of Object.values(previousCourses)) {
+    for (const section of course.sections) {
+      if (listed.has(section.crn)) continue;
+      const check = checks.get(section.crn) ?? { status: 'unknown' };
+      if (check.status === 'missing') { retired.push({ code: course.code, crn: section.crn }); continue; }
+      const target = courses[course.code] ??= { ...structuredClone(course), sections: [] };
+      const copy = structuredClone(section);
+      if (check.status === 'exists' && Number.isInteger(check.cupos)) copy.cupos = check.cupos;
+      target.sections.push(copy);
+      kept.push({ code: course.code, crn: section.crn, status: check.status });
+    }
+  }
+  for (const course of Object.values(courses)) course.sections.sort(byCrn);
+  return { courses: sortKeys(courses), kept, retired };
+}
+
+/**
+ * Ajusta `en_verano` de las mallas a los cursos de hoy sin inventar equivalencias.
+ * Quita los códigos que ya no tienen secciones y agrega el código propio del curso si ahora
+ * se dicta. Las equivalencias (un código distinto al de la malla) no se deducen por nombre:
+ * los nombres repetidos entre planes dan falsos positivos. Esas quedan como sugerencias.
+ */
+export function updateCurricula(carreras, courses) {
+  const suggestions = [];
+  const byTitle = new Map();
+  for (const course of Object.values(courses)) {
+    const key = plain(course.title);
+    byTitle.set(key, [...(byTitle.get(key) ?? []), course.code]);
+  }
+  const next = carreras.map((carrera) => ({
+    ...carrera,
+    ciclos: carrera.ciclos.map(({ ciclo, cursos }) => ({
+      ciclo,
+      cursos: cursos.map((curso) => {
+        const enVerano = curso.en_verano.filter((code) => courses[code]);
+        if (curso.codigo && courses[curso.codigo] && !enVerano.includes(curso.codigo)) enVerano.unshift(curso.codigo);
+        if (!enVerano.length) {
+          const candidates = (byTitle.get(plain(curso.nombre)) ?? []).filter((code) => code !== curso.codigo);
+          if (candidates.length) suggestions.push({ carrera: carrera.slug, ciclo, codigo: curso.codigo, nombre: curso.nombre, candidates });
+        }
+        return { ...curso, en_verano: enVerano };
+      }),
+    })),
+  }));
+  return { carreras: next, suggestions };
+}
+
+export const plain = (text) => (text ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, ' ').trim();
+
+const countSections = (courses) => Object.values(courses).reduce((n, c) => n + c.sections.length, 0);
+
+/** El JSON nuevo, o null si no cambió nada más que la hora. */
+export function nextDocument(previous, courses, carreras, now = new Date()) {
+  const next = { ...previous, actualizado: previous.actualizado, secciones: countSections(courses), cursos: courses, carreras };
+  if (JSON.stringify(next) === JSON.stringify(previous)) return null;
+  return { ...next, actualizado: now.toISOString() };
+}
+
+/** Resumen en Markdown para el PR y la consola. */
+export function summarize(previous, next, { kept = [], retired = [], suggestions = [], listed = 0 } = {}) {
+  const before = new Set(Object.keys(previous.cursos));
+  const after = new Set(Object.keys(next.cursos));
+  const added = [...after].filter((c) => !before.has(c));
+  const removed = [...before].filter((c) => !after.has(c));
+  const crns = (doc) => new Set(Object.values(doc.cursos).flatMap((c) => c.sections.map((s) => s.crn)));
+  const [oldCrns, newCrns] = [crns(previous), crns(next)];
+  const newSections = [...newCrns].filter((c) => !oldCrns.has(c)).length;
+  const label = (doc, code) => `\`${code}\` ${doc.cursos[code].title} (${doc.cursos[code].sections.length})`;
+  const lines = [
+    `**${previous.periodo ?? previous.term}**: ${previous.secciones} → ${next.secciones} secciones, ` +
+      `${before.size} → ${after.size} cursos. Banner lista hoy ${listed}.`,
+    '',
+    `- Secciones nuevas: ${newSections}`,
+    `- Ocultas por Banner y conservadas (llenas o sin confirmar): ${kept.length}` +
+      (kept.some((k) => k.status !== 'exists') ? ` (${kept.filter((k) => k.status !== 'exists').length} sin confirmar)` : ''),
+    `- Retiradas (NRC inexistente, con control positivo): ${retired.length}` +
+      (retired.length ? ` — ${retired.map((r) => `${r.code}/${r.crn}`).join(', ')}` : ''),
+  ];
+  if (added.length) lines.push('', `**Cursos nuevos (${added.length})**`, ...added.map((c) => `- ${label(next, c)}`));
+  if (removed.length) lines.push('', `**Cursos retirados (${removed.length})**`, ...removed.map((c) => `- ${label(previous, c)}`));
+  if (suggestions.length) {
+    lines.push('', '**Posibles equivalencias de malla por revisar** (mismo nombre, otro código; no se agregan solas)');
+    const seen = new Set();
+    for (const s of suggestions) {
+      const key = `${s.codigo}|${s.candidates.join(',')}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      lines.push(`- ${s.nombre} (${s.codigo ?? 'electivo'}, ${s.carrera} ciclo ${s.ciclo}) → ${s.candidates.map((c) => `\`${c}\``).join(', ')}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+// ---------------------------------------------------------------- red
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Banner fija el ciclo en la sesión y el filtro se queda pegado: una sesión nueva por consulta. */
+async function openSession(term, fetchImpl) {
+  const jar = [];
+  const collect = (response) => { for (const c of response.headers.getSetCookie?.() ?? []) jar.push(c.split(';')[0]); };
+  const uniqueSessionId = randomUUID();
+  const first = await fetchImpl(`${BANNER}/classSearch/classSearch`, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  if (!first.ok) throw Error(`Banner respondió ${first.status} al abrir la búsqueda.`);
+  collect(first);
+  const termResponse = await fetchImpl(`${BANNER}/term/search?mode=search`, {
+    method: 'POST',
+    headers: { 'user-agent': UA, cookie: jar.join('; '), 'content-type': 'application/x-www-form-urlencoded', 'x-requested-with': 'XMLHttpRequest' },
+    body: new URLSearchParams({ term, studyPath: '', studyPathText: '', startDatepicker: '', endDatepicker: '', uniqueSessionId }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!termResponse.ok) throw Error(`Banner respondió ${termResponse.status} al elegir el ciclo ${term}.`);
+  collect(termResponse);
+  return { cookie: jar.join('; '), uniqueSessionId };
+}
+
+/** Todas las secciones que lista el buscador para el ciclo. Falla antes que devolver media oferta. */
+export async function fetchTerm(term, fetchImpl = fetch) {
+  const { cookie, uniqueSessionId } = await openSession(term, fetchImpl);
+  const rows = [];
+  let total = Infinity;
+  while (rows.length < total) {
+    const url = `${BANNER}/searchResults/searchResults?txt_term=${encodeURIComponent(term)}&startDatepicker=&endDatepicker=` +
+      `&uniqueSessionId=${uniqueSessionId}&pageOffset=${rows.length}&pageMaxSize=${PAGE_SIZE}&sortColumn=subjectDescription&sortDirection=asc`;
+    const response = await fetchImpl(url, { headers: { 'user-agent': UA, cookie, 'x-requested-with': 'XMLHttpRequest' }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!response.ok) throw Error(`Banner respondió ${response.status} en la página ${rows.length}.`);
+    const body = await response.json();
+    if (body.success === false) throw Error('Banner rechazó la búsqueda (success=false).');
+    if (total === Infinity) total = Number(body.totalCount ?? 0);
+    const page = body.data ?? [];
+    if (!page.length) break;
+    rows.push(...page);
+    await sleep(PAUSE_MS);
+  }
+  if (rows.length < total) throw Error(`Descarga incompleta: ${rows.length} de ${total} secciones. No se toca el JSON.`);
+  const wrongTerm = rows.find((r) => r.term && r.term !== term);
+  if (wrongTerm) throw Error(`Banner devolvió secciones de ${wrongTerm.term} al pedir ${term}.`);
+  return rows;
+}
+
+/**
+ * Qué dice Banner de un NRC que el buscador ya no lista.
+ * getClassDetails con la etiqueta del NRC → existe; HTTP 500 con «SectionDecorator … [null]» →
+ * no existe (un ciclo inválido da lo mismo, por eso el control positivo). Lo demás, inconcluso.
+ */
+export async function checkCrn(term, crn, fetchImpl = fetch) {
+  const query = `term=${encodeURIComponent(term)}&courseReferenceNumber=${encodeURIComponent(crn)}`;
+  try {
+    const details = await fetchImpl(`${BANNER}/searchResults/getClassDetails?${query}`, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const html = await details.text();
+    if (details.status === 500 && /SectionDecorator/.test(html) && /\[null\]/.test(html)) return { status: 'missing' };
+    const escaped = crn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (!details.ok || !new RegExp(`id="courseReferenceNumber">\\s*${escaped}\\s*<`).test(html)) return { status: 'unknown' };
+    const enrollment = await fetchImpl(`${BANNER}/searchResults/getEnrollmentInfo?${query}`, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const seats = enrollment.ok ? (await enrollment.text()).match(/Enrollment Seats Available:\s*<\/span>\s*<span[^>]*>\s*(-?\d+)/) : null;
+    return { status: 'exists', cupos: seats ? Math.max(0, Number(seats[1])) : undefined };
+  } catch {
+    return { status: 'unknown' };
+  }
+}
+
+/** Comprueba los NRC ocultos. Sin un control positivo que funcione, ningún 'missing' vale. */
+export async function checkHidden(term, crns, controlCrn, check = checkCrn) {
+  const checks = new Map();
+  if (!crns.length) return { checks, controlOk: true };
+  const control = controlCrn ? await check(term, controlCrn) : { status: 'unknown' };
+  const controlOk = control.status === 'exists';
+  for (const crn of crns) {
+    await sleep(PAUSE_MS);
+    const result = await check(term, crn);
+    checks.set(crn, controlOk || result.status !== 'missing' ? result : { status: 'unknown' });
+  }
+  return { checks, controlOk };
+}
+
+// ---------------------------------------------------------------- ejecución
+
+async function main(args) {
+  const dryRun = args.includes('--dry-run');
+  const summaryAt = args.indexOf('--summary');
+  const summaryFile = summaryAt >= 0 ? args[summaryAt + 1] : null;
+  const previous = JSON.parse(await readFile(DATA_FILE, 'utf8'));
+  const term = previous.term;
+
+  const rows = await fetchTerm(term);
+  const fresh = buildCourses(rows);
+  const listedCount = Object.values(fresh).reduce((n, c) => n + c.sections.length, 0);
+  // Una caída así no es la universidad cerrando cursos: es una descarga mala.
+  if (listedCount < previous.secciones * 0.5) {
+    throw Error(`Banner lista ${listedCount} secciones y había ${previous.secciones}. Se aborta sin tocar el JSON.`);
+  }
+
+  const listed = new Set(rows.map((r) => String(r.courseReferenceNumber)));
+  const hidden = Object.values(previous.cursos).flatMap((c) => c.sections.map((s) => s.crn)).filter((crn) => !listed.has(crn));
+  const { checks, controlOk } = await checkHidden(term, hidden, rows[0] && String(rows[0].courseReferenceNumber));
+  if (!controlOk) console.warn('El NRC de control no respondió: no se retira ninguna sección hoy.');
+
+  const { courses, kept, retired } = mergeOffering(previous.cursos, fresh, checks);
+  const { carreras, suggestions: allSuggestions } = updateCurricula(previous.carreras, courses);
+  // Solo se sugiere lo que trae un curso nuevo; las equivalencias viejas ya las decidió una persona.
+  const suggestions = allSuggestions
+    .map((s) => ({ ...s, candidates: s.candidates.filter((code) => !previous.cursos[code]) }))
+    .filter((s) => s.candidates.length);
+  const next = nextDocument(previous, courses, carreras);
+  const summary = next ? summarize(previous, next, { kept, retired, suggestions, listed: listedCount }) : null;
+
+  if (!next) console.log(`Sin cambios: Banner lista ${listedCount} secciones y la página ya las tiene.`);
+  else console.log(summary);
+  if (summaryFile && summary) await writeFile(summaryFile, summary + '\n');
+  if (next && !dryRun) await writeFile(DATA_FILE, JSON.stringify(next) + '\n');
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2)).catch((error) => { console.error(error.message); process.exit(1); });
+}

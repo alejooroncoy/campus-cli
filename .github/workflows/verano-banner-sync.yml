@@ -1,0 +1,97 @@
+name: Verano UPC desde Banner
+
+# Actualiza la programación pública de verano (campuscli.com/upc/verano-2027/) con lo que
+# publica Banner y abre (o actualiza) un PR. Nunca empuja a main: una persona revisa y fusiona.
+# Va aquí y no como cron de Vercel por lo mismo que indexnow.yml: los crons del sitio no corren.
+on:
+  schedule:
+    # 07:17 en Lima (UTC-5 todo el año). Fuera de la hora en punto, que es cuando GitHub más
+    # retrasa o salta las corridas programadas.
+    - cron: '17 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: verano-banner-sync
+  cancel-in-progress: false
+
+env:
+  BRANCH: bot/verano-banner-sync
+  DATA: site/src/data/upc-verano-2027.json
+
+jobs:
+  sync:
+    if: github.repository == 'alejooroncoy/campus-cli'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          # Con un token personal (VERANO_SYNC_TOKEN) el PR dispara CI; con el de Actions, no.
+          token: ${{ secrets.VERANO_SYNC_TOKEN || github.token }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      # Sin npm install: el script y sus pruebas solo usan Node.
+      - name: Pruebas del actualizador
+        run: node --test site/scripts/verano-banner-sync.test.mjs
+      - name: Leer Banner
+        working-directory: site
+        run: node scripts/sync-verano-banner.mjs --summary "$RUNNER_TEMP/verano.md"
+      - name: ¿Hay algo nuevo frente al PR abierto?
+        id: changes
+        run: |
+          if git diff --quiet -- "$DATA"; then
+            echo "Banner no trae cambios frente a main."
+            echo "push=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Si el PR del bot ya tiene esta misma oferta, no se empuja solo para cambiar la hora.
+          if git fetch --depth 1 origin "$BRANCH" 2>/dev/null && git show FETCH_HEAD:"$DATA" > "$RUNNER_TEMP/open.json"; then
+            same=$(node -e '
+              const fs = require("fs");
+              const strip = (f) => { const d = JSON.parse(fs.readFileSync(f, "utf8")); delete d.actualizado; return JSON.stringify(d); };
+              console.log(strip(process.argv[1]) === strip(process.argv[2]));' "$RUNNER_TEMP/open.json" "$DATA")
+            if [ "$same" = "true" ]; then
+              echo "El PR abierto ya tiene esta oferta."
+              echo "push=false" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+          fi
+          echo "push=true" >> "$GITHUB_OUTPUT"
+      - name: Abrir o actualizar el PR
+        if: steps.changes.outputs.push == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.VERANO_SYNC_TOKEN || github.token }}
+        run: |
+          today=$(TZ=America/Lima date +%Y-%m-%d)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -B "$BRANCH"
+          git add -- "$DATA"
+          git commit -m "Verano 2027: oferta de Banner al $today"
+          git push --force origin "HEAD:refs/heads/$BRANCH"
+
+          {
+            echo "Oferta de **Verano 2027 pregrado** leída de Banner el $today (hora Perú)."
+            echo
+            cat "$RUNNER_TEMP/verano.md"
+            echo
+            echo "---"
+            echo "Las secciones que Banner deja de listar no se borran: suelen ser las llenas. Solo se retira un NRC"
+            echo "si \`getClassDetails\` confirma que no existe y un NRC de control sí responde. Las mallas no salen"
+            echo "de Banner: solo se ajusta \`en_verano\` (se quitan códigos retirados y se agrega el código propio)."
+            echo
+            echo "Generado por \`.github/workflows/verano-banner-sync.yml\`. Este PR se reescribe cada día hasta fusionarlo."
+          } > "$RUNNER_TEMP/body.md"
+          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+
+          number=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "Verano 2027: oferta de Banner al $today" --body-file "$RUNNER_TEMP/body.md"
+          elif ! gh pr create --base main --head "$BRANCH" --title "Verano 2027: oferta de Banner al $today" --body-file "$RUNNER_TEMP/body.md"; then
+            echo "::error::La rama $BRANCH quedó empujada, pero no se pudo abrir el PR. Activa «Allow GitHub Actions to create and approve pull requests» en Settings → Actions → General, o guarda un token en el secreto VERANO_SYNC_TOKEN. Compara: https://github.com/$GITHUB_REPOSITORY/compare/main...$BRANCH"
+            exit 1
+          fi
