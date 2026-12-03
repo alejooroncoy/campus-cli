@@ -4,6 +4,9 @@ import { uploadError } from './turnitin-upload';
 import type { CampusSession } from './campus-session';
 import { mountPlusSurvey } from './plus-survey.ts';
 
+/** La encuesta «¿qué te frena?» espera a que la persona haya mirado la oferta sin decidir; nunca compite con el primer clic. */
+const PLUS_SURVEY_DELAY_MS=20000;
+
 type Order = {id:string;accountId:number;kind:string;cohort:string;status:string;amountCents:number;renewalCents:number;expiresAt:string;createdAt:string;activeUntil:string|null;note:string;isTest?:boolean;paymentMethod?:'flow'};
 type SubscriptionState='none'|'active'|'expiring'|'expired';
 type State = {orders:Order[];currentPlan:string;subscription:{activeUntil:string;renewalCents:number;isTest?:boolean}|null;subscriptionState?:SubscriptionState;renewableFrom?:string|null;planByRole?:boolean;admin:boolean;enabled:boolean;eligible:boolean;blocked:boolean;unavailable:boolean;flowAvailable?:boolean};
@@ -37,10 +40,22 @@ function mount(){
   const flowCopy=(resuming:boolean)=>{
     text('flow-kicker',resuming?'PAGO SIN TERMINAR':'PAGO CON QR');
     text('flow-title',resuming?'Termina tu pago.':'Paga con Yape o Plin.');
-    text('flow-copy',resuming?'Flow todavía no confirma este pago. Si ya pagaste, actualiza el estado; si no, termínalo aquí. No se cobra dos veces.':'Escanea el QR con Yape o Plin. Plus se activa cuando Flow confirma el pago.');
+    text('flow-copy',resuming?'Flow todavía no confirma este pago. Si ya pagaste, actualiza el estado; si no, termínalo aquí. No se cobra dos veces.':'En Flow verás el QR para pagar con Yape o Plin. Plus se activa cuando Flow confirma el pago.');
   };
-  let lastView='';let expiryTracked=false;
-  const show=(view:string)=>{root.querySelectorAll<HTMLElement>('[data-plus-view]').forEach(node=>node.hidden=node.dataset.plusView!==view);if(['guest','unavailable','university','loading'].includes(view)){find('subscription').hidden=true;find('history-panel').hidden=true;}if(view!==lastView){lastView=view;track('campus_plus_step_viewed',{plus_step:view});if(view==='ready')track('campus_plus_offer_viewed',{location:'app'});}void survey.update(view,surveySession);};
+  /** Medir la salida a Flow: sin esto no se distingue quien abandonó en Campus de quien abandonó en Flow. */
+  const openFlow=(href:string,source:'checkout'|'resume',order:Order)=>{
+    track('campus_plus_flow_opened',{source,offer:order.cohort,amount_cents:order.amountCents});
+    location.assign(href);
+  };
+  let lastView='';let expiryTracked=false;let surveyTimer:ReturnType<typeof setTimeout>|undefined;
+  const surveyFor=(view:string)=>{
+    if(surveyTimer)clearTimeout(surveyTimer);surveyTimer=undefined;
+    if(view!=='ready'){void survey.update(view,surveySession);return;}
+    // Oculta lo que hubiera y vuelve a preguntar solo si la oferta sigue en pantalla tras la espera.
+    void survey.update('',surveySession);
+    surveyTimer=setTimeout(()=>{surveyTimer=undefined;if(!disposed&&lastView==='ready'&&!busy)void survey.update('ready',surveySession);},PLUS_SURVEY_DELAY_MS);
+  };
+  const show=(view:string)=>{root.querySelectorAll<HTMLElement>('[data-plus-view]').forEach(node=>node.hidden=node.dataset.plusView!==view);if(['guest','unavailable','university','loading'].includes(view)){find('subscription').hidden=true;find('history-panel').hidden=true;}if(view!==lastView){lastView=view;track('campus_plus_step_viewed',{plus_step:view});if(view==='ready')track('campus_plus_offer_viewed',{location:'app'});}surveyFor(view);};
   async function api(path:string,data?:unknown){
     const response=await fetch(`/api/app/plus/${path}`,{method:data===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(30000),
       headers:{...analyticsHeaders(),...(data===undefined?{}:{'content-type':'application/json'})},...(data===undefined?{}:{body:JSON.stringify(data)})});
@@ -50,7 +65,7 @@ function mount(){
   function expired(){const ended=quote!==null&&Date.now()>=new Date(quote.expiresAt).getTime();find<HTMLButtonElement>('submit').disabled=busy||ended;find('requote').hidden=!ended;if(ended&&!expiryTracked){expiryTracked=true;track('campus_plus_quote_expired',{plus_step:'payment'});}if(ended)message('Tu reserva de precio venció. Vuelve a comprobarlo antes de pagar. Si ya pagaste, contacta a soporte.',true);return ended;}
   async function checkout(resume=false){
     if(busy)return;busy=true;root.querySelectorAll<HTMLButtonElement>('[data-plus-checkout],[data-plus-renew],[data-plus-retry],[data-plus-flow-resume]').forEach(b=>b.disabled=true);message(resume?'Abriendo tu pago…':'Comprobando tu precio…',false,true);
-    void survey.update('payment');
+    surveyFor('payment');
     track('campus_plus_checkout_started',{plus_step:lastView});
     try{
       const value=await api('checkout',{});expiryTracked=false;if(disposed)return;
@@ -61,10 +76,12 @@ function mount(){
         const url=new URL(value.checkoutUrl);
         if(url.protocol!=='https:'||!(url.hostname==='flow.cl'||url.hostname.endsWith('.flow.cl')))throw Error('No pudimos abrir el pago de Flow.');
         find('qa').hidden=true;
-        if(resume){track('campus_plus_checkout_viewed',{offer:value.order.cohort,amount_cents:value.order.amountCents});location.assign(url.href);return;}
-        flowPrice(quote!);flowCopy(false);flowLink.href=url.href;flowLink.hidden=false;flowResume.hidden=true;
-        quote=null;pendingPayment=true;show('flow');message();
+        // El QR vive en Flow: quien ya pulsó pagar va directo allí, sin una pantalla intermedia que pida otro clic.
+        // Si la navegación no ocurre (bloqueada o cancelada), queda el enlace para continuar.
+        flowPrice(quote!);flowCopy(resume);flowLink.href=url.href;flowLink.hidden=false;flowResume.hidden=true;
         track('campus_plus_checkout_viewed',{offer:value.order.cohort,amount_cents:value.order.amountCents});
+        const order=quote!;quote=null;pendingPayment=true;show('flow');message('Abriendo Flow…');
+        openFlow(url.href,resume?'resume':'checkout',order);
         return;
       }
       form.reset();
@@ -80,6 +97,7 @@ function mount(){
       root.querySelector<HTMLElement>('#plus-pay-title')?.focus({preventScroll:true});
     }catch(error){failure(error);}finally{busy=false;root.querySelectorAll<HTMLButtonElement>('[data-plus-checkout],[data-plus-renew],[data-plus-retry],[data-plus-flow-resume]').forEach(b=>b.disabled=false);expired();}
   }
+  flowLink.onclick=()=>{if(flowLink.href)track('campus_plus_flow_opened',{source:'link'});};
   /** One panel for the paid month: where it stands, when renewal opens and what was paid. */
   function renderSubscription(state:State,email:string|undefined){
     const panel=find('subscription');
@@ -163,7 +181,7 @@ function mount(){
         text('ready-title',state.subscription&&!state.subscription.isTest?'Renueva tu mes.':'Así activas tu mes.');
         // The three steps are for a first payment; someone renewing already knows them.
         find('manual-overview').hidden = qr || Boolean(state.subscription&&!state.subscription.isTest);
-        show('ready');message();find('checkout').textContent=state.orders.some(o=>o.status==='quoted')?'Retomar instrucciones de pago':state.subscription?'Renovar mi mes':'Ver precio y cómo pagar';}
+        show('ready');message();find('checkout').textContent=state.orders.some(o=>o.status==='quoted')?'Retomar instrucciones de pago':state.subscription?'Renovar mi mes':qr?'Pagar con Yape o Plin':'Ver precio y cómo pagar';}
       // The test notice describes the panel on screen, never a past test the student is not looking at.
       find('qa').hidden=!(lastView==='pending'&&pending?.isTest||lastView==='active'&&state.subscription?.isTest&&phaseFromDate(state.subscription.activeUntil)!=='expired'&&!state.orders.some(order=>order.status==='active'&&order.paymentMethod==='flow'));
       renderSubscription(state,session.email);
@@ -198,6 +216,6 @@ function mount(){
   };
   window.addEventListener('campus:session-updated',changed);
   void load();
-  cleanup=()=>{survey.dispose();disposed=true;if(timer)clearInterval(timer);window.removeEventListener('campus:session-updated',changed);};
+  cleanup=()=>{survey.dispose();disposed=true;if(timer)clearInterval(timer);if(surveyTimer)clearTimeout(surveyTimer);window.removeEventListener('campus:session-updated',changed);};
 }
 document.addEventListener('astro:page-load',mount);document.addEventListener('astro:before-swap',()=>cleanup());mount();

@@ -92,6 +92,9 @@ jobs:
       - name: Direct university choice and one-tap first questions
         run: npm --prefix site run test:first-question
         timeout-minutes: 2
+      - name: Plus payment opens Flow directly
+        run: npm --prefix site run test:plus-flow-direct
+        timeout-minutes: 2
       - name: Upload mobile thread screenshots and checks
         if: always()
         uses: actions/upload-artifact@v7
