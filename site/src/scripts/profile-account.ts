@@ -25,7 +25,7 @@ export function profileAccountView(session: CampusSession | 'loading' | 'error')
           : 'Son consultas de bienvenida: no se renuevan cada mes.'
         : 'Este saldo corresponde al uso en la web.',
     mcp: account.state === 'plus' ? 'Las consultas desde tu IA (MCP) son ilimitadas e independientes de tu cuota web.'
-      : account.state === 'free' ? 'Tu plan incluye 15 consultas de prueba desde tu IA (MCP).'
+      : account.state === 'free' ? 'Tu plan incluye 10 consultas de prueba desde tu IA (MCP).'
       : undefined,
     upgrade: account.upgrade === true,
   };

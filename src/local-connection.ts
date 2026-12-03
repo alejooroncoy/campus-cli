@@ -46,7 +46,7 @@ export async function requireLocalCampusConnection(): Promise<void> {
   }
 }
 
-export async function connectCampus(opts: { university?: string; consentSessionUpload?: boolean; outlook?: boolean }): Promise<void> {
+export async function connectCampus(opts: { university?: string; consentSessionUpload?: boolean }): Promise<void> {
   await loginLocally({ universityId: opts.university, consent: opts.consentSessionUpload, localExecution: true });
   console.error('Cuenta Campus y sesión universitaria conectadas al vault. Las consultas en este equipo son gratuitas; el servicio hospedado conserva el cupo y plan de tu cuenta.');
 }
