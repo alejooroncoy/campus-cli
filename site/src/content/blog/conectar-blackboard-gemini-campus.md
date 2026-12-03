@@ -38,7 +38,7 @@ faq:
   - q: "¿Dónde funciona una aplicación personalizada de Gemini?"
     a: "Google indica que estas conexiones se configuran desde Gemini en la web y pueden utilizarse en el chat de Gemini, tanto en la web como en la app móvil. Su disponibilidad puede depender de la cuenta, el idioma y el despliegue de la función."
   - q: "¿Puedo probar Campus en Gemini sin pagar?"
-    a: "Campus Free incluye 25 consultas de bienvenida en la web y 15 de prueba en el conector MCP. Campus Plus incluye 100 consultas diarias en la web y consultas ilimitadas mediante MCP con un asistente compatible. Consulta los planes vigentes antes de elegir Plus."
+    a: "Campus Free incluye 25 consultas de bienvenida en la web y 10 de prueba en el conector MCP. Campus Plus incluye 100 consultas diarias en la web y consultas ilimitadas mediante MCP con un asistente compatible. Consulta los planes vigentes antes de elegir Plus."
 summary:
   - "En gemini.google.com abre **Connectors** y pulsa **+ Custom**."
   - "Pega **https://mcp.campuscli.com/mcp** y deja vacíos Client ID y Client secret."

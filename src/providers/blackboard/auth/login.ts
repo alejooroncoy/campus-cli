@@ -223,7 +223,7 @@ export async function login(opts: LoginOptions = {}): Promise<Session> {
   const page = await context.newPage();
 
   try {
-    console.log(`Navigating to ${university.name} Aula Virtual...`);
+    console.error(`Navigating to ${university.name} Aula Virtual...`);
     const destination = waitForAuthenticationDestination(page, timeout, universityId);
     destination.catch(() => {}); // avoid an unhandled rejection if page.goto throws first
     await page.goto(blackboardLoginUrl(universityId), { waitUntil: 'commit', timeout });
@@ -246,7 +246,7 @@ export async function login(opts: LoginOptions = {}): Promise<Session> {
       await dismissStaySignedInOrContinue(page, 8_000, universityId);
     }
 
-    console.log('Waiting for authentication to complete...');
+    console.error('Waiting for authentication to complete...');
     if (!isBlackboardUltraUrl(page.url(), universityId)) {
       await page.waitForURL(url => isBlackboardUltraUrl(url, universityId), {
         waitUntil: 'commit',
@@ -302,7 +302,7 @@ export async function login(opts: LoginOptions = {}): Promise<Session> {
     };
 
     saveSession(session);
-    console.log(`✓ Logged in as ${displayName || 'unknown'}`);
+    console.error(`✓ Logged in as ${displayName || 'unknown'}`);
 
     return session;
   } finally {

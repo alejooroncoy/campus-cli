@@ -1,3 +1,4 @@
+import { saveVerifiedLocalCapture, type VerifiedLocalCapture } from './local-session.js';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -202,11 +203,13 @@ async function confirmSessionUpload(native = false): Promise<boolean> {
 export async function loginLocally(options: {
   universityId?: string; consent?: boolean; url?: URL; store?: RelayCredentialStore;
   openBrowser?: (url: URL) => Promise<void>; capture?: (universityId: LoginUniversity, signal: AbortSignal) => Promise<LoginCapture>; confirm?: () => Promise<boolean>;
+  localExecution?: boolean; saveLocal?: (capture: VerifiedLocalCapture) => void;
 } = {}): Promise<void> {
   const url = options.url ?? relayUrl();
   if (options.universityId) loginUniversity(options.universityId);
   const request = relayFetch(url, undefined, 20_000);
   let uploaded: SessionUpload | undefined;
+  let localCapture: VerifiedLocalCapture | undefined;
   // Fail before asking the student to log in if their relay lacks this contract.
   const capabilities = await request(new URL('/v1/cli/login', url));
   if (!capabilities.ok) throw new Error('Este relay todavía no admite el login local de Campus 3.0.0.');
@@ -223,6 +226,7 @@ export async function loginLocally(options: {
       const profile = await fetcher(new URL('/v1/account', url), { headers });
       if (!profile.ok) throw new Error('El relay no pudo verificar la cuenta Campus.');
       const { account } = await profile.json();
+      if (typeof account?.id !== 'string' || !account.id) throw new Error('Campus no devolvió una cuenta válida.');
       const universityId = loginUniversity(options.universityId ?? account?.universityId ?? 'upc-pe');
       if (!supported.universities.includes(universityId)) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
       console.error(`Completa el login de ${LOGIN_UNIVERSITIES[universityId].name} y su MFA en el navegador local.`);
@@ -235,7 +239,8 @@ export async function loginLocally(options: {
       });
       if (!response.ok) throw new Error(`El relay no aceptó la sesión universitaria (${response.status}). No se guardó una autorización nueva.`);
       const result = await response.json();
-      uploaded = { universityId, expiresAt: Math.min(payload.expiresAt, captured.expiresAt), authorizedAt: Date.now() };
+      uploaded = { universityId, expiresAt: Math.min(payload.expiresAt, captured.expiresAt), authorizedAt: Date.now(), ...(options.localExecution ? { localExecution: true, accountId: account.id } : {}) };
+      if (options.localExecution) localCapture = { ...payload, expiresAt: uploaded.expiresAt, universityId, accountId: account.id, relay: url.href };
       const upgraded = OAuthTokensSchema.parse(result.tokens);
       if (upgraded.scope?.split(/\s+/).includes('campus.read') !== true) throw new Error('El relay no habilitó el acceso MCP de esta cuenta.');
       return { ...upgraded, issuer: tokens.issuer };
@@ -245,5 +250,6 @@ export async function loginLocally(options: {
   const store = options.store ?? new RelayCredentialStore(url);
   const saved = store.load();
   // Sin SSO este equipo no tiene nada que reproducir: la sesión nativa la renueva el relay, así que no se inscribe aquí.
-  if (saved && uploaded && !isNativeLogin(loginUniversity(uploaded.universityId))) store.save({ ...saved, sessionUpload: uploaded });
+  if (saved && uploaded && (options.localExecution || !isNativeLogin(loginUniversity(uploaded.universityId)))) store.save({ ...saved, sessionUpload: uploaded });
+  if (localCapture) (options.saveLocal ?? saveVerifiedLocalCapture)(localCapture);
 }

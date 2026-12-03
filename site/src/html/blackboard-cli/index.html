@@ -1,6 +1,12 @@
 <main class="doc-page" data-toc data-toc-title="En esta página">
   <nav class="crumbs" aria-label="Ruta de navegación"><ol><li><a href="/">Inicio</a></li><li><a href="/blog/">Recursos y guías</a></li><li aria-current="page">Blackboard CLI</li></ol></nav>
-  <p class="eyebrow">Blackboard CLI · Open source</p><h1>Blackboard, directo en tu terminal.</h1>
+  <p class="eyebrow">Blackboard CLI · Open source</p><h1>Blackboard, directo en tu terminal.</h1><p>Gratis en tu PC, con cuenta Campus. Campus Plus cuesta S/10 al mes si quieres preguntar desde el celular o usar las grabaciones hospedadas.</p>
+<pre><code>npm install -g campus-cli@latest
+campus login
+campus courses list --json
+# Para tu IA de escritorio:
+campus mcp</code></pre>
+<p>La cuenta y la sesión se verifican en Campus; las consultas del CLI se ejecutan en tu equipo. Tienes 10 consultas hospedadas de prueba y conservas tu conexión al activar Plus.</p>
   <p>Consulta tus cursos, tareas y notas de Blackboard UPC desde la terminal. Campus CLI 3.x es el cliente de terminal del servicio de Campus. Necesitas Node.js 22.13 o superior, una cuenta Campus y acceso a tu Aula Virtual. Las consultas requieren conexión a internet y usan el plan y el cupo de tu cuenta.</p>
   <pre class="code"><code>npm install -g campus-cli@3
 campus login

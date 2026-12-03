@@ -19,9 +19,13 @@ El procedimiento detallado está en `docs/site-production.md`, documento local q
 
 This CLI/MCP server gives agents direct access to a student's university campus systems. Today only Blackboard Learn (UPC Aula Virtual) is implemented — all its tools use the `blackboard_` prefix. Use it to help students check their courses, assignments, grades, and download materials — all without opening a browser. (Future: `canvas_*`, `moodle_*` for other universities — not implemented yet.)
 
-## CLI/MCP 3.x: relay obligatorio
+## Campus local gratuito y Campus Plus hospedado (3.3+)
 
-`campus login` autoriza la cuenta Campus y captura la sesión universitaria con Playwright local. Tras consentimiento, envía solo las cookies del campus al relay, que verifica la identidad y las guarda cifradas. `--university` debe pertenecer al catálogo anunciado por el relay. Las consultas CLI y MCP se ejecutan exclusivamente en el relay y conservan su control de plan/cupo. No hay alternativa local ante errores de pago, red o sesión. La nueva distribución no incluye proveedores de consultas ni exports de biblioteca 2.x. Las reglas de envío descritas más abajo se aplican únicamente a hosts del núcleo que realmente expongan esas herramientas; el relay actual lee Blackboard.
+`campus login` (alias `campus account login`) mantiene la cuenta Campus obligatoria y el flujo de consentimiento actual. El relay verifica las cookies universitarias, las guarda cifradas en el vault y el cliente conserva una copia local ligada a esa cuenta y endpoint. Las contraseñas y cookies de Microsoft/Google permanecen en el equipo.
+
+Los comandos `campus …` y `campus mcp` ejecutan las consultas en la PC gratuitamente, con identidad Campus autenticada y conexión verificada en el vault. La verificación de cuenta y la sincronización no consumen consultas hospedadas. La renovación desde CLI usa el navegador de la PC y actualiza el vault y la copia local.
+
+`campus hosted …`, `campus hosted mcp` y el endpoint remoto usan la misma autorización y sesión del vault; activar Plus no exige reconectar la universidad. Las consultas hospedadas tienen 10 consultas gratuitas de prueba y luego requieren Plus. No se cambia automáticamente de modo ante errores. Las confirmaciones de entregas y escrituras sensibles siguen siendo obligatorias en local; el relay actual solo lee Blackboard.
 
 ## Setup
 

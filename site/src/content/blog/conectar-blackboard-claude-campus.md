@@ -40,7 +40,7 @@ faq:
 summary:
   - "Agrega **https://mcp.campuscli.com/mcp** como conector personalizado en Claude; no instalas nada."
   - "Funciona con el **plan gratuito de Claude**, en la web, el escritorio y el celular."
-  - "**Campus Free** incluye 25 consultas de bienvenida en la web y 15 de prueba en el conector; **Campus Plus** da consultas ilimitadas mediante MCP."
+  - "**Campus Free** incluye 25 consultas de bienvenida en la web y 10 de prueba en el conector; **Campus Plus** da consultas ilimitadas mediante MCP."
 ---
 Con el conector de Campus, Claude lee tus cursos, tareas, notas y materiales de Blackboard cuando se lo pides. Funciona con la UPC, la UPN, la Universidad de Lima y la Universidad de Palermo. Lo configuras una vez, en unos tres minutos, y sin instalar nada.
 
