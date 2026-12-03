@@ -44,6 +44,9 @@ test('Playwright opens only the selected university and closes its temporary con
   assert.equal(requests.length, 1, 'capture must not query courses, grades or materials');
 });
 
+// Universidades que el relay de prueba publica en /v1/universities y abre al login local.
+let catalogExtra: any[] = [];
+
 async function relay(t: any, status = 201, hostedUniversity?: string, tokenScope?: string) {
   const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'campus-local-login-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -65,7 +68,8 @@ async function relay(t: any, status = 201, hostedUniversity?: string, tokenScope
       return reply({ access_token: 'identity-only', refresh_token: 'identity-refresh', token_type: 'Bearer', scope: tokenScope ?? (hostedUniversity ? 'campus.read' : 'campus.identity') });
     }
     if (url.pathname === '/v1/account') { assert.equal(req.headers.authorization, 'Bearer identity-only'); return reply({ account: { id: 'google:test', universityId: hostedUniversity ?? 'upc-pe' } }); }
-    if (url.pathname === '/v1/cli/login' && req.method === 'GET') return reply({ localLogin: true, universities: ['upc-pe', 'upn-pe', 'ulima-pe'] });
+    if (url.pathname === '/v1/cli/login' && req.method === 'GET') return reply({ localLogin: true, universities: ['upc-pe', 'upn-pe', 'ulima-pe', ...catalogExtra.map(item => item.code)] });
+    if (url.pathname === '/v1/universities' && req.method === 'GET') return reply({ version: 'test', universities: catalogExtra });
     if (url.pathname === '/v1/cli/login' && req.method === 'POST') {
       assert.equal(req.headers.authorization, 'Bearer identity-only'); received.push(JSON.parse(raw));
       return reply({ tokens: { access_token: 'verified-relay-read', refresh_token: 'verified-refresh', token_type: 'Bearer', scope: 'campus.read' } }, status);
@@ -154,4 +158,37 @@ test('Ulima no se inscribe en la renovación automática ni pide un consentimien
   assert.deepEqual(f.received[0].cookies.map((item: any) => item.domain), ['ulima.blackboard.com']);
   assert.equal(f.store.load()?.tokens?.access_token, 'verified-relay-read');
   assert.equal(f.store.load()?.sessionUpload, undefined, 'sin SSO no hay renovación que autorizar');
+});
+
+const nueva = { code: 'nueva-pe', shortName: 'Nueva', displayName: 'Universidad Nueva', country: 'PE', provider: 'blackboard',
+  origin: 'https://nueva.blackboard.com', login: { kind: 'saml', samlApId: '_12_1' }, sessionCookieDomains: ['nueva.blackboard.com'], local: true, hosted: true };
+
+test('una universidad nueva del catálogo inicia sesión local sin publicar código y guarda su conexión', async t => {
+  catalogExtra = [nueva]; t.after(() => { catalogExtra = []; });
+  const f = await relay(t);
+  let saved: any;
+  await loginLocally({ ...f, universityId: 'nueva-pe', consent: true, localExecution: true, saveLocal: capture => { saved = capture; },
+    capture: async target => {
+      assert.equal(typeof target, 'object');
+      assert.equal(universityLoginUrl(target), 'https://nueva.blackboard.com/auth-saml/saml/login?apId=_12_1&redirectUrl=https%3A%2F%2Fnueva.blackboard.com%2Fultra');
+      return { cookies: [cookie('nueva.blackboard.com'), cookie('.blackboard.com'), cookie('upn.blackboard.com'), cookie('login.microsoftonline.com')], expiresAt: Date.now() + 60_000 };
+    } });
+  assert.deepEqual(Object.keys(f.received[0]).sort(), ['consent', 'cookies', 'expiresAt', 'universityId']);
+  assert.equal(f.received[0].universityId, 'nueva-pe');
+  assert.deepEqual(f.received[0].cookies.map((item: any) => item.domain), ['nueva.blackboard.com'], 'solo el host exacto del tenant');
+  const connection = { origin: 'https://nueva.blackboard.com', loginKind: 'saml', samlApId: '_12_1' };
+  assert.deepEqual(f.store.load()?.sessionUpload?.connection, connection, 'la renovación no depende de la lista incluida');
+  assert.equal(saved.universityId, 'nueva-pe');
+  assert.deepEqual(saved.connection, connection);
+});
+
+test('una conexión inválida del catálogo se descarta antes de pedir consentimiento o abrir el navegador', async t => {
+  catalogExtra = [{ ...nueva, origin: 'https://evil.example', sessionCookieDomains: ['evil.example'] }]; t.after(() => { catalogExtra = []; });
+  const f = await relay(t);
+  let opened = 0, prompted = 0, captured = 0;
+  await assert.rejects(loginLocally({ ...f, universityId: 'nueva-pe', openBrowser: async () => { opened++; }, confirm: async () => { prompted++; return true; },
+    capture: async () => { captured++; throw new Error('no debe abrirse'); } }), /no válida/);
+  assert.deepEqual([opened, prompted, captured, f.received.length], [0, 0, 0, 0]);
+  await assert.rejects(loginLocally({ ...f, universityId: 'otra-pe', consent: true }), /todavía no admite/);
+  await assert.rejects(loginLocally({ ...f, universityId: '../../etc', consent: true }), /no admitida/);
 });

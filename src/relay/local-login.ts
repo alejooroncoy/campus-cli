@@ -9,37 +9,76 @@ import { OAuthTokensSchema, type OAuthTokens } from '@modelcontextprotocol/sdk/s
 import { loginToRelay, RelayCredentialStore, type SessionUpload } from './auth.js';
 import { relayFetch, relayUrl } from './config.js';
 import { launchPersistentContextSafe } from '../browser-install.js';
+import {
+  BLACKBOARD_UNIVERSITIES, acceptsCookieDomain, connectionLoginUrl, isBuiltInUniversity, isUniversityCode, parseCatalogUniversity,
+  storedConnection, type BlackboardConnection, type BlackboardUniversityId,
+} from '../providers/blackboard/universities.js';
 
-// Login-only allow-list. No university data client or query engine ships here.
-export const LOGIN_UNIVERSITIES = {
-  'upc-pe': { name: 'UPC', origin: 'https://aulavirtual.upc.edu.pe', apId: '_4893_1' },
-  'upn-pe': { name: 'UPN', origin: 'https://upn.blackboard.com', apId: '_111_1' },
-  'palermo-ar': { name: 'Universidad de Palermo', origin: 'https://palermo.blackboard.com', apId: '_2352_1' },
-  // Sin SSO: el estudiante escribe usuario y contraseña en el formulario propio de Blackboard.
-  'ulima-pe': { name: 'Universidad de Lima', origin: 'https://ulima.blackboard.com', apId: null },
-  'ucv-pe': { name: 'Universidad César Vallejo', origin: 'https://ucv.blackboard.com', apId: null },
-} as const;
-export type LoginUniversity = keyof typeof LOGIN_UNIVERSITIES;
+// Respaldo incluido: la misma lista de universities.ts. Una universidad que no está aquí
+// llega del catálogo del relay y se valida antes de abrir su login.
+export const LOGIN_UNIVERSITIES = BLACKBOARD_UNIVERSITIES;
+export type LoginUniversity = BlackboardUniversityId;
+/** Un código de la lista incluida o una conexión ya validada (por ejemplo, del catálogo). */
+export type LoginTarget = LoginUniversity | BlackboardConnection;
 export type LoginCapture = { cookies: Awaited<ReturnType<BrowserContext['cookies']>>; expiresAt: number };
 
+const UNSUPPORTED = 'Universidad no admitida: usa el código de tu universidad, por ejemplo upc-pe, upn-pe, palermo-ar, ulima-pe o ucv-pe.';
+
+/** Solo la lista incluida; una universidad del catálogo se resuelve con resolveLoginConnection. */
 export function loginUniversity(value: string): LoginUniversity {
-  if (!Object.hasOwn(LOGIN_UNIVERSITIES, value)) throw new Error('Universidad no admitida: usa upc-pe, upn-pe, palermo-ar, ulima-pe o ucv-pe.');
-  return value as LoginUniversity;
+  if (!isBuiltInUniversity(value)) throw new Error(UNSUPPORTED);
+  return value;
+}
+
+/** Comprueba la forma del código antes de preguntar al relay; no dice que la universidad exista. */
+export function assertUniversityCode(value: string): string {
+  if (!isBuiltInUniversity(value) && !isUniversityCode(value)) throw new Error(UNSUPPORTED);
+  return value;
+}
+
+export function loginConnection(target: LoginTarget): BlackboardConnection {
+  return typeof target === 'string' ? BLACKBOARD_UNIVERSITIES[loginUniversity(target)] : target;
+}
+
+/** Lo que reciben los hooks de captura: el código si es una incluida, la conexión si viene del catálogo. */
+export function loginTarget(connection: BlackboardConnection): LoginTarget {
+  return connection.builtIn && isBuiltInUniversity(connection.id) ? connection.id : connection;
+}
+
+/**
+ * La conexión con la que se abrirá el login. Las incluidas no se toman del catálogo (el relay
+ * también las fija); una nueva debe estar publicada, abierta al login local y pasar la validación.
+ */
+export async function resolveLoginConnection(code: string, url: URL, request: (input: URL) => Promise<Response>): Promise<BlackboardConnection> {
+  if (isBuiltInUniversity(code)) return BLACKBOARD_UNIVERSITIES[code];
+  assertUniversityCode(code);
+  const response = await request(new URL('/v1/universities', url));
+  if (!response.ok) throw new Error('No se pudo leer el catálogo de universidades del relay.');
+  const body = await response.json().catch(() => undefined);
+  const entry = Array.isArray(body?.universities) ? body.universities.find((item: unknown) => (item as { code?: unknown })?.code === code) : undefined;
+  if (!entry) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
+  let connection: ReturnType<typeof parseCatalogUniversity>;
+  try { connection = parseCatalogUniversity(entry); } catch {
+    throw new Error('El relay publicó una conexión no válida para esta universidad; no se abrirá su login.');
+  }
+  if (!connection.local) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
+  return connection;
+}
+
+/** Nombre para la terminal; las del catálogo llevan su host. */
+export function loginLabel(connection: BlackboardConnection): string {
+  return connection.builtIn ? connection.name : `${connection.name} (${new URL(connection.origin).hostname})`;
 }
 
 /** Sin SSO: el estudiante escribe usuario y contraseña en el formulario propio de Blackboard. */
-export function isNativeLogin(universityId: LoginUniversity): boolean {
-  return LOGIN_UNIVERSITIES[universityId].apId === null;
+export function isNativeLogin(target: LoginTarget): boolean {
+  return loginConnection(target).loginKind === 'native';
 }
 
-export function capturePayload(cookies: LoginCapture['cookies'], universityId: LoginUniversity, now = Date.now()): LoginCapture {
-  const host = new URL(LOGIN_UNIVERSITIES[universityId].origin).hostname;
-  // Un tenant de *.blackboard.com sin SSO no envía cookies del dominio padre compartido.
-  const exactHost = isNativeLogin(universityId);
-  const filtered = cookies.filter(cookie => {
-    const domain = cookie.domain.replace(/^\./, '').toLowerCase();
-    return (domain === host || (!exactHost && domain.includes('.') && host.endsWith(`.${domain}`))) && (cookie.expires <= 0 || cookie.expires * 1000 > now);
-  }).map(({ name, value, domain, path, expires, httpOnly, secure, sameSite }) => ({ name, value, domain, path, expires, httpOnly, secure, sameSite }));
+export function capturePayload(cookies: LoginCapture['cookies'], target: LoginTarget, now = Date.now()): LoginCapture {
+  const connection = loginConnection(target);
+  const filtered = cookies.filter(cookie => acceptsCookieDomain(connection, cookie.domain, 'upload') && (cookie.expires <= 0 || cookie.expires * 1000 > now))
+    .map(({ name, value, domain, path, expires, httpOnly, secure, sameSite }) => ({ name, value, domain, path, expires, httpOnly, secure, sameSite }));
   const credentials = filtered.filter(cookie => ['BbRouter', 'JSESSIONID'].includes(cookie.name) && cookie.value.length > 0);
   if (!credentials.length) throw new Error('El navegador todavía no tiene una sesión universitaria válida.');
   const expires = credentials.flatMap(cookie => {
@@ -52,23 +91,18 @@ export function capturePayload(cookies: LoginCapture['cookies'], universityId: L
   return { cookies: filtered, expiresAt };
 }
 
-export function universityLoginUrl(universityId: LoginUniversity): string {
-  const university = LOGIN_UNIVERSITIES[universityId];
-  if (university.apId === null) return new URL('/webapps/login/', university.origin).href;
-  const login = new URL('/auth-saml/saml/login', university.origin);
-  login.searchParams.set('apId', university.apId); login.searchParams.set('redirectUrl', `${university.origin}/ultra`);
-  return login.href;
+export function universityLoginUrl(target: LoginTarget): string {
+  return connectionLoginUrl(loginConnection(target));
 }
 
 /** Espera a Ultra y devuelve solo las cookies de la universidad; reintenta 5 s por si tardan. */
-async function awaitUniversityCookies(context: BrowserContext, page: Page, universityId: LoginUniversity, signal: AbortSignal, timeout: number, gotoTimeout = 60_000): Promise<LoginCapture> {
-  const university = LOGIN_UNIVERSITIES[universityId];
-  await page.goto(universityLoginUrl(universityId), { waitUntil: 'commit', timeout: gotoTimeout });
+async function awaitUniversityCookies(context: BrowserContext, page: Page, university: BlackboardConnection, signal: AbortSignal, timeout: number, gotoTimeout = 60_000): Promise<LoginCapture> {
+  await page.goto(connectionLoginUrl(university), { waitUntil: 'commit', timeout: gotoTimeout });
   await page.waitForURL(url => url.origin === university.origin && /^\/ultra(?:\/|$)/.test(url.pathname), { timeout, waitUntil: 'commit' });
   const deadline = Date.now() + 5_000;
   do {
     signal.throwIfAborted();
-    try { return capturePayload(await context.cookies(), universityId); } catch (error) {
+    try { return capturePayload(await context.cookies(), university); } catch (error) {
       if (Date.now() >= deadline) throw error;
     }
     await page.waitForTimeout(100);
@@ -94,19 +128,19 @@ async function launchLoginBrowser(): Promise<Browser> {
 
 /** Browser state exists only in this temporary context. Never reads courses,
  * grades or materials and never saves a legacy university session to disk. */
-export async function captureLocalLogin(universityId: LoginUniversity, signal: AbortSignal, launch = launchLoginBrowser): Promise<LoginCapture> {
+export async function captureLocalLogin(target: LoginTarget, signal: AbortSignal, launch = launchLoginBrowser): Promise<LoginCapture> {
   signal.throwIfAborted();
-  const university = LOGIN_UNIVERSITIES[universityId];
+  const university = loginConnection(target);
   const browser = await launch();
   const onAbort = () => { void browser.close(); };
   signal.addEventListener('abort', onAbort, { once: true });
   try {
     signal.throwIfAborted();
     const context = await browser.newContext();
-    return await awaitUniversityCookies(context, await context.newPage(), universityId, signal, 180_000);
+    return await awaitUniversityCookies(context, await context.newPage(), university, signal, 180_000);
   } catch {
     if (signal.aborted) throw signal.reason;
-    throw new Error(`No se completó el login local de ${university.name}. Vuelve a ejecutar campus login.`);
+    throw new Error(`No se completó el login local de ${loginLabel(university)}. Vuelve a ejecutar campus login.`);
   } finally {
     signal.removeEventListener('abort', onAbort);
     await browser.close();
@@ -120,8 +154,11 @@ const USER_AGENT = {
 }[process.platform as string] ?? 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 /** UPC conserva `browser-profile` para aprovechar el SSO que ya existe; el resto usa un perfil propio. */
-export function loginProfileDir(universityId: LoginUniversity, root = path.join(os.homedir(), '.blackboard-cli')): string {
-  return path.join(root, universityId === 'upc-pe' ? 'browser-profile' : `browser-profile-${universityId}`);
+export function loginProfileDir(target: string | BlackboardConnection, root = path.join(os.homedir(), '.blackboard-cli')): string {
+  const id = typeof target === 'string' ? target : target.id;
+  // El código entra en una ruta: solo la forma validada del catálogo.
+  if (!isUniversityCode(id)) throw new Error(UNSUPPORTED);
+  return path.join(root, id === 'upc-pe' ? 'browser-profile' : `browser-profile-${id}`);
 }
 
 function prepareProfileDir(dir: string): void {
@@ -131,8 +168,15 @@ function prepareProfileDir(dir: string): void {
 }
 
 /** Borra los perfiles locales (cookies de Microsoft incluidas). Lo usa `campus logout`. */
-export function clearLoginProfiles(root?: string): void {
-  for (const id of Object.keys(LOGIN_UNIVERSITIES) as LoginUniversity[]) fs.rmSync(loginProfileDir(id, root), { recursive: true, force: true });
+export function clearLoginProfiles(root = path.join(os.homedir(), '.blackboard-cli')): void {
+  for (const id of Object.keys(LOGIN_UNIVERSITIES)) fs.rmSync(loginProfileDir(id, root), { recursive: true, force: true });
+  // También los perfiles de universidades que llegaron por el catálogo del relay.
+  let entries: string[] = [];
+  try { entries = fs.readdirSync(root); } catch { return; }
+  for (const entry of entries) {
+    const code = entry.startsWith('browser-profile-') ? entry.slice('browser-profile-'.length) : undefined;
+    if (code && isUniversityCode(code)) fs.rmSync(path.join(root, entry), { recursive: true, force: true });
+  }
 }
 
 export class SilentLoginUnavailable extends Error {
@@ -162,12 +206,13 @@ function rememberedAccountPicker(page: Page): () => void {
  * Login con perfil persistente: las cookies de Microsoft/Google se quedan en este equipo
  * (nunca se envían) y permiten renovar la sesión sin MFA. `headless` solo reutiliza el SSO.
  */
-export async function captureWithProfile(universityId: LoginUniversity, signal: AbortSignal, options: {
+export async function captureWithProfile(target: LoginTarget, signal: AbortSignal, options: {
   headless?: boolean; profileDir?: string; launch?: typeof launchPersistentContextSafe;
 } = {}): Promise<LoginCapture> {
   signal.throwIfAborted();
   const headless = options.headless ?? false;
-  const dir = options.profileDir ?? loginProfileDir(universityId);
+  const university = loginConnection(target);
+  const dir = options.profileDir ?? loginProfileDir(university);
   prepareProfileDir(dir);
   const context = await (options.launch ?? launchPersistentContextSafe)(dir, { headless, userAgent: USER_AGENT }, { install: !headless });
   const onAbort = () => { void context.close(); };
@@ -178,11 +223,11 @@ export async function captureWithProfile(universityId: LoginUniversity, signal: 
     signal.throwIfAborted();
     const page = await context.newPage();
     if (headless) stopPicker = rememberedAccountPicker(page);
-    return await awaitUniversityCookies(context, page, universityId, signal, headless ? 25_000 : 180_000, headless ? 25_000 : 60_000);
+    return await awaitUniversityCookies(context, page, university, signal, headless ? 25_000 : 180_000, headless ? 25_000 : 60_000);
   } catch {
     if (signal.aborted) throw signal.reason;
     if (headless) throw new SilentLoginUnavailable();
-    throw new Error(`No se completó el login local de ${LOGIN_UNIVERSITIES[universityId].name}. Vuelve a ejecutar campus login.`);
+    throw new Error(`No se completó el login local de ${university.name}. Vuelve a ejecutar campus login.`);
   } finally {
     stopPicker();
     signal.removeEventListener('abort', onAbort);
@@ -202,13 +247,14 @@ async function confirmSessionUpload(native = false): Promise<boolean> {
 
 export async function loginLocally(options: {
   universityId?: string; consent?: boolean; url?: URL; store?: RelayCredentialStore;
-  openBrowser?: (url: URL) => Promise<void>; capture?: (universityId: LoginUniversity, signal: AbortSignal) => Promise<LoginCapture>; confirm?: () => Promise<boolean>;
+  openBrowser?: (url: URL) => Promise<void>; capture?: (target: LoginTarget, signal: AbortSignal) => Promise<LoginCapture>; confirm?: () => Promise<boolean>;
   localExecution?: boolean; saveLocal?: (capture: VerifiedLocalCapture) => void;
 } = {}): Promise<void> {
   const url = options.url ?? relayUrl();
-  if (options.universityId) loginUniversity(options.universityId);
+  if (options.universityId) assertUniversityCode(options.universityId);
   const request = relayFetch(url, undefined, 20_000);
   let uploaded: SessionUpload | undefined;
+  let uploadedConnection: BlackboardConnection | undefined;
   let localCapture: VerifiedLocalCapture | undefined;
   // Fail before asking the student to log in if their relay lacks this contract.
   const capabilities = await request(new URL('/v1/cli/login', url));
@@ -216,8 +262,10 @@ export async function loginLocally(options: {
   const supported = await capabilities.json();
   if (supported.localLogin !== true || !Array.isArray(supported.universities)) throw new Error('El relay no anunció un contrato válido de login local.');
   if (options.universityId && !supported.universities.includes(options.universityId)) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
+  // Una universidad del catálogo se valida antes de pedir consentimiento o abrir un navegador.
+  const requested = options.universityId ? await resolveLoginConnection(options.universityId, url, request) : undefined;
   console.error('Campus enviará al relay solo las cookies de tu campus universitario para comprobar la sesión y guardarla cifrada. La contraseña y las cookies de Microsoft/Google no se transfieren.');
-  const nativeRequested = options.universityId ? isNativeLogin(loginUniversity(options.universityId)) : false;
+  const nativeRequested = requested?.loginKind === 'native';
   if (options.consent !== true && !await (options.confirm ?? (() => confirmSessionUpload(nativeRequested)))()) throw new Error('Login cancelado: no se autorizó transferir la sesión.');
   await loginToRelay({ url, store: options.store, openBrowser: options.openBrowser, scope: 'campus.identity',
     finalize: async (tokens: OAuthTokens, signal) => {
@@ -227,20 +275,26 @@ export async function loginLocally(options: {
       if (!profile.ok) throw new Error('El relay no pudo verificar la cuenta Campus.');
       const { account } = await profile.json();
       if (typeof account?.id !== 'string' || !account.id) throw new Error('Campus no devolvió una cuenta válida.');
-      const universityId = loginUniversity(options.universityId ?? account?.universityId ?? 'upc-pe');
-      if (!supported.universities.includes(universityId)) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
-      console.error(`Completa el login de ${LOGIN_UNIVERSITIES[universityId].name} y su MFA en el navegador local.`);
+      const accountUniversity: unknown = options.universityId ?? account?.universityId ?? 'upc-pe';
+      if (typeof accountUniversity !== 'string') throw new Error(UNSUPPORTED);
+      const code = assertUniversityCode(accountUniversity);
+      if (!supported.universities.includes(code)) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
+      const university = requested ?? await resolveLoginConnection(code, url, fetcher);
+      const universityId = university.id;
+      // Una universidad del catálogo muestra el host: el nombre lo publica el relay, el host es lo que se abre.
+      console.error(`Completa el login de ${loginLabel(university)} y su MFA en el navegador local.`);
       // Sin SSO el perfil persistente no renovaría nada y solo dejaría en disco una sesión viva de Blackboard.
-      const captured = await (options.capture ?? (isNativeLogin(universityId) ? captureLocalLogin : captureWithProfile))(universityId, signal);
+      const captured = await (options.capture ?? (isNativeLogin(university) ? captureLocalLogin : captureWithProfile))(loginTarget(university), signal);
       signal.throwIfAborted();
-      const payload = capturePayload(captured.cookies, universityId);
+      const payload = capturePayload(captured.cookies, university);
       const response = await fetcher(new URL('/v1/cli/login', url), { method: 'POST', headers,
         body: JSON.stringify({ universityId, consent: true, cookies: payload.cookies, expiresAt: Math.min(payload.expiresAt, captured.expiresAt) }),
       });
       if (!response.ok) throw new Error(`El relay no aceptó la sesión universitaria (${response.status}). No se guardó una autorización nueva.`);
       const result = await response.json();
-      uploaded = { universityId, expiresAt: Math.min(payload.expiresAt, captured.expiresAt), authorizedAt: Date.now(), ...(options.localExecution ? { localExecution: true, accountId: account.id } : {}) };
-      if (options.localExecution) localCapture = { ...payload, expiresAt: uploaded.expiresAt, universityId, accountId: account.id, relay: url.href };
+      uploaded = { universityId, connection: storedConnection(university), expiresAt: Math.min(payload.expiresAt, captured.expiresAt), authorizedAt: Date.now(), ...(options.localExecution ? { localExecution: true, accountId: account.id } : {}) };
+      uploadedConnection = university;
+      if (options.localExecution) localCapture = { ...payload, expiresAt: uploaded.expiresAt, universityId, connection: storedConnection(university), accountId: account.id, relay: url.href };
       const upgraded = OAuthTokensSchema.parse(result.tokens);
       if (upgraded.scope?.split(/\s+/).includes('campus.read') !== true) throw new Error('El relay no habilitó el acceso MCP de esta cuenta.');
       return { ...upgraded, issuer: tokens.issuer };
@@ -250,6 +304,6 @@ export async function loginLocally(options: {
   const store = options.store ?? new RelayCredentialStore(url);
   const saved = store.load();
   // Sin SSO este equipo no tiene nada que reproducir: la sesión nativa la renueva el relay, así que no se inscribe aquí.
-  if (saved && uploaded && (options.localExecution || !isNativeLogin(loginUniversity(uploaded.universityId)))) store.save({ ...saved, sessionUpload: uploaded });
+  if (saved && uploaded && uploadedConnection && (options.localExecution || !isNativeLogin(uploadedConnection))) store.save({ ...saved, sessionUpload: uploaded });
   if (localCapture) (options.saveLocal ?? saveVerifiedLocalCapture)(localCapture);
 }

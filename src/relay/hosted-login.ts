@@ -1,6 +1,6 @@
 import { loginToRelay, type RelayCredentialStore } from './auth.js';
 import { relayFetch, relayUrl } from './config.js';
-import { loginUniversity } from './local-login.js';
+import { assertUniversityCode } from './local-login.js';
 
 /** Hosted onboarding uses the official remote browser; renewal remains on the worker. */
 export async function loginHosted(options: {
@@ -8,7 +8,8 @@ export async function loginHosted(options: {
   openBrowser?: (url: URL) => Promise<void>;
 } = {}): Promise<void> {
   const url = options.url ?? relayUrl();
-  if (options.universityId) loginUniversity(options.universityId);
+  // El relay decide si la universidad está abierta; aquí solo se descarta un código mal formado.
+  if (options.universityId) assertUniversityCode(options.universityId);
   await loginToRelay({ ...options, url, scope: 'campus.read', finalize: async (tokens, signal) => {
     if (!tokens.scope?.split(/\s+/).includes('campus.read')) throw new Error('El relay no habilitó el acceso de esta cuenta.');
     if (options.universityId) {
