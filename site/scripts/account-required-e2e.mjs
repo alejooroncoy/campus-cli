@@ -53,7 +53,8 @@ try {
     const plusPlan = page.locator('[data-plan-column="plus"]');
     await freePlan.waitFor();
     assert.match(await freePlan.innerText(), /S\/0[\s\S]*en tu PC/);
-    assert.match(await plusPlan.innerText(), /S\/10[\s\S]*al mes/);
+    // Hasta el 19 de diciembre la columna muestra el primer mes a S/5; plus-finales-e2e fija el reloj a cada lado.
+    assert.match(await plusPlan.innerText(), /S\/10[\s\S]*al mes|S\/5[\s\S]*tu primer mes, luego S\/10/);
     assert.equal(await page.locator('[data-free-plan-action]').getAttribute('href'), '/blackboard-cli/');
     assert.equal(await page.locator('#planes .cp-plan-table__trial').innerText(), '10 de prueba');
     const free = (await freePlan.boundingBox()).y;
