@@ -322,13 +322,16 @@ export interface SilentReloginOptions {
 }
 
 export async function silentRelogin(previousSession?: Session | null, options: SilentReloginOptions = {}): Promise<Session> {
+  // Una sesión conectada a la cuenta Campus la renueva renewRelaySession, que además actualiza el vault.
+  // Renovarla aquí guardaría cookies sin la cuenta y el siguiente comando pediría campus login.
+  if (previousSession?.campusAccountId) {
+    throw new SilentLoginFailed('Campus-connected session: renewal goes through the relay');
+  }
   // Una sesión vieja sin origen se resuelve por su código; sin código es de UPC.
   const university = sessionConnection(previousSession ?? {});
   const BASE_URL = university.origin;
   // El SSO de cada universidad vive en su propio perfil: renovar Ulima con el de UPC abriría otra cuenta.
-  const profileDir = options.profileRoot === undefined
-    ? loginProfileDir(university)
-    : loginProfileDir(university, options.profileRoot);
+  const profileDir = loginProfileDir(university, options.profileRoot);
   if (!fs.existsSync(profileDir)) {
     throw new SilentLoginFailed('No browser profile — run campus login first');
   }

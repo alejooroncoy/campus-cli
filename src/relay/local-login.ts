@@ -13,9 +13,9 @@ import {
   BLACKBOARD_UNIVERSITIES, acceptsCookieDomain, connectionLoginUrl, isBuiltInUniversity, isUniversityCode, parseCatalogUniversity,
   storedConnection, type BlackboardConnection, type BlackboardUniversityId,
 } from '../providers/blackboard/universities.js';
-import { loginProfileDir, UNSUPPORTED_UNIVERSITY as UNSUPPORTED } from '../providers/blackboard/auth/profile-dir.js';
+import { clearLoginProfiles, loginProfileDir, UNSUPPORTED_UNIVERSITY as UNSUPPORTED } from '../providers/blackboard/auth/profile-dir.js';
 
-export { loginProfileDir };
+export { clearLoginProfiles, loginProfileDir };
 
 // Respaldo incluido: la misma lista de universities.ts. Una universidad que no está aquí
 // llega del catálogo del relay y se valida antes de abrir su login.
@@ -158,18 +158,6 @@ function prepareProfileDir(dir: string): void {
   if (fs.existsSync(dir) && fs.lstatSync(dir).isSymbolicLink()) throw new Error('El perfil del navegador es un enlace simbólico; ejecuta campus logout y vuelve a iniciar sesión.');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   fs.chmodSync(dir, 0o700);
-}
-
-/** Borra los perfiles locales (cookies de Microsoft incluidas). Lo usa `campus logout`. */
-export function clearLoginProfiles(root = path.join(os.homedir(), '.blackboard-cli')): void {
-  for (const id of Object.keys(LOGIN_UNIVERSITIES)) fs.rmSync(loginProfileDir(id, root), { recursive: true, force: true });
-  // También los perfiles de universidades que llegaron por el catálogo del relay.
-  let entries: string[] = [];
-  try { entries = fs.readdirSync(root); } catch { return; }
-  for (const entry of entries) {
-    const code = entry.startsWith('browser-profile-') ? entry.slice('browser-profile-'.length) : undefined;
-    if (code && isUniversityCode(code)) fs.rmSync(path.join(root, entry), { recursive: true, force: true });
-  }
 }
 
 export class SilentLoginUnavailable extends Error {

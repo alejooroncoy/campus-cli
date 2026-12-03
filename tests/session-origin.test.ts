@@ -7,7 +7,7 @@ import type { AxiosInstance } from 'axios';
 import { createClient } from '../src/providers/blackboard/api/client.js';
 import { collectRecentChanges } from '../src/providers/blackboard/api/recent-changes.js';
 import { silentRelogin, SilentLoginFailed } from '../src/providers/blackboard/auth/login.js';
-import { rawApiRequest } from '../src/local-commands.js';
+import { assertPublicApiPath, rawApiRequest } from '../src/local-commands.js';
 import type { Session } from '../src/providers/blackboard/types.js';
 
 // Las rutas que antes suponían UPC ahora usan el origen de la sesión: UPC sigue igual y otro tenant funciona.
@@ -89,10 +89,17 @@ test('campus api accepts absolute paths of the session university and rejects ot
     await rawApiRequest(client, 'GET', me);
     await rawApiRequest(client, 'GET', `${own}${me}`);
     assert.equal(requests.length, 2, name);
-    assert.throws(() => rawApiRequest(client, 'GET', `${other}${me}`), undefined, name);
+    assert.throws(() => rawApiRequest(client, 'GET', `${other}${me}`), /non-Blackboard host/, name);
     assert.throws(() => rawApiRequest(client, 'GET', `${own}/webapps/portal`), /restricted/, name);
     assert.equal(requests.length, 2, `${name}: nothing rejected reaches the network`);
   }
+});
+
+test('campus api rejects a non-public path before touching the session', () => {
+  assert.doesNotThrow(() => assertPublicApiPath('/learn/api/public/v1/users/me'));
+  assert.doesNotThrow(() => assertPublicApiPath(`${ULIMA}/learn/api/public/v1/users/me`));
+  assert.throws(() => assertPublicApiPath('/webapps/portal'), /restricted/);
+  assert.throws(() => assertPublicApiPath('/learn/api/public/../../webapps/portal'), /restricted/);
 });
 
 test('campus api never guesses UPC for a client without an origin', () => {
@@ -122,6 +129,26 @@ test('silentRelogin opens the browser profile of the session university', async 
       path.join(root, 'browser-profile-nueva-pe'),
       path.join(root, 'browser-profile'),
     ]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('silentRelogin leaves Campus-connected sessions to the relay renewal', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'campus-profile-'));
+  try {
+    const opened: string[] = [];
+    const launch = (async (dir: string) => { opened.push(dir); throw new Error('stop'); }) as any;
+    fs.mkdirSync(path.join(root, 'browser-profile'));
+    fs.mkdirSync(path.join(root, 'browser-profile-ulima-pe'));
+    // Guardar aquí una sesión sin campusAccountId haría que el siguiente comando pida campus login.
+    for (const session of [sessions.upc, sessions.ulima]) {
+      await assert.rejects(
+        silentRelogin({ ...session, campusAccountId: 'acc_1', campusRelayUrl: 'https://relay.example/' }, { profileRoot: root, launch }),
+        (e: unknown) => e instanceof SilentLoginFailed && /relay/.test(e.message),
+      );
+    }
+    assert.deepEqual(opened, []);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

@@ -15,6 +15,20 @@ import { ok, fail, hint, formatSessionLifetime } from './ui/theme.js';
 import type { AxiosInstance, Method } from 'axios';
 
 /**
+ * La forma de la ruta no depende de la universidad: se rechaza antes de cargar (o renovar) la sesión.
+ * El origen se comprueba después, en rawApiRequest, con el de la sesión.
+ */
+export function assertPublicApiPath(apiPath: string): void {
+  let pathname: string;
+  try {
+    pathname = new URL(apiPath, 'https://blackboard.invalid').pathname;
+  } catch {
+    throw new Error(`Invalid URL: ${apiPath}`);
+  }
+  if (!pathname.startsWith('/learn/api/public/')) throw new Error('Raw API calls are restricted to /learn/api/public/ endpoints');
+}
+
+/**
  * `campus api`: la ruta se valida contra el origen del cliente, que sale de la sesión.
  * Así una ruta absoluta de UPN, Ulima o una universidad del catálogo pasa si es de su propio Blackboard.
  */
@@ -156,6 +170,7 @@ export function localCommands(program: Command): void {
       if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(normalizedMethod)) {
         throw new Error('Method must be GET, POST, PUT, PATCH, or DELETE');
       }
+      assertPublicApiPath(apiPath);
       const session = await loadOrRefreshSession();
       if (!isSessionValid(session)) {
         console.error(JSON.stringify({ error: 'Not authenticated. Run: campus login' }));

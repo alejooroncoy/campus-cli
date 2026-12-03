@@ -179,8 +179,9 @@ function kindFromHandler(handler: string | undefined): RecentChangeKind {
 }
 
 /**
- * El origen de Blackboard es el del cliente, que `createClient` arma con la conexión de la sesión.
- * Un cliente sin `baseURL` solo puede ser de una sesión vieja sin código, y esas son de UPC.
+ * El origen de Blackboard es el del cliente, que `createClient` arma con la conexión de la sesión
+ * (una sesión vieja sin código ya llega como UPC). Un cliente sin `baseURL` no sale de
+ * `createClient`, por ejemplo un doble de prueba: conserva el comportamiento anterior, UPC.
  */
 function clientOrigin(client: AxiosInstance): string {
   return new URL(client.defaults?.baseURL ?? blackboardUniversity().origin).origin;
