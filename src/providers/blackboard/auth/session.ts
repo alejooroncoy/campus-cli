@@ -5,10 +5,10 @@ import crypto from 'node:crypto';
 import type { Session } from '../types.js';
 import { track } from '../../../analytics.js';
 import { acceptsCookieDomain, resolveBlackboardTarget, sessionConnection, type BlackboardTarget } from '../universities.js';
+import { clearLoginProfiles } from './profile-dir.js';
 
 const SESSION_DIR = path.join(os.homedir(), '.blackboard-cli');
 const SESSION_FILE = path.join(SESSION_DIR, 'session.json');
-const PROFILE_DIR = path.join(SESSION_DIR, 'browser-profile');
 
 export function blackboardCookies(cookies: Session['cookies'], target?: BlackboardTarget): Session['cookies'] {
   const connection = resolveBlackboardTarget(target);
@@ -74,7 +74,8 @@ export function clearSession(opts: { keepProfile?: boolean } = {}): void {
 // switching users becomes impossible.
 export function clearBrowserProfile(): void {
   try {
-    if (fs.existsSync(PROFILE_DIR)) fs.rmSync(PROFILE_DIR, { recursive: true, force: true });
+    // Todos los perfiles, no solo el de UPC: login y silentRelogin usan el de cada universidad.
+    clearLoginProfiles(SESSION_DIR);
   } catch {}
 }
 

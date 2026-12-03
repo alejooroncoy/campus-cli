@@ -1,11 +1,11 @@
 import type { AxiosInstance } from 'axios';
 import { getCourseAnnouncements, getCourseContents } from './courses.js';
 import { extractEmbeddedFiles } from '../embedded-files.js';
+import { blackboardUniversity } from '../universities.js';
 
 /** Perú no tiene horario de verano: UTC-5 fijo todo el año. */
 const PERU_OFFSET_MS = -5 * 60 * 60 * 1000;
 const PERU_OFFSET_SUFFIX = '-05:00';
-const BLACKBOARD_ORIGIN = 'https://aulavirtual.upc.edu.pe';
 
 /**
  * El costo real de recorrer un curso son las peticiones, no los nodos: una
@@ -178,11 +178,20 @@ function kindFromHandler(handler: string | undefined): RecentChangeKind {
   return 'other';
 }
 
-function filesFromBody(body: unknown): RecentChangeFile[] {
+/**
+ * El origen de Blackboard es el del cliente, que `createClient` arma con la conexión de la sesión
+ * (una sesión vieja sin código ya llega como UPC). Un cliente sin `baseURL` no sale de
+ * `createClient`, por ejemplo un doble de prueba: conserva el comportamiento anterior, UPC.
+ */
+function clientOrigin(client: AxiosInstance): string {
+  return new URL(client.defaults?.baseURL ?? blackboardUniversity().origin).origin;
+}
+
+function filesFromBody(body: unknown, origin: string): RecentChangeFile[] {
   if (typeof body !== 'string') return [];
   const seen = new Set<string>();
   const files: RecentChangeFile[] = [];
-  for (const file of extractEmbeddedFiles(body)) {
+  for (const file of extractEmbeddedFiles(body, origin)) {
     const name = cleanText(file.displayName, 'archivo');
     if (ANONYMOUS_EMBED.test(name)) continue;
     const mimeType = MIME_TYPE.test(file.mimeType) ? file.mimeType : 'application/octet-stream';
@@ -247,14 +256,14 @@ function toGap(error: unknown): { reason: string; status?: number } {
 }
 
 /** Acepta solo rutas de contenido del mismo curso. `new URL` normaliza `..`, así que un recorrido hacia otra ruta ya no empieza por el prefijo. */
-function safeNextPage(nextPage: string, expectedPath: string): string | undefined {
+function safeNextPage(nextPage: string, expectedPath: string, origin: string): string | undefined {
   let url: URL;
   try {
-    url = new URL(nextPage, BLACKBOARD_ORIGIN);
+    url = new URL(nextPage, origin);
   } catch {
     return undefined;
   }
-  if (url.origin !== BLACKBOARD_ORIGIN) return undefined;
+  if (url.origin !== origin) return undefined;
   if (url.pathname !== expectedPath && !url.pathname.startsWith(`${expectedPath}/`)) return undefined;
   return `${url.pathname}${url.search}`;
 }
@@ -264,7 +273,7 @@ function safeNextPage(nextPage: string, expectedPath: string): string | undefine
  * ya leído: si una página falla, la paginación no es confiable o se agota el
  * presupuesto, devuelve los nodos obtenidos y el hueco.
  */
-async function readFolder(client: AxiosInstance, courseId: string, budget: Budget, parentId?: string): Promise<FolderRead> {
+async function readFolder(client: AxiosInstance, courseId: string, budget: Budget, origin: string, parentId?: string): Promise<FolderRead> {
   const expectedPath = `/learn/api/public/v1/courses/${courseId}/contents`;
   const nodes: ContentNode[] = [];
   const seen = new Set<string>();
@@ -278,7 +287,7 @@ async function readFolder(client: AxiosInstance, courseId: string, budget: Budge
       nodes.push(...(page.results as ContentNode[]));
       const raw = page.paging?.nextPage as string | undefined;
       if (!raw) return { nodes };
-      const next = safeNextPage(raw, expectedPath);
+      const next = safeNextPage(raw, expectedPath, origin);
       if (!next) return { nodes, gap: { reason: 'unexpected nextPage' } };
       if (seen.has(next)) return { nodes, gap: { reason: 'repeated nextPage' } };
       if (pageNumber >= MAX_PAGES_PER_FOLDER) return { nodes, gap: { reason: 'page limit' } };
@@ -308,6 +317,7 @@ export async function collectRecentChanges(
   if (!BLACKBOARD_ID.test(courseId)) throw new Error('courseId must look like a Blackboard ID, e.g. _529580_1');
   parseSince(opts.since); // falla antes de recorrer el árbol si la fecha no es válida
 
+  const origin = clientOrigin(client);
   const maxNodes = opts.maxNodes ?? DEFAULT_MAX_NODES;
   const budget = new Budget(opts.maxRequests ?? DEFAULT_MAX_REQUESTS, Date.now() + (opts.deadlineMs ?? DEFAULT_DEADLINE_MS));
   const visited = new Set<string>();
@@ -327,7 +337,7 @@ export async function collectRecentChanges(
   while (level.length > 0 && !nodeCapHit) {
     const reads = await mapPool(level, TREE_CONCURRENCY, async (parent) => ({
       parent,
-      read: await readFolder(client, courseId, budget, parent.id),
+      read: await readFolder(client, courseId, budget, origin, parent.id),
     }));
     const next: Array<{ id: string; path: string; title: string }> = [];
     walk: for (const { parent, read } of reads) {
@@ -358,10 +368,10 @@ export async function collectRecentChanges(
           modified: new Date(modifiedMs).toISOString(),
           modifiedPeru: toPeruTime(node.modified as string),
           created: node.created,
-          files: filesFromBody(node.body),
+          files: filesFromBody(node.body, origin),
           filesChecked: typeof node.body === 'string',
           ...(handlerId === ASSESSMENT_HANDLER
-            ? { activityUrl: `${BLACKBOARD_ORIGIN}/ultra/courses/${courseId}/assessment/${node.id}/overview?courseId=${courseId}` }
+            ? { activityUrl: `${origin}/ultra/courses/${courseId}/assessment/${node.id}/overview?courseId=${courseId}` }
             : {}),
         });
       }

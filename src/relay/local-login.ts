@@ -13,6 +13,9 @@ import {
   BLACKBOARD_UNIVERSITIES, acceptsCookieDomain, connectionLoginUrl, isBuiltInUniversity, isUniversityCode, parseCatalogUniversity,
   storedConnection, type BlackboardConnection, type BlackboardUniversityId,
 } from '../providers/blackboard/universities.js';
+import { clearLoginProfiles, loginProfileDir, UNSUPPORTED_UNIVERSITY as UNSUPPORTED } from '../providers/blackboard/auth/profile-dir.js';
+
+export { clearLoginProfiles, loginProfileDir };
 
 // Respaldo incluido: la misma lista de universities.ts. Una universidad que no está aquí
 // llega del catálogo del relay y se valida antes de abrir su login.
@@ -21,8 +24,6 @@ export type LoginUniversity = BlackboardUniversityId;
 /** Un código de la lista incluida o una conexión ya validada (por ejemplo, del catálogo). */
 export type LoginTarget = LoginUniversity | BlackboardConnection;
 export type LoginCapture = { cookies: Awaited<ReturnType<BrowserContext['cookies']>>; expiresAt: number };
-
-const UNSUPPORTED = 'Universidad no admitida: usa el código de tu universidad, por ejemplo upc-pe, upn-pe, palermo-ar, ulima-pe o ucv-pe.';
 
 /** Solo la lista incluida; una universidad del catálogo se resuelve con resolveLoginConnection. */
 export function loginUniversity(value: string): LoginUniversity {
@@ -153,30 +154,10 @@ const USER_AGENT = {
   win32: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
 }[process.platform as string] ?? 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
-/** UPC conserva `browser-profile` para aprovechar el SSO que ya existe; el resto usa un perfil propio. */
-export function loginProfileDir(target: string | BlackboardConnection, root = path.join(os.homedir(), '.blackboard-cli')): string {
-  const id = typeof target === 'string' ? target : target.id;
-  // El código entra en una ruta: solo la forma validada del catálogo.
-  if (!isUniversityCode(id)) throw new Error(UNSUPPORTED);
-  return path.join(root, id === 'upc-pe' ? 'browser-profile' : `browser-profile-${id}`);
-}
-
 function prepareProfileDir(dir: string): void {
   if (fs.existsSync(dir) && fs.lstatSync(dir).isSymbolicLink()) throw new Error('El perfil del navegador es un enlace simbólico; ejecuta campus logout y vuelve a iniciar sesión.');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   fs.chmodSync(dir, 0o700);
-}
-
-/** Borra los perfiles locales (cookies de Microsoft incluidas). Lo usa `campus logout`. */
-export function clearLoginProfiles(root = path.join(os.homedir(), '.blackboard-cli')): void {
-  for (const id of Object.keys(LOGIN_UNIVERSITIES)) fs.rmSync(loginProfileDir(id, root), { recursive: true, force: true });
-  // También los perfiles de universidades que llegaron por el catálogo del relay.
-  let entries: string[] = [];
-  try { entries = fs.readdirSync(root); } catch { return; }
-  for (const entry of entries) {
-    const code = entry.startsWith('browser-profile-') ? entry.slice('browser-profile-'.length) : undefined;
-    if (code && isUniversityCode(code)) fs.rmSync(path.join(root, entry), { recursive: true, force: true });
-  }
 }
 
 export class SilentLoginUnavailable extends Error {
