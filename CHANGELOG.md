@@ -4,6 +4,13 @@ All notable changes to `campus-cli` (formerly `blackboard-upc`) will be document
 
 ---
 
+## [3.2.2] — 2026-12-03
+
+### Fixed
+- El puente MCP reenvía correctamente las solicitudes modernas que no usan `initialize`. Cada solicitud conserva su cuerpo y credenciales e incluye las cabeceras de versión, método y nombre requeridas por el relay, evitando el rechazo HTTP 400 `version-header-missing`. Los nombres y URI Unicode se codifican sin perder contenido. Las solicitudes MCP anteriores y los intercambios OAuth conservan su comportamiento.
+
+---
+
 ## [3.2.1] — 2026-11-22
 
 ### Fixed
