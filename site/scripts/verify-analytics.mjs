@@ -257,6 +257,12 @@ live.analyticsSession({authenticated:true,analyticsAudience:'test',plan:'free',a
 live.track('campus_plus_checkout_started',{is_test:false,plus_step:'ready',message:'private'});
 assert.equal(captured.at(-1).properties.is_test,true,'An event cannot reclassify a QA identity as a customer');
 assert.equal(captured.at(-1).properties.analytics_audience,'test');
+live.track('campus_plus_flow_opened',{flow_source:'checkout',offer:'standard',amount_cents:1000,url:'https://www.flow.cl/private'});
+assert.equal(captured.at(-1).event,'campus_plus_flow_opened','Leaving for Flow must be measurable to separate abandonment in Campus from abandonment in Flow');
+assert.equal(captured.at(-1).properties.flow_source,'checkout');assert.equal(captured.at(-1).properties.amount_cents,1000);
+assert.equal(JSON.stringify(captured.at(-1)).includes('flow.cl/private'),false,'The Flow checkout URL carries a payment token and never leaves the browser');
+live.track('campus_plus_step_viewed',{plus_step:'flow'});
+assert.equal(captured.at(-1).properties.plus_step,'flow','The unfinished QR payment step must keep its name');
 assert.deepEqual(captured.at(-1).$set,{analytics_audience:'test',is_test:true,is_internal:false});
 assert.deepEqual(safeAnalyticsProperties({trace_id:'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',conversation_id:'private',reason:'private',feedback_kind:'agent'}),{trace_id:'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',feedback_kind:'agent'});
 
