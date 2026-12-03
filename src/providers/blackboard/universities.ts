@@ -116,8 +116,8 @@ function validatedConnection(input: {
     : typeof input.samlApId === 'string' && SAML_AP_ID.test(input.samlApId) ? input.samlApId : reject('invalid samlApId');
   if (loginKind !== 'native' && !samlApId) reject(`${loginKind} requires samlApId`);
 
-  // Sin lista explícita (una sesión guardada) los dominios se derivan del origen con la misma regla.
-  const domains = input.cookieDomains === undefined ? [host, ...(customParents ?? [])]
+  // Sin lista explícita (una sesión guardada) solo se acepta el host: nunca más de lo que el catálogo pudo publicar.
+  const domains = input.cookieDomains === undefined ? [host]
     : Array.isArray(input.cookieDomains) ? input.cookieDomains : reject('sessionCookieDomains must be a list');
   if (!domains.length || domains.length > 8) reject('sessionCookieDomains must hold 1 to 8 domains');
   if (!domains.includes(host)) reject('sessionCookieDomains must include the origin host');
@@ -130,10 +130,14 @@ function validatedConnection(input: {
   if (new Set(domains).size !== domains.length) reject('duplicate cookie domain');
 
   const origin = url!.origin;
-  // Si coincide con una incluida se usa esa, con su regla histórica de cookies.
-  if (isBuiltInUniversity(code!) && sameStoredConnection(BLACKBOARD_UNIVERSITIES[code], { origin, loginKind, samlApId })
-    && sameDomains(BLACKBOARD_UNIVERSITIES[code].sessionCookieDomains, domains as string[])) {
-    return BLACKBOARD_UNIVERSITIES[code];
+  // Una incluida queda fijada a su conexión (el relay hace lo mismo): con su código no puede
+  // llegar otro tenant, que heredaría su perfil de SSO y su nombre.
+  if (isBuiltInUniversity(code!)) {
+    if (sameStoredConnection(BLACKBOARD_UNIVERSITIES[code], { origin, loginKind, samlApId })
+      && sameDomains(BLACKBOARD_UNIVERSITIES[code].sessionCookieDomains, domains as string[])) {
+      return BLACKBOARD_UNIVERSITIES[code];
+    }
+    reject('connection differs from the built-in university');
   }
   return Object.freeze({
     id: code!, name: input.name, origin, loginKind, ...(samlApId ? { samlApId } : {}),
@@ -202,13 +206,18 @@ export function storedConnection(connection: BlackboardConnection): StoredBlackb
 export function sessionConnection(session: {
   universityId?: string; origin?: unknown; loginKind?: unknown; samlApId?: unknown;
 }): BlackboardConnection {
-  if (session.origin === undefined && session.loginKind === undefined && session.samlApId === undefined) {
+  // Una incluida (o una sesión sin código, que es de UPC) usa siempre la conexión del paquete:
+  // lo guardado no puede cambiarla ni congelar una versión vieja si el paquete la corrige.
+  if (session.universityId === undefined || isBuiltInUniversity(session.universityId)
+    || (session.origin === undefined && session.loginKind === undefined && session.samlApId === undefined)) {
+    if (session.universityId === undefined && session.origin !== undefined) {
+      throw new UniversityRejected('?', 'a stored connection needs its university code');
+    }
     return blackboardUniversity(session.universityId);
   }
-  const fallbackName = session.universityId && isBuiltInUniversity(session.universityId)
-    ? BLACKBOARD_UNIVERSITIES[session.universityId].name : String(session.origin);
   return validatedConnection({
-    code: session.universityId, name: fallbackName, origin: session.origin, loginKind: session.loginKind, samlApId: session.samlApId,
+    code: session.universityId, name: String(session.origin), origin: session.origin,
+    loginKind: session.loginKind, samlApId: session.samlApId,
   });
 }
 

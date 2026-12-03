@@ -77,15 +77,20 @@ export async function renewRelaySession(options: RenewalOptions = {}): Promise<R
       const again = due(current, now, options.force);
       if (again !== 'due') return again === 'unauthorized' ? 'unavailable' : again;
       const upload = current!.sessionUpload!;
-      // La conexión guardada en el consentimiento; uno viejo sin ella se resuelve por el código.
-      const university = sessionConnection({ universityId: upload.universityId, ...upload.connection });
-      const universityId = university.id;
-      // Sin SSO este equipo no tiene nada que reproducir; la sesión nativa la renueva el relay.
-      if (university.loginKind === 'native') return 'unavailable';
       // `campus login` y `logout` escriben sin este candado: si cambian las credenciales mientras renovamos
       // (otra cuenta, otro registro de cliente), el resultado pertenece al login anterior y se descarta.
       const clientId = current!.client.client_id;
       const sameLogin = (credentials: RelayCredentials) => credentials.client.client_id === clientId && credentials.sessionUpload?.authorizedAt === upload.authorizedAt;
+      // La conexión guardada en el consentimiento; uno viejo sin ella se resuelve por el código.
+      let university: ReturnType<typeof sessionConnection>;
+      try { university = sessionConnection({ universityId: upload.universityId, ...upload.connection }); } catch {
+        // Una conexión que ya no pasa las reglas no se reintenta en cada consulta.
+        defer(store!, now, AFTER_FAILURE_MS, sameLogin);
+        return 'unavailable';
+      }
+      const universityId = university.id;
+      // Sin SSO este equipo no tiene nada que reproducir; la sesión nativa la renueva el relay.
+      if (university.loginKind === 'native') return 'unavailable';
       let result: RenewalResult = 'unavailable';
       try {
         const captured = await (options.capture ?? ((target, abort) => captureWithProfile(target, abort, { headless: true })))(loginTarget(university), withSignal(CAPTURE_TIMEOUT_MS, options.signal));

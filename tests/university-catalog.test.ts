@@ -7,7 +7,7 @@ import { isBlackboardUltraUrl } from '../src/providers/blackboard/auth/login.js'
 import {
   BLACKBOARD_UNIVERSITIES, UniversityRejected, blackboardLoginUrl, parseCatalogUniversity, sessionConnection, storedConnection,
 } from '../src/providers/blackboard/universities.js';
-import { LOGIN_UNIVERSITIES, capturePayload, loginProfileDir, resolveLoginConnection, universityLoginUrl } from '../src/relay/local-login.js';
+import { LOGIN_UNIVERSITIES, capturePayload, loginLabel, loginProfileDir, resolveLoginConnection, universityLoginUrl } from '../src/relay/local-login.js';
 
 // Filas de la migración 026 tal como las publica GET /v1/universities.
 const RELAY_CATALOG = [
@@ -101,6 +101,24 @@ test('una sesión resuelve su conexión por el origen guardado y, si es vieja, p
   assert.throws(() => sessionConnection({ origin: 'https://nueva.blackboard.com', loginKind: 'native' }), UniversityRejected, 'con origen hace falta el código');
 });
 
+test('lo guardado no puede mover ni congelar una universidad incluida', () => {
+  // Otro tenant con el código de UPC heredaría su perfil de SSO: se ignora y manda la incluida.
+  assert.equal(sessionConnection({ universityId: 'upc-pe', origin: 'https://evil.blackboard.com', loginKind: 'saml', samlApId: '_1_1' }), BLACKBOARD_UNIVERSITIES['upc-pe']);
+  assert.equal(sessionConnection({ universityId: 'upc-pe', origin: 'https://aulavirtual.upc.edu.pe', loginKind: 'native' }), BLACKBOARD_UNIVERSITIES['upc-pe']);
+  assert.equal(sessionConnection({ universityId: 'upn-pe', origin: 'https://upn.blackboard.com', loginKind: 'saml', samlApId: '_999_1' }), BLACKBOARD_UNIVERSITIES['upn-pe']);
+  assert.equal(loginProfileDir(sessionConnection({ universityId: 'nueva-pe', origin: 'https://nueva.blackboard.com', loginKind: 'native' }), '/root'), '/root/browser-profile-nueva-pe');
+  // En el catálogo, un código incluido con otra conexión se rechaza (el relay también las fija).
+  const upc = RELAY_CATALOG[0];
+  assert.throws(() => parseCatalogUniversity({ ...upc, origin: 'https://evil.blackboard.com', sessionCookieDomains: ['evil.blackboard.com'] }), /differs from the built-in/);
+  assert.throws(() => parseCatalogUniversity({ ...upc, login: { kind: 'native' } }), /differs from the built-in/);
+  assert.throws(() => parseCatalogUniversity({ ...upc, sessionCookieDomains: ['aulavirtual.upc.edu.pe'] }), /differs from the built-in/);
+  // Una del catálogo en un dominio propio, una vez guardada, no gana dominios que el catálogo no publicó.
+  const custom = parseCatalogUniversity({ ...NEW, code: 'zz-pe', origin: 'https://aulavirtual.upc.edu.pe', sessionCookieDomains: ['aulavirtual.upc.edu.pe'] });
+  const stored = sessionConnection({ universityId: 'zz-pe', ...storedConnection(custom) });
+  assert.deepEqual(stored.sessionCookieDomains, ['aulavirtual.upc.edu.pe']);
+  assert.deepEqual(kept(blackboardCookies(cookies, stored)), ['aulavirtual.upc.edu.pe']);
+});
+
 test('una universidad nueva del catálogo se conecta sin tocar el código y solo con sus propias cookies', async () => {
   const university = parseCatalogUniversity(NEW);
   assert.equal(university.builtIn, false);
@@ -113,6 +131,9 @@ test('una universidad nueva del catálogo se conecta sin tocar el código y solo
   assert.deepEqual(kept(blackboardCookies(cookies, university)), ['nueva.blackboard.com']);
   assert.deepEqual(kept(capturePayload(cookies, university).cookies), ['nueva.blackboard.com']);
   assert.equal(loginProfileDir(university, '/root'), '/root/browser-profile-nueva-pe');
+  // El nombre lo publica el relay; la terminal muestra también el host que se abre.
+  assert.equal(loginLabel(university), 'Universidad Nueva (nueva.blackboard.com)');
+  assert.equal(loginLabel(BLACKBOARD_UNIVERSITIES['upn-pe']), 'UPN');
 
   const previous = axios.defaults.adapter;
   const requests: any[] = [];

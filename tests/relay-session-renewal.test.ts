@@ -261,4 +261,5 @@ test('una universidad del catálogo se renueva con la conexión guardada en el c
   let captures = 0;
   assert.equal(await renewRelaySession({ ...f, capture: async () => { captures++; return sessionCapture(); } }), 'unavailable');
   assert.equal(captures, 0);
+  assert.ok((f.store.load()?.sessionUpload?.nextAttemptAt ?? 0) > Date.now(), 'espera antes de volver a intentarlo');
 });

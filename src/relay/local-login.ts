@@ -65,6 +65,11 @@ export async function resolveLoginConnection(code: string, url: URL, request: (i
   return connection;
 }
 
+/** Nombre para la terminal; las del catálogo llevan su host. */
+export function loginLabel(connection: BlackboardConnection): string {
+  return connection.builtIn ? connection.name : `${connection.name} (${new URL(connection.origin).hostname})`;
+}
+
 /** Sin SSO: el estudiante escribe usuario y contraseña en el formulario propio de Blackboard. */
 export function isNativeLogin(target: LoginTarget): boolean {
   return loginConnection(target).loginKind === 'native';
@@ -135,7 +140,7 @@ export async function captureLocalLogin(target: LoginTarget, signal: AbortSignal
     return await awaitUniversityCookies(context, await context.newPage(), university, signal, 180_000);
   } catch {
     if (signal.aborted) throw signal.reason;
-    throw new Error(`No se completó el login local de ${university.name}. Vuelve a ejecutar campus login.`);
+    throw new Error(`No se completó el login local de ${loginLabel(university)}. Vuelve a ejecutar campus login.`);
   } finally {
     signal.removeEventListener('abort', onAbort);
     await browser.close();
@@ -270,11 +275,14 @@ export async function loginLocally(options: {
       if (!profile.ok) throw new Error('El relay no pudo verificar la cuenta Campus.');
       const { account } = await profile.json();
       if (typeof account?.id !== 'string' || !account.id) throw new Error('Campus no devolvió una cuenta válida.');
-      const code = assertUniversityCode(options.universityId ?? (typeof account?.universityId === 'string' ? account.universityId : 'upc-pe'));
+      const accountUniversity: unknown = options.universityId ?? account?.universityId ?? 'upc-pe';
+      if (typeof accountUniversity !== 'string') throw new Error(UNSUPPORTED);
+      const code = assertUniversityCode(accountUniversity);
       if (!supported.universities.includes(code)) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
       const university = requested ?? await resolveLoginConnection(code, url, fetcher);
       const universityId = university.id;
-      console.error(`Completa el login de ${university.name} y su MFA en el navegador local.`);
+      // Una universidad del catálogo muestra el host: el nombre lo publica el relay, el host es lo que se abre.
+      console.error(`Completa el login de ${loginLabel(university)} y su MFA en el navegador local.`);
       // Sin SSO el perfil persistente no renovaría nada y solo dejaría en disco una sesión viva de Blackboard.
       const captured = await (options.capture ?? (isNativeLogin(university) ? captureLocalLogin : captureWithProfile))(loginTarget(university), signal);
       signal.throwIfAborted();
