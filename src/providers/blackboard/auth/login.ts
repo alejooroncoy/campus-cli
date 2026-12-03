@@ -1,17 +1,15 @@
 import fs from 'fs';
-import os from 'os';
-import path from 'path';
 import type { BrowserContext, Page } from 'playwright';
 import type { Session, Cookie } from '../types.js';
 import { blackboardCookies, saveSession } from './session.js';
 import { launchPersistentContextSafe } from '../../../browser-install.js';
+import { loginProfileDir } from './profile-dir.js';
 import {
   blackboardUniversity, connectionLoginUrl, resolveBlackboardTarget, sessionConnection, storedConnection,
   type BlackboardConnection, type BlackboardTarget,
 } from '../universities.js';
 
 const SESSION_TTL_FALLBACK_MS = 3 * 60 * 60 * 1000; // 3h — matches BbRouter timeout:10800
-const PROFILE_DIR = path.join(os.homedir(), '.blackboard-cli', 'browser-profile');
 
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 ' +
@@ -92,12 +90,12 @@ function extractXsrf(cookies: Cookie[]): string {
   return '';
 }
 
-function ensureProfileDir(): void {
-  if (fs.existsSync(PROFILE_DIR) && fs.lstatSync(PROFILE_DIR).isSymbolicLink()) {
-    throw new Error(`Refusing to use a browser profile through a symbolic link: ${PROFILE_DIR}`);
+function ensureProfileDir(dir: string): void {
+  if (fs.existsSync(dir) && fs.lstatSync(dir).isSymbolicLink()) {
+    throw new Error(`Refusing to use a browser profile through a symbolic link: ${dir}`);
   }
-  fs.mkdirSync(PROFILE_DIR, { recursive: true, mode: 0o700 });
-  fs.chmodSync(PROFILE_DIR, 0o700);
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  fs.chmodSync(dir, 0o700);
 }
 
 export function isBlackboardUltraUrl(value: string | URL, target?: BlackboardTarget): boolean {
@@ -217,9 +215,11 @@ export async function login(opts: LoginOptions = {}): Promise<Session> {
 
   const university = opts.connection ?? blackboardUniversity(opts.universityId ?? 'upc-pe');
   const BASE_URL = university.origin;
-  ensureProfileDir();
+  // Mismo perfil que usa silentRelogin para esta universidad (UPC: browser-profile).
+  const profileDir = loginProfileDir(university);
+  ensureProfileDir(profileDir);
 
-  const context = await launchPersistentContextSafe(PROFILE_DIR, {
+  const context = await launchPersistentContextSafe(profileDir, {
     headless,
     userAgent: USER_AGENT,
   });
@@ -315,21 +315,31 @@ export async function login(opts: LoginOptions = {}): Promise<Session> {
   }
 }
 
-export async function silentRelogin(previousSession?: Session | null): Promise<Session> {
+export interface SilentReloginOptions {
+  /** Carpeta que contiene los perfiles (por defecto ~/.blackboard-cli). Para pruebas. */
+  profileRoot?: string;
+  launch?: typeof launchPersistentContextSafe;
+}
+
+export async function silentRelogin(previousSession?: Session | null, options: SilentReloginOptions = {}): Promise<Session> {
   // Una sesión vieja sin origen se resuelve por su código; sin código es de UPC.
   const university = sessionConnection(previousSession ?? {});
   const BASE_URL = university.origin;
-  if (!fs.existsSync(PROFILE_DIR)) {
+  // El SSO de cada universidad vive en su propio perfil: renovar Ulima con el de UPC abriría otra cuenta.
+  const profileDir = options.profileRoot === undefined
+    ? loginProfileDir(university)
+    : loginProfileDir(university, options.profileRoot);
+  if (!fs.existsSync(profileDir)) {
     throw new SilentLoginFailed('No browser profile — run campus login first');
   }
-  if (fs.lstatSync(PROFILE_DIR).isSymbolicLink()) {
+  if (fs.lstatSync(profileDir).isSymbolicLink()) {
     throw new SilentLoginFailed('Browser profile is a symbolic link; run campus logout and login again');
   }
-  fs.chmodSync(PROFILE_DIR, 0o700);
+  fs.chmodSync(profileDir, 0o700);
 
   let context;
   try {
-    context = await launchPersistentContextSafe(PROFILE_DIR, {
+    context = await (options.launch ?? launchPersistentContextSafe)(profileDir, {
       headless: true,
       userAgent: USER_AGENT,
     });
