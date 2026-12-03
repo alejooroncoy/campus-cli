@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import verano from '../src/data/upc-verano-2027.json' with { type: 'json' };
 import {
-  buildCourses, checkCrn, checkHidden, decodeEntities, fetchTerm, mergeOffering, nextDocument, summarize, toSection, updateCurricula,
+  buildCourses, checkCrn, checkHidden, decodeEntities, fetchTerm, md, mergeOffering, nextDocument, summarize, toSection, updateCurricula,
 } from './sync-verano-banner.mjs';
 
 const meeting = (overrides) => ({
@@ -93,7 +93,8 @@ test('fusión: una sección oculta se conserva salvo NRC inexistente confirmado'
   const { courses, kept, retired } = mergeOffering(previous, fresh, checks);
   assert.deepEqual(courses.A.sections.map((s) => s.crn), ['1', '2', '3', '5']);
   assert.equal(courses.A.sections[1].cupos, 0, 'la llena trae sus cupos reales');
-  assert.equal(courses.A.sections[2].cupos, 5, 'la inconclusa queda tal cual');
+  assert.equal(courses.A.sections[2].cupos, null, 'la inconclusa se conserva, pero sin los cupos de cuando tenía');
+  assert.equal(courses.A.sections[2].bloques.length, 0);
   assert.deepEqual(courses.A.sections[0].profesores, ['B, b', 'A, a'], 'mismos docentes en otro orden no ensucia el diff');
   assert.deepEqual(courses.B.sections.map((s) => [s.crn, s.cupos]), [['7', 0]], 'un curso con todas sus secciones llenas no desaparece');
   assert.equal(courses.C, undefined);
@@ -101,16 +102,21 @@ test('fusión: una sección oculta se conserva salvo NRC inexistente confirmado'
   assert.equal(kept.length, 3);
   // Sin comprobación (por ejemplo, Banner no respondió) no se borra nada.
   assert.deepEqual(Object.keys(mergeOffering(previous, fresh).courses), ['A', 'B', 'C']);
+  assert.equal(previous.A.sections[2].cupos, 5, 'no modifica lo publicado');
 });
 
-test('comprobación por NRC: sin control positivo, ningún «no existe» retira', async () => {
-  const answer = (status) => async (_term, crn) => (crn === 'control' ? { status } : { status: 'missing' });
-  const ok = await checkHidden('202701', ['4'], 'control', answer('exists'));
+test('comprobación por NRC: sin control positivo antes y después, ningún «no existe» retira', async () => {
+  const answer = (statuses) => { let n = 0; return async (_term, crn) => (crn === 'control' ? { status: statuses[n++] } : { status: 'missing' }); };
+  const ok = await checkHidden('202701', ['4'], 'control', answer(['exists', 'exists']));
   assert.equal(ok.controlOk, true);
   assert.equal(ok.checks.get('4').status, 'missing');
-  const broken = await checkHidden('202701', ['4'], 'control', answer('missing'));
+  const broken = await checkHidden('202701', ['4'], 'control', answer(['missing']));
   assert.equal(broken.controlOk, false);
   assert.equal(broken.checks.get('4').status, 'unknown');
+  // Banner se degrada a mitad: el control de cierre falla y los «no existe» no valen.
+  const degraded = await checkHidden('202701', ['4'], 'control', answer(['exists', 'unknown']));
+  assert.equal(degraded.controlOk, false);
+  assert.equal(degraded.checks.get('4').status, 'unknown');
 });
 
 test('NRC en Banner: existe, no existe o inconcluso', async () => {
@@ -136,9 +142,11 @@ test('descarga: pagina con una sesión y no acepta media oferta', async () => {
   };
   assert.equal((await fetchTerm('202701', fake(3))).length, 3);
   await assert.rejects(fetchTerm('202701', fake(3, [pages[0]])), /incompleta/);
+  // La página 2 repite una fila de la 1 y se salta otra: tres filas, pero dos NRC.
+  await assert.rejects(fetchTerm('202701', fake(3, [pages[0], [row({ courseReferenceNumber: '2' })]])), /2 NRC distintos de 3/);
 });
 
-test('mallas: quita lo retirado, agrega el código propio y no inventa equivalencias', () => {
+test('mallas: aparta lo retirado, lo devuelve si reabre, agrega el código propio y no inventa equivalencias', () => {
   const carreras = [{ slug: 'civil', nombre: 'Civil', anio_malla: 2026, ciclos: [{ ciclo: 3, cursos: [
     { codigo: 'NUEVO', nombre: 'Topografía', tipo: 'carrera', en_verano: [] },
     { codigo: 'VIEJO', nombre: 'Retirado', tipo: 'carrera', en_verano: ['VIEJO', 'EQUIV'] },
@@ -147,6 +155,15 @@ test('mallas: quita lo retirado, agrega el código propio y no inventa equivalen
   const courses = { NUEVO: course('NUEVO', []), EQUIV: course('EQUIV', []), OTRO: course('OTRO', [], { title: 'Estadística' }) };
   const { carreras: next, suggestions } = updateCurricula(carreras, courses);
   assert.deepEqual(next[0].ciclos[0].cursos.map((c) => c.en_verano), [['NUEVO'], ['EQUIV'], []]);
+  assert.equal('en_verano_retirado' in next[0].ciclos[0].cursos[1], false, 'el código propio no se aparta: vuelve solo');
+  // Se retira la equivalencia EQUIV: queda apartada y vuelve cuando reabre.
+  const { EQUIV: _, ...sinEquiv } = courses;
+  const apartada = updateCurricula(next, sinEquiv).carreras;
+  assert.deepEqual(apartada[0].ciclos[0].cursos[1].en_verano, []);
+  assert.deepEqual(apartada[0].ciclos[0].cursos[1].en_verano_retirado, ['EQUIV']);
+  const back = updateCurricula(apartada, { ...courses, VIEJO: course('VIEJO', []) }).carreras[0].ciclos[0].cursos[1];
+  assert.deepEqual(back.en_verano, ['VIEJO', 'EQUIV']);
+  assert.equal('en_verano_retirado' in back, false);
   assert.deepEqual(suggestions.map((s) => [s.codigo, s.candidates]), [['MALLA', ['OTRO']]]);
   assert.deepEqual(carreras[0].ciclos[0].cursos[0].en_verano, [], 'no modifica la entrada');
 });
@@ -161,6 +178,7 @@ test('documento: solo cambia la fecha si cambió algo, y el resumen nombra los c
   const text = summarize(previous, next, { listed: 3 });
   assert.match(text, /1 → 3 secciones/);
   assert.match(text, /`B` Topografía \(2\)/);
+  assert.equal(md('Taller @equipo [x](https://evil.test) `y`'), 'Taller \\@equipo \\[x\\]\\(https://evil.test\\) \\`y\\`');
 });
 
 test('JSON publicado: conteo de secciones y mallas consistentes con los cursos', () => {

@@ -6,7 +6,8 @@ export type Bloque = { dia: number; inicio: string; fin: string; lugar: string |
 export type Seccion = { crn: string; modalidad: string; sedes: string[]; profesores: string[]; cupos: number | null; bloques: Bloque[] };
 // creditos: los de Banner. En los cursos de crédito variable («0 o 4») es el valor alto.
 export type Curso = { code: string; title: string; creditos: number; sections: Seccion[]; area?: string };
-export type CursoMalla = { codigo: string | null; nombre: string; tipo: string; en_verano: string[] };
+// en_verano_retirado: equivalencias que hoy no tienen secciones; el actualizador las devuelve si el curso reabre.
+export type CursoMalla = { codigo: string | null; nombre: string; tipo: string; en_verano: string[]; en_verano_retirado?: string[] };
 export type Carrera = { slug: string; nombre: string; anio_malla: number | null; ciclos: { ciclo: number; cursos: CursoMalla[] }[] };
 
 export const verano = data as unknown as {

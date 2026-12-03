@@ -17,6 +17,7 @@ const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (
 const PAGE_SIZE = 500;
 const PAUSE_MS = 400;
 const TIMEOUT_MS = 30_000;
+const CHECK_TIMEOUT_MS = 15_000;
 const DATA_FILE = new URL('../src/data/upc-verano-2027.json', import.meta.url);
 
 // Banner manda «Dise&ntilde;o» y «&Aacute;ngel». Se decodifica a texto plano: la página lo pinta como texto.
@@ -114,7 +115,8 @@ export function buildCourses(rows) {
  *
  * `checks` dice qué pasó con cada NRC que dejó de listarse: 'missing' (Banner confirma que no
  * existe), 'exists' (está, pero lleno; `cupos` trae los reales si se pudieron leer) o
- * 'unknown'. Solo 'missing' retira. Lo demás conserva la sección tal como estaba.
+ * 'unknown'. Solo 'missing' retira. Lo demás conserva la sección; sus cupos pasan a los leídos o a
+ * null (no se muestran), nunca quedan los de cuando tenía cupo.
  */
 export function mergeOffering(previousCourses, freshCourses, checks = new Map()) {
   const courses = structuredClone(freshCourses);
@@ -136,7 +138,8 @@ export function mergeOffering(previousCourses, freshCourses, checks = new Map())
       if (check.status === 'missing') { retired.push({ code: course.code, crn: section.crn }); continue; }
       const target = courses[course.code] ??= { ...structuredClone(course), sections: [] };
       const copy = structuredClone(section);
-      if (check.status === 'exists' && Number.isInteger(check.cupos)) copy.cupos = check.cupos;
+      // Oculta por Banner = casi siempre llena. Sin cupos leídos no se muestran los de antes.
+      copy.cupos = check.status === 'exists' && Number.isInteger(check.cupos) ? check.cupos : null;
       target.sections.push(copy);
       kept.push({ code: course.code, crn: section.crn, status: check.status });
     }
@@ -163,13 +166,18 @@ export function updateCurricula(carreras, courses) {
     ciclos: carrera.ciclos.map(({ ciclo, cursos }) => ({
       ciclo,
       cursos: cursos.map((curso) => {
-        const enVerano = curso.en_verano.filter((code) => courses[code]);
+        // Una equivalencia que se queda sin secciones no se pierde: pasa a `en_verano_retirado` y
+        // vuelve sola si el curso reabre. Las decidió una persona y no se pueden deducir de Banner.
+        const known = [...new Set([...curso.en_verano, ...(curso.en_verano_retirado ?? [])])];
+        const enVerano = known.filter((code) => courses[code]);
         if (curso.codigo && courses[curso.codigo] && !enVerano.includes(curso.codigo)) enVerano.unshift(curso.codigo);
+        const retirado = known.filter((code) => !courses[code] && code !== curso.codigo);
         if (!enVerano.length) {
           const candidates = (byTitle.get(plain(curso.nombre)) ?? []).filter((code) => code !== curso.codigo);
           if (candidates.length) suggestions.push({ carrera: carrera.slug, ciclo, codigo: curso.codigo, nombre: curso.nombre, candidates });
         }
-        return { ...curso, en_verano: enVerano };
+        const { en_verano_retirado: _, ...rest } = curso;
+        return retirado.length ? { ...rest, en_verano: enVerano, en_verano_retirado: retirado } : { ...rest, en_verano: enVerano };
       }),
     })),
   }));
@@ -188,6 +196,9 @@ export function nextDocument(previous, courses, carreras, now = new Date()) {
   return { ...next, actualizado: now.toISOString() };
 }
 
+/** Texto de Banner dentro de Markdown: sin enlaces, menciones ni marcado. */
+export const md = (text) => String(text ?? '').replace(/[\\`*_[\]()<>#|!~@]/g, '\\$&');
+
 /** Resumen en Markdown para el PR y la consola. */
 export function summarize(previous, next, { kept = [], retired = [], suggestions = [], listed = 0 } = {}) {
   const before = new Set(Object.keys(previous.cursos));
@@ -197,7 +208,7 @@ export function summarize(previous, next, { kept = [], retired = [], suggestions
   const crns = (doc) => new Set(Object.values(doc.cursos).flatMap((c) => c.sections.map((s) => s.crn)));
   const [oldCrns, newCrns] = [crns(previous), crns(next)];
   const newSections = [...newCrns].filter((c) => !oldCrns.has(c)).length;
-  const label = (doc, code) => `\`${code}\` ${doc.cursos[code].title} (${doc.cursos[code].sections.length})`;
+  const label = (doc, code) => `\`${code}\` ${md(doc.cursos[code].title)} (${doc.cursos[code].sections.length})`;
   const lines = [
     `**${previous.periodo ?? previous.term}**: ${previous.secciones} → ${next.secciones} secciones, ` +
       `${before.size} → ${after.size} cursos. Banner lista hoy ${listed}.`,
@@ -217,7 +228,7 @@ export function summarize(previous, next, { kept = [], retired = [], suggestions
       const key = `${s.codigo}|${s.candidates.join(',')}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      lines.push(`- ${s.nombre} (${s.codigo ?? 'electivo'}, ${s.carrera} ciclo ${s.ciclo}) → ${s.candidates.map((c) => `\`${c}\``).join(', ')}`);
+      lines.push(`- ${md(s.nombre)} (${s.codigo ?? 'electivo'}, ${s.carrera} ciclo ${s.ciclo}) → ${s.candidates.map((c) => `\`${c}\``).join(', ')}`);
     }
   }
   return lines.join('\n');
@@ -264,10 +275,13 @@ export async function fetchTerm(term, fetchImpl = fetch) {
     rows.push(...page);
     await sleep(PAUSE_MS);
   }
-  if (rows.length < total) throw Error(`Descarga incompleta: ${rows.length} de ${total} secciones. No se toca el JSON.`);
-  const wrongTerm = rows.find((r) => r.term && r.term !== term);
+  // Son varias consultas ordenadas por un campo con empates: una página puede repetir filas de
+  // otra y dejar fuera algunas. Se cuenta por NRC, no por filas.
+  const unique = [...new Map(rows.map((r) => [String(r.courseReferenceNumber), r])).values()];
+  if (unique.length < total) throw Error(`Descarga incompleta: ${unique.length} NRC distintos de ${total}. No se toca el JSON.`);
+  const wrongTerm = unique.find((r) => r.term && r.term !== term);
   if (wrongTerm) throw Error(`Banner devolvió secciones de ${wrongTerm.term} al pedir ${term}.`);
-  return rows;
+  return unique;
 }
 
 /**
@@ -278,12 +292,12 @@ export async function fetchTerm(term, fetchImpl = fetch) {
 export async function checkCrn(term, crn, fetchImpl = fetch) {
   const query = `term=${encodeURIComponent(term)}&courseReferenceNumber=${encodeURIComponent(crn)}`;
   try {
-    const details = await fetchImpl(`${BANNER}/searchResults/getClassDetails?${query}`, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const details = await fetchImpl(`${BANNER}/searchResults/getClassDetails?${query}`, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
     const html = await details.text();
     if (details.status === 500 && /SectionDecorator/.test(html) && /\[null\]/.test(html)) return { status: 'missing' };
     const escaped = crn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     if (!details.ok || !new RegExp(`id="courseReferenceNumber">\\s*${escaped}\\s*<`).test(html)) return { status: 'unknown' };
-    const enrollment = await fetchImpl(`${BANNER}/searchResults/getEnrollmentInfo?${query}`, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const enrollment = await fetchImpl(`${BANNER}/searchResults/getEnrollmentInfo?${query}`, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
     const seats = enrollment.ok ? (await enrollment.text()).match(/Enrollment Seats Available:\s*<\/span>\s*<span[^>]*>\s*(-?\d+)/) : null;
     return { status: 'exists', cupos: seats ? Math.max(0, Number(seats[1])) : undefined };
   } catch {
@@ -295,13 +309,16 @@ export async function checkCrn(term, crn, fetchImpl = fetch) {
 export async function checkHidden(term, crns, controlCrn, check = checkCrn) {
   const checks = new Map();
   if (!crns.length) return { checks, controlOk: true };
-  const control = controlCrn ? await check(term, controlCrn) : { status: 'unknown' };
-  const controlOk = control.status === 'exists';
+  const controlWorks = async () => Boolean(controlCrn) && (await check(term, controlCrn)).status === 'exists';
+  // El control va antes y después: si Banner se degrada a mitad y responde el mismo error a todo,
+  // ningún «no existe» de esta corrida vale.
+  let controlOk = await controlWorks();
   for (const crn of crns) {
     await sleep(PAUSE_MS);
-    const result = await check(term, crn);
-    checks.set(crn, controlOk || result.status !== 'missing' ? result : { status: 'unknown' });
+    checks.set(crn, await check(term, crn));
   }
+  if (controlOk) controlOk = await controlWorks();
+  if (!controlOk) for (const [crn, result] of checks) if (result.status === 'missing') checks.set(crn, { status: 'unknown' });
   return { checks, controlOk };
 }
 
