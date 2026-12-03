@@ -18,12 +18,15 @@ const hora = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, 
 const filas = new Map<string, HTMLElement>();
 document.querySelectorAll<HTMLElement>('[data-seccion][data-crn]').forEach((li) => filas.set(li.dataset.crn!, li));
 
+// Créditos válidos: entero positivo. Lo demás (texto, NaN, negativos) cuenta como desconocido.
+const creditosValidos = (x: unknown) => (typeof x === 'number' && Number.isInteger(x) && x > 0 ? x : undefined);
+
 function desdeFila(li: HTMLElement): Elegida {
   return {
     crn: li.dataset.crn ?? '',
     codigo: li.dataset.codigo ?? '',
     titulo: li.dataset.titulo ?? '',
-    creditos: Number(li.dataset.creditos) || undefined,
+    creditos: creditosValidos(Number(li.dataset.creditos)),
     horario: li.dataset.horario ?? '',
     lugar: li.dataset.lugar ?? '',
     mod: li.dataset.mod ?? '',
@@ -40,9 +43,14 @@ try {
   const guardado = JSON.parse(localStorage.getItem(CLAVE) ?? '[]');
   if (Array.isArray(guardado)) elegidas = guardado.filter((e) => e && typeof e.crn === 'string' && Array.isArray(e.bloques));
 } catch { /* sin almacenamiento: el horario vive solo en esta visita */ }
-// Horarios guardados antes de mostrar créditos: se completan con la fila de esta página si está.
-elegidas = elegidas.map((e) => (e.creditos == null && filas.has(e.crn) ? { ...e, creditos: desdeFila(filas.get(e.crn)!).creditos } : e));
 const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(elegidas)); } catch { /* nada */ } };
+// Si la sección está en esta página, sus créditos mandan: completa los horarios guardados antes
+// de mostrar créditos y corrige los de una actualización anterior. Si no está, se conserva lo
+// guardado solo si es válido. Se guarda para que las otras páginas vean el total.
+if (elegidas.length) {
+  elegidas = elegidas.map((e) => ({ ...e, creditos: filas.has(e.crn) ? desdeFila(filas.get(e.crn)!).creditos : creditosValidos(e.creditos) }));
+  guardar();
+}
 
 const seCruzan = (a: Elegida, b: Elegida) => a.crn !== b.crn && a.bloques.some((x) => b.bloques.some((y) => x.dia === y.dia && x.ini < y.fin && y.ini < x.fin));
 /** Para cada NRC elegido, con qué cursos se cruza. */
