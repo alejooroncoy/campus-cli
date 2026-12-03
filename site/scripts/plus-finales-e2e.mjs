@@ -84,6 +84,24 @@ try {
       for (const text of await page.locator('[data-plus-price]').allTextContents()) assert.equal(text, 'S/10 al mes', 'La oferta vence en la página abierta');
       await context.close();
     }
+    {
+      // Un QR de la oferta sin terminar: la vista de Flow muestra S/5 por 30 días y la renovación a S/10.
+      const context = await browser.newContext({ viewport, serviceWorkers: 'block' }), page = await context.newPage(), errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.clock.setFixedTime(LAST_MINUTE);
+      const order = { id: '11111111-1111-4111-8111-111111111111', accountId: 1, kind: 'activation', cohort: 'founder', status: 'quoted', amountCents: 500, renewalCents: 1000, expiresAt: new Date(LAST_MINUTE + 600000).toISOString(), createdAt: new Date(LAST_MINUTE - 60000).toISOString(), activeUntil: null, note: '', paymentMethod: 'flow' };
+      await page.route('**/api/app/session**', route => route.fulfill({ json: { authenticated: true, email: 'estudiante@example.test', plan: 'free', aiReady: true, universityConfirmed: true, profesAvailable: true, analyticsId: 'campus:fixture' } }));
+      await page.route('**/api/app/plus/config', route => route.fulfill({ json: promoConfig }));
+      await page.route('**/api/app/plus/state', route => route.fulfill({ json: { orders: [order], subscription: null, firstMonthCents: 500, subscriptionState: 'none', renewableFrom: null, currentPlan: 'free', enabled: true, eligible: true, flowAvailable: true, admin: false, blocked: false, unavailable: false } }));
+      await page.route('**/api/**', route => /\/api\/app\/(session|plus\/(config|state))/.test(route.request().url()) ? route.fallback() : route.fulfill({ json: {} }));
+      await page.goto(base + '/app/plus/');
+      const flow = page.locator('[data-plus-view=flow]:visible');
+      await flow.waitFor({ timeout: 15000 });
+      assert.equal(await flow.locator('[data-plus-flow-amount]').innerText(), 'S/5');
+      assert.equal(await flow.locator('[data-plus-flow-renewal]').innerText(), 'Luego S/10 por mes, solo si renuevas.');
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
     // Quien ya tuvo un mes pagado renueva a S/10: la oferta del primer mes no le aplica aunque siga vigente.
     for (const [label, subscription, firstMonthCents, expected] of [
       ['renovación', { cohort: 'standard', renewalCents: 1000, activeUntil: new Date(LAST_MINUTE - 3 * 86400000).toISOString() }, 1000, 'S/10 al mes'],
