@@ -3,6 +3,13 @@ export interface Session {
   campusRelayUrl?: string;
   /** Selected during MCP onboarding; legacy sessions without this field use UPC. */
   universityId?: string;
+  /**
+   * Conexión guardada al iniciar sesión, para que una universidad del catálogo del relay funcione
+   * sin estar en la lista incluida. Se valida al usarla; sin estos campos manda `universityId`.
+   */
+  origin?: string;
+  loginKind?: 'saml' | 'native' | 'palermo_sso';
+  samlApId?: string;
   cookies: Cookie[];
   xsrfToken: string;
   userId?: string;

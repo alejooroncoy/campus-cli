@@ -6,7 +6,8 @@ import { auth } from '@modelcontextprotocol/sdk/client/auth.js';
 import { OAuthTokensSchema } from '@modelcontextprotocol/sdk/shared/auth.js';
 import { RelayAuthProvider, RelayCredentialStore, type RelayCredentials } from './auth.js';
 import { relayFetch, relayUrl } from './config.js';
-import { captureWithProfile, capturePayload, isNativeLogin, loginUniversity, type LoginCapture, type LoginUniversity } from './local-login.js';
+import { captureWithProfile, capturePayload, loginTarget, type LoginCapture, type LoginTarget } from './local-login.js';
+import { sessionConnection, storedConnection } from '../providers/blackboard/universities.js';
 
 /**
  * La sesión de Blackboard dura 3 h. Se renueva cuando le quedan menos de 2 h (cada ~60 min): usar el SSO
@@ -26,7 +27,7 @@ export type RenewalResult = 'renewed' | 'fresh' | 'not-enrolled' | 'unavailable'
 
 type RenewalOptions = {
   url?: URL; store?: RelayCredentialStore; now?: number; signal?: AbortSignal; force?: boolean;
-  capture?: (universityId: LoginUniversity, signal: AbortSignal) => Promise<LoginCapture>;
+  capture?: (target: LoginTarget, signal: AbortSignal) => Promise<LoginCapture>;
 };
 
 const withSignal = (timeoutMs: number, signal?: AbortSignal) =>
@@ -76,17 +77,19 @@ export async function renewRelaySession(options: RenewalOptions = {}): Promise<R
       const again = due(current, now, options.force);
       if (again !== 'due') return again === 'unauthorized' ? 'unavailable' : again;
       const upload = current!.sessionUpload!;
-      const universityId = loginUniversity(upload.universityId);
+      // La conexión guardada en el consentimiento; uno viejo sin ella se resuelve por el código.
+      const university = sessionConnection({ universityId: upload.universityId, ...upload.connection });
+      const universityId = university.id;
       // Sin SSO este equipo no tiene nada que reproducir; la sesión nativa la renueva el relay.
-      if (isNativeLogin(universityId)) return 'unavailable';
+      if (university.loginKind === 'native') return 'unavailable';
       // `campus login` y `logout` escriben sin este candado: si cambian las credenciales mientras renovamos
       // (otra cuenta, otro registro de cliente), el resultado pertenece al login anterior y se descarta.
       const clientId = current!.client.client_id;
       const sameLogin = (credentials: RelayCredentials) => credentials.client.client_id === clientId && credentials.sessionUpload?.authorizedAt === upload.authorizedAt;
       let result: RenewalResult = 'unavailable';
       try {
-        const captured = await (options.capture ?? ((id, abort) => captureWithProfile(id, abort, { headless: true })))(universityId, withSignal(CAPTURE_TIMEOUT_MS, options.signal));
-        const payload = capturePayload(captured.cookies, universityId);
+        const captured = await (options.capture ?? ((target, abort) => captureWithProfile(target, abort, { headless: true })))(loginTarget(university), withSignal(CAPTURE_TIMEOUT_MS, options.signal));
+        const payload = capturePayload(captured.cookies, university);
         const signal = withSignal(UPLOAD_TIMEOUT_MS, options.signal);
         // El SDK refresca el token del relay si hace falta; sin refresh válido no hay renovación posible.
         const provider = new RelayAuthProvider(store!, clientId);
@@ -101,9 +104,9 @@ export async function renewRelaySession(options: RenewalOptions = {}): Promise<R
             const latest = store!.load();
             if (latest && sameLogin(latest) && tokens.scope?.split(/\s+/).includes('campus.read') === true) {
               store!.save({ ...latest, tokens: { ...tokens, ...(tokens.refresh_token ? {} : { refresh_token: latest.tokens?.refresh_token }) },
-                sessionUpload: { ...upload, universityId, expiresAt, authorizedAt: upload.authorizedAt, nextAttemptAt: now + AFTER_SUCCESS_MS } });
+                sessionUpload: { ...upload, universityId, connection: storedConnection(university), expiresAt, authorizedAt: upload.authorizedAt, nextAttemptAt: now + AFTER_SUCCESS_MS } });
               if (upload.localExecution && upload.accountId) {
-                saveVerifiedLocalCapture({ ...payload, expiresAt, universityId, accountId: upload.accountId, relay: url.href });
+                saveVerifiedLocalCapture({ ...payload, expiresAt, universityId, connection: storedConnection(university), accountId: upload.accountId, relay: url.href });
               }
               result = 'renewed';
             }

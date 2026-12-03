@@ -2,7 +2,7 @@ import axios, { AxiosInstance, AxiosError } from 'axios';
 import path from 'path';
 import { createHash } from 'node:crypto';
 import type { Session } from '../types.js';
-import { blackboardUniversity } from '../universities.js';
+import { acceptsCookieDomain, sessionConnection } from '../universities.js';
 import { laneFor, paceFor } from './pace.js';
 import { Reuse, isReusable, keyFor, reuseFor } from './reuse.js';
 
@@ -115,14 +115,12 @@ export type ClientOptions = {
 };
 
 export function createClient(session: Session, options: ClientOptions = {}): AxiosInstance {
-  const baseUrl = blackboardUniversity(session.universityId).origin;
-  const allowedHost = new URL(baseUrl).hostname;
+  // El origen sale de la sesión (validado con las reglas del catálogo) o, en sesiones viejas, del código.
+  const connection = sessionConnection(session);
+  const baseUrl = connection.origin;
   // Build cookie header string
   const cookieStr = session.cookies
-    .filter((c) => {
-      const domain = c.domain.replace(/^\./, '').toLowerCase();
-      return allowedHost === domain || allowedHost.endsWith(`.${domain}`);
-    })
+    .filter((c) => acceptsCookieDomain(connection, c.domain))
     .map((c) => `${c.name}=${c.value}`)
     .join('; ');
 

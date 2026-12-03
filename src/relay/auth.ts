@@ -7,11 +7,22 @@ import { execFile } from 'node:child_process';
 import { auth, type OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js';
 import { OAuthClientInformationSchema, OAuthTokensSchema, type OAuthClientInformationMixed, type OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js';
 import { relayUrl, relayFetch } from './config.js';
+import type { StoredBlackboardConnection } from '../providers/blackboard/universities.js';
+
+/** Solo la forma: las reglas del catálogo se aplican al usar la conexión (sessionConnection). */
+function storedConnectionShape(value: unknown): StoredBlackboardConnection | undefined {
+  const raw = value && typeof value === 'object' ? value as Record<string, unknown> : undefined;
+  if (typeof raw?.origin !== 'string' || typeof raw.loginKind !== 'string') return undefined;
+  if (raw.samlApId !== undefined && typeof raw.samlApId !== 'string') return undefined;
+  return { origin: raw.origin, loginKind: raw.loginKind as StoredBlackboardConnection['loginKind'], ...(typeof raw.samlApId === 'string' ? { samlApId: raw.samlApId } : {}) };
+}
 
 export const LOGIN_REQUIRED = 'Inicia sesión en el relay de Campus: campus login. El acceso depende del plan y cupo de tu cuenta.';
 /** Autorización dada en `campus login` para volver a subir solo cookies de la universidad. */
 export type SessionUpload = {
   universityId: string; expiresAt: number; accountId?: string; localExecution?: true;
+  /** Conexión con la que se inició sesión; permite renovar una universidad que no está en la lista incluida. */
+  connection?: StoredBlackboardConnection;
   /** Cuándo dio el estudiante el consentimiento (el último `campus login`); la renovación caduca a los 30 días. */
   authorizedAt: number;
   /** No se vuelve a intentar renovar antes de esta hora, ni tras un éxito ni tras un fallo. */
@@ -49,6 +60,7 @@ export class RelayCredentialStore {
       ...(value.tokens ? { tokens: OAuthTokensSchema.parse(value.tokens) } : {}),
       ...(validUpload ? { sessionUpload: { universityId: upload.universityId, expiresAt: upload.expiresAt, authorizedAt: upload.authorizedAt,
         ...(typeof upload.accountId === 'string' && upload.accountId ? { accountId: upload.accountId } : {}),
+        ...(storedConnectionShape(upload.connection) ? { connection: storedConnectionShape(upload.connection) } : {}),
         ...(upload.localExecution === true ? { localExecution: true as const } : {}),
         ...(Number.isFinite(upload.nextAttemptAt) ? { nextAttemptAt: upload.nextAttemptAt } : {}) } } : {}) };
   }
