@@ -27,6 +27,12 @@
 .cp-plan-terms{max-width:900px;margin:6px auto 0;text-align:center;font-size:13px;line-height:1.6;color:var(--muted,#656e76)}
 .cp-plans--comparison .cp-plan-details{padding:0;border:0;background:transparent;border-radius:0}
 .cp-plans--comparison .cp-plan-details summary{font-size:14px;padding-block:10px}
+.cp-community{max-width:900px;margin:28px auto 0;padding-top:18px;border-top:1px solid var(--line,#d7e3df);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 20px;color:var(--muted,#656e76);font-size:14px;line-height:1.6;text-align:center}
+.cp-community strong{font-weight:500;color:var(--ink,#1c2725)}
+.cp-community>span{display:flex;flex-wrap:wrap;justify-content:center;gap:0 20px}
+.cp-community a{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:underline;text-underline-offset:4px}
+.cp-community a:hover{color:var(--ink,#1c2725)}
+.cp-community a:focus-visible{outline:3px solid var(--brand,#257b52);outline-offset:4px}
 @media(max-width:640px){
  .cp-plans--comparison .cp-plans__heading{margin-bottom:24px;text-align:left}
  .cp-plan-table col:first-child{width:48%}
