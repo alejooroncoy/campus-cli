@@ -28,7 +28,7 @@ import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
     </section>
     <section class="app-panel" data-plus-view="ready" hidden>
       <h2 data-plus-ready-title>Así activas tu mes.</h2>
-      <p data-plus-ready-copy hidden>Paga por QR con Yape o Plin. Tu mes se activa cuando Flow confirma el pago.</p>
+      <p data-plus-ready-copy hidden>Te llevamos a Flow, donde verás el monto y el QR para pagar con Yape o Plin. Tu mes se activa cuando Flow confirma el pago. <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
       <ol class="plus-overview" data-plus-manual-overview><li><span>1</span><div><strong>Consulta tu precio</strong><p>Verás el monto y a quién pagar.</p></div></li><li><span>2</span><div><strong>Paga con Yape o Plin</strong><p>Haz el pago desde tu aplicación.</p></div></li><li><span>3</span><div><strong>Envía aquí tu comprobante</strong><p>Revisaremos el abono para activar Plus.</p></div></li></ol>
       <button class="app-button" type="button" data-plus-checkout>Ver precio y cómo pagar</button>
       <p class="plus-muted">Pulsar no cobra nada. Cada pago cubre 30 días, sin renovación automática.</p>
@@ -52,7 +52,7 @@ import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
     </section>
     <section class="app-panel" data-plus-view="flow" hidden aria-labelledby="plus-flow-title">
       <div class="plus-order-summary"><div><p class="app-kicker" data-plus-flow-kicker>PAGO CON QR</p><h2 id="plus-flow-title" data-plus-flow-title>Paga con Yape o Plin.</h2><p class="plus-price"><strong data-plus-flow-amount></strong><span>por 30 días de Plus</span></p></div><p class="plus-muted"><span data-plus-flow-renewal></span> <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p></div>
-      <p data-plus-flow-copy>Escanea el QR con Yape o Plin. Plus se activa cuando Flow confirma el pago.</p>
+      <p data-plus-flow-copy>En Flow verás el QR para pagar con Yape o Plin. Plus se activa cuando Flow confirma el pago.</p>
       <div class="plus-actions"><a class="app-button" data-plus-flow-link hidden>Ir a pagar por QR</a><button class="app-button" type="button" data-plus-flow-resume hidden>Terminar mi pago</button><button class="plus-link-button" type="button" data-plus-refresh>Actualizar estado</button></div>
     </section>
     <section class="app-panel" data-plus-view="pending" hidden>

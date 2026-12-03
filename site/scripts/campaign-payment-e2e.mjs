@@ -66,10 +66,24 @@ try {
       await page.goto(base+'/app/plus/');
       await page.locator('[data-plus-view=ready]:visible').waitFor();
     }
+    // Con Flow, pulsar pagar navega directo a Flow: la página queda en la vista de QR mientras esa
+    // navegación espera aquí, hasta que terminen las comprobaciones de la orden.
+    let releaseFlow=()=>{};const flowGate=new Promise(resolve=>{releaseFlow=resolve;});
+    let quoteId;
+    if(flow)await page.route('https://api.flow.cl/fixture-checkout?*',async route=>{
+      await flowGate;
+      const notify=()=>context.request.post(base+'/api/app/plus/flow/confirm?order='+quoteId,{form:{token:'isolated-qr-token'}});
+      await context.request.post(base+'/__fixture/qr?status=2');
+      assert.ok((await Promise.all([notify(),notify()])).every(response=>response.status()===200));
+      const returned=await context.request.post(base+'/api/app/plus/flow/return?order='+quoteId,
+        {form:{token:'isolated-qr-token'},maxRedirects:0});
+      assert.equal(returned.status(),303);
+      await route.fulfill({status:303,headers:{location:returned.headers().location}});
+    });
     await page.locator('[data-plus-checkout]').click();
     await page.locator(`[data-plus-view=${flow?'flow':'payment'}]:visible`).waitFor();
     const state=await (await context.request.get(base+'/api/app/plus/state')).json();
-    const quote=state.orders[0];assert.equal(quote.status,'quoted');
+    const quote=state.orders[0];assert.equal(quote.status,'quoted');quoteId=quote.id;
     const expected=scenario.unattributed?undefined:{source:scenario.source,id:scenario.id};
     if(expected){assert.equal(quote.campaign.source,expected.source);assert.equal(quote.campaign.id,expected.id);}
     else assert.equal(quote.campaign,undefined);
@@ -86,15 +100,7 @@ try {
       await context.request.post(base+'/__fixture/qr?status=2&amount=4');
       assert.equal((await notify()).status(),409,'A mismatched amount cannot confirm a payment');
       assert.equal((await (await context.request.get(base+'/api/app/plus/state')).json()).currentPlan,'free');
-      await page.route('https://api.flow.cl/fixture-checkout?*',async route=>{
-        await context.request.post(base+'/__fixture/qr?status=2');
-        assert.ok((await Promise.all([notify(),notify()])).every(response=>response.status()===200));
-        const returned=await context.request.post(base+'/api/app/plus/flow/return?order='+quote.id,
-          {form:{token:'isolated-qr-token'},maxRedirects:0});
-        assert.equal(returned.status(),303);
-        await route.fulfill({status:303,headers:{location:returned.headers().location}});
-      });
-      await page.getByRole('link',{name:'Ir a pagar por QR',exact:true}).click();
+      releaseFlow();
     } else {
       await page.locator('#plus-receipt').setInputFiles({name:'private-campaign-proof.png',mimeType:'image/png',buffer:receipt});
       await page.locator('[name=consent]').check();
