@@ -14,7 +14,7 @@ const url = `${ORIGIN}${BASE}${carrera.slug}/`;
 const actualizado = fechaActualizado();
 const nSecciones = ofrecidos.reduce((n, o) => n + o.codigos.reduce((m, c) => m + verano.cursos[c].sections.length, 0), 0);
 const title = `Cursos de verano 2027 de ${carrera.nombre} UPC | Campus`;
-const description = `${ofrecidos.length} cursos de la malla de ${carrera.nombre} tienen secciones en el verano 2027 de la UPC. Horarios, NRC, sede y profesor de cada sección. Actualizado el ${actualizado}.`;
+const description = `${ofrecidos.length} cursos de la malla de ${carrera.nombre} tienen secciones en el verano 2027 de la UPC. Créditos de cada curso y horarios, NRC, sede y profesor de cada sección. Actualizado el ${actualizado}.`;
 const schemas = [
   { '@context': 'https://schema.org', '@type': 'WebPage', '@id': url + '#webpage', url, name: title, description,
     inLanguage: 'es-PE', dateModified: verano.actualizado.slice(0, 10), isPartOf: { '@id': ORIGIN + '/#website' } },
@@ -28,7 +28,7 @@ for (const p of pendientes) porCiclo.set(p.ciclo, [...(porCiclo.get(p.ciclo) ?? 
 ---
 <Base title={title} description={description} canonical={url} schemas={schemas}
   ogTitle={`Verano 2027: cursos de ${carrera.nombre}`} headerAction={{ label: 'Probar Campus', href: '/?utm_source=verano-2027&utm_medium=web' }}>
-  <link slot="head" rel="stylesheet" href="/verano.css?v=30" />
+  <link slot="head" rel="stylesheet" href="/verano.css?v=31" />
   <main class="verano">
     <nav class="v-migas" aria-label="Ruta"><a href={BASE}>Cursos de verano 2027 UPC</a><span aria-hidden="true">/</span><span>{carrera.nombre}</span></nav>
     <header class="v-hero">

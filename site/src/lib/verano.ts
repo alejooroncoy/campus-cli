@@ -4,7 +4,8 @@ import data from '../data/upc-verano-2027.json';
 
 export type Bloque = { dia: number; inicio: string; fin: string; lugar: string | null };
 export type Seccion = { crn: string; modalidad: string; sedes: string[]; profesores: string[]; cupos: number | null; bloques: Bloque[] };
-export type Curso = { code: string; title: string; sections: Seccion[]; area?: string };
+// creditos: los de Banner. En los cursos de crédito variable («0 o 4») es el valor alto.
+export type Curso = { code: string; title: string; creditos: number; sections: Seccion[]; area?: string };
 export type CursoMalla = { codigo: string | null; nombre: string; tipo: string; en_verano: string[] };
 export type Carrera = { slug: string; nombre: string; anio_malla: number | null; ciclos: { ciclo: number; cursos: CursoMalla[] }[] };
 
@@ -40,6 +41,7 @@ export function horario(bloques: Bloque[]) {
   return [...grupos].map(([rango, dias]) => `${[...new Set(dias)].sort().map((d) => DIAS[d] ?? '').join(', ')} ${rango}`).join(' · ');
 }
 
+export const creditos = (n: number) => `${n} ${n === 1 ? 'crédito' : 'créditos'}`;
 export const sede = (codigo: string) => SEDES[codigo] ?? codigo;
 export const modalidad = (m: string) => MODALIDADES[m] ?? m;
 
