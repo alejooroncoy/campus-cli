@@ -19,7 +19,7 @@ La CLI local no expone un servidor HTTP público: MCP utiliza stdio. Quien insta
 - La cuenta, la autorización OAuth y la conexión del vault se comparten entre el modo local y el hospedado.
 - Mendeley local: `campus-mendeley-connect`, con las credenciales de una aplicación propia. Hospedado: `campus-mendeley-connect --hosted`.
 
-La CLI 3.0 solo usaba el relay. Desde 3.1, quien quiera conservar ese comportamiento debe agregar `hosted` a sus comandos y a la configuración MCP.
+La CLI 3.0 solo usaba el relay. Desde 3.3, quien quiera conservar ese comportamiento debe agregar `hosted` a sus comandos y a la configuración MCP.
 
 ## Verificación de la separación
 
@@ -39,4 +39,4 @@ Ya hay compradores pagando S/10. La apertura del motor local se plantea como una
 
 El conector hospedado tiene 10 consultas de prueba. La web conserva sus 25 consultas de bienvenida; las lecturas gratuitas del MCP también descuentan ese saldo compartido, además de estar sujetas al máximo de 10 del conector. El código local no reserva ninguna de esas consultas.
 
-Antes de anunciar la disponibilidad pública, publicar la versión 3.1 y desplegar los cambios de cuota en el relay y en Campus Profes. Los cambios en este checkout no alteran por sí solos los servicios desplegados.
+Antes de anunciar la disponibilidad pública, publicar la versión 3.3 y desplegar los cambios de cuota en el relay y en Campus Profes. Los cambios en este checkout no alteran por sí solos los servicios desplegados.
