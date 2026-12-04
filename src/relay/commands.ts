@@ -1,3 +1,4 @@
+import { deleteAllNativeCredentials } from './native-credentials.js';
 import { Command } from 'commander';
 import { Readable } from 'node:stream';
 import { callRelayTool, withRelayClient } from './client.js';
@@ -63,8 +64,9 @@ export function relayCommands(program: Command, run: RelayRunner = callRelayTool
     }
     console.error('Sesión del relay guardada. Las consultas usan el plan y cupo de tu cuenta Campus.');
   };
-  const logout = () => {
+  const logout = async () => {
     new RelayCredentialStore(relayUrl()).clear();
+    await deleteAllNativeCredentials();
     clearLoginProfiles(); // sin esto el siguiente login reutilizaría en silencio la cuenta anterior
     console.error('Sesión local del relay eliminada.');
   };

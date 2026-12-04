@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import type { Browser, BrowserContext, Page } from 'playwright';
+import type { Browser, BrowserContext, Page, Request } from 'playwright';
+import { deleteNativeCredentials, nativeCredentialStorageAvailable, saveNativeCredentials, type NativeCredentials } from './native-credentials.js';
 import { OAuthTokensSchema, type OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js';
 import { loginToRelay, RelayCredentialStore, type SessionUpload } from './auth.js';
 import { relayFetch, relayUrl } from './config.js';
@@ -127,9 +128,52 @@ async function launchLoginBrowser(): Promise<Browser> {
   }
 }
 
+/** El formulario propio de Blackboard publica en /webapps/login/; se aceptan también las variantes observadas. */
+const NATIVE_LOGIN_PATHS = new Set(['/webapps/login/', '/webapps/login', '/']);
+
+/**
+ * Captura en memoria el envío del propio alumno en el formulario de Blackboard de su universidad,
+ * solo si dio su consentimiento antes de abrir el navegador. Solo mira POST al origen exacto de la
+ * universidad y conserva el ÚLTIMO envío con contraseña: tras un error de tipeo, el que entró es el
+ * último. Nunca ve nada de otra página. Lo capturado se verifica con /users/me antes de guardarlo.
+ */
+export class NativeCredentialObserver {
+  private value: NativeCredentials | null = null;
+  constructor(private readonly origin: string) {}
+  attach(context: Pick<BrowserContext, 'on' | 'off'>): () => void {
+    context.on('request', this.observe);
+    return () => context.off('request', this.observe);
+  }
+  readonly observe = (request: Pick<Request, 'url' | 'method' | 'headers' | 'postData'>) => {
+    let url: URL;
+    try { url = new URL(request.url()); } catch { return; }
+    if (url.origin !== this.origin || !NATIVE_LOGIN_PATHS.has(url.pathname) || request.method() !== 'POST') return;
+    if (!/^application\/x-www-form-urlencoded(?:;|$)/i.test(request.headers()['content-type'] ?? '')) return;
+    const body = request.postData();
+    if (!body || Buffer.byteLength(body) > 32768) return;
+    const fields = new URLSearchParams(body);
+    // Un paso de verificación (MFA) puede reenviar el formulario sin contraseña: no es un intento nuevo.
+    if (!fields.getAll('password').some(value => value.length > 0)) return;
+    this.erase();
+    if (fields.getAll('user_id').length !== 1 || fields.getAll('password').length !== 1) return;
+    const username = fields.get('user_id')!, password = fields.get('password')!;
+    if (username.length > 0 && username.length <= 256 && password.length > 0 && password.length <= 4096) this.value = { username, password };
+  };
+  /** Entrega lo capturado una sola vez y lo olvida. */
+  take(): NativeCredentials | null {
+    const value = this.value;
+    this.value = null;
+    return value;
+  }
+  erase(): void {
+    if (this.value) { this.value.username = ''; this.value.password = ''; }
+    this.value = null;
+  }
+}
+
 /** Browser state exists only in this temporary context. Never reads courses,
  * grades or materials and never saves a legacy university session to disk. */
-export async function captureLocalLogin(target: LoginTarget, signal: AbortSignal, launch = launchLoginBrowser): Promise<LoginCapture> {
+export async function captureLocalLogin(target: LoginTarget, signal: AbortSignal, launch = launchLoginBrowser, observer?: NativeCredentialObserver): Promise<LoginCapture> {
   signal.throwIfAborted();
   const university = loginConnection(target);
   const browser = await launch();
@@ -138,6 +182,7 @@ export async function captureLocalLogin(target: LoginTarget, signal: AbortSignal
   try {
     signal.throwIfAborted();
     const context = await browser.newContext();
+    observer?.attach(context);
     return await awaitUniversityCookies(context, await context.newPage(), university, signal, 180_000);
   } catch {
     if (signal.aborted) throw signal.reason;
@@ -226,10 +271,32 @@ async function confirmSessionUpload(native = false): Promise<boolean> {
   finally { prompt.close(); }
 }
 
+async function confirmCredentialStorage(label: string): Promise<boolean> {
+  if (!process.stdin.isTTY || !process.stderr.isTTY) return false;
+  const prompt = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    return /^(s|si|sí|y|yes)$/i.test((await prompt.question(`${label} no usa SSO y su sesión vence en pocas horas. ¿Guardar tu usuario y contraseña de Blackboard en el llavero de esta PC para que Campus vuelva a iniciar sesión por ti cuando venza? No salen de este equipo, se borran con campus logout y vencen a los 30 días. [s/N] `)).trim());
+  } finally { prompt.close(); }
+}
+
+/** El alumno de esas cookies según su propio Blackboard; sin respuesta válida no se guarda nada. */
+async function blackboardUserId(connection: BlackboardConnection, cookies: LoginCapture['cookies']): Promise<string | undefined> {
+  const response = await fetch(new URL('/learn/api/public/v1/users/me', connection.origin), {
+    headers: { cookie: cookies.map(cookie => `${cookie.name}=${cookie.value}`).join('; ') },
+    redirect: 'manual', signal: AbortSignal.timeout(15_000),
+  }).catch(() => undefined);
+  if (!response?.ok) return undefined;
+  const user = await response.json().catch(() => null) as { id?: unknown } | null;
+  return typeof user?.id === 'string' && user.id ? user.id : undefined;
+}
+
 export async function loginLocally(options: {
   universityId?: string; consent?: boolean; url?: URL; store?: RelayCredentialStore;
   openBrowser?: (url: URL) => Promise<void>; capture?: (target: LoginTarget, signal: AbortSignal) => Promise<LoginCapture>; confirm?: () => Promise<boolean>;
   localExecution?: boolean; saveLocal?: (capture: VerifiedLocalCapture) => void;
+  /** Guardar credenciales de una universidad sin SSO: true/false de los flags; sin definir, se pregunta. */
+  saveCredentials?: boolean; confirmCredentials?: (label: string) => Promise<boolean>;
+  verifyUser?: (connection: BlackboardConnection, cookies: LoginCapture['cookies']) => Promise<string | undefined>;
 } = {}): Promise<void> {
   const url = options.url ?? relayUrl();
   if (options.universityId) assertUniversityCode(options.universityId);
@@ -237,6 +304,7 @@ export async function loginLocally(options: {
   let uploaded: SessionUpload | undefined;
   let uploadedConnection: BlackboardConnection | undefined;
   let localCapture: VerifiedLocalCapture | undefined;
+  let pendingCredentials: { connection: BlackboardConnection; accountId: string; cookies: LoginCapture['cookies']; observer?: NativeCredentialObserver } | undefined;
   // Fail before asking the student to log in if their relay lacks this contract.
   const capabilities = await request(new URL('/v1/cli/login', url));
   if (!capabilities.ok) throw new Error('Este relay todavía no admite el login local de Campus 3.0.0.');
@@ -264,8 +332,15 @@ export async function loginLocally(options: {
       const universityId = university.id;
       // Una universidad del catálogo muestra el host: el nombre lo publica el relay, el host es lo que se abre.
       console.error(`Completa el login de ${loginLabel(university)} y su MFA en el navegador local.`);
+      // Sin SSO, el modo local puede volver a iniciar sesión por el alumno con credenciales que él
+      // autorizó guardar en el llavero de su PC. Se pregunta antes de abrir el navegador.
+      const native = isNativeLogin(university);
+      const storeCredentials = options.localExecution === true && native && options.saveCredentials !== false
+        && await nativeCredentialStorageAvailable()
+        && (options.saveCredentials === true || await (options.confirmCredentials ?? confirmCredentialStorage)(loginLabel(university)));
+      const observer = storeCredentials ? new NativeCredentialObserver(new URL(university.origin).origin) : undefined;
       // Sin SSO el perfil persistente no renovaría nada y solo dejaría en disco una sesión viva de Blackboard.
-      const captured = await (options.capture ?? (isNativeLogin(university) ? captureLocalLogin : captureWithProfile))(loginTarget(university), signal);
+      const captured = await (options.capture ?? (native ? (target: LoginTarget, abort: AbortSignal) => captureLocalLogin(target, abort, launchLoginBrowser, observer) : captureWithProfile))(loginTarget(university), signal);
       signal.throwIfAborted();
       const payload = capturePayload(captured.cookies, university);
       const response = await fetcher(new URL('/v1/cli/login', url), { method: 'POST', headers,
@@ -276,6 +351,7 @@ export async function loginLocally(options: {
       uploaded = { universityId, connection: storedConnection(university), expiresAt: Math.min(payload.expiresAt, captured.expiresAt), authorizedAt: Date.now(), ...(options.localExecution ? { localExecution: true, accountId: account.id } : {}) };
       uploadedConnection = university;
       if (options.localExecution) localCapture = { ...payload, expiresAt: uploaded.expiresAt, universityId, connection: storedConnection(university), accountId: account.id, relay: url.href };
+      if (options.localExecution && native) pendingCredentials = { connection: university, accountId: account.id, cookies: payload.cookies, observer };
       const upgraded = OAuthTokensSchema.parse(result.tokens);
       if (upgraded.scope?.split(/\s+/).includes('campus.read') !== true) throw new Error('El relay no habilitó el acceso MCP de esta cuenta.');
       return { ...upgraded, issuer: tokens.issuer };
@@ -287,4 +363,27 @@ export async function loginLocally(options: {
   // Sin SSO este equipo no tiene nada que reproducir: la sesión nativa la renueva el relay, así que no se inscribe aquí.
   if (saved && uploaded && uploadedConnection && (options.localExecution || !isNativeLogin(uploadedConnection))) store.save({ ...saved, sessionUpload: uploaded });
   if (localCapture) (options.saveLocal ?? saveVerifiedLocalCapture)(localCapture);
+  if (pendingCredentials) await settleNativeCredentials(pendingCredentials, url, options.verifyUser ?? blackboardUserId);
+}
+
+/**
+ * Guarda lo capturado solo si el propio Blackboard confirma al alumno con esas cookies; sin
+ * consentimiento borra lo que hubiera de un login anterior. Nunca hace fallar el login.
+ */
+async function settleNativeCredentials(pending: { connection: BlackboardConnection; accountId: string; cookies: LoginCapture['cookies']; observer?: NativeCredentialObserver },
+  url: URL, verifyUser: (connection: BlackboardConnection, cookies: LoginCapture['cookies']) => Promise<string | undefined>): Promise<void> {
+  const key = { relay: url.href, accountId: pending.accountId, universityId: pending.connection.id };
+  if (!pending.observer) { await deleteNativeCredentials(key); return; }
+  const credentials = pending.observer.take();
+  try {
+    const userId = credentials ? await verifyUser(pending.connection, pending.cookies).catch(() => undefined) : undefined;
+    const saved = credentials && userId
+      ? await saveNativeCredentials(key, { ...credentials, userId, origin: new URL(pending.connection.origin).origin })
+      : false;
+    console.error(saved
+      ? 'Usuario y contraseña guardados en el llavero de esta PC: Campus volverá a iniciar sesión por ti cuando venza.'
+      : 'No se guardaron credenciales: cuando venza la sesión, vuelve a ejecutar campus login.');
+  } finally {
+    if (credentials) { credentials.username = ''; credentials.password = ''; }
+  }
 }

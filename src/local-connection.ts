@@ -3,6 +3,7 @@ import { RelayAuthProvider, RelayCredentialStore } from './relay/auth.js';
 import { relayFetch, relayUrl } from './relay/config.js';
 import { loginLocally, clearLoginProfiles } from './relay/local-login.js';
 import { renewRelaySession } from './relay/session-renewal.js';
+import { deleteAllNativeCredentials } from './relay/native-credentials.js';
 import { clearSession, loadSession, isSessionValid } from './providers/blackboard/auth/session.js';
 
 const LOGIN_REQUIRED = 'Inicia sesión con tu cuenta Campus y conecta tu universidad: campus login. El uso local es gratuito y no requiere Plus.';
@@ -46,12 +47,14 @@ export async function requireLocalCampusConnection(): Promise<void> {
   }
 }
 
-export async function connectCampus(opts: { university?: string; consentSessionUpload?: boolean }): Promise<void> {
-  await loginLocally({ universityId: opts.university, consent: opts.consentSessionUpload, localExecution: true });
+export async function connectCampus(opts: { university?: string; consentSessionUpload?: boolean; saveCredentials?: boolean }): Promise<void> {
+  await loginLocally({ universityId: opts.university, consent: opts.consentSessionUpload, localExecution: true, saveCredentials: opts.saveCredentials });
   console.error('Cuenta Campus y sesión universitaria conectadas al vault. Las consultas en este equipo son gratuitas; el servicio hospedado conserva el cupo y plan de tu cuenta.');
 }
 
-export function disconnectCampus(): void {
+export async function disconnectCampus(): Promise<void> {
+  // También lo que Campus guardó en el llavero de esta PC para universidades sin SSO.
+  await deleteAllNativeCredentials();
   new RelayCredentialStore(relayUrl()).clear();
   clearSession();
   clearLoginProfiles();

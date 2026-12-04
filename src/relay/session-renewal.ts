@@ -8,6 +8,8 @@ import { RelayAuthProvider, RelayCredentialStore, type RelayCredentials } from '
 import { relayFetch, relayUrl } from './config.js';
 import { captureWithProfile, capturePayload, loginTarget, type LoginCapture, type LoginTarget } from './local-login.js';
 import { sessionConnection, storedConnection } from '../providers/blackboard/universities.js';
+import { deleteNativeCredentials, loadNativeCredentials } from './native-credentials.js';
+import { loginNativeByHttp, NativeLoginError } from '../providers/blackboard/auth/native-http-login.js';
 
 /**
  * La sesión de Blackboard dura 3 h. Se renueva cuando le quedan menos de 2 h (cada ~60 min): usar el SSO
@@ -28,6 +30,7 @@ export type RenewalResult = 'renewed' | 'fresh' | 'not-enrolled' | 'unavailable'
 type RenewalOptions = {
   url?: URL; store?: RelayCredentialStore; now?: number; signal?: AbortSignal; force?: boolean;
   capture?: (target: LoginTarget, signal: AbortSignal) => Promise<LoginCapture>;
+  nativeLogin?: typeof loginNativeByHttp;
 };
 
 const withSignal = (timeoutMs: number, signal?: AbortSignal) =>
@@ -89,11 +92,30 @@ export async function renewRelaySession(options: RenewalOptions = {}): Promise<R
         return 'unavailable';
       }
       const universityId = university.id;
-      // Sin SSO este equipo no tiene nada que reproducir; la sesión nativa la renueva el relay.
-      if (university.loginKind === 'native') return 'unavailable';
+      // Sin SSO no hay perfil que reproducir: solo se renueva con usuario y contraseña que el alumno
+      // autorizó guardar en el llavero de esta PC. Sin ellos, vuelve a iniciar sesión.
+      let capture = options.capture ?? ((target: LoginTarget, abort: AbortSignal) => captureWithProfile(target, abort, { headless: true }));
+      if (university.loginKind === 'native') {
+        if (!upload.localExecution || !upload.accountId) return 'unavailable';
+        const key = { relay: url.href, accountId: upload.accountId, universityId };
+        const saved = await loadNativeCredentials(key, new URL(university.origin).origin, now);
+        if (!saved) return 'unavailable';
+        capture = async (_target, abort) => {
+          try {
+            const result = await (options.nativeLogin ?? loginNativeByHttp)(university, { username: saved.username, password: saved.password }, { signal: abort });
+            // Otro alumno con esas credenciales no hereda esta conexión: se borran y se pide login.
+            if (result.userId !== saved.userId) { await deleteNativeCredentials(key); throw new NativeLoginError('INTERACTIVE_REQUIRED', true); }
+            return { cookies: result.cookies, expiresAt: result.expiresAt };
+          } catch (error) {
+            // Contraseña rechazada (la cambió): no se vuelve a enviar nunca, para no bloquear la cuenta.
+            if (error instanceof NativeLoginError && error.code === 'REJECTED') await deleteNativeCredentials(key);
+            throw error;
+          } finally { saved.username = ''; saved.password = ''; }
+        };
+      }
       let result: RenewalResult = 'unavailable';
       try {
-        const captured = await (options.capture ?? ((target, abort) => captureWithProfile(target, abort, { headless: true })))(loginTarget(university), withSignal(CAPTURE_TIMEOUT_MS, options.signal));
+        const captured = await capture(loginTarget(university), withSignal(CAPTURE_TIMEOUT_MS, options.signal));
         const payload = capturePayload(captured.cookies, university);
         const signal = withSignal(UPLOAD_TIMEOUT_MS, options.signal);
         // El SDK refresca el token del relay si hace falta; sin refresh válido no hay renovación posible.

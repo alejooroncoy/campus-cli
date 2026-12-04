@@ -53,6 +53,8 @@ export function localCommands(program: Command): void {
   const configureLogin = (command: Command) => command
     .option('--university <id>', 'Universidad anunciada por Campus')
     .option('--consent-session-upload', 'Autorizar el envío de la sesión universitaria al vault de Campus')
+    .option('--save-credentials', 'Universidades sin SSO: guardar usuario y contraseña en el llavero de esta PC para volver a iniciar sesión solo')
+    .option('--no-save-credentials', 'No guardar usuario ni contraseña, y borrar lo guardado para esta universidad')
     .action(connectCampus);
   configureLogin(program.command('login').description('Iniciar sesión en Campus y conectar la universidad al vault para uso local y hospedado'));
   program.command('logout').description('Cerrar la conexión Campus de este equipo').action(disconnectCampus);
