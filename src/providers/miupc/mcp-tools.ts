@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {miupcQuerySchema,miupcCourseCode,miupcProcedure,type MiupcQuery} from './service.js';
+import {miupcQuerySchema,miupcCourseCode,miupcProcedure,miupcExtensionName,type MiupcQuery} from './service.js';
 const page={offset:z.number().int().min(0).max(5000).default(0),limit:z.number().int().min(1).max(100).default(30)};
 const course={courseCode:miupcCourseCode.describe('Código de miupc_list_courses, nunca un ID Blackboard.')};
 export const MIUPC_TOOLS=[
@@ -22,6 +22,11 @@ export const MIUPC_TOOLS=[
 {name:"miupc_list_procedures",kind:"procedures",schema:{},description:"Catálogo de trámites con precio y plazo publicados. Visibilidad no demuestra elegibilidad; no crea solicitudes."},
 {name:"miupc_get_procedure_details",kind:"procedureDetails",schema:{procedure:miupcProcedure,programId:z.string().regex(/^[A-Za-z0-9_-]{1,40}$/).optional()},description:"Condiciones publicadas de certificado de estudios o constancias de matrícula. No valida elegibilidad ni genera vista previa o solicitud."},
 {name:"miupc_list_procedure_requests",kind:"procedureRequests",schema:{scope:z.enum(['active','closed']).default('active')},description:"Bandeja nueva de trámites activos o cerrados. Una lista vacía no excluye Mis Trámites, Power Apps o Sócrates."},
+{name:"miupc_list_other_procedures",kind:"otherProcedures",schema:{},description:"Otros trámites publicados y sus enlaces; no acredita acceso ni elegibilidad."},
+{name:"miupc_list_procedure_access",kind:"procedureAccess",schema:{},description:"Accesos rápidos publicados para trámites. No abre solicitudes."},
+{name:"miupc_list_other_procedure_access",kind:"otherProcedureAccess",schema:{},description:"Accesos rápidos de otros trámites. Solo catálogo."},
+{name:"miupc_list_legacy_procedure_catalog",kind:"legacyProcedureCatalog",schema:{},description:"Catálogo clásico publicado, separado de las bandejas personales."},
+{name:"miupc_get_exam_schedule",kind:"examSchedule",schema:{},description:"Consulta el rol de exámenes de Mi UPC. Si la fuente falla devuelve unavailable y exams:null; nunca equivale a sin exámenes."},
 {name:"miupc_list_legacy_procedure_requests",kind:"legacyRequests",schema:{},description:"Bandeja autenticada de Mis Trámites UPC, separada de la nueva. Estados originales; PROCEDE no equivale a entregado. No abre detalle ni descarga."},
 {name:"miupc_list_notifications",kind:"notifications",schema:{},description:"Notificaciones sin marcarlas como leídas."},
 {name:"miupc_list_notices",kind:"notices",schema:{},description:"Avisos publicados para el perfil actual."},
@@ -37,10 +42,17 @@ export const MIUPC_TOOLS=[
 
 ] as const;
 type Result={content:Array<{type:'text';text:string}>;isError?:boolean};
-export type MiupcToolOptions={execute?:(query:MiupcQuery)=>Promise<Record<string,unknown>>;wrap?:(name:string,args:Record<string,unknown>,run:()=>Promise<Result>)=>Promise<Result>};
+/** Tool sin argumentos que consulta una lectura adicional registrada en MiupcPortal con el mismo nombre. */
+export type MiupcExtraTool={name:string;extension:string;description:string};
+export type MiupcToolOptions={execute?:(query:MiupcQuery)=>Promise<Record<string,unknown>>;wrap?:(name:string,args:Record<string,unknown>,run:()=>Promise<Result>)=>Promise<Result>;extraTools?:readonly MiupcExtraTool[]};
 export function registerMiupcTools(server:{registerTool:(...args:any[])=>any},options:MiupcToolOptions={}){
-  for(const tool of MIUPC_TOOLS)server.registerTool(tool.name,{title:tool.name,description:tool.description,inputSchema:tool.schema,annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false}},async(args:Record<string,unknown>)=>{
-    const query=miupcQuerySchema.parse({...args,kind:tool.kind});
+  const names=new Set<string>(MIUPC_TOOLS.map(tool=>tool.name));
+  const extra=(options.extraTools??[]).map(tool=>{
+    if(!/^miupc_[a-z0-9_]{1,60}$/.test(tool.name)||names.has(tool.name))throw new Error(`Tool de Mi UPC inválida o repetida: ${tool.name}`);
+    names.add(tool.name);return{name:tool.name,kind:'extension' as const,extension:miupcExtensionName.parse(tool.extension),schema:{},description:tool.description};
+  });
+  for(const tool of [...MIUPC_TOOLS,...extra])server.registerTool(tool.name,{title:tool.name,description:tool.description,inputSchema:tool.schema,annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false}},async(args:Record<string,unknown>)=>{
+    const query=miupcQuerySchema.parse('extension' in tool?{kind:'extension',name:tool.extension}:{...args,kind:tool.kind});
     const run=async():Promise<Result>=>{const execute=options.execute??(await import('./local.js')).queryLocalMiupc;return{content:[{type:'text',text:JSON.stringify(await execute(query))}]};};
     return options.wrap?options.wrap(tool.name,args,run):run();
   });

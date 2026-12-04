@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.4.0] — 2026-12-03
+
+### Added
+- Mi UPC suma cinco consultas de solo lectura: otros trámites, accesos rápidos de trámites y de otros trámites, el catálogo clásico de trámites y el rol de exámenes (`miupc_get_exam_schedule`). Si la fuente del rol falla, la respuesta dice `unavailable` con `exams: null`; nunca equivale a "sin exámenes".
+- `MiupcPortal` acepta lecturas adicionales registradas por quien integra el paquete (`extensions`) y `registerMiupcTools` acepta sus tools (`extraTools`). Sin registrarlas, una consulta `extension` responde `MIUPC_UNAVAILABLE`.
+- `authenticateUpcApp` pide un token para otra aplicación del tenant UPC con la misma sesión SSO, sin contraseña ni consentimiento interactivo.
+- El índice de PDF extensos puede exportar y restaurar una instantánea de un documento terminado (`snapshot`, `restoreSnapshot`), reutilizar un documento ya indexado (`documentForUrl`) y esperar a que termine (`whenPrepared`). Una instantánea malformada, de otra cuenta o con páginas imposibles se rechaza.
+
+### Fixed
+- Mi UPC y Mis Trámites aceptan códigos de alumno alfanuméricos (`U` seguida de 9 letras o dígitos). Antes solo se aceptaban 9 dígitos y esas cuentas tenían que reconectarse sin éxito.
+- La lectura con navegador remoto también se ofrece cuando IEEE Xplore responde HTTP 418, como ya ocurría con el 403.
+
+---
+
 ## [3.3.0] — 2026-12-03
 
 ### Added

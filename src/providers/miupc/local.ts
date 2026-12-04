@@ -20,7 +20,7 @@ export async function queryLocalMiupc(raw:MiupcQuery){
   if(session.expiresAt&&session.expiresAt<=Date.now()){session=await loadOrRefreshSession();if(!session)throw reconnect();if((session.universityId??'upc-pe')!=='upc-pe')throw reconnect();}
   let me:any;try{me=await getMe(createClient(session));}catch{throw reconnect();}
   const expectedStudentCode=me.studentId??me.userName;
-  if(typeof expectedStudentCode!=='string'||!/^U\d{9}$/i.test(expectedStudentCode))throw reconnect();
+  if(typeof expectedStudentCode!=='string'||!/^U[A-Z0-9]{9}$/i.test(expectedStudentCode))throw reconnect();
   const context=await launchPersistentContextSafe(path.join(os.homedir(),'.blackboard-cli','browser-profile'),{headless:true});
   let cookies;try{cookies=await context.cookies('https://login.microsoftonline.com');}finally{await context.close();}
   const access=await authenticateMiupc({universityId:'upc-pe',cookies,expectedStudentCode});

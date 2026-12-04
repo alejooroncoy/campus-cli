@@ -6,10 +6,13 @@ export * from './auth.js';
 type Row=Record<string,any>;
 const simple=<T extends string>(kind:T)=>z.object({kind:z.literal(kind)}).strict();
 export const miupcCourseCode=z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{1,29}$/);
+/** Nombre de una lectura adicional que registra quien instala el paquete (no viene incluida). */
+export const miupcExtensionName=z.string().regex(/^[a-z][A-Za-z0-9]{1,39}$/);
 export const miupcProcedure=z.enum(['certificado_estudios','constancia_matricula','constancia_matricula_asignaturas']);
 export const miupcQuerySchema=z.discriminatedUnion('kind',[
   simple('profile'),simple('programs'),simple('menu'),simple('courses'),simple('schedule'),simple('periods'),simple('calendar'),
   simple('history'),simple('academicStatus'),simple('curriculum'),simple('services'),simple('documents'),simple('procedures'),
+  simple('otherProcedures'),simple('procedureAccess'),simple('otherProcedureAccess'),simple('legacyProcedureCatalog'),simple('examSchedule'),
   simple('legacyRequests'),simple('notifications'),simple('notices'),simple('reservations'),simple('reservationServices'),simple('advisors'),
   simple('delegates'),simple('payments'),simple('billingCalendar'),simple('planning'),
   z.object({kind:z.literal('weekSchedule'),weekStart:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()}).strict(),
@@ -20,6 +23,7 @@ export const miupcQuerySchema=z.discriminatedUnion('kind',[
   z.object({kind:z.literal('procedureDetails'),procedure:miupcProcedure,programId:z.string().regex(/^[A-Za-z0-9_-]{1,40}$/).optional()}).strict(),
   z.object({kind:z.literal('publications'),type:z.enum(['news','communications','novelties']).default('news'),offset:z.number().int().min(0).max(5000).default(0),limit:z.number().int().min(1).max(50).default(10),includeBody:z.boolean().default(false)}).strict(),
   z.object({kind:z.literal('invoices'),year:z.number().int().min(2000).max(2100).optional()}).strict(),
+  z.object({kind:z.literal('extension'),name:miupcExtensionName}).strict(),
 ]);
 export type MiupcQuery=z.infer<typeof miupcQuerySchema>;
 export function miupcWeekRange(date?:string,now=new Date()){
@@ -61,12 +65,16 @@ export async function loadMiupcPublicConfig(fetcher:MiupcFetch=fetch):Promise<{a
   if(!key||!html.includes('baseURL:"'+MIUPC_API+'/"')||!html.includes('tramiteBaseURL:"'+MIUPC_PROCEDURES_API+'/"'))throw invalid();
   return{apiKey:key};
 }
+/** Lectura adicional que el host agrega a MiupcPortal sin cambiar este paquete.
+ * inbox indica que la lectura es otra bandeja de trámites y qué tool la consulta. */
+export type MiupcExtension={read:()=>Promise<{data:unknown;notes?:string[]}>;inbox?:{system:string;tool:string}};
+export type MiupcPortalOptions={apiKey:string;fetcher?:MiupcFetch;readLegacyRequests?:(identity:MiupcLegacyIdentity)=>Promise<Row>;extensions?:Readonly<Record<string,MiupcExtension>>};
 export type MiupcLegacyIdentity={studentCode:string;givenName:string|null};
 export class MiupcPortal{
   private profilePromise?:Promise<Row>;private coursesPromise?:Promise<Row[]>;
   private readonly fetcher:MiupcFetch;
-  constructor(private readonly access:MiupcAccess,private readonly options:{apiKey:string;fetcher?:MiupcFetch;readLegacyRequests?:(identity:MiupcLegacyIdentity)=>Promise<Row>}){
-    if(!/^U\d{9}$/.test(access.studentCode))throw reconnect();
+  constructor(private readonly access:MiupcAccess,private readonly options:MiupcPortalOptions){
+    if(!/^U[A-Z0-9]{9}$/.test(access.studentCode))throw reconnect();
     if(typeof options.apiKey!=='string'||!options.apiKey||/[\r\n]/.test(options.apiKey))throw invalid();this.fetcher=options.fetcher??fetch;
   }
   private async get(path:string,params:Record<string,string>={},origin:string=MIUPC_API):Promise<Row>{
@@ -81,11 +89,15 @@ export class MiupcPortal{
   }
   private async read(path:string,params:Record<string,string>={},origin:string=MIUPC_API):Promise<any>{const b=await this.get(path,params,origin);if(b.flag!==true)throw invalid();return b.data;}
   private profile():Promise<Row>{return this.profilePromise??=(async()=>{const p=rows(await this.read('/Accesos/v1/data_alumno',{CodUsuario:this.access.studentCode,CodigoNivel:'UG',plataforma:'web'}))[0];
-    if(!p||typeof p.codUsuario!=='string'||p.codUsuario.toUpperCase()!==this.access.studentCode||String(p.codAlumno)!==this.access.studentCode.slice(1))throw reconnect();
+    if(!p||typeof p.codUsuario!=='string'||p.codUsuario.toUpperCase()!==this.access.studentCode||String(p.codAlumno).toUpperCase()!==this.access.studentCode.slice(1))throw reconnect();
     for(const k of ['codNivel','codModalidadEstActual','codPeriodoActual','codPeriodoBanner','codPrograma','codPeriodoBannerCatalogo','pidm','idBanner','codCampus','facultadId','codProductoActual','codLineaNegocio','status'])if(typeof p[k]!=='string'||!p[k]||p[k].length>80)throw invalid();return p;})();}
   private courses():Promise<Row[]>{return this.coursesPromise??=(async()=>{const p=await this.profile();return rows(await this.read('/Cursos/v1/MisCursos',{CodModalEst:p.codModalidadEstActual,CodUsuario:this.access.studentCode,CodAlumno:p.codAlumno,CodPeriodo:p.codPeriodoBanner,CodigoNivel:p.codNivel,CodigoPrograma:p.codPrograma,IDBanner:p.idBanner,PIDM:p.pidm})).map(c=>{
     if(!object(c.curso)||!miupcCourseCode.safeParse(c.curso.codCurso).success||!/^\d{6}$/.test(c.curso.periodo)||!/^\d{1,25}$/.test(c.curso.seccion))throw invalid();
     return{course:pick(c.curso,['codCurso','descEspecialCurso','seccion','periodo','modalidad','creditos','tieneHorario','es_asincrono','cursado_por']),teachers:rows(c.profe).map(d=>pick(d,['nombresDocente','apellidosDocente','docentePrincipal'])),meetings:safeTree(rows(c.horarios))};});})();}
+  private inboxFor(entry:{system:string;[key:string]:unknown}):Record<string,unknown>{
+    const inbox=Object.values(this.options.extensions??{}).find(e=>e.inbox?.system===entry.system)?.inbox;
+    return inbox?{system:inbox.system,tool:inbox.tool,separateInbox:true}:entry;
+  }
   async query(raw:MiupcQuery):Promise<Record<string,unknown>>{
     const q=miupcQuerySchema.parse(raw);const p=await this.profile();let data:unknown;const notes:string[]=[];
     const context={cod_modalidad:p.codModalidadEstActual,cod_campus:p.codCampus,facultad:p.facultadId,cod_carrera:p.codProductoActual,status:p.status,cod_alumno:this.access.studentCode};
@@ -136,7 +148,23 @@ export class MiupcPortal{
         const b=await this.get('/api/v1/tramites/solicitudes',{estado:miupcRequestStates[q.scope].join(',')},MIUPC_PROCEDURES_API);
         const empty=b.flag===false&&b.error===null&&b.message==='No se encontrarón resultados'&&Array.isArray(b.data)&&b.data.length===0;
         if(b.flag!==true&&!empty)throw invalid();const list=Array.isArray(b.data)?rows(b.data):object(b.data)?rows(b.data.solicitudes):(()=>{throw invalid();})();
-        data={system:'miupc_new',scope:q.scope,count:list.length,requests:list.map(r=>pick(r,['id_correlativo','tramite_nombre','tramite_titulo','tramite_estado','tramite_estado_des','fecha_creacion','fecha_solicitud','fecha_actualizacion','fecha_expiracion'])),otherSystems:[{system:'mis_tramites_upc',tool:'miupc_list_legacy_procedure_requests',url:'https://mistramites.upc.edu.pe/Bandeja/Index'},{system:'power_apps_upc',verified:false},{system:'socrates',verified:false}]};notes.push('Solo bandeja nueva de Mi UPC. Una lista vacía no demuestra ausencia de solicitudes en Mis Trámites, Power Apps o Sócrates. No crea, paga ni descarga solicitudes.');break;
+        data={system:'miupc_new',scope:q.scope,count:list.length,requests:list.map(r=>pick(r,['id_correlativo','tramite_nombre','tramite_titulo','tramite_estado','tramite_estado_des','fecha_creacion','fecha_solicitud','fecha_actualizacion','fecha_expiracion'])),otherSystems:[{system:'mis_tramites_upc',tool:'miupc_list_legacy_procedure_requests',url:'https://mistramites.upc.edu.pe/Bandeja/Index'},{system:'power_apps_upc',verified:false},{system:'socrates',verified:false}].map(s=>this.inboxFor(s))};notes.push('Solo bandeja nueva de Mi UPC. Una lista vacía no demuestra ausencia de solicitudes en Mis Trámites, Power Apps o Sócrates. No crea, paga ni descarga solicitudes.');break;
+      }
+      case'otherProcedures':case'procedureAccess':case'otherProcedureAccess':case'legacyProcedureCatalog':{
+        const path={otherProcedures:'OtrosTramites',procedureAccess:'AccesosRapidosTramites',otherProcedureAccess:'AccesosRapidosOtrosTramites',legacyProcedureCatalog:'ListaDeTramites'}[q.kind];
+        data=rows(await this.read('/Tramites/v1/tramites/'+path)).map(r=>({title:text(r.titulo),description:text(r.descripcion),url:miupcPublicLink(r.url),externalAccessVerified:false,eligibility:'not_evaluated'}));
+        notes.push('Catálogo publicado separado de las bandejas. Los enlaces no acreditan acceso, elegibilidad ni creación de una solicitud.');break;
+      }
+      case'examSchedule':{
+        const b=await this.get('/RolExamenes/v1/RolExamen',{CodigoNivel:p.codNivel,CodigoPeriodo:p.codPeriodoBanner,PIDM:p.pidm,CodModalEst:p.codModalidadEstActual});
+        if(b.flag!==true){data={status:'unavailable',period:p.codPeriodoBanner,exams:null,reason:'upstream_error'};notes.push('El servidor no pudo proporcionar el rol de exámenes. No significa que no haya evaluaciones; confirma el rol con el docente.');}
+        else{const first=rows(b.data)[0];if(!first||!Array.isArray(first.rol))throw invalid();data={status:'reported',period:p.codPeriodoBanner,exams:safeTree(rows(first.rol)),considerations:text(first.consideraciones)};}
+        break;
+      }
+      case'extension':{
+        const extension=this.options.extensions&&Object.hasOwn(this.options.extensions,q.name)?this.options.extensions[q.name]:undefined;
+        if(!extension)throw new MiupcPortalError('MIUPC_UNAVAILABLE','Esta consulta de Mi UPC no está disponible en esta instalación.');
+        const result=await extension.read();data=result.data;notes.push(...(result.notes??[]));break;
       }
       case'legacyRequests':if(!this.options.readLegacyRequests)throw new MiupcPortalError('MIUPC_UNAVAILABLE','La lectura de Mis Trámites necesita su contexto SSO.');data=await this.options.readLegacyRequests({studentCode:this.access.studentCode,givenName:text(p.nombresImag)});notes.push('Bandeja separada de Mis Trámites. Estados originales: PROCEDE no equivale por sí mismo a entregado. Solo se leen las filas del documento autenticado.');break;
       case'notifications':data=rows(await this.read('/Home/v1/Notificaciones',{codAlumno:this.access.studentCode,poblacion:p.codModalidadEstActual,ciclo:p.ciclo})).map(c=>({category:c.category,count:c.count,items:safeTree(rows(c.data))}));notes.push('No marca notificaciones como leídas.');break;
