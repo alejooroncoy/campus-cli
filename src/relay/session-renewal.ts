@@ -19,6 +19,8 @@ export const RENEW_BEFORE_MS = 2 * 3600_000;
 /** El consentimiento de `campus login` para renovar sola la sesión dura 30 días. */
 export const RENEWAL_AUTHORIZATION_MS = 30 * 24 * 3600_000;
 const AFTER_SUCCESS_MS = 30 * 60_000;
+/** Sin SSO la contraseña solo se envía cuando la sesión venció o le quedan menos de 5 minutos. */
+export const NATIVE_RENEW_BEFORE_MS = 5 * 60_000;
 const AFTER_FAILURE_MS = 60 * 60_000;
 const CHECK_INTERVAL_MS = 10 * 60_000;
 const CAPTURE_TIMEOUT_MS = 60_000;
@@ -97,9 +99,14 @@ export async function renewRelaySession(options: RenewalOptions = {}): Promise<R
       let capture = options.capture ?? ((target: LoginTarget, abort: AbortSignal) => captureWithProfile(target, abort, { headless: true }));
       if (university.loginKind === 'native') {
         if (!upload.localExecution || !upload.accountId) return 'unavailable';
+        // La contraseña no se envía por adelantado: solo cuando la sesión venció o está por vencer.
+        if (upload.expiresAt - now > NATIVE_RENEW_BEFORE_MS) return 'fresh';
+        // La espera tras un fallo vale aunque la llamada sea forzada: cada herramienta forzaría un
+        // nuevo intento (y un aviso del llavero) mientras la sesión siga vencida.
+        if (upload.nextAttemptAt !== undefined && now < upload.nextAttemptAt) return 'unavailable';
         const key = { relay: url.href, accountId: upload.accountId, universityId };
         const saved = await loadNativeCredentials(key, new URL(university.origin).origin, now);
-        if (!saved) return 'unavailable';
+        if (!saved) { defer(store!, now, AFTER_FAILURE_MS, sameLogin); return 'unavailable'; }
         capture = async (_target, abort) => {
           try {
             const result = await (options.nativeLogin ?? loginNativeByHttp)(university, { username: saved.username, password: saved.password }, { signal: abort });
@@ -107,8 +114,9 @@ export async function renewRelaySession(options: RenewalOptions = {}): Promise<R
             if (result.userId !== saved.userId) { await deleteNativeCredentials(key); throw new NativeLoginError('INTERACTIVE_REQUIRED', true); }
             return { cookies: result.cookies, expiresAt: result.expiresAt };
           } catch (error) {
-            // Contraseña rechazada (la cambió): no se vuelve a enviar nunca, para no bloquear la cuenta.
-            if (error instanceof NativeLoginError && error.code === 'REJECTED') await deleteNativeCredentials(key);
+            // Si la contraseña llegó a enviarse y no se entró (rechazada, MFA, CAPTCHA, corte), no se
+            // vuelve a enviar nunca: se borra y el alumno inicia sesión. Así no se bloquea su cuenta.
+            if (error instanceof NativeLoginError && error.passwordSubmitted) await deleteNativeCredentials(key);
             throw error;
           } finally { saved.username = ''; saved.password = ''; }
         };

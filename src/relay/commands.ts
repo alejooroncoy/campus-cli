@@ -66,7 +66,7 @@ export function relayCommands(program: Command, run: RelayRunner = callRelayTool
   };
   const logout = async () => {
     new RelayCredentialStore(relayUrl()).clear();
-    await deleteAllNativeCredentials();
+    if (!await deleteAllNativeCredentials()) console.error('No se pudo borrar lo guardado en el llavero de esta PC. Revisa las entradas «campus-cli-native-login».');
     clearLoginProfiles(); // sin esto el siguiente login reutilizaría en silencio la cuenta anterior
     console.error('Sesión local del relay eliminada.');
   };

@@ -60,7 +60,8 @@ function valid(value: Partial<NativeCredentials>): value is NativeCredentials {
 export async function nativeCredentialStorageAvailable(): Promise<boolean> {
   const store = await backend();
   if (!store) return false;
-  try { await store.accounts(); return true; } catch { return false; }
+  // Una entrada que no existe: confirma que el llavero responde sin leer ningún secreto guardado.
+  try { await store.get('["campus-cli-probe"]'); return true; } catch { return false; }
 }
 
 /** Guarda en el llavero; devuelve false si no se pudo, sin dejar nada a medias. */
@@ -103,10 +104,24 @@ export async function deleteNativeCredentials(key: NativeCredentialKey): Promise
   await store.delete(account(key)).catch(() => false);
 }
 
-/** `campus logout` borra todo lo que Campus guardó en el llavero de esta PC. */
-export async function deleteAllNativeCredentials(): Promise<void> {
+/**
+ * Borra todo lo que Campus guardó en el llavero de esta PC, salvo la entrada `keep` (la del login
+ * actual). Devuelve false si el llavero no dejó enumerar o borrar: quien llama lo avisa.
+ */
+export async function sweepNativeCredentials(keep?: NativeCredentialKey): Promise<boolean> {
   const store = await backend();
-  if (!store) return;
-  const accounts = await store.accounts().catch(() => [] as string[]);
-  await Promise.all(accounts.map(item => store.delete(item).catch(() => false)));
+  if (!store) return true;
+  const kept = keep ? account(keep) : undefined;
+  try {
+    const accounts = await store.accounts();
+    const results = await Promise.all(accounts.filter(item => item !== kept).map(item => store.delete(item).then(() => true, () => false)));
+    return results.every(Boolean);
+  } catch {
+    return false;
+  }
+}
+
+/** `campus logout` borra todo lo que Campus guardó en el llavero de esta PC. */
+export async function deleteAllNativeCredentials(): Promise<boolean> {
+  return sweepNativeCredentials();
 }

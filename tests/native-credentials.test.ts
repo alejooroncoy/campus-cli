@@ -14,6 +14,7 @@ test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 let credentials: typeof import('../src/relay/native-credentials.js');
 let NativeCredentialObserver: typeof import('../src/relay/local-login.js').NativeCredentialObserver;
 let loginNativeByHttp: typeof import('../src/providers/blackboard/auth/native-http-login.js').loginNativeByHttp;
+let cookiesFromSetCookie: typeof import('../src/providers/blackboard/auth/native-http-login.js').cookiesFromSetCookie;
 let NativeLoginError: typeof import('../src/providers/blackboard/auth/native-http-login.js').NativeLoginError;
 let renewRelaySession: typeof import('../src/relay/session-renewal.js').renewRelaySession;
 let RelayCredentialStore: typeof import('../src/relay/auth.js').RelayCredentialStore;
@@ -21,7 +22,7 @@ let RelayCredentialStore: typeof import('../src/relay/auth.js').RelayCredentialS
 test.before(async () => {
   credentials = await import('../src/relay/native-credentials.js');
   ({ NativeCredentialObserver } = await import('../src/relay/local-login.js'));
-  ({ loginNativeByHttp, NativeLoginError } = await import('../src/providers/blackboard/auth/native-http-login.js'));
+  ({ loginNativeByHttp, NativeLoginError, cookiesFromSetCookie } = await import('../src/providers/blackboard/auth/native-http-login.js'));
   ({ renewRelaySession } = await import('../src/relay/session-renewal.js'));
   ({ RelayCredentialStore } = await import('../src/relay/auth.js'));
 });
@@ -166,7 +167,7 @@ async function relay(t: any) {
   const url = new URL(`${base}/mcp`), store = new RelayCredentialStore(url, dir);
   store.save({ redirectUrl: 'http://127.0.0.1:1/callback', client: { client_id: 'local-cli' },
     tokens: { access_token: 'old', refresh_token: 'old-refresh', token_type: 'Bearer', scope: 'campus.read' },
-    sessionUpload: { universityId: 'ucv-pe', expiresAt: Date.now() + 60_000, authorizedAt: Date.now(), localExecution: true, accountId: 'google:alumno' } });
+    sessionUpload: { universityId: 'ucv-pe', expiresAt: Date.now() - 1_000, authorizedAt: Date.now(), localExecution: true, accountId: 'google:alumno' } });
   return { url, store, uploads, key: { relay: url.href, accountId: 'google:alumno', universityId: 'ucv-pe' } };
 }
 
@@ -175,6 +176,10 @@ test('a native session renews without a browser from the keychain, for the same 
   credentials.setCredentialBackendForTests(keychain.backend);
   const f = await relay(t);
   assert.equal(await renewRelaySession({ url: f.url, store: f.store }), 'unavailable', 'sin credenciales guardadas no hay renovación');
+  assert.ok(f.store.load()!.sessionUpload!.nextAttemptAt! > Date.now(), 'y no se vuelve a consultar el llavero enseguida');
+  // Un campus login nuevo con consentimiento guarda credenciales y deja la inscripción sin espera.
+  const current = f.store.load()!;
+  f.store.save({ ...current, sessionUpload: { ...current.sessionUpload!, nextAttemptAt: undefined } });
   await credentials.saveNativeCredentials(f.key, stored);
   const cookie = { name: 'BbRouter', value: 'xsrf:abc', domain: 'ucv.blackboard.com', path: '/', expires: -1, httpOnly: true, secure: true, sameSite: 'Lax' as const };
   const logins: Array<{ username: string; password: string }> = [];
@@ -187,6 +192,8 @@ test('a native session renews without a browser from the keychain, for the same 
   assert.equal(f.uploads.length, 1);
   assert.deepEqual(f.uploads[0].cookies.map((item: any) => item.domain), ['ucv.blackboard.com']);
   const otherStudent = async () => ({ userId: '_99_1', cookies: [cookie], expiresAt: Date.now() + 2 * 3600_000 });
+  const renewed = f.store.load()!;
+  f.store.save({ ...renewed, sessionUpload: { ...renewed.sessionUpload!, expiresAt: Date.now() - 1_000, nextAttemptAt: undefined } });
   assert.equal(await renewRelaySession({ url: f.url, store: f.store, force: true, nativeLogin: otherStudent as any }), 'unavailable');
   assert.equal(keychain.items.size, 0, 'otro alumno borra lo guardado');
 });
@@ -204,3 +211,75 @@ test('a rejected password is deleted and never sent again', async t => {
   assert.equal(attempts, 1);
   assert.equal(f.uploads.length, 0);
 });
+
+test('any failure after the password was sent deletes it, so it is never resent (MFA, CAPTCHA, network)', async t => {
+  for (const code of ['MFA_REQUIRED', 'INTERACTIVE_REQUIRED'] as const) {
+    const keychain = memoryKeychain();
+    credentials.setCredentialBackendForTests(keychain.backend);
+    const f = await relay(t);
+    await credentials.saveNativeCredentials(f.key, stored);
+    let attempts = 0;
+    const failing = async () => { attempts++; throw new NativeLoginError(code, true); };
+    for (let call = 0; call < 3; call++) await renewRelaySession({ url: f.url, store: f.store, force: true, nativeLogin: failing as any });
+    assert.equal(attempts, 1, `${code}: la contraseña se envió una sola vez`);
+    assert.equal(keychain.items.size, 0);
+  }
+});
+
+test('a failure before the password was sent keeps it, but forced calls still wait', async t => {
+  const keychain = memoryKeychain();
+  credentials.setCredentialBackendForTests(keychain.backend);
+  const f = await relay(t);
+  await credentials.saveNativeCredentials(f.key, stored);
+  let attempts = 0;
+  const offline = async () => { attempts++; throw new NativeLoginError('UNAVAILABLE', false); };
+  for (let call = 0; call < 3; call++) await renewRelaySession({ url: f.url, store: f.store, force: true, nativeLogin: offline as any });
+  assert.equal(attempts, 1, 'la espera tras un fallo vale aunque la llamada sea forzada');
+  assert.equal(keychain.items.size, 1);
+});
+
+test('a native session is not renewed ahead of time: the password goes only when it expires', async t => {
+  const keychain = memoryKeychain();
+  credentials.setCredentialBackendForTests(keychain.backend);
+  const f = await relay(t);
+  await credentials.saveNativeCredentials(f.key, stored);
+  const current = f.store.load()!;
+  f.store.save({ ...current, sessionUpload: { ...current.sessionUpload!, expiresAt: Date.now() + 60 * 60_000 } });
+  let attempts = 0;
+  const login = async () => { attempts++; return { userId: '_77_1', cookies: [], expiresAt: Date.now() }; };
+  assert.equal(await renewRelaySession({ url: f.url, store: f.store, nativeLogin: login as any }), 'fresh');
+  assert.equal(attempts, 0);
+});
+
+test('the observer refuses to keep credentials when the login asked for a second factor', () => {
+  const observer = new NativeCredentialObserver('https://ucv.blackboard.com');
+  const post = (body: string) => observer.observe({ url: () => 'https://ucv.blackboard.com/webapps/login/', method: () => 'POST',
+    headers: () => ({ 'content-type': 'application/x-www-form-urlencoded' }), postData: () => body });
+  post('user_id=alumno&password=correcta');
+  post('secondaryAuthToken=123456');
+  assert.equal(observer.take(), null);
+  assert.equal(observer.sawSecondFactor, true);
+});
+
+test('a login sweeps every other keychain entry and logout reports a keychain that cannot be read', async () => {
+  const keychain = memoryKeychain();
+  credentials.setCredentialBackendForTests(keychain.backend);
+  await credentials.saveNativeCredentials(key, stored);
+  await credentials.saveNativeCredentials({ ...key, accountId: 'google:otra-cuenta' }, stored);
+  assert.equal(await credentials.sweepNativeCredentials(key), true);
+  assert.equal(keychain.items.size, 1);
+  credentials.setCredentialBackendForTests({ ...keychain.backend, accounts: async () => { throw new Error('locked'); } });
+  assert.equal(await credentials.deleteAllNativeCredentials(), false);
+});
+
+test('the fetch cookie jar keeps only exact-host cookies from Set-Cookie', () => {
+  const cookies = cookiesFromSetCookie('ucv.blackboard.com', [
+    'BbRouter=expires:1,xsrf:abc; Path=/; Secure; HttpOnly; SameSite=None',
+    'shared=x; Domain=.blackboard.com; Path=/',
+    'JSESSIONID=j1; Domain=ucv.blackboard.com; Path=/; Max-Age=3600',
+  ], 1_000_000);
+  assert.deepEqual(cookies.map(cookie => [cookie.name, cookie.domain, cookie.secure, cookie.sameSite]),
+    [['BbRouter', 'ucv.blackboard.com', true, 'None'], ['JSESSIONID', 'ucv.blackboard.com', false, 'Lax']]);
+  assert.equal(cookies[1].expires, 1_000 + 3600);
+});
+

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import type { Browser, BrowserContext, Page, Request } from 'playwright';
-import { deleteNativeCredentials, nativeCredentialStorageAvailable, saveNativeCredentials, type NativeCredentials } from './native-credentials.js';
+import { nativeCredentialStorageAvailable, saveNativeCredentials, sweepNativeCredentials, type NativeCredentials } from './native-credentials.js';
 import { OAuthTokensSchema, type OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js';
 import { loginToRelay, RelayCredentialStore, type SessionUpload } from './auth.js';
 import { relayFetch, relayUrl } from './config.js';
@@ -139,6 +139,8 @@ const NATIVE_LOGIN_PATHS = new Set(['/webapps/login/', '/webapps/login', '/']);
  */
 export class NativeCredentialObserver {
   private value: NativeCredentials | null = null;
+  /** Si el login pidió un segundo factor, la renovación sin el alumno no podría completarlo. */
+  private secondFactor = false;
   constructor(private readonly origin: string) {}
   attach(context: Pick<BrowserContext, 'on' | 'off'>): () => void {
     context.on('request', this.observe);
@@ -152,6 +154,7 @@ export class NativeCredentialObserver {
     const body = request.postData();
     if (!body || Buffer.byteLength(body) > 32768) return;
     const fields = new URLSearchParams(body);
+    if ([...fields.keys()].some(name => /^(?:secondaryAuthToken|mfa|otp|verificationCode)/i.test(name))) { this.secondFactor = true; this.erase(); return; }
     // Un paso de verificación (MFA) puede reenviar el formulario sin contraseña: no es un intento nuevo.
     if (!fields.getAll('password').some(value => value.length > 0)) return;
     this.erase();
@@ -159,12 +162,13 @@ export class NativeCredentialObserver {
     const username = fields.get('user_id')!, password = fields.get('password')!;
     if (username.length > 0 && username.length <= 256 && password.length > 0 && password.length <= 4096) this.value = { username, password };
   };
-  /** Entrega lo capturado una sola vez y lo olvida. */
+  /** Entrega lo capturado una sola vez y lo olvida; nada si el login pasó por un segundo factor. */
   take(): NativeCredentials | null {
-    const value = this.value;
+    const value = this.secondFactor ? null : this.value;
     this.value = null;
     return value;
   }
+  get sawSecondFactor(): boolean { return this.secondFactor; }
   erase(): void {
     if (this.value) { this.value.username = ''; this.value.password = ''; }
     this.value = null;
@@ -351,7 +355,7 @@ export async function loginLocally(options: {
       uploaded = { universityId, connection: storedConnection(university), expiresAt: Math.min(payload.expiresAt, captured.expiresAt), authorizedAt: Date.now(), ...(options.localExecution ? { localExecution: true, accountId: account.id } : {}) };
       uploadedConnection = university;
       if (options.localExecution) localCapture = { ...payload, expiresAt: uploaded.expiresAt, universityId, connection: storedConnection(university), accountId: account.id, relay: url.href };
-      if (options.localExecution && native) pendingCredentials = { connection: university, accountId: account.id, cookies: payload.cookies, observer };
+      if (options.localExecution) pendingCredentials = { connection: university, accountId: account.id, cookies: payload.cookies, observer };
       const upgraded = OAuthTokensSchema.parse(result.tokens);
       if (upgraded.scope?.split(/\s+/).includes('campus.read') !== true) throw new Error('El relay no habilitó el acceso MCP de esta cuenta.');
       return { ...upgraded, issuer: tokens.issuer };
@@ -367,23 +371,29 @@ export async function loginLocally(options: {
 }
 
 /**
- * Guarda lo capturado solo si el propio Blackboard confirma al alumno con esas cookies; sin
- * consentimiento borra lo que hubiera de un login anterior. Nunca hace fallar el login.
+ * Guarda lo capturado solo si el propio Blackboard confirma al alumno con esas cookies, y borra del
+ * llavero todo lo demás (otra cuenta, otra universidad, un login anterior sin consentimiento).
+ * Nunca hace fallar el login.
  */
 async function settleNativeCredentials(pending: { connection: BlackboardConnection; accountId: string; cookies: LoginCapture['cookies']; observer?: NativeCredentialObserver },
   url: URL, verifyUser: (connection: BlackboardConnection, cookies: LoginCapture['cookies']) => Promise<string | undefined>): Promise<void> {
   const key = { relay: url.href, accountId: pending.accountId, universityId: pending.connection.id };
-  if (!pending.observer) { await deleteNativeCredentials(key); return; }
-  const credentials = pending.observer.take();
+  const credentials = pending.observer?.take() ?? null;
+  let saved = false;
   try {
     const userId = credentials ? await verifyUser(pending.connection, pending.cookies).catch(() => undefined) : undefined;
-    const saved = credentials && userId
-      ? await saveNativeCredentials(key, { ...credentials, userId, origin: new URL(pending.connection.origin).origin })
-      : false;
-    console.error(saved
-      ? 'Usuario y contraseña guardados en el llavero de esta PC: Campus volverá a iniciar sesión por ti cuando venza.'
-      : 'No se guardaron credenciales: cuando venza la sesión, vuelve a ejecutar campus login.');
+    saved = Boolean(credentials && userId
+      && await saveNativeCredentials(key, { ...credentials, userId, origin: new URL(pending.connection.origin).origin }));
   } finally {
     if (credentials) { credentials.username = ''; credentials.password = ''; }
   }
+  const swept = await sweepNativeCredentials(saved ? key : undefined);
+  if (pending.observer) {
+    console.error(saved
+      ? 'Usuario y contraseña guardados en el llavero de esta PC: Campus volverá a iniciar sesión por ti cuando venza.'
+      : pending.observer.sawSecondFactor
+        ? 'Tu universidad pidió un segundo factor: no se guardaron credenciales. Cuando venza la sesión, vuelve a ejecutar campus login.'
+        : 'No se guardaron credenciales: cuando venza la sesión, vuelve a ejecutar campus login.');
+  }
+  if (!swept) console.error('No se pudo revisar el llavero de esta PC: puede quedar una contraseña de Campus guardada. Revisa las entradas «campus-cli-native-login».');
 }

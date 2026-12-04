@@ -54,7 +54,7 @@ export async function connectCampus(opts: { university?: string; consentSessionU
 
 export async function disconnectCampus(): Promise<void> {
   // También lo que Campus guardó en el llavero de esta PC para universidades sin SSO.
-  await deleteAllNativeCredentials();
+  if (!await deleteAllNativeCredentials()) console.error('No se pudo borrar lo guardado en el llavero de esta PC. Revisa las entradas «campus-cli-native-login».');
   new RelayCredentialStore(relayUrl()).clear();
   clearSession();
   clearLoginProfiles();

@@ -1,4 +1,3 @@
-import type { APIRequestContext } from 'playwright';
 import type { BlackboardConnection } from '../universities.js';
 
 /**
@@ -16,7 +15,14 @@ const MAX_HTML_BYTES = 2 * 1024 * 1024;
 /** Si BbRouter no trae su vencimiento, se asume una sesión de 2 h (la más corta observada, UCV). */
 const SESSION_FALLBACK_MS = 2 * 3600_000;
 
-export type NativeHttp = Pick<APIRequestContext, 'get' | 'post' | 'storageState' | 'dispose'>;
+type NativeResponse = { status(): number; ok(): boolean; headers(): Record<string, string>; text(): Promise<string>; json(): Promise<unknown> };
+type RequestOptions = { maxRedirects?: number; timeout?: number };
+export type NativeHttp = {
+  get(url: string, options?: RequestOptions): Promise<NativeResponse>;
+  post(url: string, options: RequestOptions & { form: Record<string, string> }): Promise<NativeResponse>;
+  storageState(): Promise<{ cookies: NativeLoginCookie[] }>;
+  dispose(): Promise<void>;
+};
 export type NativeHttpFactory = () => Promise<NativeHttp>;
 export type NativeLoginCookie = { name: string; value: string; domain: string; path: string; expires: number; httpOnly: boolean; secure: boolean; sameSite: 'Strict' | 'Lax' | 'None' };
 export type NativeLoginResult = { userId: string; cookies: NativeLoginCookie[]; expiresAt: number };
@@ -33,9 +39,61 @@ const USER_AGENT = {
   win32: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
 }[process.platform as string] ?? 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
+/** Las cookies de una respuesta, solo las que el servidor puede fijar para ese host exacto. */
+export function cookiesFromSetCookie(host: string, headers: readonly string[], now = Date.now()): NativeLoginCookie[] {
+  const cookies: NativeLoginCookie[] = [];
+  for (const header of headers) {
+    const [pair, ...attributes] = header.split(';');
+    const index = pair.indexOf('=');
+    if (index <= 0) continue;
+    const cookie: NativeLoginCookie = { name: pair.slice(0, index).trim(), value: pair.slice(index + 1).trim(), domain: host,
+      path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax' };
+    let foreign = false;
+    for (const attribute of attributes) {
+      const [rawName, ...rest] = attribute.split('=');
+      const name = rawName.trim().toLowerCase(), value = rest.join('=').trim();
+      // Un Domain distinto del host (el dominio padre compartido de *.blackboard.com) no se guarda.
+      if (name === 'domain' && value.replace(/^\./, '').toLowerCase() !== host) foreign = true;
+      if (name === 'path' && value.startsWith('/')) cookie.path = value;
+      if (name === 'max-age' && /^-?\d+$/.test(value)) cookie.expires = Number(value) <= 0 ? 0 : Math.floor(now / 1000) + Number(value);
+      if (name === 'expires' && cookie.expires === -1) { const at = Date.parse(value); if (Number.isFinite(at)) cookie.expires = Math.floor(at / 1000); }
+      if (name === 'httponly') cookie.httpOnly = true;
+      if (name === 'secure') cookie.secure = true;
+      if (name === 'samesite') cookie.sameSite = /^strict$/i.test(value) ? 'Strict' : /^none$/i.test(value) ? 'None' : 'Lax';
+    }
+    if (!foreign && cookie.name) cookies.push(cookie);
+  }
+  return cookies;
+}
+
+/**
+ * Cliente HTTP con fetch y un tarro de cookies propio, sin Playwright: así la contraseña nunca
+ * pasa por los registros de depuración de Playwright (DEBUG=pw:*), que un cliente MCP puede volcar.
+ */
 export const defaultNativeHttpFactory: NativeHttpFactory = async () => {
-  const { request } = await import('playwright');
-  return request.newContext({ userAgent: USER_AGENT, timeout: 20_000 });
+  const jar = new Map<string, NativeLoginCookie>();
+  const controller = new AbortController();
+  const send = async (url: string, init: { method: 'GET' | 'POST'; body?: URLSearchParams; timeout?: number }): Promise<NativeResponse> => {
+    const host = new URL(url).hostname;
+    const now = Math.floor(Date.now() / 1000);
+    const cookie = [...jar.values()].filter(item => item.domain === host && (item.expires < 0 || item.expires > now))
+      .map(item => `${item.name}=${item.value}`).join('; ');
+    const response = await fetch(url, { method: init.method, redirect: 'manual', body: init.body,
+      headers: { 'user-agent': USER_AGENT, ...(cookie ? { cookie } : {}), ...(init.body ? { 'content-type': 'application/x-www-form-urlencoded' } : {}) },
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(init.timeout ?? 20_000)]) });
+    for (const item of cookiesFromSetCookie(host, response.headers.getSetCookie())) {
+      if (item.expires === 0) jar.delete(item.name); else jar.set(item.name, item);
+    }
+    const headers = Object.fromEntries(response.headers.entries());
+    const body = response.status >= 300 && response.status < 400 ? '' : await response.text();
+    return { status: () => response.status, ok: () => response.ok, headers: () => headers, text: async () => body, json: async () => JSON.parse(body) };
+  };
+  return {
+    get: (url, options) => send(url, { method: 'GET', timeout: options?.timeout }),
+    post: (url, options) => send(url, { method: 'POST', body: new URLSearchParams(options.form), timeout: options.timeout }),
+    storageState: async () => ({ cookies: [...jar.values()] }),
+    dispose: async () => { controller.abort(); jar.clear(); },
+  };
 };
 
 type LoginPage = { loginForm: boolean; nonce?: string; login?: string; mfa: boolean; secondaryVisible: boolean; captcha: boolean };
@@ -44,11 +102,14 @@ type LoginPage = { loginForm: boolean; nonce?: string; login?: string; mfa: bool
 async function inspect(html: string): Promise<LoginPage> {
   if (Buffer.byteLength(html) > MAX_HTML_BYTES) throw new NativeLoginError('UNAVAILABLE');
   const { parse } = await import('parse5');
-  const page: LoginPage = { loginForm: false, mfa: false, secondaryVisible: false, captcha: /(?:recaptcha|hcaptcha|cf-turnstile)/i.test(html) };
+  const page: LoginPage = { loginForm: false, mfa: false, secondaryVisible: false, captcha: false };
   let user = false, password = false;
   function walk(node: any, hidden: boolean) {
     const attrs: Record<string, string> = Object.fromEntries((node.attrs ?? []).map((item: any) => [item.name, item.value]));
     const concealed = hidden || 'hidden' in attrs || /display\s*:\s*none|visibility\s*:\s*hidden/i.test(attrs.style ?? '');
+    // Un CAPTCHA es un widget en la página (su contenedor o su iframe), no un script que lo menciona.
+    if (/(?:^|\s)(?:g-recaptcha|h-captcha|cf-turnstile)(?:\s|$)/.test(attrs.class ?? '')
+      || (node.tagName === 'iframe' && /(?:recaptcha|hcaptcha|challenges\.cloudflare)/i.test(attrs.src ?? ''))) page.captcha = true;
     if (node.tagName === 'input' || node.tagName === 'button') {
       const name = attrs.name ?? '', type = (attrs.type ?? '').toLowerCase();
       if (name === 'user_id' && type !== 'hidden') user = true;
@@ -66,7 +127,7 @@ async function inspect(html: string): Promise<LoginPage> {
   return page;
 }
 
-function sessionCookies(connection: BlackboardConnection, cookies: Awaited<ReturnType<NativeHttp['storageState']>>['cookies']): NativeLoginCookie[] {
+function sessionCookies(connection: BlackboardConnection, cookies: NativeLoginCookie[]): NativeLoginCookie[] {
   // Solo cookies del host exacto: un tenant de *.blackboard.com no comparte el dominio padre.
   const host = new URL(connection.origin).hostname;
   return cookies.filter(cookie => cookie.domain.replace(/^\./, '').toLowerCase() === host)
@@ -81,7 +142,8 @@ function expiryOf(cookies: NativeLoginCookie[], now: number): number {
 
 /**
  * Un único envío de usuario y contraseña con un tarro de cookies nuevo, verificado con /users/me.
- * Borra las credenciales recibidas al terminar, salga bien o mal.
+ * Al terminar suelta sus referencias a las credenciales (los strings de JS son inmutables: lo que
+ * queda en memoria lo recoge el recolector de basura; no se escribe en disco ni en registros).
  */
 export async function loginNativeByHttp(connection: BlackboardConnection, credentials: { username: string; password: string }, options: {
   factory?: NativeHttpFactory; signal?: AbortSignal; now?: () => number;
