@@ -1,5 +1,5 @@
 import { track } from "../scripts/analytics";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cachedReportOwner, forgetReport, readReport, writeReport } from "../lib/campu-report-cache";
 import {
@@ -395,6 +395,19 @@ function UncoveredNote({ list }: { list: NonNullable<Upcoming["uncovered"]> }) {
 /** En la vista simple (Home) va sin tarjeta propia (bare), sin la frase de Campito
  * cuando el titular ya la dice (quiet), y cada entrega usa la tarjeta que muestra
  * de dónde sale la fecha (renderItem). */
+/** Las entregas de un mismo curso juntas, con el curso que vence antes primero. Varios cursos
+ * traen una evaluación con el mismo nombre (cada sílabo tiene su "Evaluación de Desempeño 1"):
+ * sin el curso al frente parecen repetidas. */
+function byCourse(items: UpcomingItem[]) {
+  const groups = new Map<string, { courseId: string; course: string; items: UpcomingItem[] }>();
+  for (const i of items) {
+    const g = groups.get(i.courseId) ?? { courseId: i.courseId, course: i.course, items: [] };
+    g.items.push(i);
+    groups.set(i.courseId, g);
+  }
+  return [...groups.values()];
+}
+
 function UpcomingView({
   upcoming: u,
   bare,
@@ -461,7 +474,14 @@ function UpcomingView({
           </div>
           {renderItem ? (
             <ul className="campu-week-list" role="tabpanel">
-              {items.filter((i) => cellOf(u, i) === active).map(renderItem)}
+              {byCourse(items.filter((i) => cellOf(u, i) === active)).map((group) => (
+                <Fragment key={group.courseId}>
+                  <li className="campu-course-head" role="presentation">
+                    {plain(group.course)}
+                  </li>
+                  {group.items.map(renderItem)}
+                </Fragment>
+              ))}
             </ul>
           ) : (
           <ul className="campu-upcoming-list" role="tabpanel">
@@ -692,7 +712,9 @@ function DeliveryCard({
           {!i.inBlackboard && (
             <p className="campu-muted">
               Todavía no está como tarea en Blackboard. Lo sé por el cronograma,
-              confírmalo con tu profe antes de depender de esta fecha.
+              confírmalo con tu profe antes de depender de esta fecha. Si en este
+              curso ya hay una tarea publicada esta semana con otro nombre, puede
+              ser la misma entrega.
             </p>
           )}
         </div>
