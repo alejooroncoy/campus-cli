@@ -1,6 +1,14 @@
 export type PlusPricing = { monthlyPriceCents?: number; firstMonthCents?: number; promo?: { endsAt?: string } };
 
-const money = (cents: number) => `S/${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
+export const formatSoles = (cents: number) => `S/${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
+const money = formatSoles;
+
+/** Milisegundos hasta el fin de la oferta para setTimeout, o null si pasan de 2^31-1 ms (unos 24 días):
+ *  más allá, setTimeout se dispararía al instante. */
+export function msUntilPromoEnd(endsAt: string | undefined, now = Date.now()): number | null {
+  const left = Date.parse(endsAt ?? '') - now;
+  return Number.isFinite(left) && left <= 2 ** 31 - 1 ? Math.max(0, left) : null;
+}
 
 /** El precio lo decide el servidor que cobra; sin respuesta o fuera de la oferta queda el texto de S/10. */
 export function priceCopy(config: PlusPricing, now = Date.now()): string | null {
@@ -21,7 +29,9 @@ export function showPlusPrice(root: HTMLElement, config: PlusPricing, firstMonth
     node.dataset.regular ??= node.textContent ?? '';
     node.textContent = offer ?? node.dataset.regular;
   });
-  if (offer) timers.set(root, setTimeout(() => { if (root.isConnected) showPlusPrice(root, config, firstMonth); }, Date.parse(config.promo!.endsAt!) - now));
+  // Sin tope, una oferta a más de 24 días reprogramaba el temporizador al instante y en bucle.
+  const left = msUntilPromoEnd(config.promo?.endsAt, now);
+  if (offer && left !== null) timers.set(root, setTimeout(() => { if (root.isConnected) showPlusPrice(root, config, firstMonth); }, left));
 }
 
 /** La oferta de esta cuenta la decide el servidor (`state.firstMonthCents`, misma regla que el checkout). */
