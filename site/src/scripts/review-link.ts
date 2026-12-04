@@ -147,6 +147,8 @@ function initReviewLink() {
   }, 2);
   $('[data-professor-clear]').addEventListener('click', () => { setProfessor(null, null); profInput.value = ''; profInput.focus(); });
   form.querySelectorAll<HTMLInputElement>('input[name=universidad]').forEach(radio => radio.addEventListener('change', () => {
+    // El panel de confirmación apuntaba a la universidad anterior: se cierra y el próximo envío pregunta por esta.
+    showUniversityPanel(false); $<HTMLButtonElement>('[data-university-confirm]').onclick = null;
     state.university = radio.value; setCourse(null); saveDraft(); courseInput.focus();
   }));
 
