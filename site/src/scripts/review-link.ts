@@ -279,8 +279,15 @@ function initReviewLink() {
     renderProfessor(); syncCount();
     state.course = null;
     if (saved.course && typeof saved.course.name === 'string') setCourse(saved.course);
-    if (saved.pendingSubmit && Date.now() - saved.savedAt < PENDING_TTL) { started = true; void send(); }
-    else saveDraft(false);
+    if (saved.pendingSubmit && Date.now() - saved.savedAt < PENDING_TTL) {
+      // Solo se envía sola si volvió del login con sesión. Si el alumno cerró Google sin entrar, el
+      // borrador se queda y espera su clic: recargar no debe mandarlo otra vez a Google.
+      saveDraft(false);
+      void fetch('/api/app/session/', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(8000) })
+        .then(response => response.ok ? response.json() : null)
+        .then(session => { if (session?.authenticated) { started = true; void send(); } })
+        .catch(() => { /* sin sesión confirmada, el borrador espera el clic */ });
+    } else saveDraft(false);
   }
 }
 
