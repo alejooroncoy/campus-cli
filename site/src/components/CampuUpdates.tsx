@@ -395,7 +395,7 @@ function UncoveredNote({ list }: { list: NonNullable<Upcoming["uncovered"]> }) {
 /** En la vista simple (Home) va sin tarjeta propia (bare), sin la frase de Campito
  * cuando el titular ya la dice (quiet), y cada entrega usa la tarjeta que muestra
  * de dónde sale la fecha (renderItem). */
-/** Las entregas de un mismo curso juntas, con el curso que vence antes primero. Varios cursos
+/** Las entregas de un mismo curso juntas; los cursos van por la entrega más próxima de cada uno. Varios cursos
  * traen una evaluación con el mismo nombre (cada sílabo tiene su "Evaluación de Desempeño 1"):
  * sin el curso al frente parecen repetidas. */
 function byCourse(items: UpcomingItem[]) {
@@ -476,7 +476,8 @@ function UpcomingView({
             <ul className="campu-week-list" role="tabpanel">
               {byCourse(items.filter((i) => cellOf(u, i) === active)).map((group) => (
                 <Fragment key={group.courseId}>
-                  <li className="campu-course-head" role="presentation">
+                  {/* Oculto a lectores de pantalla: cada tarjeta ya dice su curso. */}
+                  <li className="campu-course-head" aria-hidden="true">
                     {plain(group.course)}
                   </li>
                   {group.items.map(renderItem)}
