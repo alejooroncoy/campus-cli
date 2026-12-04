@@ -2,6 +2,8 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "redirects": [
+    { "source": "/resena", "destination": "/profes/resena/", "permanent": false },
+    { "source": "/resena/", "destination": "/profes/resena/", "permanent": false },
     {
       "source": "/app/",
       "has": [

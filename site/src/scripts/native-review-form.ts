@@ -35,9 +35,27 @@ function initReviewForm(){
     gate.append(title,list,login,note);step(1);return;
    }
    // Solo reseña quien confirmó la misma universidad que la ficha (UPC en /profes/upc/, UPN en /profes/upn/…).
+   // Se confirma aquí mismo con un toque, con el mismo endpoint que usa Mi perfil.
    if(!data.universityConfirmed||!sessionMatchesUniversity(data.university,university.slug)){
-    const p=document.createElement('p');p.textContent=`Confirma ${university.shortName} como tu universidad en Mi perfil para dejar una reseña de este profesor.`;
-    const a=document.createElement('a');a.className='button';a.href=`/app/perfil/?universidad=pendiente&return=${encodeURIComponent(location.pathname)}`;a.textContent='Ir a Mi perfil';gate.append(p,a);step(1);return;
+    const other=data.universityConfirmed&&data.university?.name?(data.university.shortName??data.university.name):null;
+    const p=document.createElement('p');p.textContent=other?`Tu cuenta dice ${other}. Este profesor es de ${university.shortName}.`:`¿Estudias en ${university.shortName}?`;
+    const button=document.createElement('button');button.type='button';button.className='button';button.textContent=other?`Cambiar a ${university.shortName} y seguir`:`Sí, estudio en ${university.shortName}`;
+    const note=document.createElement('p');note.className='prof-public__help';note.textContent=other?'También cambia la universidad de tu chat y tus profes.':'';
+    const fallback=document.createElement('a');fallback.href=`/app/perfil/?universidad=pendiente&return=${encodeURIComponent(location.pathname)}`;fallback.textContent='Elegir otra universidad en Mi perfil';fallback.className='prof-public__help';
+    button.addEventListener('click',async()=>{
+     if(button.disabled)return;button.disabled=true;button.setAttribute('aria-busy','true');
+     try{
+      const list=await fetch('/api/app/universities/',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(10000)}).then(r=>{if(!r.ok)throw new Error();return r.json();});
+      const match=(list.universities??[]).find((u:{id:number;name:string;shortName:string|null})=>sessionMatchesUniversity(u,university.slug));
+      if(!match)throw new Error('missing');
+      const response=await fetch('/api/app/university/',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({universityId:match.id}),signal:AbortSignal.timeout(10000)});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok){note.textContent=result.error??'No pudimos guardar tu universidad. Inténtalo de nuevo.';return;}
+      void session();
+     }catch{note.textContent='No pudimos guardar tu universidad. Puedes elegirla en Mi perfil.';}
+     finally{button.disabled=false;button.removeAttribute('aria-busy');}
+    });
+    gate.append(p,button,note,fallback);step(1);return;
    }
    if (!preview) { analyticsSession(data); track('campus_review_form_started'); }
    gate.hidden=true;editor.hidden=false;step(2);
@@ -62,7 +80,7 @@ function initReviewForm(){
   if(sending)return;sending=true;error.hidden=true;
   const button=find<HTMLButtonElement>('[data-review-submit]');button.disabled=true;button.setAttribute('aria-busy','true');
   try{
-   const input={professorId:Number(root.dataset.professorId),text:field('text').value.trim(),...(courseSelect.value&&courseSelect.value!=='__other__'?{courseId:Number(courseSelect.value)}:{}),...(courseSelect.value==='__other__'?{courseName:courseName.value.trim()}:{}),...(field('rating').value?{rating:Number(field('rating').value)}:{}),...(field('term').value?{term:field('term').value}:{})};
+   const input={professorId:Number(root.dataset.professorId),universitySlug:university.slug,text:field('text').value.trim(),...(courseSelect.value&&courseSelect.value!=='__other__'?{courseId:Number(courseSelect.value)}:{}),...(courseSelect.value==='__other__'?{courseName:courseName.value.trim()}:{}),...(field('rating').value?{rating:Number(field('rating').value)}:{}),...(field('term').value?{term:field('term').value}:{})};
    let message='Simulación completada. No se ha guardado ni publicado ninguna reseña.';
    if(!preview){const response=await fetch('/api/app/profes/reviews/',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(input),signal:AbortSignal.timeout(15000)});const result=await response.json();if(!response.ok)throw new Error(result.error??'No pudimos recibir la reseña.');message=result.message;}
    if (!preview) track('campus_review_received');

@@ -1,0 +1,311 @@
+import { track } from './analytics';
+import { professorUniversity, PROFESSOR_UNIVERSITY_SLUGS } from '../lib/professor-universities.mjs';
+
+// Enlace único de reseñas (/profes/resena/). El alumno elige profe y curso con autocompletado y escribe
+// sin cuenta. «Enviar reseña» guarda el borrador; si no hay sesión, entra con Google y al volver la
+// reseña se envía sola. Si la cuenta no tiene la universidad del profe, se confirma con un toque.
+
+type Professor = { id: number; slug: string; name: string; universitySlug: string; university: string };
+type Course = { id?: number; name: string; code?: string | null; linked: boolean };
+type Draft = { professor: Professor | null; newProfessor: string | null; university: string | null; course: Course | null;
+  text: string; rating: string; pendingSubmit: boolean; savedAt: number };
+const DRAFT_KEY = 'campus-review-link:v1';
+// Un borrador con envío pendiente solo se envía solo si vuelve del login en este rato.
+const PENDING_TTL = 30 * 60 * 1000;
+
+/**
+ * La misma regla que cleanProfessorName en el servidor (campus-profes, reviews.ts): nombre y apellido,
+ * solo letras, espacios, apóstrofo, punto o guion, de 5 a 80 caracteres y sin letras repetidas tres
+ * veces. Se revisa antes del login para no pedir la cuenta y rechazar el nombre después.
+ */
+export function validNewProfessorName(value: string): boolean {
+  const raw = value.normalize('NFC').replace(/\s+/g, ' ').trim();
+  if (raw.length < 5 || raw.length > 80) return false;
+  if (!/^\p{L}[\p{L}'. -]*$/u.test(raw)) return false;
+  if (/(\p{L})\1{2,}/u.test(raw.toLocaleLowerCase('es'))) return false;
+  return raw.split(' ').filter(word => (word.match(/\p{L}/gu)?.length ?? 0) >= 2).length >= 2;
+}
+
+function initReviewLink() {
+  const root = document.querySelector<HTMLElement>('[data-review-link]');
+  if (!root || root.dataset.bound) return;
+  root.dataset.bound = 'true';
+  const $ = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  const form = $<HTMLFormElement>('[data-review-link-form]');
+  const error = $('[data-review-error]');
+  const submit = $<HTMLButtonElement>('[data-review-submit]');
+  const text = $<HTMLTextAreaElement>('[data-review-text]');
+  const count = $('[data-review-count]');
+  const uniFieldset = $('[data-new-university]');
+  const uniPanel = $('[data-university-panel]');
+  const done = $('[data-review-done]');
+  const legal = $('[data-review-legal]');
+  // Mientras se pide la universidad, el único botón es el del panel.
+  const showUniversityPanel = (visible: boolean) => { uniPanel.hidden = !visible; submit.hidden = visible; legal.hidden = visible; };
+
+  const state: Draft = { professor: null, newProfessor: null, university: null, course: null, text: '', rating: '', pendingSubmit: false, savedAt: 0 };
+  let sending = false, started = false;
+
+  const showError = (message: string) => { error.textContent = message; error.hidden = false; error.scrollIntoView({ block: 'nearest' }); };
+  const clearError = () => { error.hidden = true; };
+  const universityOfState = () => state.professor?.universitySlug ?? state.university;
+  const startOnce = () => { if (!started) { started = true; track('campus_review_form_started'); } };
+
+  function saveDraft(pendingSubmit = false) {
+    state.text = text.value; state.rating = (form.querySelector<HTMLInputElement>('input[name=rating]:checked')?.value) ?? '';
+    state.pendingSubmit = pendingSubmit; state.savedAt = Date.now();
+    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(state)); } catch { /* sin almacenamiento el formulario sigue funcionando */ }
+  }
+  function readDraft(): Draft | null {
+    try { const raw = sessionStorage.getItem(DRAFT_KEY); return raw ? JSON.parse(raw) as Draft : null; } catch { return null; }
+  }
+  const forgetDraft = () => { try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* nada que borrar */ } };
+
+  // ---- Autocompletado accesible: input + listbox, flechas, Enter y Escape.
+  type Option = { label: string; hint?: string; kind?: 'add' | 'note'; pick?: () => void };
+  function combobox(input: HTMLInputElement, list: HTMLUListElement, load: (query: string) => Promise<Option[]>, minChars: number) {
+    let options: Option[] = [], active = -1, seq = 0, timer: number | undefined;
+    const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); active = -1; };
+    const render = () => {
+      list.replaceChildren(...options.map((option, i) => {
+        const li = document.createElement('li');
+        li.id = `${list.id}-${i}`; li.setAttribute('role', 'option');
+        li.setAttribute('aria-selected', String(i === active));
+        if (option.kind) li.className = option.kind === 'add' ? 'resena__add' : 'resena__note';
+        li.textContent = option.label;
+        if (option.hint) { const small = document.createElement('small'); small.textContent = option.hint; li.append(small); }
+        li.addEventListener('mousedown', event => { event.preventDefault(); choose(i); });
+        return li;
+      }));
+      list.hidden = options.length === 0;
+      input.setAttribute('aria-expanded', String(!list.hidden));
+      if (active >= 0) input.setAttribute('aria-activedescendant', `${list.id}-${active}`); else input.removeAttribute('aria-activedescendant');
+    };
+    const choose = (i: number) => { const option = options[i]; if (!option?.pick) return; close(); option.pick(); };
+    const refresh = async () => {
+      const query = input.value.trim(), mine = ++seq;
+      if (query.length < minChars) { if (minChars > 0) { options = []; render(); return; } }
+      try {
+        const next = await load(query);
+        if (mine !== seq) return;
+        options = next; active = -1; render();
+      } catch { if (mine === seq) { options = [{ label: 'No pudimos buscar. Revisa tu conexión.', kind: 'note' }]; render(); } }
+    };
+    input.addEventListener('input', () => { startOnce(); window.clearTimeout(timer); timer = window.setTimeout(refresh, 180); });
+    input.addEventListener('focus', () => { if (input.value.trim().length >= minChars) void refresh(); });
+    input.addEventListener('blur', () => window.setTimeout(close, 120));
+    input.addEventListener('keydown', event => {
+      const pickable = options.map((o, i) => o.pick ? i : -1).filter(i => i >= 0);
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (list.hidden) { void refresh(); return; }
+        const at = pickable.indexOf(active);
+        active = pickable[(at + (event.key === 'ArrowDown' ? 1 : pickable.length - 1)) % pickable.length] ?? -1;
+        render();
+      } else if (event.key === 'Enter' && !list.hidden && active >= 0) { event.preventDefault(); choose(active); }
+      else if (event.key === 'Escape') close();
+    });
+    return { close, refresh };
+  }
+
+  const getJSON = async (url: string) => {
+    const response = await fetch(url, { credentials: 'same-origin', signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error('search');
+    return response.json();
+  };
+
+  // ---- Profe
+  const profInput = $<HTMLInputElement>('[data-professor-input]');
+  const profCombo = $('[data-professor-combo]'), profChip = $('[data-professor-chip]');
+  function renderProfessor() {
+    const chosen = state.professor ? `${state.professor.name} · ${state.professor.university}` : state.newProfessor ? `${state.newProfessor} · profe nuevo` : '';
+    profChip.hidden = !chosen; profCombo.hidden = Boolean(chosen);
+    $('[data-professor-chip-text]').textContent = chosen;
+    uniFieldset.hidden = !state.newProfessor;
+    form.querySelectorAll<HTMLInputElement>('input[name=universidad]').forEach(radio => { radio.checked = radio.value === state.university; });
+  }
+  function setProfessor(professor: Professor | null, newName: string | null = null) {
+    const changed = professor?.id !== state.professor?.id || newName !== state.newProfessor;
+    state.professor = professor; state.newProfessor = newName;
+    if (!newName) state.university = null;
+    if (changed) setCourse(null);
+    showUniversityPanel(false); clearError(); renderProfessor(); saveDraft();
+    if (newName && !state.university) form.querySelector<HTMLInputElement>('input[name=universidad]')?.focus();
+    else if (professor || newName) courseInput.focus();
+  }
+  combobox(profInput, $<HTMLUListElement>('[data-professor-list]'), async query => {
+    const data = await getJSON(`/api/app/profes/review-search/?q=${encodeURIComponent(query)}`);
+    const found: Professor[] = Array.isArray(data.professors) ? data.professors : [];
+    const typed = query.replace(/\s+/g, ' ').trim();
+    const options: Option[] = found.map(p => ({ label: p.name, hint: p.university, pick: () => setProfessor(p) }));
+    // Solo se ofrece agregar un nombre con apellido: el servidor exige dos palabras.
+    // Mayúscula inicial como la guarda el servidor («rosa quispe» → «Rosa Quispe»).
+    const titled = typed.toLocaleLowerCase('es').replace(/(^|[\s'-])(\p{L})/gu, (_, sep: string, letter: string) => sep + letter.toLocaleUpperCase('es'));
+    if (validNewProfessorName(typed)) options.push({ label: `Agregar «${titled}» como profe nuevo`, kind: 'add', pick: () => setProfessor(null, titled) });
+    else if (!found.length) options.push({ label: 'No lo encontramos. Escribe nombre y apellido, solo con letras, para agregarlo.', kind: 'note' });
+    return options;
+  }, 2);
+  $('[data-professor-clear]').addEventListener('click', () => { setProfessor(null, null); profInput.value = ''; profInput.focus(); });
+  form.querySelectorAll<HTMLInputElement>('input[name=universidad]').forEach(radio => radio.addEventListener('change', () => {
+    // El panel de confirmación apuntaba a la universidad anterior: se cierra y el próximo envío pregunta por esta.
+    showUniversityPanel(false); $<HTMLButtonElement>('[data-university-confirm]').onclick = null;
+    state.university = radio.value; setCourse(null); saveDraft(); courseInput.focus();
+  }));
+
+  // ---- Curso
+  const courseInput = $<HTMLInputElement>('[data-course-input]');
+  const courseCombo = $('[data-course-combo]'), courseChip = $('[data-course-chip]');
+  function setCourse(course: Course | null) {
+    state.course = course;
+    courseChip.hidden = !course; courseCombo.hidden = Boolean(course);
+    $('[data-course-chip-text]').textContent = course ? [course.code, course.name].filter(Boolean).join(' · ') : '';
+    if (!course) courseInput.value = '';
+    saveDraft();
+  }
+  combobox(courseInput, $<HTMLUListElement>('[data-course-list]'), async query => {
+    const university = universityOfState();
+    const params = new URLSearchParams({ q: query });
+    if (state.professor) params.set('professorId', String(state.professor.id));
+    else if (university) params.set('university', university);
+    else return [{ label: 'Elige primero a tu profe.', kind: 'note' }];
+    if (!state.professor && query.length < 2) return [];
+    const data = await getJSON(`/api/app/profes/review-search-courses/?${params}`);
+    const found: Course[] = Array.isArray(data.courses) ? data.courses : [];
+    const options: Option[] = found.map(c => ({ label: c.name, hint: c.code ?? undefined, pick: () => setCourse(c) }));
+    const typed = query.replace(/\s+/g, ' ').trim();
+    if (typed.length >= 2 && !found.some(c => c.name.toLowerCase() === typed.toLowerCase()))
+      options.push({ label: `Agregar «${typed}»`, kind: 'add', pick: () => setCourse({ name: typed, linked: false }) });
+    if (state.professor && found.some(c => c.linked) && !query) options.unshift({ label: 'Cursos de este profe', kind: 'note' });
+    return options;
+  }, 0);
+  $('[data-course-clear]').addEventListener('click', () => { setCourse(null); courseInput.focus(); });
+
+  // ---- Texto y nota
+  const syncCount = () => { count.textContent = String(text.value.length); };
+  text.addEventListener('input', () => { startOnce(); syncCount(); saveDraft(); });
+  form.querySelectorAll<HTMLInputElement>('input[name=rating]').forEach(radio => radio.addEventListener('change', () => saveDraft()));
+
+  // ---- Envío
+  function payload() {
+    const university = universityOfState();
+    const rating = form.querySelector<HTMLInputElement>('input[name=rating]:checked')?.value;
+    const course = state.course;
+    return {
+      ...(state.professor ? { professorId: state.professor.id } : { newProfessorName: state.newProfessor }),
+      ...(university ? { universitySlug: university } : {}),
+      text: text.value.trim(),
+      ...(course?.linked && course.id && state.professor ? { courseId: course.id } : course ? { courseName: [course.code, course.name].filter(Boolean).join(' ').slice(0, 120) } : {}),
+      ...(rating ? { rating: Number(rating) } : {}),
+    };
+  }
+  function validate(): string | null {
+    if (!state.professor && !state.newProfessor) return 'Elige a tu profe de la lista o agrégalo.';
+    if (state.newProfessor && !validNewProfessorName(state.newProfessor)) return 'Escribe el nombre y el apellido del profe, solo con letras.';
+    if (state.newProfessor && !state.university) return 'Elige la universidad de tu profe.';
+    const value = text.value.trim();
+    if (value.length < 10) return 'Cuenta un poco más: al menos 10 caracteres.';
+    if (/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i.test(value) || /(?:\+?51)?\s*9(?:[\s-]*\d){8}\b/.test(value)) return 'Quita correos y teléfonos del texto antes de enviarlo.';
+    return null;
+  }
+  function busy(on: boolean, button = submit) { sending = on; button.toggleAttribute('disabled', on); button.setAttribute('aria-busy', String(on)); }
+
+  function askUniversity(body: any) {
+    const target = body.university as { id: number; slug: string; shortName: string } | undefined;
+    if (!target?.id) { showError(body.error ?? 'Elige tu universidad en Mi perfil para dejar una reseña.'); return; }
+    const mismatch = body.code === 'UNIVERSITY_MISMATCH';
+    $('[data-university-text]').textContent = mismatch ? `Tu cuenta dice ${body.profileUniversity}. Este profe es de ${target.shortName}.` : `¿Estudias en ${target.shortName}?`;
+    const button = $<HTMLButtonElement>('[data-university-confirm]');
+    button.textContent = mismatch ? `Cambiar a ${target.shortName} y seguir` : `Sí, estudio en ${target.shortName}`;
+    $('[data-university-note]').hidden = !mismatch;
+    showUniversityPanel(true);
+    button.onclick = async () => {
+      if (sending) return;
+      busy(true, button); clearError();
+      try {
+        const response = await fetch('/api/app/university/', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ universityId: target.id }), signal: AbortSignal.timeout(10000) });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) { showError(result.error ?? 'No pudimos guardar tu universidad. Inténtalo de nuevo.'); return; }
+        showUniversityPanel(false);
+      } catch { showError('No pudimos guardar tu universidad. Revisa tu conexión.'); return; }
+      finally { busy(false, button); }
+      await send();
+    };
+    uniPanel.scrollIntoView({ block: 'center' }); button.focus();
+  }
+
+  async function send() {
+    if (sending) return;
+    const problem = validate();
+    if (problem) { showError(problem); return; }
+    clearError(); showUniversityPanel(false); busy(true); saveDraft(true);
+    try {
+      const response = await fetch('/api/app/profes/reviews/', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload()), signal: AbortSignal.timeout(15000) });
+      const body = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        // Sin sesión: Google decide si entra o crea la cuenta; al volver, el borrador se envía solo.
+        track('campus_cta_clicked', { location: 'review_gate', target: 'auth' });
+        location.assign(`/api/app/auth/start?return=${encodeURIComponent('/profes/resena/')}`);
+        return;
+      }
+      saveDraft(false);
+      if (response.status === 409 && (body.code === 'UNIVERSITY_REQUIRED' || body.code === 'UNIVERSITY_MISMATCH')) { askUniversity(body); return; }
+      if (!response.ok) { track('campus_review_failed'); showError(body.error ?? 'No pudimos enviar tu reseña. Inténtalo de nuevo.'); return; }
+      track('campus_review_received');
+      showDone(body);
+    } catch (cause) {
+      saveDraft(false);
+      track('campus_review_failed');
+      showError(cause instanceof Error && cause.name === 'TimeoutError' ? 'No pudimos confirmar el envío. Espera un momento antes de volver a enviar.' : 'No pudimos enviar tu reseña. Revisa tu conexión.');
+    } finally { busy(false); }
+  }
+
+  function showDone(body: any) {
+    const professor = state.professor;
+    forgetDraft();
+    form.hidden = true; done.hidden = false;
+    $('[data-done-title]').textContent = body.professorPending ? 'Reseña guardada' : body.heldForModeration ? 'Reseña recibida' : 'Reseña enviada';
+    $('[data-done-message]').textContent = body.message ?? 'Gracias por contarlo.';
+    const profileLink = $<HTMLAnchorElement>('[data-done-profile]');
+    const university = professor ? professorUniversity(professor.universitySlug) : null;
+    profileLink.hidden = !professor || !university || body.professorPending;
+    if (professor && university) profileLink.href = `/profes/${university.slug}/${professor.slug}/`;
+    $('[data-done-title]').focus();
+  }
+  $('[data-review-another]').addEventListener('click', () => {
+    Object.assign(state, { professor: null, newProfessor: null, university: null, course: null, text: '', rating: '' });
+    text.value = ''; syncCount(); form.querySelectorAll<HTMLInputElement>('input[name=rating]').forEach(radio => { radio.checked = false; });
+    profInput.value = ''; renderProfessor(); setCourse(null); forgetDraft();
+    done.hidden = true; form.hidden = false; profInput.focus();
+  });
+
+  form.addEventListener('submit', event => { event.preventDefault(); void send(); });
+
+  // ---- Borrador: al volver del login (o al recargar) se recupera lo escrito.
+  const saved = readDraft();
+  if (saved) {
+    const validUni = (slug: string | null) => slug && (PROFESSOR_UNIVERSITY_SLUGS as readonly string[]).includes(slug) ? slug : null;
+    state.professor = saved.professor && validUni(saved.professor.universitySlug) ? saved.professor : null;
+    state.newProfessor = !state.professor && typeof saved.newProfessor === 'string' ? saved.newProfessor : null;
+    state.university = state.newProfessor ? validUni(saved.university) : null;
+    text.value = typeof saved.text === 'string' ? saved.text : '';
+    const rating = form.querySelector<HTMLInputElement>(`input[name=rating][value="${CSS.escape(String(saved.rating ?? ''))}"]`);
+    if (rating) rating.checked = true;
+    renderProfessor(); syncCount();
+    state.course = null;
+    if (saved.course && typeof saved.course.name === 'string') setCourse(saved.course);
+    if (saved.pendingSubmit && Date.now() - saved.savedAt < PENDING_TTL) {
+      // Solo se envía sola si volvió del login con sesión. Si el alumno cerró Google sin entrar, el
+      // borrador se queda y espera su clic: recargar no debe mandarlo otra vez a Google.
+      saveDraft(false);
+      void fetch('/api/app/session/', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(8000) })
+        .then(response => response.ok ? response.json() : null)
+        .then(session => { if (session?.authenticated) { started = true; void send(); } })
+        .catch(() => { /* sin sesión confirmada, el borrador espera el clic */ });
+    } else saveDraft(false);
+  }
+}
+
+initReviewLink();
+document.addEventListener('astro:page-load', initReviewLink);
