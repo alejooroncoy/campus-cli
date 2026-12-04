@@ -995,3 +995,17 @@
   outline: 3px solid #4fb3c4;
   outline-offset: 2px;
 }
+
+/* Encabezado del curso en la lista de entregas: evita que "Evaluación de Desempeño 1" de
+   cuatro cursos parezca una sola entrega repetida. */
+.campu-week-list .campu-course-head {
+  list-style: none;
+  margin: 14px 2px 2px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--campu-muted, #5b6b73);
+}
+.campu-week-list .campu-course-head:first-child {
+  margin-top: 0;
+}
