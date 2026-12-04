@@ -37,6 +37,68 @@ for(const filename of ['https://external.example/private.js','https://campus.ana
   assert.equal(value.$exception_list[0].stacktrace,undefined);assert.equal(JSON.stringify(value).includes('private'),false);
 }
 
+// Scripts clásicos propios de la app: deben conservar su ubicación como los bundles de Astro.
+for (const [filename, query] of [['/assets/campus-bootstrap-8e8c978a11d9445a16b0457d.js', ''], ['/campus-session-bootstrap.js', '?v=4'],
+  ['/campus-conversation-bootstrap.js', '?v=1']]) {
+  const error = new TypeError('private'); error.stack = `TypeError: private\n    at run (https://campus.analytics.test${filename}${query}:4:9)`;
+  const props = browserException(error, 'unhandled_rejection', 'https://campus.analytics.test');
+  assert.deepEqual(props.exception_frames, [{ filename, lineno: 4, colno: 9, in_app: true }]);
+  assert.equal(props.exception_origin, 'first_party');
+}
+for (const filename of ['/assets/otra-cosa.js', '/assets/campus-bootstrap-PRIVATE.js']) {
+  const error = new TypeError(); error.stack = `TypeError\n    at run (https://campus.analytics.test${filename}:4:9)`;
+  const props = browserException(error, 'unhandled_rejection', 'https://campus.analytics.test');
+  assert.deepEqual(props.exception_frames, []);
+  assert.equal(props.exception_origin, 'first_party', 'Same-origin script without an allowed path still counts as first party');
+}
+// Solo la versión fija del arranque: otra query o una ruta sin versión permitida no se exporta.
+for (const url of ['/campus-session-bootstrap.js?v=4&token=private', '/assets/campus-bootstrap-8e8c978a11d9445a16b0457d.js?v=4']) {
+  const error = new TypeError(); error.stack = `TypeError\n    at run (https://campus.analytics.test${url}:4:9)`;
+  assert.deepEqual(browserException(error, 'unhandled_rejection', 'https://campus.analytics.test').exception_frames, []);
+}
+// En V8 el mensaje es texto libre: una URL dentro de él no decide el origen.
+const urlInMessage = new TypeError('see https://evil.example/x.js:1:2');
+urlInMessage.stack = 'TypeError: see https://evil.example/x.js:1:2\n    at run (https://campus.analytics.test/_astro/app.js:3:4)';
+assert.equal(browserException(urlInMessage, 'unhandled_rejection', 'https://campus.analytics.test').exception_origin, 'first_party');
+const onlyMessage = new TypeError('see https://evil.example/x.js:1:2');
+onlyMessage.stack = 'TypeError: see https://evil.example/x.js:1:2\n    at <anonymous>';
+assert.equal(browserException(onlyMessage, 'unhandled_rejection', 'https://campus.analytics.test').exception_origin, 'unavailable');
+// Un mensaje enorme no debe bloquear la página al leer el stack.
+const huge = new TypeError(); huge.stack = 'a'.repeat(50_000) + '\n' + 'a-'.repeat(25_000);
+const started = performance.now();
+browserException(huge, 'unhandled_rejection', 'https://campus.analytics.test');
+assert.ok(performance.now() - started < 100, 'Stack parsing stays fast on long lines');
+// Una extensión que envuelve código propio no oculta el error de la página.
+const wrapped = new TypeError();
+wrapped.stack = 'TypeError\n    at run (https://campus.analytics.test/_astro/a.js:1:2)\n    at wrap (chrome-extension://abcdefghijklmnop/w.js:3:4)';
+assert.equal(browserException(wrapped, 'unhandled_rejection', 'https://campus.analytics.test').exception_origin, 'first_party');
+// Un stack de extensión se distingue del código de la página y no exporta su URL.
+const fromExtension = new ReferenceError('chrome is not defined');
+fromExtension.stack = 'ReferenceError: chrome is not defined\n    at x (chrome-extension://abcdefghijklmnop/private.js:1:2)';
+const extensionProps = browserException(fromExtension, 'unhandled_rejection', 'https://campus.analytics.test');
+assert.equal(extensionProps.exception_origin, 'extension');
+assert.equal(JSON.stringify(extensionProps).includes('abcdefghijklmnop'), false);
+const thirdParty = new TypeError(); thirdParty.stack = 'TypeError\n    at x (https://cdn.example/lib.js:1:2)';
+assert.equal(browserException(thirdParty, 'unhandled_rejection', 'https://campus.analytics.test').exception_origin, 'cross_origin');
+// ReferenceError: solo el identificador que falta, con las redacciones de Chromium, Firefox y Safari.
+const missingFingerprints = new Set();
+for (const message of ['requestIdleCallback is not defined', "Can't find variable: requestIdleCallback"]) {
+  const props = browserException(new ReferenceError(message), 'unhandled_rejection', 'https://campus.analytics.test');
+  assert.equal(props.exception_missing, 'requestIdleCallback');
+  missingFingerprints.add(props.$exception_fingerprint);
+}
+assert.equal(missingFingerprints.size, 1, 'The same missing name groups across browsers');
+assert.notEqual(browserException(new ReferenceError('structuredClone is not defined'), 'unhandled_rejection', 'https://campus.analytics.test').$exception_fingerprint,
+  [...missingFingerprints][0], 'Different missing names are different issues');
+assert.equal(browserException(new ReferenceError("Cannot access 'state' before initialization"), 'unhandled_rejection', 'https://campus.analytics.test').exception_missing, 'state');
+for (const message of ['alumno juan perez is not defined', 'no es un identificador', 'a'.repeat(80) + ' is not defined']) {
+  const props = browserException(new ReferenceError(message), 'unhandled_rejection', 'https://campus.analytics.test');
+  assert.equal(props.exception_missing, undefined);
+  assert.equal(JSON.stringify(props).includes('juan'), false);
+}
+assert.equal(browserException(new TypeError('foo is not defined'), 'window_error', 'https://campus.analytics.test').exception_missing, undefined,
+  'Only ReferenceError exports a name');
+
 const { outputFiles } = await build({ stdin: { contents: `
   import { track, analyticsSession } from './src/scripts/analytics.ts';
   window.runErrors = () => {
