@@ -299,6 +299,8 @@ function locationFor(element: Element): string {
   if (element.closest('#investigacion')) return 'research';
   if (element.closest('.cp-final')) return 'closing';
   if (element.closest('.prof-public__ask')) return 'professor_profile';
+  if (element.closest('[data-plus-promo]')) return 'plus_promo';
+  if (element.closest('[data-app-plan-card]')) return 'sidebar_plan';
   return location.pathname.startsWith('/app/') ? 'app' : 'other';
 }
 let webView: { properties: Record<string, unknown>; started: number; scroll: ScrollDepth } | undefined;

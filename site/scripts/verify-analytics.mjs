@@ -263,6 +263,11 @@ assert.equal(captured.at(-1).properties.flow_source,'checkout');assert.equal(cap
 assert.equal(JSON.stringify(captured.at(-1)).includes('flow.cl/private'),false,'The Flow checkout URL carries a payment token and never leaves the browser');
 live.track('campus_plus_step_viewed',{plus_step:'flow'});
 assert.equal(captured.at(-1).properties.plus_step,'flow','The unfinished QR payment step must keep its name');
+live.track('campus_plus_promo_viewed',{location:'plus_promo',copy:'S/5 tu primer mes'});
+assert.deepEqual([captured.at(-1).event,captured.at(-1).properties.location,captured.at(-1).properties.copy],['campus_plus_promo_viewed','plus_promo',undefined],'The in-app Plus offer is measured by placement, never by its text');
+live.track('campus_plus_promo_dismissed',{location:'plus_promo'});
+assert.equal(captured.at(-1).event,'campus_plus_promo_dismissed','Hiding the in-app offer must be measurable');
+assert.deepEqual(safeAnalyticsProperties({location:'sidebar_plan',target:'plus',intent:'plus'}),{location:'sidebar_plan',target:'plus',intent:'plus'},'The sidebar plan card keeps its own location');
 assert.deepEqual(captured.at(-1).$set,{analytics_audience:'test',is_test:true,is_internal:false});
 assert.deepEqual(safeAnalyticsProperties({trace_id:'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',conversation_id:'private',reason:'private',feedback_kind:'agent'}),{trace_id:'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',feedback_kind:'agent'});
 
