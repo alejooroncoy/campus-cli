@@ -34,3 +34,4 @@ for (const uni of ['upn','ulima','palermo','ucv']) {
  assert.equal(universityDoneHref('?universidad=pendiente&return='+encodeURIComponent(back)),back);
 }
 assert.equal(universityReturnPath('/profes/pucp/maria-perez/escribir/'),null);
+assert.equal(universityReturnPath('/profes/resena/'),'/profes/resena/');

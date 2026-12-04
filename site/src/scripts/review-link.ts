@@ -13,6 +13,19 @@ const DRAFT_KEY = 'campus-review-link:v1';
 // Un borrador con envío pendiente solo se envía solo si vuelve del login en este rato.
 const PENDING_TTL = 30 * 60 * 1000;
 
+/**
+ * La misma regla que cleanProfessorName en el servidor (campus-profes, reviews.ts): nombre y apellido,
+ * solo letras, espacios, apóstrofo, punto o guion, de 5 a 80 caracteres y sin letras repetidas tres
+ * veces. Se revisa antes del login para no pedir la cuenta y rechazar el nombre después.
+ */
+export function validNewProfessorName(value: string): boolean {
+  const raw = value.normalize('NFC').replace(/\s+/g, ' ').trim();
+  if (raw.length < 5 || raw.length > 80) return false;
+  if (!/^\p{L}[\p{L}'. -]*$/u.test(raw)) return false;
+  if (/(\p{L})\1{2,}/u.test(raw.toLocaleLowerCase('es'))) return false;
+  return raw.split(' ').filter(word => (word.match(/\p{L}/gu)?.length ?? 0) >= 2).length >= 2;
+}
+
 function initReviewLink() {
   const root = document.querySelector<HTMLElement>('[data-review-link]');
   if (!root || root.dataset.bound) return;
@@ -128,8 +141,8 @@ function initReviewLink() {
     // Solo se ofrece agregar un nombre con apellido: el servidor exige dos palabras.
     // Mayúscula inicial como la guarda el servidor («rosa quispe» → «Rosa Quispe»).
     const titled = typed.toLocaleLowerCase('es').replace(/(^|[\s'-])(\p{L})/gu, (_, sep: string, letter: string) => sep + letter.toLocaleUpperCase('es'));
-    if (typed.split(' ').filter(word => word.length >= 2).length >= 2) options.push({ label: `Agregar «${titled}» como profe nuevo`, kind: 'add', pick: () => setProfessor(null, titled) });
-    else if (!found.length) options.push({ label: 'No lo encontramos. Escribe nombre y apellido para agregarlo.', kind: 'note' });
+    if (validNewProfessorName(typed)) options.push({ label: `Agregar «${titled}» como profe nuevo`, kind: 'add', pick: () => setProfessor(null, titled) });
+    else if (!found.length) options.push({ label: 'No lo encontramos. Escribe nombre y apellido, solo con letras, para agregarlo.', kind: 'note' });
     return options;
   }, 2);
   $('[data-professor-clear]').addEventListener('click', () => { setProfessor(null, null); profInput.value = ''; profInput.focus(); });
@@ -185,6 +198,7 @@ function initReviewLink() {
   }
   function validate(): string | null {
     if (!state.professor && !state.newProfessor) return 'Elige a tu profe de la lista o agrégalo.';
+    if (state.newProfessor && !validNewProfessorName(state.newProfessor)) return 'Escribe el nombre y el apellido del profe, solo con letras.';
     if (state.newProfessor && !state.university) return 'Elige la universidad de tu profe.';
     const value = text.value.trim();
     if (value.length < 10) return 'Cuenta un poco más: al menos 10 caracteres.';
