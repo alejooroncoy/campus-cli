@@ -121,7 +121,7 @@ function applyAccountUI(profile: UIProfileCache | null): void {
       planBtn.href = "/app/plus/";
       const btnSpan = planBtn.querySelector("span");
       // plus-promo.ts deja aquí la oferta del primer mes cuando le corresponde a la cuenta.
-      if (btnSpan) btnSpan.textContent = planBtn.dataset.promoLabel ?? "Ver mi plan";
+      if (btnSpan) btnSpan.textContent = planBtn.dataset.promoLabel ?? planBtn.dataset.defaultLabel ?? "Ver mi plan";
     }
   } else {
     // Sidebar User Trigger

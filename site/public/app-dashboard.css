@@ -1998,6 +1998,10 @@ button:disabled {
 .app-plus-promo .app-plus-promo__icon {
   background: var(--app-paper);
 }
+/* Un solo banner a la vez sobre el chat: si está la oferta, la invitación a instalar espera. */
+.app-plus-promo:not([hidden]) ~ .app-pwa-banner {
+  display: none !important;
+}
 @media (max-width: 700px) {
   /* En el celular queda en el precio: cómo se paga lo dice /app/plus/. */
   .app-plus-promo__extra,
