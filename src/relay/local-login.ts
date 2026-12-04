@@ -294,6 +294,22 @@ async function blackboardUserId(connection: BlackboardConnection, cookies: Login
   return typeof user?.id === 'string' && user.id ? user.id : undefined;
 }
 
+/**
+ * Lo que el alumno ve cuando el relay rechaza la sesión. Los rechazos que se resuelven con un paso
+ * suyo se explican en español; el resto lleva el motivo del relay, limpio de caracteres de control.
+ */
+export async function relayRejection(response: Pick<Response, 'status' | 'json'>): Promise<string> {
+  const body = await response.json().catch(() => null) as { error?: unknown } | null;
+  const reason = typeof body?.error === 'string' ? body.error.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').trim().slice(0, 200) : '';
+  if (/different university student/i.test(reason)) {
+    return 'Tu cuenta de Campus ya está conectada con otro alumno de la universidad. Desconéctalo en campuscli.com o reconecta desde la web antes de entrar con otro alumno. No se guardó una autorización nueva.';
+  }
+  if (/previous university/i.test(reason)) {
+    return 'Tu cuenta de Campus está conectada a otra universidad. Desconéctala en campuscli.com antes de cambiarla. No se guardó una autorización nueva.';
+  }
+  return `El relay no aceptó la sesión universitaria (${response.status}${reason ? `: ${reason}` : ''}). No se guardó una autorización nueva.`;
+}
+
 export async function loginLocally(options: {
   universityId?: string; consent?: boolean; url?: URL; store?: RelayCredentialStore;
   openBrowser?: (url: URL) => Promise<void>; capture?: (target: LoginTarget, signal: AbortSignal) => Promise<LoginCapture>; confirm?: () => Promise<boolean>;
@@ -350,7 +366,7 @@ export async function loginLocally(options: {
       const response = await fetcher(new URL('/v1/cli/login', url), { method: 'POST', headers,
         body: JSON.stringify({ universityId, consent: true, cookies: payload.cookies, expiresAt: Math.min(payload.expiresAt, captured.expiresAt) }),
       });
-      if (!response.ok) throw new Error(`El relay no aceptó la sesión universitaria (${response.status}). No se guardó una autorización nueva.`);
+      if (!response.ok) throw new Error(await relayRejection(response));
       const result = await response.json();
       uploaded = { universityId, connection: storedConnection(university), expiresAt: Math.min(payload.expiresAt, captured.expiresAt), authorizedAt: Date.now(), ...(options.localExecution ? { localExecution: true, accountId: account.id } : {}) };
       uploadedConnection = university;
