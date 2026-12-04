@@ -51,7 +51,7 @@ const mobileNav = [
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Campus" />
-    <link rel="stylesheet" href="/app-dashboard.css?v=29" />
+    <link rel="stylesheet" href="/app-dashboard.css?v=30" />
     {isChat && <link rel="stylesheet" href="/profes-chat.css?v=38" />}
     <script is:inline async src="/campus-session-bootstrap.js?v=4"></script>
     {isChat && <script is:inline src="/campus-conversation-bootstrap.js?v=1" data-astro-rerun></script>}
@@ -73,6 +73,25 @@ const mobileNav = [
           {isChat && <a class="app-topbar-connect" href="/app/copilot/">Conectar Campus a tu IA <span aria-hidden="true">→</span></a>}
           {active === "copilot" && <a class="app-topbar-connect app-topbar-assistant" href="/app/asistente/" aria-label={`Abrir ${CHARACTER_NAME}`}><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><use href="/assets/lucide.svg#message-circle"></use></svg><span class="app-topbar-assistant__full">Abrir {CHARACTER_NAME}</span><span class="app-topbar-assistant__short" aria-hidden="true">{CHARACTER_NAME}</span><span aria-hidden="true">→</span></a>}
         </header>
+
+        {/* La oferta del primer mes de Plus. La revela plus-promo.ts solo a cuentas Free con la oferta vigente. */}
+        {active !== "suscripcion" && (
+          <aside class="app-pwa-banner app-plus-promo" data-plus-promo aria-label="Oferta de Campus Plus" hidden>
+            <div class="app-pwa-banner__content">
+              <span class="app-pwa-banner__icon app-plus-promo__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><use href="/assets/lucide.svg#sparkles"></use></svg>
+              </span>
+              <div class="app-pwa-banner__text">
+                <strong>Finales con Campus Plus, sin límite de consultas</strong>
+                <p><span data-plus-promo-copy></span><span class="app-plus-promo__extra"> Pagas con Yape o Plin y no se renueva solo.</span></p>
+              </div>
+            </div>
+            <div class="app-pwa-banner__actions">
+              <a class="app-button app-button--pwa" href="/app/plus/" data-plus-promo-cta>Ver la oferta</a>
+              <button type="button" class="app-pwa-banner__close" data-plus-promo-dismiss aria-label="Ocultar la oferta por unos días">✕</button>
+            </div>
+          </aside>
+        )}
 
         <div id="app-pwa-banner" class="app-pwa-banner" hidden>
           <div class="app-pwa-banner__content">
@@ -118,5 +137,6 @@ const mobileNav = [
     </div>
     <Analytics />
     <script src="../scripts/campus-app.ts"></script>
+    <script src="../scripts/plus-promo.ts"></script>
   </body>
 </html>
