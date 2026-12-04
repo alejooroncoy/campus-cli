@@ -71,8 +71,100 @@ const STOP_WORDS = new Set('de la el los las un una unos unas y o en con por par
 
 export class ResearchPdfIndex {
   private readonly records = new Map<string, IndexRecord>();
+  private readonly preparations = new Map<string, Promise<void>>();
 
   constructor(private readonly dependencies: PdfIndexDependencies = {}) {}
+
+  /** Instantánea acotada de un índice terminado, para que el host la selle antes de guardarla.
+   * Exportarla no extrae bytes ni modifica el registro de lectura. */
+  snapshot(scope: string, documentId: string): unknown | undefined {
+    // Sin renovar lastAccess: un host que guarda tras cada llamada no debe mantener vivo el índice.
+    const lastAccess = this.records.get(documentId)?.lastAccess;
+    const record = this.find(scope, documentId);
+    if (lastAccess !== undefined) record.lastAccess = lastAccess;
+    if (record.status !== 'ready' && record.status !== 'failed') return undefined;
+    const ledger = (value: EvidenceLedger) => ({ readPages: [...value.readPages], verifiedEvidence: value.verifiedEvidence });
+    return structuredClone({ version: 1, record: { ...record, ...ledger(record),
+      analyses: [...record.analyses].map(([id, value]) => [id, ledger(value)]) } });
+  }
+
+  /** Solo se llama después de que el host autentica y descifra su instantánea de la cuenta
+   * y comprueba que no venció. Un estado malformado falla cerrado. */
+  restoreSnapshot(scope: string, raw: unknown): void {
+    const pageNumber = z.number().int().min(1).max(500);
+    const evidence = z.array(z.object({ page: pageNumber, evidenceId: z.string().min(1).max(300) }).strict()).max(100);
+    const ledger = z.object({ readPages: z.array(pageNumber).max(500), verifiedEvidence: evidence }).strict();
+    const schema = z.object({ version: z.literal(1), record: z.object({
+      id: z.string().uuid(), scope: z.string().min(1).max(500), requestedUrl: z.string().url().max(4000),
+      status: z.enum(['ready', 'failed']), totalPages: pageNumber.nullable(), indexedPages: z.number().int().min(0).max(500),
+      resolvedUrl: z.string().url().max(4000).optional(), retrievedAt: z.string().max(80).optional(),
+      sha256: z.string().regex(/^[a-f0-9]{64}$/).optional(), error: z.string().max(4000).optional(),
+      sourceNavigation: z.unknown().optional(),
+      pages: z.array(z.object({ page: pageNumber, text: z.string().max(15000), truncated: z.boolean(),
+        needsOcr: z.boolean(), visualSignals: z.array(z.enum(['figure_or_table_marker', 'box_marker'])).max(2).optional() }).strict()).max(500),
+      outline: z.array(z.object({ title: z.string().max(200), page: pageNumber, depth: z.number().int().min(0).max(100) }).strict()).max(2000),
+      readPages: z.array(pageNumber).max(500), verifiedEvidence: evidence,
+      analyses: z.array(z.tuple([z.string().uuid(), ledger])).max(32), lastAccess: z.number().finite(),
+    }).strict() }).strict();
+    if (Buffer.byteLength(JSON.stringify(raw)) > 8 * 1024 * 1024) throw new Error('Invalid PDF index checkpoint');
+    const { record } = schema.parse(raw);
+    if (record.scope !== scope || new Set(record.analyses.map(([id]) => id)).size !== record.analyses.length
+      || record.status === 'ready' && (!record.sha256 || !record.resolvedUrl || !record.retrievedAt || !record.totalPages
+        || record.pages.length !== record.totalPages || record.indexedPages !== record.totalPages
+        || record.pages.some((page, i) => page.page !== i + 1))
+      || record.status === 'failed' && (record.pages.length !== 0 || record.indexedPages !== 0)) throw new Error('Invalid PDF index checkpoint');
+    const ledgers = [record, ...record.analyses.map(([, value]) => value)];
+    if (ledgers.some(value => value.readPages.some(page => page > (record.totalPages ?? 0))
+      || value.verifiedEvidence.some(item => item.page > (record.totalPages ?? 0)))) throw new Error('Invalid PDF index checkpoint');
+    publicHttpsUrl(record.requestedUrl);
+    if (record.resolvedUrl) publicHttpsUrl(record.resolvedUrl);
+    this.prune();
+    const existing = this.records.get(record.id);
+    if (existing && (existing.scope !== scope || existing.status === 'downloading' || existing.status === 'indexing'))
+      throw new Error('PDF index preparation is active');
+    const restoreLedger = (value: z.infer<typeof ledger>): EvidenceLedger => ({ readPages: new Set(value.readPages), verifiedEvidence: value.verifiedEvidence });
+    if (existing) {
+      // El registro en memoria puede ser más nuevo que la instantánea (otra llamada en curso o
+      // guardada después): se suman los registros de lectura sobre el mismo objeto, nunca se reemplaza.
+      if (existing.status !== record.status || existing.sha256 !== record.sha256 || existing.requestedUrl !== record.requestedUrl)
+        throw new Error('Invalid PDF index checkpoint');
+      const merge = (target: EvidenceLedger, source: z.infer<typeof ledger>) => {
+        for (const page of source.readPages) target.readPages.add(page);
+        for (const item of source.verifiedEvidence) {
+          if (!target.verifiedEvidence.some(known => known.evidenceId === item.evidenceId)) target.verifiedEvidence.push(item);
+        }
+        while (target.verifiedEvidence.length > 100) target.verifiedEvidence.shift();
+      };
+      merge(existing, record);
+      for (const [id, value] of record.analyses) {
+        const known = existing.analyses.get(id);
+        if (known) merge(known, value);
+        else existing.analyses.set(id, restoreLedger(value));
+      }
+      while (existing.analyses.size > 32) existing.analyses.delete(existing.analyses.keys().next().value!);
+      existing.lastAccess = Date.now();
+      return;
+    }
+    this.makeRoom(scope);
+    if (this.records.size >= MAX_DOCUMENTS
+      || [...this.records.values()].filter(value => value.scope === scope).length >= MAX_DOCUMENTS_PER_SCOPE)
+      throw new Error('Los lectores de documentos extensos están ocupados. Intenta de nuevo en unos minutos.');
+    this.records.set(record.id, { ...record, ...restoreLedger(record),
+      sourceNavigation: record.sourceNavigation as IndexRecord['sourceNavigation'],
+      analyses: new Map(record.analyses.map(([id, value]) => [id, restoreLedger(value)])), lastAccess: Date.now() });
+  }
+
+  /** Devuelve la identidad local que ya existe para una URL, sin crear otro análisis. */
+  documentForUrl(scope: string, url: string): string | undefined {
+    this.prune();
+    return [...this.records.values()].reverse().find(record => record.scope === scope
+      && record.requestedUrl === url && record.status !== 'failed')?.id;
+  }
+
+  async whenPrepared(scope: string, documentId: string): Promise<void> {
+    this.find(scope, documentId);
+    await this.preparations.get(documentId);
+  }
 
   private prune() {
     const now = Date.now();
@@ -166,7 +258,9 @@ export class ResearchPdfIndex {
       outline: [], lastAccess: Date.now(),
     };
     this.records.set(record.id, record);
-    void this.prepare(record);
+    const preparation = this.prepare(record);
+    this.preparations.set(record.id, preparation);
+    void preparation.finally(() => this.preparations.delete(record.id));
     return this.summary(record, this.newAnalysis(record));
   }
 

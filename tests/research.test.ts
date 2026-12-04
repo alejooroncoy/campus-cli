@@ -4756,3 +4756,39 @@ test('legacy arXiv IDs resolve a PDF and bind its DOI to the official first page
   assert.equal(journalDoi.identityAllowed, false);
   assert.equal(journalDoi.reason, 'doi_does_not_identify_arxiv_file');
 });
+
+test('el índice de PDF exporta y restaura una instantánea sin volver a descargar', async () => {
+  const url = 'https://example.org/papers/evidence.pdf';
+  let downloads = 0;
+  const bytes = pdfFixture();
+  const source = new ResearchPdfIndex({ download: async requested => { downloads++; return { bytes, url: requested, contentType: 'application/pdf' }; } });
+  const started = source.start('cuenta-a', { url });
+  assert.equal(source.documentForUrl('cuenta-a', url), started.documentId);
+  assert.equal(source.documentForUrl('cuenta-b', url), undefined);
+  assert.equal(source.snapshot('cuenta-a', started.documentId), undefined, 'un índice en curso no se exporta');
+  await source.whenPrepared('cuenta-a', started.documentId);
+  source.read('cuenta-a', { documentId: started.documentId, analysisId: started.analysisId, startPage: 1, pageCount: 1 });
+  const snapshot = JSON.parse(JSON.stringify(source.snapshot('cuenta-a', started.documentId)));
+  assert.throws(() => source.snapshot('cuenta-b', started.documentId));
+
+  const restored = new ResearchPdfIndex({ download: async () => { throw new Error('no debe descargar'); } });
+  assert.throws(() => restored.restoreSnapshot('cuenta-b', snapshot), /Invalid PDF index checkpoint/);
+  assert.throws(() => restored.restoreSnapshot('cuenta-a', { ...snapshot, record: { ...snapshot.record, totalPages: 9 } }));
+  restored.restoreSnapshot('cuenta-a', snapshot);
+  const status = restored.status('cuenta-a', { documentId: started.documentId, analysisId: started.analysisId });
+  assert.equal(status.status, 'ready');
+  assert.deepEqual(status.readPages, [1]);
+  assert.equal(downloads, 1);
+  const { retrievedAt: _omitted, ...sinFecha } = snapshot.record;
+  assert.throws(() => new ResearchPdfIndex().restoreSnapshot('cuenta-a', { ...snapshot, record: sinFecha }), /Invalid PDF index checkpoint/);
+
+  // Restaurar una instantánea vieja sobre el índice vivo suma lo guardado y conserva lo posterior.
+  const later = source.start('cuenta-a', { url });
+  assert.equal(later.documentId, started.documentId);
+  source.read('cuenta-a', { documentId: started.documentId, analysisId: later.analysisId, startPage: 1, pageCount: 1 });
+  source.restoreSnapshot('cuenta-a', snapshot);
+  assert.deepEqual(source.status('cuenta-a', { documentId: started.documentId, analysisId: later.analysisId }).readPages, [1]);
+  assert.deepEqual(source.status('cuenta-a', { documentId: started.documentId, analysisId: started.analysisId }).readPages, [1]);
+  assert.throws(() => source.restoreSnapshot('cuenta-a', { ...snapshot, record: { ...snapshot.record, sha256: 'f'.repeat(64) } }), /Invalid PDF index checkpoint/);
+  assert.equal(downloads, 1);
+});

@@ -11,7 +11,7 @@ const CHALLENGE = /just a moment|are you a robot|captcha|verify.*human|confirm.*
 
 export function browserRecoveryEligible(error: unknown) {
   return error instanceof ResearchBrowserAccessError
-    || error instanceof ResearchHttpError && error.status === 403 && !error.rateLimited;
+    || error instanceof ResearchHttpError && (error.status === 403 || error.status === 418 && error.sourceHost === 'ieeexplore.ieee.org') && !error.rateLimited;
 }
 
 async function boundedBody(response: Response, maximum: number) {

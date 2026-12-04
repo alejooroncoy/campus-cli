@@ -17,7 +17,7 @@ const reconnect = () => new MiupcPortalError('MIUPC_RECONNECT_REQUIRED','Vuelve 
 const invalid = () => new MiupcPortalError('MIUPC_INVALID_RESPONSE','Mi UPC devolvió una respuesta no reconocida.');
 const unavailable = () => new MiupcPortalError('MIUPC_UNAVAILABLE','Mi UPC no respondió correctamente. Intenta nuevamente.');
 const studentCode = (v: unknown) => {
-  if (typeof v !== 'string' || !/^U\d{9}$/i.test(v)) throw reconnect();
+  if (typeof v !== 'string' || !/^U[A-Z0-9]{9}$/i.test(v)) throw reconnect();
   return v.toUpperCase();
 };
 async function jsonResponse(response: Response): Promise<any> {
@@ -42,9 +42,18 @@ function jwtPart(part: string): Row {
   try { const value = JSON.parse(Buffer.from(part, 'base64url').toString('utf8')); if (object(value)) return value; } catch {}
   throw reconnect();
 }
-export type MiupcAccess = { accessToken: string; expiresAt: number; studentCode: string };
+export type MiupcAccess = { accessToken: string; expiresAt: number; studentCode: string; objectId?: string };
+export type UpcSsoInput = { universityId: string; cookies: MiupcCookie[]; expectedStudentCode: string };
+/** Aplicación registrada en el tenant de la UPC a la que se pide un token con la sesión SSO existente. */
+export type UpcAppRegistration = { clientId: string; portal: string; redirectUri: string; scope: string };
+const MIUPC_APP: UpcAppRegistration = { clientId: CLIENT_ID, portal: MIUPC_PORTAL, redirectUri: REDIRECT_URI, scope: 'openid profile User.Read' };
 /** Existing SSO only. No password, interactive consent, or cross-university fallback. */
-export async function authenticateMiupc(input: { universityId: string; cookies: MiupcCookie[]; expectedStudentCode: string }, fetcher: MiupcFetch = fetch): Promise<MiupcAccess> {
+export async function authenticateMiupc(input: UpcSsoInput, fetcher: MiupcFetch = fetch): Promise<MiupcAccess> {
+  return authenticateUpcApp(input, fetcher, MIUPC_APP);
+}
+/** Igual que authenticateMiupc, pero para otra aplicación del tenant UPC. Solo SSO existente:
+ * sin contraseña, sin consentimiento interactivo y sin saltar a otra universidad. */
+export async function authenticateUpcApp(input: UpcSsoInput, fetcher: MiupcFetch, app: UpcAppRegistration): Promise<MiupcAccess> {
   if (input.universityId !== 'upc-pe') throw new MiupcPortalError('MIUPC_WRONG_UNIVERSITY', 'Esta consulta requiere una sesión UPC.');
   const expected = studentCode(input.expectedStudentCode);
   const cookie = input.cookies.filter(c => {
@@ -57,27 +66,27 @@ export async function authenticateMiupc(input: { universityId: string; cookies: 
   if (!cookie) throw reconnect();
   const verifier = randomBytes(32).toString('base64url'), state = randomUUID(), nonce = randomUUID();
   const authorization = new URL(`${AUTHORITY}/oauth2/v2.0/authorize`);
-  authorization.search = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: REDIRECT_URI, response_type: 'code', response_mode: 'fragment',
-    scope: 'openid profile User.Read', prompt: 'none', login_hint: `${expected.toLowerCase()}@upc.edu.pe`,
+  authorization.search = new URLSearchParams({ client_id: app.clientId, redirect_uri: app.redirectUri, response_type: 'code', response_mode: 'fragment',
+    scope: app.scope, prompt: 'none', login_hint: `${expected.toLowerCase()}@upc.edu.pe`,
     code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256', state, nonce }).toString();
   const response = await request(fetcher, authorization, { headers: { cookie, 'user-agent': 'Mozilla/5.0' } });
   let location: URL;
   try { location = new URL(response.headers.get('location') ?? ''); } catch { throw reconnect(); }
-  if (response.status !== 302 || location.origin + location.pathname !== REDIRECT_URI) throw reconnect();
+  if (response.status !== 302 || location.origin + location.pathname !== app.redirectUri) throw reconnect();
   const params = new URLSearchParams(location.hash.slice(1));
   if (params.get('state') !== state || !params.get('code') || params.has('error')) throw reconnect();
   const tokenResponse = await request(fetcher, `${AUTHORITY}/oauth2/v2.0/token`, { method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: MIUPC_PORTAL },
-    body: new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: REDIRECT_URI, grant_type: 'authorization_code', code: params.get('code')!, code_verifier: verifier }) });
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: app.portal },
+    body: new URLSearchParams({ client_id: app.clientId, redirect_uri: app.redirectUri, grant_type: 'authorization_code', code: params.get('code')!, code_verifier: verifier }) });
   if (!tokenResponse.ok) throw tokenResponse.status >= 500 ? unavailable() : reconnect();
   const token = await jsonResponse(tokenResponse);
   if (typeof token.access_token !== 'string' || typeof token.id_token !== 'string' || !Number.isFinite(token.expires_in) || token.expires_in <= 0) throw reconnect();
   const parts = token.id_token.split('.'); if (parts.length !== 3) throw reconnect();
   const header = jwtPart(parts[0]), claims = jwtPart(parts[1]);
-  if (header.alg !== 'RS256' || typeof header.kid !== 'string' || claims.nonce !== nonce || claims.aud !== CLIENT_ID || claims.tid !== TENANT
+  if (header.alg !== 'RS256' || typeof header.kid !== 'string' || claims.nonce !== nonce || claims.aud !== app.clientId || claims.tid !== TENANT
     || claims.iss !== `${AUTHORITY}/v2.0` || typeof claims.exp !== 'number' || claims.exp * 1000 <= Date.now()
     || (typeof claims.nbf === 'number' && claims.nbf * 1000 > Date.now() + 60_000)
-    || typeof claims.preferred_username !== 'string' || !/^u\d{9}@upc\.edu\.pe$/i.test(claims.preferred_username)
+    || typeof claims.preferred_username !== 'string' || !/^u[a-z0-9]{9}@upc\.edu\.pe$/i.test(claims.preferred_username)
     || studentCode(claims.preferred_username.split('@')[0]) !== expected) throw reconnect();
   const keysResponse = await request(fetcher, `${AUTHORITY}/discovery/v2.0/keys`);
   if (!keysResponse.ok) throw unavailable();
@@ -86,6 +95,6 @@ export async function authenticateMiupc(input: { universityId: string; cookies: 
   try {
     if (!jwk || !verify('RSA-SHA256', Buffer.from(`${parts[0]}.${parts[1]}`), createPublicKey({ key: jwk, format: 'jwk' }), Buffer.from(parts[2], 'base64url'))) throw reconnect();
   } catch { throw reconnect(); }
-  return { accessToken: token.access_token, expiresAt: Math.min(Date.now() + token.expires_in * 1000, claims.exp * 1000), studentCode: expected };
+  return { accessToken: token.access_token, expiresAt: Math.min(Date.now() + token.expires_in * 1000, claims.exp * 1000), studentCode: expected, ...(typeof claims.oid === 'string' ? { objectId: claims.oid } : {}) };
 }
 
