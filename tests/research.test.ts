@@ -4779,4 +4779,16 @@ test('el índice de PDF exporta y restaura una instantánea sin volver a descarg
   assert.equal(status.status, 'ready');
   assert.deepEqual(status.readPages, [1]);
   assert.equal(downloads, 1);
+  const { retrievedAt: _omitted, ...sinFecha } = snapshot.record;
+  assert.throws(() => new ResearchPdfIndex().restoreSnapshot('cuenta-a', { ...snapshot, record: sinFecha }), /Invalid PDF index checkpoint/);
+
+  // Restaurar una instantánea vieja sobre el índice vivo suma lo guardado y conserva lo posterior.
+  const later = source.start('cuenta-a', { url });
+  assert.equal(later.documentId, started.documentId);
+  source.read('cuenta-a', { documentId: started.documentId, analysisId: later.analysisId, startPage: 1, pageCount: 1 });
+  source.restoreSnapshot('cuenta-a', snapshot);
+  assert.deepEqual(source.status('cuenta-a', { documentId: started.documentId, analysisId: later.analysisId }).readPages, [1]);
+  assert.deepEqual(source.status('cuenta-a', { documentId: started.documentId, analysisId: started.analysisId }).readPages, [1]);
+  assert.throws(() => source.restoreSnapshot('cuenta-a', { ...snapshot, record: { ...snapshot.record, sha256: 'f'.repeat(64) } }), /Invalid PDF index checkpoint/);
+  assert.equal(downloads, 1);
 });

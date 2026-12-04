@@ -78,7 +78,10 @@ export class ResearchPdfIndex {
   /** Instantánea acotada de un índice terminado, para que el host la selle antes de guardarla.
    * Exportarla no extrae bytes ni modifica el registro de lectura. */
   snapshot(scope: string, documentId: string): unknown | undefined {
+    // Sin renovar lastAccess: un host que guarda tras cada llamada no debe mantener vivo el índice.
+    const lastAccess = this.records.get(documentId)?.lastAccess;
     const record = this.find(scope, documentId);
+    if (lastAccess !== undefined) record.lastAccess = lastAccess;
     if (record.status !== 'ready' && record.status !== 'failed') return undefined;
     const ledger = (value: EvidenceLedger) => ({ readPages: [...value.readPages], verifiedEvidence: value.verifiedEvidence });
     return structuredClone({ version: 1, record: { ...record, ...ledger(record),
@@ -106,7 +109,7 @@ export class ResearchPdfIndex {
     if (Buffer.byteLength(JSON.stringify(raw)) > 8 * 1024 * 1024) throw new Error('Invalid PDF index checkpoint');
     const { record } = schema.parse(raw);
     if (record.scope !== scope || new Set(record.analyses.map(([id]) => id)).size !== record.analyses.length
-      || record.status === 'ready' && (!record.sha256 || !record.resolvedUrl || !record.totalPages
+      || record.status === 'ready' && (!record.sha256 || !record.resolvedUrl || !record.retrievedAt || !record.totalPages
         || record.pages.length !== record.totalPages || record.indexedPages !== record.totalPages
         || record.pages.some((page, i) => page.page !== i + 1))
       || record.status === 'failed' && (record.pages.length !== 0 || record.indexedPages !== 0)) throw new Error('Invalid PDF index checkpoint');
@@ -119,13 +122,33 @@ export class ResearchPdfIndex {
     const existing = this.records.get(record.id);
     if (existing && (existing.scope !== scope || existing.status === 'downloading' || existing.status === 'indexing'))
       throw new Error('PDF index preparation is active');
-    if (!existing) {
-      this.makeRoom(scope);
-      if (this.records.size >= MAX_DOCUMENTS
-        || [...this.records.values()].filter(value => value.scope === scope).length >= MAX_DOCUMENTS_PER_SCOPE)
-        throw new Error('Los lectores de documentos extensos están ocupados. Intenta de nuevo en unos minutos.');
-    }
     const restoreLedger = (value: z.infer<typeof ledger>): EvidenceLedger => ({ readPages: new Set(value.readPages), verifiedEvidence: value.verifiedEvidence });
+    if (existing) {
+      // El registro en memoria puede ser más nuevo que la instantánea (otra llamada en curso o
+      // guardada después): se suman los registros de lectura sobre el mismo objeto, nunca se reemplaza.
+      if (existing.status !== record.status || existing.sha256 !== record.sha256 || existing.requestedUrl !== record.requestedUrl)
+        throw new Error('Invalid PDF index checkpoint');
+      const merge = (target: EvidenceLedger, source: z.infer<typeof ledger>) => {
+        for (const page of source.readPages) target.readPages.add(page);
+        for (const item of source.verifiedEvidence) {
+          if (!target.verifiedEvidence.some(known => known.evidenceId === item.evidenceId)) target.verifiedEvidence.push(item);
+        }
+        while (target.verifiedEvidence.length > 100) target.verifiedEvidence.shift();
+      };
+      merge(existing, record);
+      for (const [id, value] of record.analyses) {
+        const known = existing.analyses.get(id);
+        if (known) merge(known, value);
+        else existing.analyses.set(id, restoreLedger(value));
+      }
+      while (existing.analyses.size > 32) existing.analyses.delete(existing.analyses.keys().next().value!);
+      existing.lastAccess = Date.now();
+      return;
+    }
+    this.makeRoom(scope);
+    if (this.records.size >= MAX_DOCUMENTS
+      || [...this.records.values()].filter(value => value.scope === scope).length >= MAX_DOCUMENTS_PER_SCOPE)
+      throw new Error('Los lectores de documentos extensos están ocupados. Intenta de nuevo en unos minutos.');
     this.records.set(record.id, { ...record, ...restoreLedger(record),
       sourceNavigation: record.sourceNavigation as IndexRecord['sourceNavigation'],
       analyses: new Map(record.analyses.map(([id, value]) => [id, restoreLedger(value)])), lastAccess: Date.now() });
