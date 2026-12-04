@@ -7,7 +7,13 @@ const sources = new Set(['window_error', 'unhandled_rejection', 'handled_flow'])
 const origins = new Set(['first_party', 'cross_origin', 'extension', 'unavailable']);
 const codes = new Set(['exception', 'opaque_script', 'resize_observer_loop', 'unknown']);
 // Bundles de Astro y los scripts clásicos propios de la app (inline externalizados y el arranque de sesión).
-const asset = /^\/(?:_astro\/[A-Za-z0-9_.-]{1,240}\.m?js|assets\/campus-bootstrap-[a-f0-9]{8,64}\.js|campus-session-bootstrap\.js)$/;
+const asset = /^\/(?:_astro\/[A-Za-z0-9_.-]{1,240}\.m?js|assets\/campus-bootstrap-[a-f0-9]{8,64}\.js|campus-(?:session|conversation)-bootstrap\.js)$/;
+// Los arranques se cargan con una versión fija (?v=4); solo esa forma de query se acepta y nunca se exporta.
+const versioned = /^\/campus-(?:session|conversation)-bootstrap\.js$/;
+const allowedQuery = (url: URL) => !url.hash && (!url.search || (versioned.test(url.pathname) && /^\?v=\d{1,4}$/.test(url.search)));
+// Esquema anclado y líneas acotadas: una regex sin ancla tarda más de 1 s con un mensaje largo.
+const frameUrl = /(?:^|[\s(@])((?:https?|chrome-extension|moz-extension|safari-(?:web-)?extension):\/\/[^\s()]+):(\d+):(\d+)\)?$/;
+const maxFrameLine = 2_000;
 const extensionProtocols = new Set(['chrome-extension:', 'moz-extension:', 'safari-web-extension:', 'safari-extension:']);
 // Solo un identificador sacado del texto fijo del motor para ReferenceError, nunca texto libre.
 const identifier = /^[A-Za-z_$][A-Za-z0-9_$]{0,63}$/;
@@ -22,10 +28,13 @@ function stackFrom(error: unknown, origin: string): { frames: Frame[]; origin: s
   if (typeof stack !== 'string') return { frames: [], origin: 'unavailable' };
   const frames: Frame[] = [];
   let firstParty = false, extension = false, crossOrigin = false;
-  // V8 has a message header; Firefox/Safari start with the throwing frame.
-  // The matcher ignores headers without discarding either browser's frame.
-  for (const line of stack.split('\n').slice(0, 51)) {
-    const match = line.match(/([a-z][a-z-]*:\/\/[^\s()]+):(\d+):(\d+)\)?$/);
+  // V8 antepone el mensaje (texto libre, puede tener URLs): ahí solo cuentan las líneas «    at ».
+  // Firefox y Safari no incluyen el mensaje y empiezan directo por el frame que lanzó el error.
+  const lines = stack.split('\n');
+  const v8 = lines.some(line => /^\s+at\s/.test(line));
+  for (const line of lines.filter(line => !v8 || /^\s+at\s/.test(line)).slice(0, 51)) {
+    if (line.length > maxFrameLine) continue;
+    const match = line.match(frameUrl);
     if (!match) continue;
     try {
       const url = new URL(match[1]);
@@ -34,13 +43,13 @@ function stackFrom(error: unknown, origin: string): { frames: Frame[]; origin: s
       if (url.origin !== origin) { crossOrigin = true; continue; }
       firstParty = true;
       const lineno = Number(match[2]), colno = Number(match[3]);
-      if (!url.search && !url.hash && asset.test(url.pathname) && coordinate(lineno) && coordinate(colno)) {
+      if (allowedQuery(url) && asset.test(url.pathname) && coordinate(lineno) && coordinate(colno)) {
         frames.push({ filename: url.pathname, lineno, colno, in_app: true });
       }
     } catch { /* Ignore malformed frames. */ }
   }
-  // Un frame de extensión en cualquier parte indica que el fallo no vino solo del código de la página.
-  const where = extension ? 'extension' : firstParty ? 'first_party' : crossOrigin ? 'cross_origin' : 'unavailable';
+  // Las extensiones envuelven fetch o addEventListener y aparecen en stacks propios: solo cuentan si no hay frames de la página.
+  const where = firstParty ? 'first_party' : extension ? 'extension' : crossOrigin ? 'cross_origin' : 'unavailable';
   return { frames: frames.reverse(), origin: where }; // PostHog expects oldest to newest.
 }
 
@@ -65,13 +74,13 @@ export function browserException(error: unknown, source: string, origin: string,
     if (typeof details?.filename === 'string' && details.filename) {
       const url = new URL(details.filename);
       if (extensionProtocols.has(url.protocol)) sourceOrigin = 'extension';
-      else if (['https:', 'http:'].includes(url.protocol) && sourceOrigin !== 'extension') sourceOrigin = url.origin === origin ? 'first_party' : 'cross_origin';
-      if (!frames.length && url.origin === origin && !url.search && !url.hash && asset.test(url.pathname)
+      else if (['https:', 'http:'].includes(url.protocol)) sourceOrigin = url.origin === origin ? 'first_party' : 'cross_origin';
+      if (!frames.length && url.origin === origin && allowedQuery(url) && asset.test(url.pathname)
         && coordinate(details.lineno) && coordinate(details.colno)) {
         frames = [{ filename: url.pathname, lineno: details.lineno, colno: details.colno, in_app: true }];
       }
     }
-    if (frames.length && sourceOrigin !== 'extension') sourceOrigin = 'first_party';
+    if (frames.length) sourceOrigin = 'first_party';
   } catch { /* Even a hostile rejection object must not break analytics. */ }
   return safeExceptionProperties({ exception_type: name, exception_source: source, exception_frames: frames,
     exception_origin: sourceOrigin, exception_code: code, ...(missing ? { exception_missing: missing } : {}) });
