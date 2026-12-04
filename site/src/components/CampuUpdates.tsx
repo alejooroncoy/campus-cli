@@ -390,13 +390,8 @@ function UncoveredNote({ list }: { list: NonNullable<Upcoming["uncovered"]> }) {
   );
 }
 
-/** Lo que el cronograma de tus cursos programa, aunque Blackboard todavía no lo
- * tenga como tarea. Las fechas las calcula el servidor con el calendario de Mi UPC. */
-/** En la vista simple (Home) va sin tarjeta propia (bare), sin la frase de Campito
- * cuando el titular ya la dice (quiet), y cada entrega usa la tarjeta que muestra
- * de dónde sale la fecha (renderItem). */
-/** Las entregas de un mismo curso juntas; los cursos van por la entrega más próxima de cada uno. Varios cursos
- * traen una evaluación con el mismo nombre (cada sílabo tiene su "Evaluación de Desempeño 1"):
+/** Las entregas de un mismo curso juntas; los cursos van por la entrega más próxima de cada uno.
+ * Varios cursos traen una evaluación con el mismo nombre (cada sílabo tiene su "Evaluación de Desempeño 1"):
  * sin el curso al frente parecen repetidas. */
 function byCourse(items: UpcomingItem[]) {
   const groups = new Map<string, { courseId: string; course: string; items: UpcomingItem[] }>();
@@ -408,6 +403,11 @@ function byCourse(items: UpcomingItem[]) {
   return [...groups.values()];
 }
 
+/** Lo que el cronograma de tus cursos programa, aunque Blackboard todavía no lo
+ * tenga como tarea. Las fechas las calcula el servidor con el calendario de Mi UPC. */
+/** En la vista simple (Home) va sin tarjeta propia (bare), sin la frase de Campito
+ * cuando el titular ya la dice (quiet), y cada entrega usa la tarjeta que muestra
+ * de dónde sale la fecha (renderItem). */
 function UpcomingView({
   upcoming: u,
   bare,
