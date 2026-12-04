@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { captureLocalLogin, capturePayload, loginLocally, loginUniversity, universityLoginUrl } from '../src/relay/local-login.js';
+import { captureLocalLogin, capturePayload, loginLocally, loginUniversity, relayRejection, universityLoginUrl } from '../src/relay/local-login.js';
 import { RelayCredentialStore } from '../src/relay/auth.js';
 import { loginHosted } from '../src/relay/hosted-login.js';
 
@@ -46,6 +46,8 @@ test('Playwright opens only the selected university and closes its temporary con
 
 // Universidades que el relay de prueba publica en /v1/universities y abre al login local.
 let catalogExtra: any[] = [];
+// Motivo con el que el relay de prueba rechaza la subida cuando responde con un error.
+let rejectionReason = '';
 
 async function relay(t: any, status = 201, hostedUniversity?: string, tokenScope?: string) {
   const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'campus-local-login-'));
@@ -72,6 +74,7 @@ async function relay(t: any, status = 201, hostedUniversity?: string, tokenScope
     if (url.pathname === '/v1/universities' && req.method === 'GET') return reply({ version: 'test', universities: catalogExtra });
     if (url.pathname === '/v1/cli/login' && req.method === 'POST') {
       assert.equal(req.headers.authorization, 'Bearer identity-only'); received.push(JSON.parse(raw));
+      if (status >= 400) return reply({ error: rejectionReason }, status);
       return reply({ tokens: { access_token: 'verified-relay-read', refresh_token: 'verified-refresh', token_type: 'Bearer', scope: 'campus.read' } }, status);
     }
     return reply({ error: 'unexpected path' }, 404);
@@ -106,6 +109,23 @@ test('a rejected upload preserves the previous authorization and cannot enable l
   f.store.save({ redirectUrl: 'http://127.0.0.1:1/callback', client: { client_id: 'previous' }, tokens: { access_token: 'previous-read', token_type: 'Bearer' } });
   await assert.rejects(loginLocally({ ...f, consent: true, capture: async () => capturePayload([cookie()], 'upc-pe') }), /no aceptó/);
   assert.equal(f.store.load()?.tokens?.access_token, 'previous-read');
+});
+
+test('a login rejected because the account belongs to another student tells the student how to switch', async t => {
+  rejectionReason = 'The capture belongs to a different university student. Disconnect it in Campus or reconnect from campuscli.com before signing in as another student';
+  t.after(() => { rejectionReason = ''; });
+  const f = await relay(t, 400);
+  await assert.rejects(loginLocally({ ...f, consent: true, capture: async () => capturePayload([cookie()], 'upc-pe') }), /conectada con otro alumno/);
+});
+
+test('a rejected upload explains the steps the student can take and keeps the relay reason otherwise', async () => {
+  const rejected = (body: unknown, status = 400) => relayRejection({ status, json: async () => body });
+  assert.match(await rejected({ error: 'Disconnect the previous university in Campus before changing it' }), /otra universidad/);
+  assert.equal(await rejected({ error: 'The relay could not verify\u001b[31m the university session' }),
+    'El relay no aceptó la sesión universitaria (400: The relay could not verify [31m the university session). No se guardó una autorización nueva.');
+  assert.equal(await rejected({}, 403), 'El relay no aceptó la sesión universitaria (403). No se guardó una autorización nueva.');
+  assert.equal(await relayRejection({ status: 502, json: async () => { throw new SyntaxError('html'); } }),
+    'El relay no aceptó la sesión universitaria (502). No se guardó una autorización nueva.');
 });
 
 test('cancelled consent and unsupported universities stop before Google, Playwright or an upload', async t => {
