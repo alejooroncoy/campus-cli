@@ -98,6 +98,9 @@ jobs:
       - name: Plus payment opens Flow directly
         run: npm --prefix site run test:plus-flow-direct
         timeout-minutes: 2
+      - name: Oferta de Plus dentro de la app solo para cuentas Free con la oferta
+        run: npm --prefix site run test:plus-promo
+        timeout-minutes: 3
       - name: Upload mobile thread screenshots and checks
         if: always()
         uses: actions/upload-artifact@v7

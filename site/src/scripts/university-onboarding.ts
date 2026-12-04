@@ -7,6 +7,8 @@ const professorReturn = new RegExp(`^/profes/(?:${PROFESSOR_UNIVERSITY_SLUGS.joi
 export function universityReturnPath(value: string | null): string | null {
   if (!value) return null;
   if (value.length < 220 && professorReturn.test(value)) return value;
+  // Enlace único de reseñas: vuelve a enviar el borrador.
+  if (value === '/profes/resena/') return value;
   const chat = assistantReturnPath(value);
   if (chat) return chat;
   if (value === '/app/') return '/app/asistente/';

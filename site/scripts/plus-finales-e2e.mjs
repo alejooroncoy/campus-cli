@@ -12,7 +12,7 @@ const promoText = 'S/5 tu primer mes (oferta hasta el 19 de diciembre), luego S/
 const LAST_MINUTE = Date.parse('2026-12-20T04:59:59.000Z'), OVER = Date.parse(PROMO_END);
 
 const bundled = await build({ entryPoints: [fileURLToPath(new URL('../src/scripts/plus-pricing.ts', import.meta.url))], bundle: true, format: 'esm', platform: 'node', write: false });
-const { priceCopy } = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
+const { priceCopy, showPlusPrice } = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
 const promoConfig = { enabled: true, ordersAvailable: true, monthlyPriceCents: 1000, firstMonthCents: 500, promo: { name: 'precio-finales-2026', endsAt: PROMO_END } };
 const regularConfig = { enabled: true, ordersAvailable: true, monthlyPriceCents: 1000, firstMonthCents: 1000 };
 assert.equal(priceCopy(promoConfig, LAST_MINUTE), 'S/5 tu primer mes (oferta hasta el 19 de diciembre), luego S/10 al mes');
@@ -21,6 +21,18 @@ assert.equal(priceCopy(regularConfig, LAST_MINUTE), null);
 assert.equal(priceCopy({ enabled: true, ordersAvailable: true }, LAST_MINUTE), null, 'Un servidor sin precio deja el texto de S/10');
 assert.equal(priceCopy({ ...promoConfig, firstMonthCents: 750 }, LAST_MINUTE), 'S/7.50 tu primer mes (oferta hasta el 19 de diciembre), luego S/10 al mes');
 assert.equal(priceCopy({ ...promoConfig, firstMonthCents: 0 }, LAST_MINUTE), null, 'Nunca anuncia un primer mes gratis');
+{
+  // setTimeout no admite más de 2^31-1 ms: con la oferta a más de 24 días no se programa (antes se disparaba en bucle).
+  const realTimeout = globalThis.setTimeout; let scheduled = 0;
+  globalThis.setTimeout = () => { scheduled++; return 0; };
+  const node = { dataset: {}, textContent: 'S/10 al mes' }, page = { isConnected: true, querySelectorAll: () => [node] };
+  showPlusPrice(page, promoConfig, true, Date.parse('2026-11-01T00:00:00.000Z'));
+  assert.equal(scheduled, 0, 'Sin temporizador para una oferta a más de 24 días');
+  assert.equal(node.textContent, promoText);
+  showPlusPrice(page, promoConfig, true, LAST_MINUTE);
+  assert.equal(scheduled, 1, 'Dentro del límite sí se programa la vuelta a S/10');
+  globalThis.setTimeout = realTimeout;
+}
 
 const root = fileURLToPath(new URL('../dist', import.meta.url));
 const server = createServer(async (req, res) => {

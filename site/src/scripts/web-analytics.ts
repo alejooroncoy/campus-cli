@@ -71,7 +71,7 @@ const paths: Record<string, string> = {
   profile: '/app/perfil/', plus: '/app/plus/', turnitin_app: '/app/turnitin/',
   turnitin: '/turnitin/', campito: '/campito/', professors: '/profes/', professor_directory: '/profes/upc/',
   professor_profile: '/profes/upc/:professor/', professor_review_form: '/profes/upc/:professor/escribir/',
-  professor_reviews: '/profes/resenas/', library: '/biblioteca/', library_item: '/biblioteca/:item/',
+  professor_review_link: '/profes/resena/', professor_reviews: '/profes/resenas/', library: '/biblioteca/', library_item: '/biblioteca/:item/',
   library_app: '/app/biblioteca/', campus_reviews: '/opiniones-campus/', cli: '/campus-cli/',
   blackboard_upc: '/blackboard-upc/', chatgpt: '/blackboard-chatgpt/', terminal: '/blackboard-cli/',
   mcp: '/blackboard-mcp/', blog: '/blog/', privacy: '/privacidad/', about: '/about/',
