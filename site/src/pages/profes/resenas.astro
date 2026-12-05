@@ -66,9 +66,9 @@ import Icon from "../../components/LucideIcon.astro";
           <p>La cuenta identifica a quien escribe. Cada estudiante declara qué curso llevó.</p>
           <a href="/app/asistente/">Preguntar al asistente <Icon name="arrow-right" size={17} /></a>
         </div>
-        <nav class="community__trust" aria-labelledby="community-universities-title">
+        <nav class="community__trust community__trust--universities" aria-labelledby="community-universities-title">
           <h3 id="community-universities-title"><Icon name="graduation-cap" size={20} /> Profesores por universidad</h3>
-          <p>Esta lista reúne reseñas de profesores UPC. Busca a tus profesores en el catálogo de tu universidad.</p>
+          <p>Las reseñas de esta lista son de profesores de la UPC. Elige tu universidad para buscar a tus profesores por nombre, curso o carrera.</p>
           <ul class="community__universities"><li><a href="/profes/upc/">UPC</a></li><li><a href="/profes/upn/">UPN</a></li><li><a href="/profes/ulima/">Ulima</a></li><li><a href="/profes/palermo/">Palermo</a></li><li><a href="/profes/ucv/">UCV</a></li></ul>
         </nav>
       </aside>
@@ -143,11 +143,15 @@ import Icon from "../../components/LucideIcon.astro";
   .community__invite .button{width:100%;margin-bottom:15px;font-size:.84rem;padding:12px}
   .community__invite small{display:flex;align-items:flex-start;gap:7px;color:var(--community-muted);font-size:.73rem;line-height:1.65}
   .community__invite small svg{margin-top:2px}
-  .community__trust{padding:24px 4px}
+  .community__trust{display:block;padding:24px 4px}
+  .community__trust--universities{padding:20px;border:1px solid var(--community-line);border-radius:16px;background:#fff}
+  .community__trust--universities h3{margin-bottom:8px}
+  .community__trust--universities p{margin:0 0 14px}
+  .community__trust--universities .community__universities{margin:0}
   .community__trust h3{display:flex;align-items:center;gap:8px;font-size:.87rem;line-height:1.5;margin:0 0 12px}
   .community__trust p{font-size:.76rem;line-height:1.75;color:var(--community-muted);margin:10px 0}
   .community__universities{list-style:none;padding:0;margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}
-  .community__universities a{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border:1px solid var(--community-line);border-radius:999px;background:#fff;color:#076583;font-size:.78rem;font-weight:700;text-decoration:none}
+  .community__universities a{display:inline-flex;align-items:center;min-height:44px;padding:6px 12px;border:1px solid var(--community-line);border-radius:999px;background:#fff;color:#076583;font-size:.78rem;font-weight:700;text-decoration:none}
   .community__universities a:hover{text-decoration:underline}
   .community__trust>a{display:inline-flex;align-items:center;gap:7px;font-size:.78rem;font-weight:700;color:#076583;text-decoration:none;min-height:38px}
   .community__more,.community__retry{display:inline-flex;justify-content:center;align-items:center;gap:9px;border:1px solid var(--community-line);background:#fff;color:var(--community-ink);border-radius:10px;font:inherit;font-weight:700;padding:13px 20px;cursor:pointer}
