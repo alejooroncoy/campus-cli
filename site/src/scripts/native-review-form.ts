@@ -148,6 +148,7 @@ function initCourseFilter(){
  form.addEventListener('change',async()=>{
   const params=new URLSearchParams();
   const query=(form.elements.namedItem('q') as HTMLInputElement|null)?.value;if(query)params.set('q',query);
+  const career=(form.elements.namedItem('career') as HTMLInputElement|null)?.value;if(career)params.set('career',career);
   const checked=Array.from(form.querySelectorAll<HTMLInputElement>('input[name="course"]:checked'));
   for(const input of checked)params.append('course',input.value);
   clear?.toggleAttribute('hidden',!checked.length);
@@ -163,4 +164,10 @@ function initCourseFilter(){
   }catch(error){if((error as Error).name!=='AbortError')location.href=url;}
  });
 }
-initReviewForm();void initProfileMore();initCatalogScroll();initCourseFilter();document.addEventListener('astro:page-load',()=>{initReviewForm();void initProfileMore();initCatalogScroll();initCourseFilter();});
+/** Al elegir una carrera se aplica sola; sin JS queda el botón Buscar. */
+function initCareerSelect(){
+ const select=document.querySelector<HTMLSelectElement>('select[data-career-select]');
+ if(!select||select.dataset.bound)return;select.dataset.bound='true';
+ select.addEventListener('change',()=>select.form?.requestSubmit());
+}
+initReviewForm();void initProfileMore();initCatalogScroll();initCourseFilter();initCareerSelect();document.addEventListener('astro:page-load',()=>{initReviewForm();void initProfileMore();initCatalogScroll();initCourseFilter();initCareerSelect();});
