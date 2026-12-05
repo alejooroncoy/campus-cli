@@ -92,12 +92,22 @@ function selectedCourses(data){
  * elegidos). Sin JavaScript el botón «Aplicar» envía el formulario; con JavaScript el listado se
  * actualiza al marcar, sin recargar la página (initCourseFilter en native-review-form.ts).
  */
+/** 202701 es el verano; el resto lo resuelve bannerTermLabel (2026-2). */
+function courseTermLabel(term){const m=String(term).match(/^(\d{4})01$/);return m?`Verano ${m[1]}`:bannerTermLabel(term);}
+/** Lo que distingue a cursos con el mismo nombre y distinto código, solo lo que el backend comprobó. */
+function courseFacts(c){
+ const parts=[];
+ if(Number.isFinite(c.credits)&&c.credits>0)parts.push(`${c.credits.toLocaleString('es-PE')} ${c.credits===1?'crédito':'créditos'}`);
+ if(c.inCurriculum===true)parts.push('En la malla vigente');else if(c.inCurriculum===false)parts.push('No está en las mallas vigentes');
+ if(c.term&&Number.isFinite(c.sections)&&c.sections>0)parts.push(`${courseTermLabel(c.term)}: ${c.sections} ${c.sections===1?'sección':'secciones'}`);
+ return parts.length?`<small>${e(parts.join(' · '))}</small>`:'';
+}
 function courseFilterHTML(data,base){
  const chosen=selectedCourses(data),codes=new Set(chosen.map(c=>c.code));
  const matches=(Array.isArray(data.courseMatches)?data.courseMatches:[]).filter(c=>c&&typeof c.code==='string'&&/^[A-Z0-9]{3,12}$/.test(c.code)&&!codes.has(c.code));
  const options=[...chosen.map(c=>({...c,checked:true})),...matches.map(c=>({...c,checked:false}))];
  if(!options.length)return '';
- const option=c=>`<li><label><input type="checkbox" name="course" value="${e(c.code)}"${c.checked?' checked':''}><span>${e(c.name)} <small>${e(c.code)}${c.professors==null?'':` · ${Number(c.professors)} ${Number(c.professors)===1?'profesor':'profesores'}`}</small></span></label></li>`;
+ const option=c=>`<li><label><input type="checkbox" name="course" value="${e(c.code)}"${c.checked?' checked':''}><span>${e(c.name)} <small>${e(c.code)}${c.professors==null?'':` · ${Number(c.professors)} ${Number(c.professors)===1?'profesor':'profesores'}`}</small>${courseFacts(c)}</span></label></li>`;
  return `<form class="prof-public__course-filter" action="${base}" method="get" data-course-filter aria-labelledby="filtrar-curso">${data.query?`<input type="hidden" name="q" value="${e(data.query)}">`:''}<h2 id="filtrar-curso">Filtra por curso</h2><p class="prof-public__help">Marca uno o varios cursos para ver solo a los profesores que los dictan.</p><ul>${options.map(option).join('')}</ul><div class="prof-public__course-actions"><button class="button" type="submit" data-course-apply>Aplicar</button><a href="${e(data.query?`${base}?${new URLSearchParams({q:data.query})}`:base)}" data-course-clear${chosen.length?'':' hidden'}>Quitar filtros ${icon('x')}</a></div></form>`;
 }
 function directoryDiscovery(data){
