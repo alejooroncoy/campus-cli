@@ -40,8 +40,10 @@ export async function professorsPage(request,{fetchData=fetch,loadTemplate=()=>r
  if(legacy){const id=url.searchParams.get('professorId');if(!/^[1-9]\d{0,8}$/.test(id??''))return new Response('Profesor no encontrado',{status:404});params.set('id',id);}
  else if(match){params.set('slug',match[1]);if(url.searchParams.has('before'))params.set('before',url.searchParams.get('before'));}
  else{params.set('q',url.searchParams.get('q')??'');params.set('page',url.searchParams.get('page')??'1');
-  // Código de curso del plan (1ASI0730): el backend lo valida; aquí solo se descarta lo que no lo parece.
-  const course=(url.searchParams.get('course')??'').trim().toUpperCase();if(/^[A-Z0-9]{3,12}$/.test(course))params.set('course',course);}
+  // Cursos del plan (1ASI0730), varios a la vez: se repiten (course=A&course=B) o van con comas. El backend los valida;
+  // aquí solo se descarta lo que no parece un código y se limita a 10.
+  const courses=[...new Set(url.searchParams.getAll('course').flatMap(v=>v.split(',')).map(v=>v.trim().toUpperCase()).filter(c=>/^[A-Z0-9]{3,12}$/.test(c)))].slice(0,10);
+  if(courses.length)params.set('course',courses.join(','));}
  // La UPC no envía el parámetro: así su URL al backend es la misma que antes de haber varias universidades.
  if(university&&university.slug!=='upc')params.set('university',university.slug);
  try{
