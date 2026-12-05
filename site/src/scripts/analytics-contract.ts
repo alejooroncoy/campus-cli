@@ -49,6 +49,8 @@ const categories: Record<string, readonly string[]> = {
   example:['professor_reviews','course_professors','grade_workbook','study_plan','academic_work'],
   guest_sample_arm:['sample','gate'],
   calculation_mode: ['credits', 'percentages'],
+  // Por qué el cálculo no dio resultado: solo la categoría, nunca los valores escritos.
+  invalid_reason: ['empty_field', 'grade_range', 'credits_range', 'percent_sum', 'no_rows'],
   tool: ['average', 'thesis', 'figure', 'study', 'courses', 'apa_format', 'apa_rules'],
   selection_method:['quick','search','saved'],
   share_method:['native','copy','whatsapp'],

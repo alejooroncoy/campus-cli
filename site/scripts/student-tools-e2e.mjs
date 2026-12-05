@@ -74,6 +74,7 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     await inputs.nth(1).locator('input').nth(2).fill('60');
     await page.locator('[data-calculate]').click();
     assert.equal(await page.locator('[data-result] strong').innerText(), '—', '90% is incomplete, not a normalized final grade');
+    assert.match(await page.locator('[data-result] span').innerText(), /suman 90 % y deben sumar 100 %/, 'the message says how much the percentages add up to');
     assert.equal(await page.locator('[data-tool-result-cta]').isVisible(), false);
     await inputs.nth(1).locator('input').nth(2).fill('70');
     await page.locator('[data-calculate]').click();
@@ -81,7 +82,7 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     assert.equal(await page.locator('[data-tool-result-cta]').isVisible(), true);
     const events = await page.evaluate(() => JSON.parse(sessionStorage.getItem('campus-analytics-debug') ?? '[]'));
     assert.ok(events.some(item => item.event === 'campus_tool_completed' && item.properties.calculation_mode === 'percentages'));
-    assert.ok(events.some(item => item.event === 'campus_tool_result_invalid'));
+    assert.ok(events.some(item => item.event === 'campus_tool_result_invalid' && item.properties.invalid_reason === 'percent_sum'));
     const toolEvents = events.filter(item => item.event.startsWith('campus_tool_'));
     for (const item of toolEvents) {
       assert.equal(item.properties.tool, 'average');
