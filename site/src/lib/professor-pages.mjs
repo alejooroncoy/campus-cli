@@ -447,6 +447,11 @@ const askPanel=data=>{
  return `<aside class="prof-public__connect prof-public__ask" aria-labelledby="ask-title"><span class="prof-public__connect-icon">${icon('sparkles')}</span><div><h2 id="ask-title">¿Vas a llevar un curso con ${e(name)}?</h2><p>Pregúntale a Campus. Responde con lo que dicen los estudiantes en todas las fuentes y con los cursos que dicta.</p><ul class="prof-public__ask-questions">${questions.map(question=>`<li><a href="${e(askQuestionURL(question))}" rel="nofollow"><span>${e(question)}</span>${icon('arrow-right')}</a></li>`).join('')}</ul><p class="prof-public__ask-connect">¿Usas ChatGPT, Claude o Gemini? ${link('/app/copilot/','Conecta Campus a tu IA')} y pregúntale desde ahí.</p></div></aside>`;
 };
 
+// Universidades donde Campus ya lee Blackboard.
+// La UPC tiene su página propia; las demás entran por la app, que pide su universidad.
+const PASS_TARGETS=Object.freeze({upc:'/blackboard-upc/',upn:'/app/',ulima:'/app/',palermo:'/app/',ucv:'/app/'});
+const passPanel=data=>{const target=PASS_TARGETS[universityOf(data).slug];return !target?'':`<aside class="prof-public__connect prof-public__pass" data-pass-cta aria-labelledby="pass-title"><span class="prof-public__connect-icon">${icon('graduation-cap')}</span><div><h2 id="pass-title">¿No quieres jalar este curso?</h2><p>Conecta tu Blackboard a tu IA con Campus. Mira tus notas, entregas y materiales sin abrir el aula, y entérate a tiempo de lo que te falta para aprobar.</p></div>${link(target,`Conectar mi Blackboard ${icon('arrow-right')}`,'button')}</aside>`;};
+
 export function profileBody(data){
  const p=data.professor,ratings=profileRatings(data),score=combinedRating(data,ratings),university=universityOf(data);
  const teaching=teachingCoursesOf(data);
@@ -455,7 +460,7 @@ export function profileBody(data){
  <header class="prof-public__profile-header"><div><p class="prof-public__eyebrow">Profesor · ${e(university.shortName)}</p><h1>${e(p.name)}</h1><p class="prof-public__muted">Experiencias de estudiantes para elegir mejor.</p>${(()=>{const programs=teachingPrograms(teaching);return programs.length?`<ul class="prof-public__programs" aria-label="Programas en los que enseña">${programs.map(name=>`<li>${e(name)}</li>`).join('')}</ul>`:'';})()}<div class="prof-public__summary"><span>${score.average===null?icon('star'):`${starRow(score.average)} <strong>${e(displayScore(score.average))}/10</strong>`}${score.average===null?'Sin puntuaciones públicas':'promedio conjunto de fuentes'}</span><span>${score.sourceCount} ${score.sourceCount===1?'fuente':'fuentes'} con puntuaciones</span></div></div><div class="prof-public__header-actions">${link(writingURL(p.slug,university.slug),`${icon('file-text')} Escribir una reseña`,'button prof-public__button-secondary')}<span class="prof-public__help">Tu nombre no se muestra.</span></div></header>
  ${askPanel(data)}
  <nav class="prof-public__section-nav" aria-label="En esta ficha">${link('#resenas','Opiniones y puntuaciones')}${link('#cursos','Cursos')}</nav>
- <div class="prof-public__columns"><div class="prof-public__feed">${profileReadingContext(data,ratings)}${profileReviewsSection(data,ratings)}</div>
+ <div class="prof-public__columns"><div class="prof-public__feed">${profileReadingContext(data,ratings)}${profileReviewsSection(data,ratings)}${passPanel(data)}</div>
  <aside class="prof-public__sidebar" aria-label="Información del profesor">${bannerCoursesSection(teaching,catalogCoursesOf(data),p.role,p.teachingNote)}<section class="prof-public__panel prof-public__about"><h2>Sobre estas opiniones</h2><p>Las reseñas y respuestas de Campus se escriben con una cuenta. El nombre del estudiante es privado.</p><p class="prof-public__muted">El promedio combina las fuentes en escala de 0 a 10; las notas de 1 a 5 se convierten proporcionalmente. Cada opinión indica su fuente.</p></section>
  </aside></div></div>`;
 }

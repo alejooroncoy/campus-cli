@@ -298,6 +298,7 @@ function locationFor(element: Element): string {
   if (element.closest('.cp-hero, .hv-hero')) return 'hero';
   if (element.closest('#investigacion')) return 'research';
   if (element.closest('.cp-final')) return 'closing';
+  if (element.closest('[data-pass-cta]')) return 'professor_profile_cta';
   if (element.closest('.prof-public__ask')) return 'professor_profile';
   if (element.closest('[data-plus-promo]')) return 'plus_promo';
   if (element.closest('[data-app-plan-card]')) return 'sidebar_plan';

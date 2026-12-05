@@ -348,6 +348,15 @@ test('la ficha indexable lleva ProfilePage y la que no, solo migas de pan',async
  assert.match(con,/<title>Ana Prueba \(UPC\): 7\/10 · 3 opiniones \| Campus<\/title>/);
 });
 
+test('profile closes its reviews with a Blackboard CTA where Campus reads Blackboard, and only on the profile page',()=>{
+ const body=profileBody(data);
+ assert.match(body,/data-pass-cta/);assert.match(body,/¿No quieres jalar este curso\?/);
+ assert.equal(body.match(/href="\/blackboard-upc\/"/g)?.length,1);assert.match(body,/Conectar mi Blackboard/);
+ assert.ok(body.indexOf('data-pass-cta')>body.indexOf('id="resenas"'),'CTA must come after the reviews');
+ assert.doesNotMatch(body.match(/data-pass-cta[\s\S]*?<\/aside>/)[0],/ - |—/,'no dash separators in copy');
+ for(const slug of ['upn','ulima','palermo','ucv']){const other=profileBody({...data,universitySlug:slug});assert.match(other,/data-pass-cta/);assert.match(other.match(/data-pass-cta[\s\S]*?<\/aside>/)[0],/href="\/app\/"/);assert.doesNotMatch(other,/\/blackboard-upc\//);}
+ for(const other of [formBody(data),directoryBody({professors:[],query:'',total:0,page:1,pages:1})]){assert.doesNotMatch(other,/data-pass-cta|\/blackboard-upc\//);}
+});
 test('profile invites visitors to ask Campus with ready questions and to connect their AI, only on the profile page',()=>{
  const body=profileBody(data);
  assert.equal(body.match(/href="\/app\/asistente\/\?pregunta=/g)?.length,3);assert.match(body,/¿Vas a llevar un curso con Juan Carlos Morales Arevalo\?/);
@@ -600,7 +609,7 @@ test('la ficha ofrece preguntas listas con el profesor y su curso más reciente,
  assert.deepEqual(urls,['¿Cómo evalúa Juan Carlos Morales Arevalo en Base de Datos?','¿Quién más dicta Base de Datos y cómo lo califican?','¿Qué dicen los estudiantes de Juan Carlos Morales Arevalo?']);
  assert.equal(html.match(/href="\/app\/asistente\/\?pregunta=[^"]+" rel="nofollow"/g).length,3,'No crawl budget on noindex app URLs'); assert.match(html,/¿Vas a llevar un curso con Juan Carlos Morales Arevalo\?/);assert.match(html,/href="\/app\/copilot\/"/);
  // Un solo bloque: ya no están los dos recuadros genéricos.
- assert.equal(html.match(/prof-public__connect/g).length,2,'Solo el bloque nuevo (y su ícono) usan la clase');assert.doesNotMatch(html,/Que tu IA te cuente/);
+ assert.equal(html.replace(/<aside[^>]*data-pass-cta[\s\S]*?<\/aside>/,'').match(/prof-public__connect/g).length,2,'Solo el bloque nuevo (y su ícono) usan la clase, sin contar el CTA de Blackboard');assert.doesNotMatch(html,/Que tu IA te cuente/);
  // Sin cursos, las preguntas usan solo el nombre; el nombre del estudiante no cuenta.
  const bare=profileBody({...data,courses:[],bannerCourses:[]});
  assert.match(bare,/pregunta=%C2%BFC%C3%B3mo%20eval%C3%BAa%20Juan%20Carlos%20Morales%20Arevalo%3F/);assert.doesNotMatch(bare,/Quién más dicta/);
