@@ -50,17 +50,25 @@ export function loginTarget(connection: BlackboardConnection): LoginTarget {
 /**
  * La conexión con la que se abrirá el login. Las incluidas no se toman del catálogo (el relay
  * también las fija); una nueva debe estar publicada, abierta al login local y pasar la validación.
+ * Una que agregó un alumno no está en la lista pública: con `lookup` (el relay lo anuncia en
+ * /v1/cli/login) se busca por su código en /v1/universities/<código>.
  */
 export async function resolveLoginConnection(
   code: string, url: URL, request: (input: URL) => Promise<Response>, confirmLearn: (origin: string) => Promise<void> = confirmCustomDomain,
+  lookup = false,
 ): Promise<BlackboardConnection> {
   if (isBuiltInUniversity(code)) return BLACKBOARD_UNIVERSITIES[code];
   assertUniversityCode(code);
   const response = await request(new URL('/v1/universities', url));
   if (!response.ok) throw new Error('No se pudo leer el catálogo de universidades del relay.');
   const body = await response.json().catch(() => undefined);
-  const entry = Array.isArray(body?.universities) ? body.universities.find((item: unknown) => (item as { code?: unknown })?.code === code) : undefined;
-  if (!entry) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
+  let entry: unknown = Array.isArray(body?.universities) ? body.universities.find((item: unknown) => (item as { code?: unknown })?.code === code) : undefined;
+  if (!entry && lookup) {
+    const found = await request(new URL(`/v1/universities/${encodeURIComponent(code)}`, url));
+    if (found.ok) entry = (await found.json().catch(() => undefined))?.university;
+    else if (found.status !== 404) throw new Error('No se pudo consultar esta universidad en el relay.');
+  }
+  if (!entry || (entry as { code?: unknown }).code !== code) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
   let connection: ReturnType<typeof parseCatalogUniversity>;
   try { connection = parseCatalogUniversity(entry); } catch {
     throw new Error('El relay publicó una conexión no válida para esta universidad; no se abrirá su login.');
@@ -376,9 +384,12 @@ export async function loginLocally(options: {
   if (!capabilities.ok) throw new Error('Este relay todavía no admite el login local de Campus 3.0.0.');
   const supported = await capabilities.json();
   if (supported.localLogin !== true || !Array.isArray(supported.universities)) throw new Error('El relay no anunció un contrato válido de login local.');
-  if (options.universityId && !supported.universities.includes(options.universityId)) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
+  // Una que agregó un alumno no está en la lista: si el relay permite buscar por código, se busca.
+  const lookup = supported.universityLookup === true;
+  const offered = (code: string) => supported.universities.includes(code) || (lookup && !isBuiltInUniversity(code));
+  if (options.universityId && !offered(options.universityId)) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
   // Una universidad del catálogo se valida antes de pedir consentimiento o abrir un navegador.
-  const requested = options.universityId ? await resolveLoginConnection(options.universityId, url, request) : undefined;
+  const requested = options.universityId ? await resolveLoginConnection(options.universityId, url, request, undefined, lookup) : undefined;
   console.error('Campus enviará al relay solo las cookies de tu campus universitario para comprobar la sesión y guardarla cifrada. La contraseña y las cookies de Microsoft/Google no se transfieren.');
   const nativeRequested = requested?.loginKind === 'native';
   if (options.consent !== true && !await (options.confirm ?? (() => confirmSessionUpload(nativeRequested)))()) throw new Error('Login cancelado: no se autorizó transferir la sesión.');
@@ -393,8 +404,8 @@ export async function loginLocally(options: {
       const accountUniversity: unknown = options.universityId ?? account?.universityId ?? 'upc-pe';
       if (typeof accountUniversity !== 'string') throw new Error(UNSUPPORTED);
       const code = assertUniversityCode(accountUniversity);
-      if (!supported.universities.includes(code)) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
-      const university = requested ?? await resolveLoginConnection(code, url, fetcher);
+      if (!offered(code)) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
+      const university = requested ?? await resolveLoginConnection(code, url, fetcher, undefined, lookup);
       const universityId = university.id;
       // Una universidad del catálogo muestra el host: el nombre lo publica el relay, el host es lo que se abre.
       console.error(`Completa el login de ${loginLabel(university)} y su MFA en el navegador local.`);
