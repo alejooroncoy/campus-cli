@@ -354,8 +354,7 @@ test('profile closes its reviews with a Blackboard CTA where Campus reads Blackb
  assert.equal(body.match(/href="\/blackboard-upc\/"/g)?.length,1);assert.match(body,/Conectar mi Blackboard/);
  assert.ok(body.indexOf('data-pass-cta')>body.indexOf('id="resenas"'),'CTA must come after the reviews');
  assert.doesNotMatch(body.match(/data-pass-cta[\s\S]*?<\/aside>/)[0],/ - |—/,'no dash separators in copy');
- for(const slug of ['upn','ulima','palermo']){const other=profileBody({...data,universitySlug:slug});assert.match(other,/data-pass-cta/);assert.match(other.match(/data-pass-cta[\s\S]*?<\/aside>/)[0],/href="\/app\/"/);assert.doesNotMatch(other,/\/blackboard-upc\//);}
- assert.doesNotMatch(profileBody({...data,universitySlug:'ucv'}),/data-pass-cta/,'UCV has no Blackboard reading, so no CTA');
+ for(const slug of ['upn','ulima','palermo','ucv']){const other=profileBody({...data,universitySlug:slug});assert.match(other,/data-pass-cta/);assert.match(other.match(/data-pass-cta[\s\S]*?<\/aside>/)[0],/href="\/app\/"/);assert.doesNotMatch(other,/\/blackboard-upc\//);}
  for(const other of [formBody(data),directoryBody({professors:[],query:'',total:0,page:1,pages:1})]){assert.doesNotMatch(other,/data-pass-cta|\/blackboard-upc\//);}
 });
 test('profile invites visitors to ask Campus with ready questions and to connect their AI, only on the profile page',()=>{

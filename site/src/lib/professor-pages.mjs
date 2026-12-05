@@ -447,9 +447,9 @@ const askPanel=data=>{
  return `<aside class="prof-public__connect prof-public__ask" aria-labelledby="ask-title"><span class="prof-public__connect-icon">${icon('sparkles')}</span><div><h2 id="ask-title">¿Vas a llevar un curso con ${e(name)}?</h2><p>Pregúntale a Campus. Responde con lo que dicen los estudiantes en todas las fuentes y con los cursos que dicta.</p><ul class="prof-public__ask-questions">${questions.map(question=>`<li><a href="${e(askQuestionURL(question))}" rel="nofollow"><span>${e(question)}</span>${icon('arrow-right')}</a></li>`).join('')}</ul><p class="prof-public__ask-connect">¿Usas ChatGPT, Claude o Gemini? ${link('/app/copilot/','Conecta Campus a tu IA')} y pregúntale desde ahí.</p></div></aside>`;
 };
 
-// Universidades donde Campus ya lee Blackboard (FAQ de la home). UCV solo tiene fichas, así que no se le ofrece.
+// Universidades donde Campus ya lee Blackboard.
 // La UPC tiene su página propia; las demás entran por la app, que pide su universidad.
-const PASS_TARGETS=Object.freeze({upc:'/blackboard-upc/',upn:'/app/',ulima:'/app/',palermo:'/app/'});
+const PASS_TARGETS=Object.freeze({upc:'/blackboard-upc/',upn:'/app/',ulima:'/app/',palermo:'/app/',ucv:'/app/'});
 const passPanel=data=>{const target=PASS_TARGETS[universityOf(data).slug];return !target?'':`<aside class="prof-public__connect prof-public__pass" data-pass-cta aria-labelledby="pass-title"><span class="prof-public__connect-icon">${icon('graduation-cap')}</span><div><h2 id="pass-title">¿No quieres jalar este curso?</h2><p>Conecta tu Blackboard a tu IA con Campus. Mira tus notas, entregas y materiales sin abrir el aula, y entérate a tiempo de lo que te falta para aprobar.</p></div>${link(target,`Conectar mi Blackboard ${icon('arrow-right')}`,'button')}</aside>`;};
 
 export function profileBody(data){
