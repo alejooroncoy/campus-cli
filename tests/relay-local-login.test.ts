@@ -46,14 +46,18 @@ test('Playwright opens only the selected university and closes its temporary con
 
 // Universidades que el relay de prueba publica en /v1/universities y abre al login local.
 let catalogExtra: any[] = [];
+// Universidades que agregó un alumno: no están en la lista, solo se encuentran por código.
+let unlistedExtra: any[] = [];
+// Si el relay de prueba anuncia la consulta por código (relay 3.5 en adelante).
+let universityLookup = false;
 // Motivo con el que el relay de prueba rechaza la subida cuando responde con un error.
 let rejectionReason = '';
 
-async function relay(t: any, status = 201, hostedUniversity?: string, tokenScope?: string) {
+async function relay(t: any, status = 201, hostedUniversity?: string, tokenScope?: string, accountUniversity?: string) {
   const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'campus-local-login-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   let base = '', pkce = '';
-  const received: any[] = [];
+  const received: any[] = [], lookups: string[] = [];
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, base);
     const chunks: Buffer[] = []; for await (const chunk of req) chunks.push(Buffer.from(chunk));
@@ -69,9 +73,14 @@ async function relay(t: any, status = 201, hostedUniversity?: string, tokenScope
       assert.equal(createHash('sha256').update(params.get('code_verifier')!).digest('base64url'), pkce);
       return reply({ access_token: 'identity-only', refresh_token: 'identity-refresh', token_type: 'Bearer', scope: tokenScope ?? (hostedUniversity ? 'campus.read' : 'campus.identity') });
     }
-    if (url.pathname === '/v1/account') { assert.equal(req.headers.authorization, 'Bearer identity-only'); return reply({ account: { id: 'google:test', universityId: hostedUniversity ?? 'upc-pe' } }); }
-    if (url.pathname === '/v1/cli/login' && req.method === 'GET') return reply({ localLogin: true, universities: ['upc-pe', 'upn-pe', 'ulima-pe', ...catalogExtra.map(item => item.code)] });
+    if (url.pathname === '/v1/account') { assert.equal(req.headers.authorization, 'Bearer identity-only'); return reply({ account: { id: 'google:test', universityId: accountUniversity ?? hostedUniversity ?? 'upc-pe' } }); }
+    if (url.pathname === '/v1/cli/login' && req.method === 'GET') return reply({ localLogin: true, ...(universityLookup ? { universityLookup: true } : {}), universities: ['upc-pe', 'upn-pe', 'ulima-pe', ...catalogExtra.map(item => item.code)] });
     if (url.pathname === '/v1/universities' && req.method === 'GET') return reply({ version: 'test', universities: catalogExtra });
+    if (url.pathname.startsWith('/v1/universities/') && req.method === 'GET') {
+      lookups.push(url.pathname);
+      const found = universityLookup ? unlistedExtra.find(item => item.code === decodeURIComponent(url.pathname.slice('/v1/universities/'.length))) : undefined;
+      return found ? reply({ university: { ...found, listed: false } }) : reply({ error: 'University not found' }, 404);
+    }
     if (url.pathname === '/v1/cli/login' && req.method === 'POST') {
       assert.equal(req.headers.authorization, 'Bearer identity-only'); received.push(JSON.parse(raw));
       if (status >= 400) return reply({ error: rejectionReason }, status);
@@ -83,7 +92,7 @@ async function relay(t: any, status = 201, hostedUniversity?: string, tokenScope
   base = `http://127.0.0.1:${(server.address() as any).port}`;
   t.after(() => { server.closeAllConnections(); server.close(); });
   const url = new URL(`${base}/mcp`), store = new RelayCredentialStore(url, dir);
-  return { url, store, received, openBrowser: async (authorize: URL) => {
+  return { url, store, received, lookups, openBrowser: async (authorize: URL) => {
     assert.equal(authorize.searchParams.get('scope'), hostedUniversity ? 'campus.read' : 'campus.identity');
     pkce = authorize.searchParams.get('code_challenge')!;
     const callback = new URL(authorize.searchParams.get('redirect_uri')!);
@@ -211,4 +220,49 @@ test('una conexión inválida del catálogo se descarta antes de pedir consentim
   assert.deepEqual([opened, prompted, captured, f.received.length], [0, 0, 0, 0]);
   await assert.rejects(loginLocally({ ...f, universityId: 'otra-pe', consent: true }), /todavía no admite/);
   await assert.rejects(loginLocally({ ...f, universityId: '../../etc', consent: true }), /no admitida/);
+});
+
+test('una universidad que agregó un alumno se busca por código y su login local guarda su conexión', async t => {
+  unlistedExtra = [nueva]; universityLookup = true;
+  t.after(() => { unlistedExtra = []; universityLookup = false; });
+  const f = await relay(t);
+  let saved: any;
+  await loginLocally({ ...f, universityId: 'nueva-pe', consent: true, localExecution: true, saveLocal: capture => { saved = capture; },
+    capture: async target => {
+      assert.equal(universityLoginUrl(target), 'https://nueva.blackboard.com/auth-saml/saml/login?apId=_12_1&redirectUrl=https%3A%2F%2Fnueva.blackboard.com%2Fultra');
+      return { cookies: [cookie('nueva.blackboard.com'), cookie('.blackboard.com')], expiresAt: Date.now() + 60_000 };
+    } });
+  assert.ok(f.lookups.includes('/v1/universities/nueva-pe'));
+  assert.equal(f.received[0].universityId, 'nueva-pe');
+  assert.deepEqual(f.received[0].cookies.map((item: any) => item.domain), ['nueva.blackboard.com'], 'solo el host exacto del tenant');
+  assert.deepEqual(saved.connection, { origin: 'https://nueva.blackboard.com', loginKind: 'saml', samlApId: '_12_1' });
+});
+
+test('sin --university, la universidad no listada de la cuenta también se busca por código', async t => {
+  unlistedExtra = [nueva]; universityLookup = true;
+  t.after(() => { unlistedExtra = []; universityLookup = false; });
+  const f = await relay(t, 201, undefined, undefined, 'nueva-pe');
+  await loginLocally({ ...f, consent: true, capture: async () => ({ cookies: [cookie('nueva.blackboard.com')], expiresAt: Date.now() + 60_000 }) });
+  assert.equal(f.received[0].universityId, 'nueva-pe');
+});
+
+test('la consulta por código no abre un login con datos malos, cerrada al modo local ni si el relay no la anuncia', async t => {
+  t.after(() => { unlistedExtra = []; universityLookup = false; });
+  const attempt = async (entries: any[], lookup: boolean) => {
+    unlistedExtra = entries; universityLookup = lookup;
+    const f = await relay(t);
+    let prompted = 0, captured = 0;
+    const result = loginLocally({ ...f, universityId: 'nueva-pe', confirm: async () => { prompted++; return true; },
+      capture: async () => { captured++; throw new Error('no debe abrirse'); } });
+    await assert.rejects(result);
+    assert.deepEqual([prompted, captured, f.received.length], [0, 0, 0]);
+    if (!lookup) assert.deepEqual(f.lookups, [], 'sin el anuncio del relay no se consulta por código');
+    return result.catch((error: Error) => error.message);
+  };
+  // Un relay anterior no anuncia la consulta: se mantiene el mensaje de siempre, sin preguntar por código.
+  assert.match(await attempt([nueva], false), /todavía no admite/);
+  assert.match(await attempt([{ ...nueva, origin: 'https://evil.example', sessionCookieDomains: ['evil.example'] }], true), /no válida/);
+  assert.match(await attempt([{ ...nueva, sessionCookieDomains: ['nueva.blackboard.com', 'blackboard.com'] }], true), /no válida/);
+  assert.match(await attempt([{ ...nueva, local: false }], true), /todavía no admite/);
+  assert.match(await attempt([], true), /todavía no admite/);
 });
