@@ -11,7 +11,7 @@ import { loginToRelay, RelayCredentialStore, type SessionUpload } from './auth.j
 import { relayFetch, relayUrl } from './config.js';
 import { launchPersistentContextSafe } from '../browser-install.js';
 import {
-  BLACKBOARD_UNIVERSITIES, acceptsCookieDomain, connectionLoginUrl, isBuiltInUniversity, isUniversityCode, parseCatalogUniversity,
+  BLACKBOARD_UNIVERSITIES, acceptsCookieDomain, connectionLoginUrl, isBlackboardTenantHost, isBuiltInUniversity, isUniversityCode, parseCatalogUniversity,
   storedConnection, type BlackboardConnection, type BlackboardUniversityId,
 } from '../providers/blackboard/universities.js';
 import { clearLoginProfiles, loginProfileDir, UNSUPPORTED_UNIVERSITY as UNSUPPORTED } from '../providers/blackboard/auth/profile-dir.js';
@@ -51,7 +51,9 @@ export function loginTarget(connection: BlackboardConnection): LoginTarget {
  * La conexión con la que se abrirá el login. Las incluidas no se toman del catálogo (el relay
  * también las fija); una nueva debe estar publicada, abierta al login local y pasar la validación.
  */
-export async function resolveLoginConnection(code: string, url: URL, request: (input: URL) => Promise<Response>): Promise<BlackboardConnection> {
+export async function resolveLoginConnection(
+  code: string, url: URL, request: (input: URL) => Promise<Response>, confirmLearn: (origin: string) => Promise<void> = assertBlackboardLearn,
+): Promise<BlackboardConnection> {
   if (isBuiltInUniversity(code)) return BLACKBOARD_UNIVERSITIES[code];
   assertUniversityCode(code);
   const response = await request(new URL('/v1/universities', url));
@@ -64,7 +66,26 @@ export async function resolveLoginConnection(code: string, url: URL, request: (i
     throw new Error('El relay publicó una conexión no válida para esta universidad; no se abrirá su login.');
   }
   if (!connection.local) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
+  if (!isBlackboardTenantHost(new URL(connection.origin).hostname)) await confirmLearn(connection.origin);
   return connection;
+}
+
+/**
+ * Un dominio propio (`learn.universidad.edu`) se abre solo si responde como Blackboard Learn.
+ * Sin redirecciones: la respuesta tiene que venir de ese mismo host.
+ */
+export async function assertBlackboardLearn(origin: string, fetcher: typeof fetch = fetch): Promise<void> {
+  const failure = new Error('Esa dirección no responde como un aula virtual Blackboard; no se abrirá su login.');
+  let body: unknown;
+  try {
+    const response = await fetcher(new URL('/learn/api/public/v1/system/version', origin), {
+      redirect: 'error', signal: AbortSignal.timeout(10_000), headers: { accept: 'application/json' },
+    });
+    if (!response.ok) throw failure;
+    body = await response.json();
+  } catch { throw failure; }
+  const learn = (body as { learn?: { major?: unknown } } | undefined)?.learn;
+  if (!learn || typeof learn.major !== 'number') throw failure;
 }
 
 /** Nombre para la terminal; las del catálogo llevan su host. */

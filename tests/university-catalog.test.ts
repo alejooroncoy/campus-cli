@@ -7,7 +7,7 @@ import { isBlackboardUltraUrl } from '../src/providers/blackboard/auth/login.js'
 import {
   BLACKBOARD_UNIVERSITIES, UniversityRejected, blackboardLoginUrl, parseCatalogUniversity, sessionConnection, storedConnection,
 } from '../src/providers/blackboard/universities.js';
-import { LOGIN_UNIVERSITIES, capturePayload, loginLabel, loginProfileDir, resolveLoginConnection, universityLoginUrl } from '../src/relay/local-login.js';
+import { LOGIN_UNIVERSITIES, assertBlackboardLearn, capturePayload, loginLabel, loginProfileDir, resolveLoginConnection, universityLoginUrl } from '../src/relay/local-login.js';
 
 // Filas de la migración 026 tal como las publica GET /v1/universities.
 const RELAY_CATALOG = [
@@ -157,9 +157,16 @@ test('el catálogo rechaza orígenes, cookies y logins ajenos con las reglas del
   for (const origin of ['http://nueva.blackboard.com', 'https://nueva.blackboard.com:8443', 'https://nueva.blackboard.com/', 'https://nueva.blackboard.com/ultra',
     'https://user@nueva.blackboard.com', 'https://Nueva.blackboard.com', 'not a url']) rejected({ origin }, /bare https origin|not a URL/);
   for (const origin of ['https://evil.example', 'https://nueva.blackboard.com.evil.test', 'https://blackboard.com', 'https://a.b.blackboard.com',
-    'https://aulavirtual.otra.edu.pe', 'https://-nueva.blackboard.com']) {
-    rejected({ origin, sessionCookieDomains: [new URL(origin).hostname] }, /neither/);
+    'https://-nueva.blackboard.com', 'https://127.0.0.1', 'https://intranet', 'https://aula.local', 'https://campus.localhost', 'https://aula.edu.p3']) {
+    rejected({ origin, sessionCookieDomains: [new URL(origin).hostname] }, /not a \*\.blackboard\.com tenant/);
   }
+  // Un dominio propio público entra solo con las cookies de su host exacto.
+  const custom = parseCatalogUniversity({ ...NEW, origin: 'https://aulavirtual.otra.edu.pe', sessionCookieDomains: ['aulavirtual.otra.edu.pe'] });
+  assert.equal(custom.origin, 'https://aulavirtual.otra.edu.pe');
+  assert.deepEqual(custom.sessionCookieDomains, ['aulavirtual.otra.edu.pe']);
+  assert.equal(custom.builtIn, false);
+  rejected({ origin: 'https://aulavirtual.otra.edu.pe', sessionCookieDomains: ['aulavirtual.otra.edu.pe', 'otra.edu.pe'] }, /cookie domain otra\.edu\.pe/);
+  rejected({ origin: 'https://aulavirtual.otra.edu.pe', sessionCookieDomains: ['aulavirtual.otra.edu.pe', 'edu.pe'] }, /cookie domain edu\.pe/);
   // Cookies: solo el host del tenant; los dominios extra solo para un dominio propio verificado.
   rejected({ sessionCookieDomains: ['nueva.blackboard.com', 'blackboard.com'] }, /cookie domain blackboard\.com/);
   rejected({ sessionCookieDomains: ['nueva.blackboard.com', 'upn.blackboard.com'] }, /cookie domain upn/);
@@ -186,7 +193,9 @@ test('el catálogo rechaza orígenes, cookies y logins ajenos con las reglas del
   rejected({ country: 'pe' }, /country/);
   rejected({ local: 'true' }, /booleans/);
   // Una incluida no puede cambiar a otro origen por el catálogo sin pasar las mismas reglas.
-  assert.throws(() => parseCatalogUniversity({ ...upc, origin: 'https://evil.example', sessionCookieDomains: ['evil.example'] }), /neither/);
+  assert.throws(() => parseCatalogUniversity({ ...upc, origin: 'https://evil.example', sessionCookieDomains: ['evil.example'] }), /not a \*\.blackboard\.com tenant/);
+  // Ni con un dominio público: una incluida queda fijada a su conexión.
+  assert.throws(() => parseCatalogUniversity({ ...upc, origin: 'https://aula.otra.edu', sessionCookieDomains: ['aula.otra.edu'] }), /differs from the built-in/);
 });
 
 test('una sesión con un origen alterado no envía cookies a ningún lado', () => {
@@ -216,6 +225,30 @@ test('el login local toma una universidad nueva del catálogo del relay y descar
   await assert.rejects(resolveLoginConnection('otra-pe', url, fresh.request), /todavía no admite/);
   await assert.rejects(resolveLoginConnection('nueva-pe', url, catalog([{ ...NEW, local: false }]).request), /todavía no admite/);
   await assert.rejects(resolveLoginConnection('nueva-pe', url, catalog([{ ...NEW, origin: 'https://evil.example', sessionCookieDomains: ['evil.example'] }]).request), /no válida/);
+  // Un dominio propio se confirma como Blackboard Learn antes de abrir su login; un tenant de Blackboard no.
+  const ownDomain = { ...NEW, origin: 'https://learn.otra.edu', sessionCookieDomains: ['learn.otra.edu'] };
+  const confirmed: string[] = [];
+  const confirm = async (origin: string) => { confirmed.push(origin); };
+  assert.equal((await resolveLoginConnection('nueva-pe', url, catalog([ownDomain]).request, confirm)).origin, 'https://learn.otra.edu');
+  await resolveLoginConnection('nueva-pe', url, fresh.request, confirm);
+  assert.deepEqual(confirmed, ['https://learn.otra.edu']);
+  await assert.rejects(resolveLoginConnection('nueva-pe', url, catalog([ownDomain]).request, async () => { throw new Error('no Learn'); }), /no Learn/);
   await assert.rejects(resolveLoginConnection('nueva-pe', url, catalog([NEW], false).request), /catálogo/);
   await assert.rejects(resolveLoginConnection('../etc', url, fresh.request), /no admitida/);
+});
+
+test('assertBlackboardLearn acepta solo una respuesta de Learn del mismo host, sin redirecciones', async () => {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  const answer = (status: number, body: unknown) => (async (input: string | URL | Request, init?: RequestInit) => {
+    calls.push({ url: String(input), init });
+    return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  }) as typeof fetch;
+  await assertBlackboardLearn('https://learn.otra.edu', answer(200, { learn: { major: 3900, minor: 120, patch: 0, build: 'x' } }));
+  assert.equal(calls[0].url, 'https://learn.otra.edu/learn/api/public/v1/system/version');
+  assert.equal(calls[0].init?.redirect, 'error');
+  for (const [status, body] of [[200, {}], [200, { learn: { major: '3900' } }], [404, { learn: { major: 1 } }], [200, 'html']] as const) {
+    await assert.rejects(assertBlackboardLearn('https://learn.otra.edu', answer(status, body)), /no responde como un aula virtual Blackboard/);
+  }
+  await assert.rejects(assertBlackboardLearn('https://learn.otra.edu', (async () => { throw new TypeError('redirect'); }) as typeof fetch),
+    /no responde como un aula virtual Blackboard/);
 });
