@@ -40,16 +40,28 @@ if (calc) {
   rows.addEventListener('input', resetResult);
   calc.querySelector('[data-calculate]')?.addEventListener('click', () => {
     startTool();
-    let sum = 0; let total = 0; let count = 0; let invalid = false;
+    let sum = 0; let total = 0; let count = 0; let invalidReason: 'empty_field' | 'grade_range' | 'credits_range' | 'percent_sum' | 'no_rows' | undefined;
     for (const row of rows.querySelectorAll('.calc-row')) {
       const fields = row.querySelectorAll<HTMLInputElement>('input');
       if (!fields[1].value && !fields[2].value && !fields[0].value) continue;
       const grade = Number(fields[1].value), credits = Number(fields[2].value);
-      if (!fields[1].value || !fields[2].value || !Number.isFinite(grade) || grade < 0 || grade > 20 || !Number.isFinite(credits) || credits <= 0) { invalid = true; break; }
+      if (!fields[1].value || !fields[2].value) { invalidReason = 'empty_field'; break; }
+      if (!Number.isFinite(grade) || grade < 0 || grade > 20) { invalidReason = 'grade_range'; break; }
+      if (!Number.isFinite(credits) || credits <= 0) { invalidReason = 'credits_range'; break; }
       sum += grade * credits; total += credits; count++;
     }
     const strong = result.querySelector('strong')!; const text = result.querySelector('span')!;
-    if (invalid || !count || !Number.isFinite(sum) || !Number.isFinite(total) || (mode() === 'percentages' && Math.abs(total - 100) > 0.000001)) { if (resultCta) resultCta.hidden = true; track('campus_tool_result_invalid', { tool, calculation_mode: mode() }); strong.textContent = '—'; text.textContent = mode() === 'percentages' ? 'Ingresa notas entre 0 y 20 y porcentajes mayores a cero que sumen 100 %.' : 'Ingresa notas entre 0 y 20 y créditos mayores a cero para cada curso.'; return; }
+    if (!invalidReason && !count) invalidReason = 'no_rows';
+    if (!invalidReason && mode() === 'percentages' && Math.abs(total - 100) > 0.000001) invalidReason = 'percent_sum';
+    if (invalidReason || !Number.isFinite(sum) || !Number.isFinite(total)) {
+      if (resultCta) resultCta.hidden = true;
+      track('campus_tool_result_invalid', { tool, calculation_mode: mode(), invalid_reason: invalidReason ?? 'no_rows' });
+      strong.textContent = '—';
+      // Con porcentajes que no suman 100 se dice cuánto suman: es lo que más se falla y sin el dato no se sabe qué corregir.
+      text.textContent = invalidReason === 'percent_sum' ? `Los porcentajes suman ${total.toLocaleString('es-PE', {maximumFractionDigits: 2})} % y deben sumar 100 %.`
+        : mode() === 'percentages' ? 'Ingresa notas entre 0 y 20 y porcentajes mayores a cero que sumen 100 %.' : 'Ingresa notas entre 0 y 20 y créditos mayores a cero para cada curso.';
+      return;
+    }
     track('campus_tool_completed', { tool, calculation_mode: mode() });
     if (resultCta) resultCta.hidden = false;
     strong.textContent = (sum / total).toFixed(2); text.textContent = mode() === 'percentages' ? `${count} evaluaciones · 100 % · Resultado antes del redondeo institucional` : `${count} ${count === 1 ? 'curso' : 'cursos'} · ${total} créditos · ${sum.toLocaleString('es-PE', {maximumFractionDigits: 2})} ÷ ${total}`;

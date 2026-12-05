@@ -43,6 +43,8 @@ for (const [slug, family] of [['promedio-ponderado','tool_average'],['citar-tesi
   assert.deepEqual(safeAnalyticsProperties({ tool: family === 'tool_average' ? 'average' : 'private', page: family, grade: 18, credits: 4, course: 'Private course', result: 16 }), { ...(family === 'tool_average' ? {tool:'average'} : {}), page: family });
 }
 assert.equal(analyticsPage('/herramientas/private-slug/'), 'other');
+assert.deepEqual(safeAnalyticsProperties({ tool: 'average', calculation_mode: 'percentages', invalid_reason: 'percent_sum', grade: 18 }), { tool: 'average', calculation_mode: 'percentages', invalid_reason: 'percent_sum' });
+assert.deepEqual(safeAnalyticsProperties({ invalid_reason: 'Curso privado 17.5' }), {}, 'a free-text reason never leaves the browser');
 assert.deepEqual(safeWebProperties({
   $web_vitals_LCP_value: 1234, $web_vitals_CLS_value: 0.05, $web_vitals_INP_value: Infinity,
   $web_vitals_FCP_value: -1, $web_vitals_LCP_event: { entries: [{ name: 'private' }], attribution: { url: 'private' } },
