@@ -76,6 +76,9 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     assert.equal(await page.locator('[data-result] strong').innerText(), '—', '90% is incomplete, not a normalized final grade');
     assert.match(await page.locator('[data-result] span').innerText(), /suman 90 % y deben sumar 100 %/, 'the message says how much the percentages add up to');
     assert.equal(await page.locator('[data-tool-result-cta]').isVisible(), false);
+    await inputs.nth(1).locator('input').nth(2).fill('69.999');
+    await page.locator('[data-calculate]').click();
+    assert.match(await page.locator('[data-result] span').innerText(), /suman 99,999 % y deben sumar 100 %|suman 99\.999 % y deben sumar 100 %/, 'a total that rounds to 100 still shows its real value');
     await inputs.nth(1).locator('input').nth(2).fill('70');
     await page.locator('[data-calculate]').click();
     assert.equal(await page.locator('[data-result] strong').innerText(), '17.00');

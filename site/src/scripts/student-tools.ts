@@ -58,7 +58,7 @@ if (calc) {
       track('campus_tool_result_invalid', { tool, calculation_mode: mode(), invalid_reason: invalidReason ?? 'no_rows' });
       strong.textContent = '—';
       // Con porcentajes que no suman 100 se dice cuánto suman: es lo que más se falla y sin el dato no se sabe qué corregir.
-      text.textContent = invalidReason === 'percent_sum' ? `Los porcentajes suman ${total.toLocaleString('es-PE', {maximumFractionDigits: 2})} % y deben sumar 100 %.`
+      text.textContent = invalidReason === 'percent_sum' ? `Los porcentajes suman ${total.toLocaleString('es-PE', {maximumFractionDigits: 6})} % y deben sumar 100 %.`
         : mode() === 'percentages' ? 'Ingresa notas entre 0 y 20 y porcentajes mayores a cero que sumen 100 %.' : 'Ingresa notas entre 0 y 20 y créditos mayores a cero para cada curso.';
       return;
     }
