@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [3.5.0] — 2026-12-05
 
 ### Added
 - `campus login` funciona también en modo local con una universidad que agregó un alumno («agrega tu universidad»). Esa universidad no está en la lista pública del relay. Si el relay anuncia `universityLookup`, el CLI la busca por su código en `/v1/universities/<código>` y la valida con las mismas reglas que las del catálogo: origen `*.blackboard.com` y cookies solo del host exacto del tenant. Con un relay anterior no cambia nada.
