@@ -7,7 +7,7 @@ import { isBlackboardUltraUrl } from '../src/providers/blackboard/auth/login.js'
 import {
   BLACKBOARD_UNIVERSITIES, UniversityRejected, blackboardLoginUrl, parseCatalogUniversity, sessionConnection, storedConnection,
 } from '../src/providers/blackboard/universities.js';
-import { LOGIN_UNIVERSITIES, assertBlackboardLearn, capturePayload, confirmCustomDomain, loginLabel, loginProfileDir, resolveLoginConnection, universityLoginUrl } from '../src/relay/local-login.js';
+import { LOGIN_UNIVERSITIES, askCustomDomain, assertBlackboardLearn, capturePayload, confirmCustomDomain, confirmsAnswer, loginLabel, loginProfileDir, resolveLoginConnection, universityLoginUrl } from '../src/relay/local-login.js';
 
 // Filas de la migración 026 tal como las publica GET /v1/universities.
 const RELAY_CATALOG = [
@@ -157,7 +157,10 @@ test('el catálogo rechaza orígenes, cookies y logins ajenos con las reglas del
   for (const origin of ['http://nueva.blackboard.com', 'https://nueva.blackboard.com:8443', 'https://nueva.blackboard.com/', 'https://nueva.blackboard.com/ultra',
     'https://user@nueva.blackboard.com', 'https://Nueva.blackboard.com', 'not a url']) rejected({ origin }, /bare https origin|not a URL/);
   for (const origin of ['https://evil.example', 'https://nueva.blackboard.com.evil.test', 'https://blackboard.com', 'https://a.b.blackboard.com',
-    'https://-nueva.blackboard.com', 'https://127.0.0.1', 'https://intranet', 'https://aula.local', 'https://campus.localhost', 'https://aula.edu.p3']) {
+    'https://-nueva.blackboard.com', 'https://127.0.0.1', 'https://intranet', 'https://aula.local', 'https://campus.localhost', 'https://aula.edu.p3',
+    // Parecidos a un tenant o a una incluida con un dominio de primer nivel real: el alumno confirmaría el host falso.
+    'https://nueva.blackboard.com.evil.pe', 'https://upn.blackboard.com.pe', 'https://blackboard.com.pe', 'https://x.blackboard.com.co',
+    'https://aulavirtual.upc.edu.pe.co', 'https://ucv.blackboard.com.evil.com', 'https://aula.localdomain', 'https://aula.alt']) {
     rejected({ origin, sessionCookieDomains: [new URL(origin).hostname] }, /not a \*\.blackboard\.com tenant/);
   }
   // Un dominio propio público entra solo con las cookies de su host exacto.
@@ -253,14 +256,25 @@ test('assertBlackboardLearn acepta solo una respuesta de Learn del mismo host, s
     /no responde como un aula virtual Blackboard/);
 });
 
-test('confirmCustomDomain comprueba Learn y luego pregunta al alumno por el host', async () => {
+test('confirmCustomDomain pregunta antes de contactar el host y luego comprueba Learn', async () => {
   const steps: string[] = [];
   const check = async (origin: string) => { steps.push(`check ${origin}`); };
   await confirmCustomDomain('https://learn.otra.edu', check, async host => { steps.push(`ask ${host}`); return true; });
-  assert.deepEqual(steps, ['check https://learn.otra.edu', 'ask learn.otra.edu']);
+  assert.deepEqual(steps, ['ask learn.otra.edu', 'check https://learn.otra.edu']);
+  // Si el alumno no confirma, no se contacta el host.
+  steps.length = 0;
   await assert.rejects(confirmCustomDomain('https://learn.otra.edu', check, async () => false), /no confirmaste la dirección/);
-  // Si no responde como Learn, no se le pregunta nada.
-  let asked = false;
-  await assert.rejects(confirmCustomDomain('https://learn.otra.edu', async () => { throw new Error('no Learn'); }, async () => { asked = true; return true; }), /no Learn/);
-  assert.equal(asked, false);
+  assert.deepEqual(steps, []);
+  await assert.rejects(confirmCustomDomain('https://learn.otra.edu', async () => { throw new Error('no Learn'); }, async () => true), /no Learn/);
+  // Solo un sí explícito confirma.
+  for (const answer of ['s', 'Sí', ' si ', 'y', 'YES']) assert.equal(confirmsAnswer(answer), true, answer);
+  for (const answer of ['', 'n', 'no', 'sip', 'claro', 's n']) assert.equal(confirmsAnswer(answer), false, answer);
+  // Sin terminal interactiva no se abre, y es lo que usa resolveLoginConnection por omisión.
+  const noTty = { stdin: { isTTY: false }, stderr: { isTTY: true } } as unknown as Parameters<typeof askCustomDomain>[1];
+  await assert.rejects(askCustomDomain('learn.otra.edu', noTty), /terminal interactiva/);
+  if (!process.stdin.isTTY) {
+    const ownDomain = { ...NEW, origin: 'https://learn.otra.edu', sessionCookieDomains: ['learn.otra.edu'] };
+    const request = async () => new Response(JSON.stringify({ universities: [ownDomain] }), { status: 200 });
+    await assert.rejects(resolveLoginConnection('nueva-pe', new URL('https://relay.example'), request), /terminal interactiva/);
+  }
 });

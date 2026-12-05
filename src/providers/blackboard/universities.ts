@@ -44,8 +44,9 @@ const VERIFIED_CUSTOM_ORIGINS: Readonly<Record<string, readonly string[]>> = {
 
 const BLACKBOARD_TENANT = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.blackboard\.com$/;
 const DNS_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-// Nombres que nunca son un aula virtual pública: red local, pruebas o reservados.
-const RESERVED_SUFFIXES = new Set(['localhost', 'local', 'internal', 'test', 'example', 'invalid', 'onion', 'home', 'lan', 'corp', 'arpa']);
+// Dominios de primer nivel que nunca son un aula virtual pública: red local, pruebas o reservados.
+// Solo mira el nombre: un nombre público que resuelve a una IP privada no se detecta aquí.
+const RESERVED_SUFFIXES = new Set(['localhost', 'local', 'localdomain', 'internal', 'test', 'example', 'invalid', 'onion', 'home', 'lan', 'corp', 'arpa', 'alt']);
 
 /** Tenant alojado por Blackboard (`*.blackboard.com`). */
 export function isBlackboardTenantHost(host: string): boolean {
@@ -53,12 +54,16 @@ export function isBlackboardTenantHost(host: string): boolean {
 }
 
 /**
- * Dominio propio de una universidad (`learn.universidad.edu`): nombre DNS público, con al menos
- * un punto y un dominio de primer nivel alfabético. Nunca una IP ni un nombre de red local.
+ * Dominio propio de una universidad (`learn.universidad.edu`): nombre DNS con al menos un punto y
+ * un dominio de primer nivel alfabético y no reservado. Nunca una IP. Tampoco un nombre que imite
+ * a un tenant (`upn.blackboard.com.pe`) o a una universidad incluida (`aulavirtual.upc.edu.pe.co`):
+ * el alumno confirma el host antes de abrirlo, y uno parecido pasaría por el verdadero.
  * Sus cookies se aceptan solo del host exacto, igual que un tenant de *.blackboard.com.
  */
 function isPublicCustomHost(host: string): boolean {
-  if (host.length > 253 || host.endsWith('.blackboard.com') || host === 'blackboard.com') return false;
+  if (host.length > 253 || host === 'blackboard.com' || `.${host}.`.includes('.blackboard.com.')) return false;
+  const known = [...Object.keys(VERIFIED_CUSTOM_ORIGINS), ...Object.values(BLACKBOARD_UNIVERSITIES).map(university => new URL(university.origin).hostname)];
+  if (known.some(knownHost => host.startsWith(`${knownHost}.`))) return false;
   const labels = host.split('.');
   if (labels.length < 2 || !labels.every(label => DNS_LABEL.test(label))) return false;
   const tld = labels[labels.length - 1];
@@ -130,8 +135,8 @@ function validatedConnection(input: {
   }
   const host = url!.hostname;
   const customParents = Object.hasOwn(VERIFIED_CUSTOM_ORIGINS, host) ? VERIFIED_CUSTOM_ORIGINS[host] : undefined;
-  // Un dominio propio que no está en la lista verificada entra solo con cookies de su host exacto:
-  // el relay lo confirmó como Blackboard Learn y el login local lo vuelve a comprobar antes de abrirlo.
+  // Un dominio propio que no está en la lista verificada entra solo con cookies de su host exacto.
+  // Antes de abrir su login local, el alumno confirma el host y se comprueba que responda como Learn.
   if (!customParents && !BLACKBOARD_TENANT.test(host) && !isPublicCustomHost(host)) {
     reject('origin is not a *.blackboard.com tenant or a public university domain');
   }

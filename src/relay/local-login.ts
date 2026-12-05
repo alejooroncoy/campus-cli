@@ -90,20 +90,26 @@ export async function assertBlackboardLearn(origin: string, fetcher: typeof fetc
 
 /**
  * Un dominio propio no lo respalda Blackboard: que responda como Learn no prueba que sea el aula
- * del alumno. Antes de abrir su login, el alumno confirma el host que conoce.
+ * del alumno. Primero el alumno confirma el host que conoce (hasta entonces no se le pide nada,
+ * así ese host no se entera de su IP ni de que usa Campus) y luego se comprueba que sea Learn.
  */
 export async function confirmCustomDomain(
   origin: string, check: (origin: string) => Promise<void> = assertBlackboardLearn, ask: (host: string) => Promise<boolean> = askCustomDomain,
 ): Promise<void> {
-  await check(origin);
   if (!await ask(new URL(origin).hostname)) throw new Error('Login cancelado: no confirmaste la dirección de tu aula virtual.');
+  await check(origin);
 }
 
-async function askCustomDomain(host: string): Promise<boolean> {
-  if (!process.stdin.isTTY || !process.stderr.isTTY) throw new Error(`Tu universidad usa su propio dominio (${host}): confirma esa dirección ejecutando campus login en una terminal interactiva.`);
-  const prompt = createInterface({ input: process.stdin, output: process.stderr });
+/** Solo un sí explícito confirma; vacío o cualquier otra respuesta es no. */
+export function confirmsAnswer(answer: string): boolean {
+  return /^(s|si|sí|y|yes)$/i.test(answer.trim());
+}
+
+export async function askCustomDomain(host: string, tty = { stdin: process.stdin, stderr: process.stderr }): Promise<boolean> {
+  if (!tty.stdin.isTTY || !tty.stderr.isTTY) throw new Error(`Tu universidad usa su propio dominio (${host}): confirma esa dirección ejecutando campus login en una terminal interactiva.`);
+  const prompt = createInterface({ input: tty.stdin, output: tty.stderr });
   try {
-    return /^(s|si|sí|y|yes)$/i.test((await prompt.question(`Tu universidad usa su propio dominio: Campus abrirá el login de https://${host}. ¿Es la dirección del aula virtual donde entras siempre? Si no la reconoces, cancela. [s/N] `)).trim());
+    return confirmsAnswer(await prompt.question(`Tu universidad usa su propio dominio: Campus abrirá el login de https://${host}. ¿Es la dirección del aula virtual donde entras siempre? Si no la reconoces, cancela. [s/N] `));
   } finally { prompt.close(); }
 }
 

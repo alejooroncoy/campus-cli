@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- Una universidad del catálogo puede usar su propio dominio público (por ejemplo `learn.universidad.edu`), no solo un tenant `*.blackboard.com`. Sus cookies se aceptan solo del host exacto, y antes de abrir su login local `campus login` comprueba que `/learn/api/public/v1/system/version` responda como Blackboard Learn, sin seguir redirecciones, y pide al alumno confirmar el host que abrirá (sin terminal interactiva, no lo abre). No se aceptan IP ni nombres de red local o reservados, y las cinco universidades incluidas siguen fijadas a su conexión.
+- Una universidad del catálogo puede usar su propio dominio público (por ejemplo `learn.universidad.edu`), no solo un tenant `*.blackboard.com`. Sus cookies se aceptan solo del host exacto, y antes de abrir su login local `campus login` pide al alumno confirmar el host que abrirá (sin terminal interactiva, no lo abre) y solo entonces comprueba que `/learn/api/public/v1/system/version` responda como Blackboard Learn, sin seguir redirecciones. No se aceptan IP, dominios de primer nivel reservados de red local ni nombres que imiten un tenant de Blackboard o una universidad incluida (`upn.blackboard.com.pe`), y las cinco universidades incluidas siguen fijadas a su conexión.
 
 ## [3.4.0] — 2026-12-04
 
