@@ -52,7 +52,7 @@ export function loginTarget(connection: BlackboardConnection): LoginTarget {
  * también las fija); una nueva debe estar publicada, abierta al login local y pasar la validación.
  */
 export async function resolveLoginConnection(
-  code: string, url: URL, request: (input: URL) => Promise<Response>, confirmLearn: (origin: string) => Promise<void> = assertBlackboardLearn,
+  code: string, url: URL, request: (input: URL) => Promise<Response>, confirmLearn: (origin: string) => Promise<void> = confirmCustomDomain,
 ): Promise<BlackboardConnection> {
   if (isBuiltInUniversity(code)) return BLACKBOARD_UNIVERSITIES[code];
   assertUniversityCode(code);
@@ -86,6 +86,25 @@ export async function assertBlackboardLearn(origin: string, fetcher: typeof fetc
   } catch { throw failure; }
   const learn = (body as { learn?: { major?: unknown } } | undefined)?.learn;
   if (!learn || typeof learn.major !== 'number') throw failure;
+}
+
+/**
+ * Un dominio propio no lo respalda Blackboard: que responda como Learn no prueba que sea el aula
+ * del alumno. Antes de abrir su login, el alumno confirma el host que conoce.
+ */
+export async function confirmCustomDomain(
+  origin: string, check: (origin: string) => Promise<void> = assertBlackboardLearn, ask: (host: string) => Promise<boolean> = askCustomDomain,
+): Promise<void> {
+  await check(origin);
+  if (!await ask(new URL(origin).hostname)) throw new Error('Login cancelado: no confirmaste la dirección de tu aula virtual.');
+}
+
+async function askCustomDomain(host: string): Promise<boolean> {
+  if (!process.stdin.isTTY || !process.stderr.isTTY) throw new Error(`Tu universidad usa su propio dominio (${host}): confirma esa dirección ejecutando campus login en una terminal interactiva.`);
+  const prompt = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    return /^(s|si|sí|y|yes)$/i.test((await prompt.question(`Tu universidad usa su propio dominio: Campus abrirá el login de https://${host}. ¿Es la dirección del aula virtual donde entras siempre? Si no la reconoces, cancela. [s/N] `)).trim());
+  } finally { prompt.close(); }
 }
 
 /** Nombre para la terminal; las del catálogo llevan su host. */

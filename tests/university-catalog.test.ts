@@ -7,7 +7,7 @@ import { isBlackboardUltraUrl } from '../src/providers/blackboard/auth/login.js'
 import {
   BLACKBOARD_UNIVERSITIES, UniversityRejected, blackboardLoginUrl, parseCatalogUniversity, sessionConnection, storedConnection,
 } from '../src/providers/blackboard/universities.js';
-import { LOGIN_UNIVERSITIES, assertBlackboardLearn, capturePayload, loginLabel, loginProfileDir, resolveLoginConnection, universityLoginUrl } from '../src/relay/local-login.js';
+import { LOGIN_UNIVERSITIES, assertBlackboardLearn, capturePayload, confirmCustomDomain, loginLabel, loginProfileDir, resolveLoginConnection, universityLoginUrl } from '../src/relay/local-login.js';
 
 // Filas de la migración 026 tal como las publica GET /v1/universities.
 const RELAY_CATALOG = [
@@ -251,4 +251,16 @@ test('assertBlackboardLearn acepta solo una respuesta de Learn del mismo host, s
   }
   await assert.rejects(assertBlackboardLearn('https://learn.otra.edu', (async () => { throw new TypeError('redirect'); }) as typeof fetch),
     /no responde como un aula virtual Blackboard/);
+});
+
+test('confirmCustomDomain comprueba Learn y luego pregunta al alumno por el host', async () => {
+  const steps: string[] = [];
+  const check = async (origin: string) => { steps.push(`check ${origin}`); };
+  await confirmCustomDomain('https://learn.otra.edu', check, async host => { steps.push(`ask ${host}`); return true; });
+  assert.deepEqual(steps, ['check https://learn.otra.edu', 'ask learn.otra.edu']);
+  await assert.rejects(confirmCustomDomain('https://learn.otra.edu', check, async () => false), /no confirmaste la dirección/);
+  // Si no responde como Learn, no se le pregunta nada.
+  let asked = false;
+  await assert.rejects(confirmCustomDomain('https://learn.otra.edu', async () => { throw new Error('no Learn'); }, async () => { asked = true; return true; }), /no Learn/);
+  assert.equal(asked, false);
 });
