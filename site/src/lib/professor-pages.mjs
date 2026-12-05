@@ -98,7 +98,7 @@ function courseTermLabel(term){const m=String(term).match(/^(\d{4})01$/);return 
 function courseFacts(c){
  const parts=[];
  if(Number.isFinite(c.credits)&&c.credits>0)parts.push(`${c.credits.toLocaleString('es-PE')} ${c.credits===1?'crédito':'créditos'}`);
- if(c.inCurriculum===true)parts.push('En la malla vigente');else if(c.inCurriculum===false)parts.push('No está en las mallas vigentes');
+ if(c.inCurriculum===true)parts.push('En las mallas cargadas');else if(c.inCurriculum===false)parts.push('No figura en las mallas cargadas');
  if(c.term&&Number.isFinite(c.sections)&&c.sections>0)parts.push(`${courseTermLabel(c.term)}: ${c.sections} ${c.sections===1?'sección':'secciones'}`);
  return parts.length?`<small>${e(parts.join(' · '))}</small>`:'';
 }
