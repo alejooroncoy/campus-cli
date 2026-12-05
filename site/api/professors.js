@@ -39,7 +39,9 @@ export async function professorsPage(request,{fetchData=fetch,loadTemplate=()=>r
  }
  if(legacy){const id=url.searchParams.get('professorId');if(!/^[1-9]\d{0,8}$/.test(id??''))return new Response('Profesor no encontrado',{status:404});params.set('id',id);}
  else if(match){params.set('slug',match[1]);if(url.searchParams.has('before'))params.set('before',url.searchParams.get('before'));}
- else{params.set('q',url.searchParams.get('q')??'');params.set('page',url.searchParams.get('page')??'1');}
+ else{params.set('q',url.searchParams.get('q')??'');params.set('page',url.searchParams.get('page')??'1');
+  // Código de curso del plan (1ASI0730): el backend lo valida; aquí solo se descarta lo que no lo parece.
+  const course=(url.searchParams.get('course')??'').trim().toUpperCase();if(/^[A-Z0-9]{3,12}$/.test(course))params.set('course',course);}
  // La UPC no envía el parámetro: así su URL al backend es la misma que antes de haber varias universidades.
  if(university&&university.slug!=='upc')params.set('university',university.slug);
  try{
@@ -64,7 +66,7 @@ export async function professorsPage(request,{fetchData=fetch,loadTemplate=()=>r
   const short=university.shortName;
   const title=directory?`Profesores ${short}: cursos y reseñas de estudiantes | Campus`:write?`Escribe tu reseña de ${data.professor.name} | Campus`:seo.title;
   const description=directory?`Busca profesores ${short} por nombre o curso. Lee reseñas de estudiantes y comparte tu experiencia en Campus.`:write?`Cuenta cómo te fue con ${data.professor.name}, profesor ${short}. Tu nombre no se muestra.`:seo.description;
-  let html=renderPublicPage(await loadTemplate(),{title,description,canonical,body:directory?directoryBody(data):write?formBody(data,{preview}):profileBody(data),noindex:write||url.searchParams.has('before')||!!url.searchParams.get('q')||(!directory&&!write&&!isIndexableProfile(data))});
+  let html=renderPublicPage(await loadTemplate(),{title,description,canonical,body:directory?directoryBody(data):write?formBody(data,{preview}):profileBody(data),noindex:write||url.searchParams.has('before')||!!url.searchParams.get('q')||!!url.searchParams.get('course')||(!directory&&!write&&!isIndexableProfile(data))});
   if(match&&!write){
    const schema={'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[
     {'@type':'ListItem',position:1,name:`Profesores ${short}`,item:origin+directoryPath(university.slug)},
