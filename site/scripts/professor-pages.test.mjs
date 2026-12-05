@@ -617,14 +617,17 @@ test('la ficha ofrece preguntas listas con el profesor y su curso más reciente,
  const hostile=profileBody({...data,professor:{...data.professor,name:'Ana "<b>'}});assert.doesNotMatch(hostile,/<b>/);assert.match(hostile,/pregunta=[^"]*%22%3Cb%3E/);
 });
 
-test('el directorio se divide por cursos: chips al buscar, filtro activo y paginación que lo conserva',async()=>{
+test('el directorio se divide por cursos: casillas combinables, resultados que se pueden reemplazar y paginación que las conserva',async()=>{
  const professors=[{id:1,slug:'ana-perez',name:'Ana Pérez',courses:['Cálculo 1 · 1ACC0001'],publicRatingSourceCount:0,publicAverageRating:null}];
  const chips=directoryBody({query:'calculo',page:1,pages:1,total:3,professors,courseMatches:[{code:'1ACC0001',name:'Cálculo <1>',professors:3},{code:'1ACC0002',name:'Cálculo 2',professors:1},{code:'javascript:x',name:'Malo',professors:9}]});
- assert.match(chips,/Filtra por curso/);assert.match(chips,/href="\/profes\/upc\/\?course=1ACC0001"/);assert.match(chips,/Cálculo &lt;1&gt;/);assert.match(chips,/3 profesores/);assert.match(chips,/1 profesor</);assert.doesNotMatch(chips,/javascript:x|Malo/);
- const filtered=directoryBody({query:'',course:{code:'1ACC0001',name:'Cálculo 1'},courseMatches:[],page:1,pages:3,total:41,professors});
- assert.match(filtered,/Curso: <strong>Cálculo 1<\/strong>/);assert.match(filtered,/Quitar filtro/);assert.match(filtered,/que dictan este curso/);assert.match(filtered,/href="\/profes\/upc\/\?course=1ACC0001&amp;page=2"|href="\/profes\/upc\/\?course=1ACC0001&page=2"/);assert.doesNotMatch(filtered,/Explora fichas/);
- assert.doesNotMatch(directoryBody({query:'',page:1,pages:1,total:1,professors}),/Filtra por curso|prof-public__course-filter/);
- let asked,robots;const response=await run('/profes/upc/?course=1acc0001',{fetchData:async url=>{asked=new URL(url).searchParams.get('course');return Response.json({query:'',course:{code:'1ACC0001',name:'Cálculo 1'},courseMatches:[],page:1,pages:1,total:1,professors});}});
- assert.equal(asked,'1ACC0001');assert.match(await response.text(),/noindex/);
- await run('/profes/upc/?course=../x',{fetchData:async url=>{robots=new URL(url).searchParams.has('course');return Response.json({query:'',page:1,pages:1,total:0,professors:[]});}});assert.equal(robots,false);
+ assert.match(chips,/Filtra por curso/);assert.match(chips,/<input type="checkbox" name="course" value="1ACC0001">/);assert.match(chips,/Cálculo &lt;1&gt;/);assert.match(chips,/3 profesores/);assert.match(chips,/1 profesor</);assert.doesNotMatch(chips,/javascript:x|Malo/);
+ assert.match(chips,/<input type="hidden" name="q" value="calculo">/);assert.match(chips,/data-course-filter/);assert.match(chips,/data-course-clear hidden/);assert.match(chips,/data-directory-results/);
+ const filtered=directoryBody({query:'calculo',courses:[{code:'1ACC0001',name:'Cálculo 1'},{code:'1ACC0002',name:'Cálculo 2'}],courseMatches:[{code:'1ACC0001',name:'Cálculo 1',professors:3},{code:'1ACC0003',name:'Cálculo 3',professors:2}],page:1,pages:3,total:41,professors});
+ assert.equal((filtered.match(/name="course" value="[A-Z0-9]+" checked/g)||[]).length,2);assert.match(filtered,/value="1ACC0003"/);assert.equal((filtered.match(/value="1ACC0001"/g)||[]).length,1);
+ assert.doesNotMatch(filtered,/data-course-clear hidden/);assert.match(filtered,/que dictan alguno de estos cursos/);assert.match(filtered,/course=1ACC0001&(amp;)?course=1ACC0002&(amp;)?page=2/);assert.doesNotMatch(filtered,/Explora fichas/);
+ assert.match(directoryBody({query:'',course:{code:'1ACC0001',name:'Cálculo 1'},page:1,pages:1,total:1,professors}),/que dicta este curso/);
+ assert.doesNotMatch(directoryBody({query:'',page:1,pages:1,total:1,professors}),/Filtra por curso|data-course-filter/);
+ let asked;const response=await run('/profes/upc/?course=1acc0001&course=1ACC0002,1acc0001&course=../x',{fetchData:async url=>{asked=new URL(url).searchParams.get('course');return Response.json({query:'',courses:[{code:'1ACC0001',name:'Cálculo 1'}],courseMatches:[],page:1,pages:1,total:1,professors});}});
+ assert.equal(asked,'1ACC0001,1ACC0002');assert.match(await response.text(),/noindex/);
+ let none;await run('/profes/upc/?course=../x',{fetchData:async url=>{none=new URL(url).searchParams.has('course');return Response.json({query:'',page:1,pages:1,total:0,professors:[]});}});assert.equal(none,false);
 });
