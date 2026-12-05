@@ -66,6 +66,15 @@ function isPublicCustomHost(host: string): boolean {
   if (known.some(knownHost => host.startsWith(`${knownHost}.`))) return false;
   const labels = host.split('.');
   if (labels.length < 2 || !labels.every(label => DNS_LABEL.test(label))) return false;
+  // Punycode (`xn--`) permite homógrafos, y un nombre que lleve «blackboard» o la sigla de una universidad
+  // incluida (`aulavirtual-upc.edu.pe`) está hecho para parecerse a ella. Sin esa lista negra de prefijos no basta.
+  if (!known.includes(host)) {
+    const brands = new Set([
+      ...Object.values(BLACKBOARD_UNIVERSITIES).map(university => new URL(university.origin).hostname).filter(isBlackboardTenantHost).map(tenant => tenant.split('.')[0]),
+      ...Object.keys(VERIFIED_CUSTOM_ORIGINS).map(customHost => customHost.split('.')[1]),
+    ]);
+    if (labels.some(label => label.startsWith('xn--') || label.includes('blackboard') || label.split('-').some(token => brands.has(token)))) return false;
+  }
   const tld = labels[labels.length - 1];
   return /^[a-z]{2,63}$/.test(tld) && !RESERVED_SUFFIXES.has(tld);
 }

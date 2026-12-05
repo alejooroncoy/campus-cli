@@ -62,10 +62,11 @@ export async function resolveLoginConnection(
   const response = await request(new URL('/v1/universities', url));
   if (!response.ok) throw new Error('No se pudo leer el catálogo de universidades del relay.');
   const body = await response.json().catch(() => undefined);
+  let fromLookup = false;
   let entry: unknown = Array.isArray(body?.universities) ? body.universities.find((item: unknown) => (item as { code?: unknown })?.code === code) : undefined;
   if (!entry && lookup) {
     const found = await request(new URL(`/v1/universities/${encodeURIComponent(code)}`, url));
-    if (found.ok) entry = (await found.json().catch(() => undefined))?.university;
+    if (found.ok) { entry = (await found.json().catch(() => undefined))?.university; fromLookup = true; }
     else if (found.status !== 404) throw new Error('No se pudo consultar esta universidad en el relay.');
   }
   if (!entry || (entry as { code?: unknown }).code !== code) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
@@ -74,7 +75,11 @@ export async function resolveLoginConnection(
     throw new Error('El relay publicó una conexión no válida para esta universidad; no se abrirá su login.');
   }
   if (!connection.local) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
-  if (!isBlackboardTenantHost(new URL(connection.origin).hostname)) await confirmLearn(connection.origin);
+  if (!isBlackboardTenantHost(new URL(connection.origin).hostname)) {
+    // Una universidad agregada por un alumno solo puede ser un tenant *.blackboard.com: un dominio propio exige el catálogo curado.
+    if (fromLookup) throw new Error('El relay publicó una conexión no válida para esta universidad; no se abrirá su login.');
+    await confirmLearn(connection.origin);
+  }
   return connection;
 }
 

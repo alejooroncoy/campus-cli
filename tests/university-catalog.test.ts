@@ -160,7 +160,9 @@ test('el catálogo rechaza orígenes, cookies y logins ajenos con las reglas del
     'https://-nueva.blackboard.com', 'https://127.0.0.1', 'https://intranet', 'https://aula.local', 'https://campus.localhost', 'https://aula.edu.p3',
     // Parecidos a un tenant o a una incluida con un dominio de primer nivel real: el alumno confirmaría el host falso.
     'https://nueva.blackboard.com.evil.pe', 'https://upn.blackboard.com.pe', 'https://blackboard.com.pe', 'https://x.blackboard.com.co',
-    'https://aulavirtual.upc.edu.pe.co', 'https://ucv.blackboard.com.evil.com', 'https://aula.localdomain', 'https://aula.alt']) {
+    'https://aulavirtual.upc.edu.pe.co', 'https://ucv.blackboard.com.evil.com', 'https://aula.localdomain', 'https://aula.alt',
+    // Sin punto de por medio: homógrafos punycode, la marca pegada con guion y «blackboard» dentro de otro nombre.
+    'https://aulavirtual-upc.edu.pe', 'https://upn-blackboard.com', 'https://blackboard-ulima.pe', 'https://xn--aulavirtul-x9a.edu.pe', 'https://campus.upn-virtual.pe']) {
     rejected({ origin, sessionCookieDomains: [new URL(origin).hostname] }, /not a \*\.blackboard\.com tenant/);
   }
   // Un dominio propio público entra solo con las cookies de su host exacto.
@@ -237,6 +239,12 @@ test('el login local toma una universidad nueva del catálogo del relay y descar
   assert.deepEqual(confirmed, ['https://learn.otra.edu']);
   await assert.rejects(resolveLoginConnection('nueva-pe', url, catalog([ownDomain]).request, async () => { throw new Error('no Learn'); }), /no Learn/);
   await assert.rejects(resolveLoginConnection('nueva-pe', url, catalog([NEW], false).request), /catálogo/);
+  // Una universidad agregada por un alumno (ruta `lookup`) nunca puede traer un dominio propio, aunque el catálogo curado sí.
+  const lookupOnly = (university: unknown) => async (input: URL) =>
+    new Response(JSON.stringify(input.pathname === '/v1/universities' ? { version: 'v', universities: [] } : { university }), { status: 200 });
+  await assert.rejects(resolveLoginConnection('nueva-pe', url, lookupOnly(ownDomain), confirm, true), /no válida/);
+  assert.deepEqual(confirmed, ['https://learn.otra.edu'], 'no se llegó a preguntar por el dominio propio');
+  assert.equal((await resolveLoginConnection('nueva-pe', url, lookupOnly(NEW), confirm, true)).origin, 'https://nueva.blackboard.com');
   await assert.rejects(resolveLoginConnection('../etc', url, fresh.request), /no admitida/);
 });
 
