@@ -33,6 +33,7 @@
     "test:home-header": "node scripts/home-header-e2e.mjs",
     "test:sidebar-guest-note": "node scripts/verify-sidebar-guest-note.mjs",
     "test:guest-sample": "node scripts/guest-sample-e2e.mjs",
+    "test:guest-wall": "node scripts/guest-wall-e2e.mjs",
     "test:guest-sample:live": "node scripts/guest-sample-live-e2e.mjs",
     "test:guest-signup": "node scripts/guest-signup-e2e.mjs",
     "test:product-reviews": "node --test scripts/product-reviews.test.mjs",
