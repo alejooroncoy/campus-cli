@@ -1,7 +1,8 @@
 name: Verano UPC desde Banner
 
-# Actualiza la programación pública de verano (campuscli.com/upc/verano-2027/) con lo que
-# publica Banner y abre (o actualiza) un PR. Nunca empuja a main: una persona revisa y fusiona.
+# Lee la programación pública de verano de Banner, la guarda en Postgres (VERANO_DATABASE_URL) y, si
+# cambió algo, pide a Vercel un redeploy (VERANO_DEPLOY_HOOK_URL): el build trae la oferta de la base
+# con site/scripts/pull-verano-data.mjs. No abre PR ni toca main.
 # Va aquí y no como cron de Vercel por lo mismo que indexnow.yml: los crons del sitio no corren.
 on:
   schedule:
@@ -11,16 +12,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: verano-banner-sync
   cancel-in-progress: false
-
-env:
-  BRANCH: bot/verano-banner-sync
-  DATA: site/src/data/upc-verano-2027.json
 
 jobs:
   sync:
@@ -31,75 +27,28 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: main
-          # Con un token personal (VERANO_SYNC_TOKEN) el PR dispara CI; con el de Actions, no.
-          token: ${{ secrets.VERANO_SYNC_TOKEN || github.token }}
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-      # Sin npm install: el script y sus pruebas solo usan Node.
-      - name: Pruebas del actualizador
-        run: node --test site/scripts/verano-banner-sync.test.mjs
-      - name: Leer Banner
+      # Solo el cliente de Postgres: el resto del script y sus pruebas usan Node.
+      - name: Instalar cliente de Postgres
         working-directory: site
-        run: node scripts/sync-verano-banner.mjs --summary "$RUNNER_TEMP/verano.md"
-      - name: ¿Hay algo nuevo frente al PR abierto?
-        id: changes
+        run: npm install --no-save --no-package-lock postgres@3.4.9
+      - name: Pruebas del actualizador
+        run: node --test site/scripts/verano-banner-sync.test.mjs site/scripts/verano-db.test.mjs
+      - name: Leer Banner y guardar en la base
+        id: sync
+        working-directory: site
         env:
-          GH_TOKEN: ${{ secrets.VERANO_SYNC_TOKEN || github.token }}
-        run: |
-          open_pr=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
-          if git diff --quiet -- "$DATA"; then
-            echo "Banner no trae cambios frente a main."
-            # Un PR abierto propondría una oferta que ya no es la de Banner: se cierra.
-            if [ -n "$open_pr" ]; then
-              gh pr close "$open_pr" --delete-branch --comment "Banner volvió a coincidir con main: esta oferta ya no es la vigente."
-            fi
-            echo "push=false" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          # Si el PR abierto ya tiene esta misma oferta, no se empuja solo para cambiar la hora.
-          # Se mira el PR abierto, no la rama: una rama de un PR cerrado no debe frenar uno nuevo.
-          if [ -n "$open_pr" ] && git fetch --depth 1 origin "$BRANCH" 2>/dev/null && git show FETCH_HEAD:"$DATA" > "$RUNNER_TEMP/open.json"; then
-            same=$(node -e '
-              const fs = require("fs");
-              const strip = (f) => { const d = JSON.parse(fs.readFileSync(f, "utf8")); delete d.actualizado; return JSON.stringify(d); };
-              console.log(strip(process.argv[1]) === strip(process.argv[2]));' "$RUNNER_TEMP/open.json" "$DATA")
-            if [ "$same" = "true" ]; then
-              echo "El PR abierto #$open_pr ya tiene esta oferta."
-              echo "push=false" >> "$GITHUB_OUTPUT"; exit 0
-            fi
-          fi
-          echo "push=true" >> "$GITHUB_OUTPUT"
-      - name: Abrir o actualizar el PR
-        if: steps.changes.outputs.push == 'true'
+          VERANO_DATABASE_URL: ${{ secrets.VERANO_DATABASE_URL }}
+        run: node scripts/sync-verano-banner.mjs --db --summary "$RUNNER_TEMP/verano.md" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Redeploy del sitio
+        if: steps.sync.outputs.changed == 'true'
         env:
-          GH_TOKEN: ${{ secrets.VERANO_SYNC_TOKEN || github.token }}
+          HOOK: ${{ secrets.VERANO_DEPLOY_HOOK_URL }}
         run: |
-          today=$(TZ=America/Lima date +%Y-%m-%d)
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git checkout -B "$BRANCH"
-          git add -- "$DATA"
-          git commit -m "Verano 2027: oferta de Banner al $today"
-          git push --force origin "HEAD:refs/heads/$BRANCH"
-
-          {
-            echo "Oferta de **Verano 2027 pregrado** leída de Banner el $today (hora Perú)."
-            echo
-            cat "$RUNNER_TEMP/verano.md"
-            echo
-            echo "---"
-            echo "Las secciones que Banner deja de listar no se borran: suelen ser las llenas. Solo se retira un NRC"
-            echo "si \`getClassDetails\` confirma que no existe y un NRC de control sí responde. Las mallas no salen"
-            echo "de Banner: solo se ajusta \`en_verano\` (se quitan códigos retirados y se agrega el código propio)."
-            echo
-            echo "Generado por \`.github/workflows/verano-banner-sync.yml\`. Este PR se reescribe cada día hasta fusionarlo."
-          } > "$RUNNER_TEMP/body.md"
-          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
-
-          number=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
-          if [ -n "$number" ]; then
-            gh pr edit "$number" --title "Verano 2027: oferta de Banner al $today" --body-file "$RUNNER_TEMP/body.md"
-          elif ! gh pr create --base main --head "$BRANCH" --title "Verano 2027: oferta de Banner al $today" --body-file "$RUNNER_TEMP/body.md"; then
-            echo "::error::La rama $BRANCH quedó empujada, pero no se pudo abrir el PR. Activa «Allow GitHub Actions to create and approve pull requests» en Settings → Actions → General, o guarda un token en el secreto VERANO_SYNC_TOKEN. Compara: https://github.com/$GITHUB_REPOSITORY/compare/main...$BRANCH"
+          if [ -z "$HOOK" ]; then
+            echo "::error::La oferta cambió y se guardó en la base, pero falta el secreto VERANO_DEPLOY_HOOK_URL: la página no se actualizará hasta el próximo deploy."
             exit 1
           fi
+          curl -fsS -X POST "$HOOK"

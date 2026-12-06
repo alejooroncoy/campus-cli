@@ -2,14 +2,16 @@
 //
 //   node scripts/sync-verano-banner.mjs            escribe el JSON si algo cambió
 //   node scripts/sync-verano-banner.mjs --dry-run  solo muestra el resumen
-//   --summary <archivo>                            deja el resumen en Markdown (para el PR)
+//   --summary <archivo>                            deja el resumen en Markdown
+//   --db                                           lee y escribe la oferta en Postgres (VERANO_DATABASE_URL)
+//                                                  en vez del JSON; deja `changed=true` en GITHUB_OUTPUT
 //
 // Banner responde sin sesión y con datos públicos. El buscador solo lista las secciones con
 // cupo libre: una sección que deja de salir puede estar llena, así que no se borra. Se pregunta
 // por su NRC y solo se retira si Banner dice que el NRC no existe y un NRC conocido sí responde.
 // Las mallas (`carreras`) no salen de Banner: se conservan y solo se ajusta `en_verano`.
 import { randomUUID } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
+import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 export const BANNER = 'https://banner.upc.edu.pe/StudentRegistrationSsb/ssb';
@@ -189,10 +191,14 @@ export const plain = (text) => (text ?? '').normalize('NFD').replace(/[̀-ͯ]/g,
 
 const countSections = (courses) => Object.values(courses).reduce((n, c) => n + c.sections.length, 0);
 
+/** JSON con las claves ordenadas: jsonb de Postgres reordena las claves y eso no es un cambio. */
+export const stable = (value) => JSON.stringify(value, (_, v) => (v && typeof v === 'object' && !Array.isArray(v)
+  ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v));
+
 /** El JSON nuevo, o null si no cambió nada más que la hora. */
 export function nextDocument(previous, courses, carreras, now = new Date()) {
   const next = { ...previous, actualizado: previous.actualizado, secciones: countSections(courses), cursos: courses, carreras };
-  if (JSON.stringify(next) === JSON.stringify(previous)) return null;
+  if (stable(next) === stable(previous)) return null;
   return { ...next, actualizado: now.toISOString() };
 }
 
@@ -328,7 +334,23 @@ async function main(args) {
   const dryRun = args.includes('--dry-run');
   const summaryAt = args.indexOf('--summary');
   const summaryFile = summaryAt >= 0 ? args[summaryAt + 1] : null;
-  const previous = JSON.parse(await readFile(DATA_FILE, 'utf8'));
+  const fileDoc = JSON.parse(await readFile(DATA_FILE, 'utf8'));
+  // Con --db la oferta vigente es la de la base; la primera vez (sin fila) se siembra con el JSON del repo.
+  const useDb = args.includes('--db');
+  let db = null;
+  let sql = null;
+  let seeding = false;
+  let previous = fileDoc;
+  if (useDb) {
+    const url = process.env.VERANO_DATABASE_URL;
+    if (!url) throw Error('Falta VERANO_DATABASE_URL para usar --db.');
+    db = await import('./verano-db.mjs');
+    sql = db.connect(url);
+    const row = await db.loadOffering(sql, fileDoc.term);
+    if (row && db.validOffering(row, fileDoc.term)) previous = db.mergeIntoDocument(fileDoc, row);
+    else if (row) throw Error('La fila de la base no es válida: se aborta sin tocarla.');
+    else { seeding = true; console.log('La base no tiene esta oferta todavía: se siembra con el JSON del repo.'); }
+  }
   const term = previous.term;
 
   const rows = await fetchTerm(term);
@@ -356,7 +378,16 @@ async function main(args) {
   if (!next) console.log(`Sin cambios: Banner lista ${listedCount} secciones y la página ya las tiene.`);
   else console.log(summary);
   if (summaryFile && summary) await writeFile(summaryFile, summary + '\n');
-  if (next && !dryRun) await writeFile(DATA_FILE, JSON.stringify(next) + '\n');
+  if (useDb) {
+    try {
+      // Sin fila previa se guarda aunque Banner coincida con el JSON: es la siembra.
+      const doc = next ?? (seeding ? previous : null);
+      if (doc && !dryRun) await db.saveOffering(sql, doc);
+      if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `changed=${Boolean(doc) && !dryRun}\n`);
+    } finally {
+      await sql.end({ timeout: 5 });
+    }
+  } else if (next && !dryRun) await writeFile(DATA_FILE, JSON.stringify(next) + '\n');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
