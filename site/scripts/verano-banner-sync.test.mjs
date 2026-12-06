@@ -189,3 +189,9 @@ test('JSON publicado: conteo de secciones y mallas consistentes con los cursos',
   const crns = Object.values(verano.cursos).flatMap((c) => c.sections.map((s) => s.crn));
   assert.equal(new Set(crns).size, crns.length, 'un NRC no se repite entre cursos');
 });
+
+test('documento: el orden de las claves (jsonb de Postgres) no cuenta como cambio', () => {
+  const a = { term: '1', actualizado: 'x', secciones: 1, cursos: { A: { code: 'A', title: 'T', sections: [{ crn: '1', cupos: 2 }] } }, carreras: [] };
+  const reordered = { ...a, cursos: { A: { sections: [{ cupos: 2, crn: '1' }], title: 'T', code: 'A' } } };
+  assert.equal(nextDocument(a, reordered.cursos, [], new Date()), null);
+});

@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mergeIntoDocument, validOffering } from './verano-db.mjs';
+import { pullVerano } from './pull-verano-data.mjs';
+
+const sec = (crn) => ({ crn, modalidad: 'virtual', sedes: [], profesores: [], cupos: 3, bloques: [] });
+const cursos = { A1: { code: 'A1', title: 'Curso A1', creditos: 3, sections: [sec('1'), sec('2')] } };
+const row = { term: '202701', cursos, secciones: 2, actualizado: '2026-12-06T10:00:00.000Z' };
+
+test('fila válida: mismo período, secciones que cuadran y fecha real', () => {
+  assert.equal(validOffering(row, '202701'), true);
+  assert.equal(validOffering(null, '202701'), false);
+  assert.equal(validOffering({ ...row, term: '202702' }, '202701'), false);
+  assert.equal(validOffering({ ...row, secciones: 5 }, '202701'), false);
+  assert.equal(validOffering({ ...row, cursos: {}, secciones: 0 }, '202701'), false);
+  assert.equal(validOffering({ ...row, actualizado: 'ayer' }, '202701'), false);
+});
+
+test('documento: cursos de la base y mallas del repo con en_verano recalculado', () => {
+  const fileDoc = {
+    universidad: 'UPC', term: '202701', periodo: 'Verano 2027', actualizado: '2026-12-01T00:00:00.000Z', secciones: 9, cursos: {},
+    carreras: [{ slug: 'x', nombre: 'X', anio_malla: 2024, ciclos: [{ ciclo: 1, cursos: [{ codigo: 'A1', nombre: 'Curso A1', tipo: 'obligatorio', en_verano: [] }] }] }],
+  };
+  const doc = mergeIntoDocument(fileDoc, row);
+  assert.equal(doc.secciones, 2);
+  assert.equal(doc.actualizado, row.actualizado);
+  assert.deepEqual(doc.cursos, cursos);
+  assert.deepEqual(doc.carreras[0].ciclos[0].cursos[0].en_verano, ['A1']);
+  assert.equal(doc.periodo, 'Verano 2027');
+});
+
+test('build: sin URL, con base vacía o con error se queda el JSON del repo y nunca falla', async () => {
+  const quiet = { log() {}, warn() {} };
+  const fileDoc = JSON.stringify({ term: '202701', carreras: [] });
+  const read = async () => fileDoc;
+  const base = { read, write: async () => assert.fail('no debe escribir'), log: quiet };
+  assert.equal(await pullVerano({ ...base, env: {} }), 'repo');
+  const fake = (rows) => Object.assign(async () => rows, { json: (v) => v, end: async () => {} });
+  assert.equal(await pullVerano({ ...base, env: { VERANO_DATABASE_URL: 'x' }, open: () => fake([]) }), 'repo');
+  assert.equal(await pullVerano({ ...base, env: { VERANO_DATABASE_URL: 'x' }, open: () => { throw Error('caída'); } }), 'repo');
+});
+
+test('build: con una fila válida reescribe el JSON con la oferta de la base', async () => {
+  const written = [];
+  const fileDoc = JSON.stringify({ term: '202701', periodo: 'Verano 2027', secciones: 9, actualizado: '2026-12-01T00:00:00.000Z', cursos: {}, carreras: [] });
+  const fake = Object.assign(async () => [{ ...row, actualizado: new Date(row.actualizado) }], { end: async () => {} });
+  const out = await pullVerano({ env: { VERANO_DATABASE_URL: 'x' }, read: async () => fileDoc, write: async (_f, text) => written.push(JSON.parse(text)), open: () => fake, log: { log() {}, warn() {} } });
+  assert.equal(out, 'base');
+  assert.equal(written[0].secciones, 2);
+  assert.equal(written[0].actualizado, row.actualizado);
+});
