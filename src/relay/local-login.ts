@@ -11,7 +11,7 @@ import { loginToRelay, RelayCredentialStore, type SessionUpload } from './auth.j
 import { relayFetch, relayUrl } from './config.js';
 import { launchPersistentContextSafe } from '../browser-install.js';
 import {
-  BLACKBOARD_UNIVERSITIES, acceptsCookieDomain, connectionLoginUrl, isBuiltInUniversity, isUniversityCode, parseCatalogUniversity,
+  BLACKBOARD_UNIVERSITIES, acceptsCookieDomain, connectionLoginUrl, isBlackboardTenantHost, isBuiltInUniversity, isUniversityCode, parseCatalogUniversity,
   storedConnection, type BlackboardConnection, type BlackboardUniversityId,
 } from '../providers/blackboard/universities.js';
 import { clearLoginProfiles, loginProfileDir, UNSUPPORTED_UNIVERSITY as UNSUPPORTED } from '../providers/blackboard/auth/profile-dir.js';
@@ -53,16 +53,20 @@ export function loginTarget(connection: BlackboardConnection): LoginTarget {
  * Una que agregó un alumno no está en la lista pública: con `lookup` (el relay lo anuncia en
  * /v1/cli/login) se busca por su código en /v1/universities/<código>.
  */
-export async function resolveLoginConnection(code: string, url: URL, request: (input: URL) => Promise<Response>, lookup = false): Promise<BlackboardConnection> {
+export async function resolveLoginConnection(
+  code: string, url: URL, request: (input: URL) => Promise<Response>, confirmLearn: (origin: string) => Promise<void> = confirmCustomDomain,
+  lookup = false,
+): Promise<BlackboardConnection> {
   if (isBuiltInUniversity(code)) return BLACKBOARD_UNIVERSITIES[code];
   assertUniversityCode(code);
   const response = await request(new URL('/v1/universities', url));
   if (!response.ok) throw new Error('No se pudo leer el catálogo de universidades del relay.');
   const body = await response.json().catch(() => undefined);
+  let fromLookup = false;
   let entry: unknown = Array.isArray(body?.universities) ? body.universities.find((item: unknown) => (item as { code?: unknown })?.code === code) : undefined;
   if (!entry && lookup) {
     const found = await request(new URL(`/v1/universities/${encodeURIComponent(code)}`, url));
-    if (found.ok) entry = (await found.json().catch(() => undefined))?.university;
+    if (found.ok) { entry = (await found.json().catch(() => undefined))?.university; fromLookup = true; }
     else if (found.status !== 404) throw new Error('No se pudo consultar esta universidad en el relay.');
   }
   if (!entry || (entry as { code?: unknown }).code !== code) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
@@ -71,7 +75,55 @@ export async function resolveLoginConnection(code: string, url: URL, request: (i
     throw new Error('El relay publicó una conexión no válida para esta universidad; no se abrirá su login.');
   }
   if (!connection.local) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
+  if (!isBlackboardTenantHost(new URL(connection.origin).hostname)) {
+    // Una universidad agregada por un alumno solo puede ser un tenant *.blackboard.com: un dominio propio exige el catálogo curado.
+    if (fromLookup) throw new Error('El relay publicó una conexión no válida para esta universidad; no se abrirá su login.');
+    await confirmLearn(connection.origin);
+  }
   return connection;
+}
+
+/**
+ * Un dominio propio (`learn.universidad.edu`) se abre solo si responde como Blackboard Learn.
+ * Sin redirecciones: la respuesta tiene que venir de ese mismo host.
+ */
+export async function assertBlackboardLearn(origin: string, fetcher: typeof fetch = fetch): Promise<void> {
+  const failure = new Error('Esa dirección no responde como un aula virtual Blackboard; no se abrirá su login.');
+  let body: unknown;
+  try {
+    const response = await fetcher(new URL('/learn/api/public/v1/system/version', origin), {
+      redirect: 'error', signal: AbortSignal.timeout(10_000), headers: { accept: 'application/json' },
+    });
+    if (!response.ok) throw failure;
+    body = await response.json();
+  } catch { throw failure; }
+  const learn = (body as { learn?: { major?: unknown } } | undefined)?.learn;
+  if (!learn || typeof learn.major !== 'number') throw failure;
+}
+
+/**
+ * Un dominio propio no lo respalda Blackboard: que responda como Learn no prueba que sea el aula
+ * del alumno. Primero el alumno confirma el host que conoce (hasta entonces no se le pide nada,
+ * así ese host no se entera de su IP ni de que usa Campus) y luego se comprueba que sea Learn.
+ */
+export async function confirmCustomDomain(
+  origin: string, check: (origin: string) => Promise<void> = assertBlackboardLearn, ask: (host: string) => Promise<boolean> = askCustomDomain,
+): Promise<void> {
+  if (!await ask(new URL(origin).hostname)) throw new Error('Login cancelado: no confirmaste la dirección de tu aula virtual.');
+  await check(origin);
+}
+
+/** Solo un sí explícito confirma; vacío o cualquier otra respuesta es no. */
+export function confirmsAnswer(answer: string): boolean {
+  return /^(s|si|sí|y|yes)$/i.test(answer.trim());
+}
+
+export async function askCustomDomain(host: string, tty = { stdin: process.stdin, stderr: process.stderr }): Promise<boolean> {
+  if (!tty.stdin.isTTY || !tty.stderr.isTTY) throw new Error(`Tu universidad usa su propio dominio (${host}): confirma esa dirección ejecutando campus login en una terminal interactiva.`);
+  const prompt = createInterface({ input: tty.stdin, output: tty.stderr });
+  try {
+    return confirmsAnswer(await prompt.question(`Tu universidad usa su propio dominio: Campus abrirá el login de https://${host}. ¿Es la dirección del aula virtual donde entras siempre? Si no la reconoces, cancela. [s/N] `));
+  } finally { prompt.close(); }
 }
 
 /** Nombre para la terminal; las del catálogo llevan su host. */
@@ -342,7 +394,7 @@ export async function loginLocally(options: {
   const offered = (code: string) => supported.universities.includes(code) || (lookup && !isBuiltInUniversity(code));
   if (options.universityId && !offered(options.universityId)) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
   // Una universidad del catálogo se valida antes de pedir consentimiento o abrir un navegador.
-  const requested = options.universityId ? await resolveLoginConnection(options.universityId, url, request, lookup) : undefined;
+  const requested = options.universityId ? await resolveLoginConnection(options.universityId, url, request, undefined, lookup) : undefined;
   console.error('Campus enviará al relay solo las cookies de tu campus universitario para comprobar la sesión y guardarla cifrada. La contraseña y las cookies de Microsoft/Google no se transfieren.');
   const nativeRequested = requested?.loginKind === 'native';
   if (options.consent !== true && !await (options.confirm ?? (() => confirmSessionUpload(nativeRequested)))()) throw new Error('Login cancelado: no se autorizó transferir la sesión.');
@@ -358,7 +410,7 @@ export async function loginLocally(options: {
       if (typeof accountUniversity !== 'string') throw new Error(UNSUPPORTED);
       const code = assertUniversityCode(accountUniversity);
       if (!offered(code)) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
-      const university = requested ?? await resolveLoginConnection(code, url, fetcher, lookup);
+      const university = requested ?? await resolveLoginConnection(code, url, fetcher, undefined, lookup);
       const universityId = university.id;
       // Una universidad del catálogo muestra el host: el nombre lo publica el relay, el host es lo que se abre.
       console.error(`Completa el login de ${loginLabel(university)} y su MFA en el navegador local.`);
