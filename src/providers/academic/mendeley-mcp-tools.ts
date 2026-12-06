@@ -11,6 +11,17 @@ async function confirmWrite(server:McpServer,message:string){
   }
   if(result.action!=='accept'||result.content?.confirm!==true) throw new Error('Acción cancelada: el usuario no la confirmó en el cliente MCP.');
 }
+const PREVIEW_CHARS=300;
+const clip=(text:string)=>{const flat=text.replace(/\s+/g,' ').trim();return flat.length>PREVIEW_CHARS?`${flat.slice(0,PREVIEW_CHARS)}… (+${flat.length-PREVIEW_CHARS} caracteres)`:flat;};
+/** Texto que ve el alumno al confirmar: método, ruta y qué se va a enviar (el cuerpo, recortado). */
+function describeWrite(input:{method:string;path:string;query?:string;body?:string;bodyBase64?:string;sourceUrl?:string;contentType?:string}){
+  const lines=[`Mendeley: ${input.method} ${input.path}${input.query?`?${input.query}`:''}`];
+  if(input.body)lines.push(`Cuerpo (${input.contentType??'sin tipo'}): ${clip(input.body)}`);
+  if(input.bodyBase64)lines.push(`Archivo adjunto (${input.contentType??'sin tipo'}): ${Math.floor(input.bodyBase64.length*3/4)-(input.bodyBase64.match(/=+$/)?.[0].length??0)} bytes`);
+  if(input.sourceUrl)lines.push(`Archivo descargado desde: ${input.sourceUrl}`);
+  lines.push('¿Autorizas esta acción exacta sobre tu biblioteca?');
+  return lines.join('\n');
+}
 /** service must belong to the authenticated user; never share the founder's library in a hosted relay. */
 export function registerMendeleyTools(server:McpServer, options:{authorize:()=>boolean|Promise<boolean>;service:MendeleyService}) {
   const run=async(action:()=>Promise<unknown>)=>{
@@ -40,7 +51,7 @@ export function registerMendeleyTools(server:McpServer, options:{authorize:()=>b
     contentType:z.string().max(1000).optional(),accept:z.string().max(1000).optional(),headers:z.record(z.string(),z.string()).optional(),
   },annotations:{readOnlyHint:false,destructiveHint:true,idempotentHint:false,openWorldHint:true}},(input)=>run(async()=>{
     // Las escrituras modifican la biblioteca del alumno: confirmación directa por elicitación, falla cerrada.
-    if(input.method!=='GET'&&input.method!=='HEAD') await confirmWrite(server,`Mendeley: ${input.method} ${input.path}${input.sourceUrl?` (archivo desde ${input.sourceUrl})`:''}. ¿Autorizas esta acción exacta sobre tu biblioteca?`);
+    if(input.method!=='GET'&&input.method!=='HEAD') await confirmWrite(server,describeWrite(input));
     return options.service.rawApi(input as MendeleyRawRequest);
   }));
   server.registerTool('campus_mendeley_save_doi',{description:'Save a DOI reference to the connected user personal library or, when groupId is provided, to an accessible writable Mendeley group. Without groupId it never goes to a group, and group folders reject personal-library documents: pass groupId whenever the student wants it in a team group. The result states library and destinationNote; report that destination to the student. Use only when the user asks to save it. Verifies exact Crossref metadata and scans the target for duplicates. Does not certify peer review, upload PDFs, or share publisher content.',inputSchema:{doi:z.string().min(6).max(350),groupId:z.string().uuid().optional()},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:true}},({doi,groupId})=>run(()=>options.service.saveDoi(doi,groupId)));

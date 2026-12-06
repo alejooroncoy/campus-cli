@@ -338,6 +338,14 @@ test('raw API writes require MCP elicitation confirmation and account authorizat
  assert.notEqual((await ok.raw({method:'POST',path:'/files',bodyBase64:'JVBERi0=',contentType:'application/pdf'})).isError,true);
  assert.notEqual((await ok.raw({method:'DELETE',path:'/folders/123e4567-e89b-12d3-a456-426614174000'})).isError,true);
  assert.equal(asked,2);assert.equal(ok.calls(),3);
+ const messages:string[]=[];
+ const preview=build(async(request:any)=>{messages.push(request.message);return {action:'accept',content:{confirm:true}};});
+ await preview.raw({method:'POST',path:'/documents',query:'view=all',contentType:'application/vnd.mendeley-document.1+json',body:JSON.stringify({title:'T'.repeat(500)})});
+ assert.match(messages[0],/POST \/documents\?view=all/);
+ assert.match(messages[0],/Cuerpo \(application\/vnd\.mendeley-document\.1\+json\): \{"title":"T+… \(\+\d+ caracteres\)/);
+ assert.ok(messages[0].length<600);
+ await preview.raw({method:'POST',path:'/files',contentType:'application/pdf',bodyBase64:Buffer.from('%PDF-1.7 x').toString('base64')});
+ assert.match(messages[1],/Archivo adjunto \(application\/pdf\): 10 bytes/);
  const declined=build(async()=>({action:'accept',content:{confirm:false}}));
  assert.equal((await declined.raw({method:'DELETE',path:'/folders/x'})).isError,true);
  const unsupported=build(async()=>{throw new Error('elicitation unsupported');});
