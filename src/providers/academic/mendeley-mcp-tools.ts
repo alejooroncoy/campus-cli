@@ -2,6 +2,15 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { MendeleyService, type MendeleyRawRequest } from './mendeley-service.js';
 import { publicHttpsUrl } from './research-http.js';
+async function confirmWrite(server:McpServer,message:string){
+  let result;
+  try{
+    result=await server.server.elicitInput({mode:'form',message,requestedSchema:{type:'object',properties:{confirm:{type:'boolean',title:'Confirmar acción',description:'Activa esta opción únicamente si revisaste y autorizas la acción exacta.',default:false}},required:['confirm']}});
+  }catch(error){
+    throw new Error(`Esta acción requiere un cliente MCP con confirmación directa del usuario: ${error instanceof Error?error.message:error}`);
+  }
+  if(result.action!=='accept'||result.content?.confirm!==true) throw new Error('Acción cancelada: el usuario no la confirmó en el cliente MCP.');
+}
 /** service must belong to the authenticated user; never share the founder's library in a hosted relay. */
 export function registerMendeleyTools(server:McpServer, options:{authorize:()=>boolean|Promise<boolean>;service:MendeleyService}) {
   const run=async(action:()=>Promise<unknown>)=>{
@@ -29,7 +38,11 @@ export function registerMendeleyTools(server:McpServer, options:{authorize:()=>b
     method:z.enum(['GET','HEAD','POST','PUT','PATCH','DELETE']),path:z.string().min(1).max(2048),query:z.string().max(8000).optional(),
     body:z.string().max(20_000_000).optional(),bodyBase64:z.string().max(28_000_000).optional(),sourceUrl:z.url().max(5000).optional(),
     contentType:z.string().max(1000).optional(),accept:z.string().max(1000).optional(),headers:z.record(z.string(),z.string()).optional(),
-  },annotations:{readOnlyHint:false,destructiveHint:true,idempotentHint:false,openWorldHint:true}},(input)=>run(()=>options.service.rawApi(input as MendeleyRawRequest)));
+  },annotations:{readOnlyHint:false,destructiveHint:true,idempotentHint:false,openWorldHint:true}},(input)=>run(async()=>{
+    // Las escrituras modifican la biblioteca del alumno: confirmación directa por elicitación, falla cerrada.
+    if(input.method!=='GET'&&input.method!=='HEAD') await confirmWrite(server,`Mendeley: ${input.method} ${input.path}${input.sourceUrl?` (archivo desde ${input.sourceUrl})`:''}. ¿Autorizas esta acción exacta sobre tu biblioteca?`);
+    return options.service.rawApi(input as MendeleyRawRequest);
+  }));
   server.registerTool('campus_mendeley_save_doi',{description:'Save a DOI reference to the connected user personal library or, when groupId is provided, to an accessible writable Mendeley group. Without groupId it never goes to a group, and group folders reject personal-library documents: pass groupId whenever the student wants it in a team group. The result states library and destinationNote; report that destination to the student. Use only when the user asks to save it. Verifies exact Crossref metadata and scans the target for duplicates. Does not certify peer review, upload PDFs, or share publisher content.',inputSchema:{doi:z.string().min(6).max(350),groupId:z.string().uuid().optional()},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:true}},({doi,groupId})=>run(()=>options.service.saveDoi(doi,groupId)));
   server.registerTool('campus_mendeley_save_reference',{description:'Save a reference without a confirmed DOI using metadata supplied by the user. Requires its HTTPS article URL and exact title. Without groupId it saves to the personal library; pass groupId to save to an accessible writable group, which is required before filing it in a group folder. The result states library and destinationNote; report that destination to the student. Checks all target pages for the same URL before writing. Do not invent missing metadata or claim the DOI is verified. Use only when the user asks to save it.',inputSchema:{url:z.url().max(5000),title:z.string().trim().min(1).max(500),type:z.enum(['journal','book','generic','book_section','conference_proceedings','working_paper','report','web_page','thesis','magazine_article','newspaper_article']).default('journal'),source:z.string().trim().min(1).max(255).optional(),year:z.number().int().min(1000).max(3000).optional(),authors:z.array(z.object({first_name:z.string().trim().max(255).optional(),last_name:z.string().trim().min(1).max(255)})).max(100).optional(),groupId:z.string().uuid().optional()},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:true}},(reference)=>run(()=>options.service.saveReference(reference)));
 }
