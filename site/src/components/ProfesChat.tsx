@@ -1,4 +1,5 @@
 import CharacterGreeting from './CharacterGreeting';
+import GuestWall from './GuestWall';
 import {CHARACTER_NAME} from '../lib/character.mjs';
 import AgentFeedback from './AgentFeedback';
 import { consumeConversationHandoff } from '../scripts/account-onboarding';
@@ -1463,19 +1464,7 @@ export default function ProfesChat() {
 
   // Con la muestra gastada y sin conversación visible (p. ej. tras "Nueva consulta") vuelve el muro:
   // ya no hay composer y el CTA solo acompaña a una respuesta.
-  if (session?.authenticated === false && (!sampleMode || (sampleUsed && messages.length === 0 && !busy))) return <div className="app-profes-layout">
-    <section className="app-profile-entry" aria-labelledby="assistant-login-title">
-      <div className="app-profile-entry__content">
-        <p className="app-profile-entry__eyebrow">TU CUENTA GRATIS · CAMPUS FREE</p>
-        <h1 id="assistant-login-title">Entra para hablar con {CHARACTER_NAME}.</h1>
-        <p className="app-profile-entry__lead">Crea tu cuenta gratis o inicia sesión. Campus Free incluye 25 consultas de bienvenida.</p>
-        {input.trim() ? <p className="app-profile-entry__question" data-saved-question><span>Tu pregunta queda guardada para cuando entres:</span> «{input.trim()}»</p> : null}
-        <a className="app-button app-profile-entry__button" onClick={() => markGuestDraftHandoff()} href={getLoginUrl()}>Crear cuenta o iniciar sesión</a>
-        <p className="app-profile-entry__note">Las consultas de bienvenida no se renuevan cada mes.</p>
-        <CharacterGreeting className="app-profile-entry__campu" />
-      </div>
-    </section>
-  </div>;
+  if (session?.authenticated === false && (!sampleMode || (sampleUsed && messages.length === 0 && !busy))) return <GuestWall question={input} loginHref={getLoginUrl()} onStart={markGuestDraftHandoff} />;
 
   if (guestNeedsUniversity) return <div className="app-profes-layout"><GuestUniversity selected={session?.authenticated ? session.university ?? guestUniversity : guestUniversity} authenticated={session?.authenticated} changing={session?.authenticated ? session.universityConfirmed === true : Boolean(guestUniversity)} returnHref={editingFromProfile ? "/app/perfil/" : undefined} onSelect={selectGuestUniversity} /></div>;
 
