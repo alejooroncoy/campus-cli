@@ -112,7 +112,7 @@ export async function renewRelaySession(options: RenewalOptions = {}): Promise<R
             const result = await (options.nativeLogin ?? loginNativeByHttp)(university, { username: saved.username, password: saved.password }, { signal: abort });
             // Otro alumno con esas credenciales no hereda esta conexión: se borran y se pide login.
             if (result.userId !== saved.userId) { await deleteNativeCredentials(key); throw new NativeLoginError('INTERACTIVE_REQUIRED', true); }
-            return { cookies: result.cookies, expiresAt: result.expiresAt };
+            return { cookies: result.cookies, expiresAt: result.expiresAt, userId: result.userId, ...(result.userAgent ? { userAgent: result.userAgent } : {}) };
           } catch (error) {
             // Si la contraseña llegó a enviarse y no se entró (rechazada, MFA, CAPTCHA, corte), no se
             // vuelve a enviar nunca: se borra y el alumno inicia sesión. Así no se bloquea su cuenta.
@@ -124,7 +124,7 @@ export async function renewRelaySession(options: RenewalOptions = {}): Promise<R
       let result: RenewalResult = 'unavailable';
       try {
         const captured = await capture(loginTarget(university), withSignal(CAPTURE_TIMEOUT_MS, options.signal));
-        const payload = capturePayload(captured.cookies, university);
+        const payload = { ...capturePayload(captured.cookies, university), ...(captured.userId ? { userId: captured.userId } : {}), ...(captured.userAgent ? { userAgent: captured.userAgent } : {}) };
         const signal = withSignal(UPLOAD_TIMEOUT_MS, options.signal);
         // El SDK refresca el token del relay si hace falta; sin refresh válido no hay renovación posible.
         const provider = new RelayAuthProvider(store!, clientId);
@@ -133,7 +133,7 @@ export async function renewRelaySession(options: RenewalOptions = {}): Promise<R
           const expiresAt = Math.min(payload.expiresAt, captured.expiresAt);
           const response = access ? await relayFetch(url, signal, 30_000)(new URL('/v1/cli/login', url), { method: 'POST',
             headers: { authorization: `Bearer ${access}`, 'content-type': 'application/json' },
-            body: JSON.stringify({ universityId, consent: true, cookies: payload.cookies, expiresAt }) }) : undefined;
+            body: JSON.stringify({ universityId, consent: true, cookies: payload.cookies, expiresAt, ...(payload.userAgent ? { userAgent: payload.userAgent } : {}) }) }) : undefined;
           if (response?.ok) {
             const tokens = OAuthTokensSchema.parse((await response.json()).tokens);
             const latest = store!.load();

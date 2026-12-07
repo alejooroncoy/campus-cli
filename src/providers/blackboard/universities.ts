@@ -73,7 +73,9 @@ export function isPublicCustomHost(host: string): boolean {
       ...Object.values(BLACKBOARD_UNIVERSITIES).map(university => new URL(university.origin).hostname).filter(isBlackboardTenantHost).map(tenant => tenant.split('.')[0]),
       ...Object.keys(VERIFIED_CUSTOM_ORIGINS).map(customHost => customHost.split('.')[1]),
     ]);
-    if (labels.some(label => label.startsWith('xn--') || label.includes('blackboard') || label.split('-').some(token => brands.has(token)))) return false;
+    // `blackboard.<institution>` is a normal university service name. The
+    // embedded vendor-domain and pinned-host checks above still reject lookalikes.
+    if (labels.some(label => label.startsWith('xn--') || (label.includes('blackboard') && label !== 'blackboard') || label.split('-').some(token => brands.has(token)))) return false;
   }
   const tld = labels[labels.length - 1];
   return /^[a-z]{2,63}$/.test(tld) && !RESERVED_SUFFIXES.has(tld);
