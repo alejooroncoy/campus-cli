@@ -16,9 +16,16 @@ const canonical = `https://campuscli.com/herramientas/${slug}/`;
 const calculatorFaqs = [
   { question: '¿Qué cursos se incluyen en el promedio ponderado de la UPC?', answer: 'Según Explora UPC, se incluyen las asignaturas con calificación cero y se excluyen aquellas en las que formalizaste el retiro. Usa las notas finales y los créditos que correspondan a tu matrícula.' },
   { question: '¿Puedo ingresar porcentajes de prácticas y exámenes?', answer: 'Sí. Elige «Nota de un curso, por porcentajes» e ingresa los pesos publicados en su sílabo; deben sumar 100 %. Para el promedio del ciclo, elige «Promedio del ciclo, por créditos» y usa las notas finales y los créditos de cada curso.' },
+  { question: '¿Cómo se calcula la nota final de un curso por porcentajes?', answer: 'Multiplica cada nota por su porcentaje, divide entre 100 y suma los resultados. Por ejemplo, 14 con peso de 20 %, 16 con 30 % y 18 con 50 % dan 16,60. Los pesos deben sumar 100 %; comprueba los de tu sílabo y las reglas de redondeo de tu universidad.' },
   { question: '¿El resultado de la calculadora es mi promedio oficial?', answer: 'El resultado es una simulación con los datos que ingresas. Comprueba tus notas y créditos y consulta tu promedio oficial en los sistemas de tu universidad. No necesitas iniciar sesión para hacer este cálculo.' },
 ];
 const schemas = slug === 'promedio-ponderado' ? [{
+  '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Inicio', item: 'https://campuscli.com/' },
+    { '@type': 'ListItem', position: 2, name: 'Herramientas', item: 'https://campuscli.com/herramientas/' },
+    { '@type': 'ListItem', position: 3, name: 'Promedio ponderado', item: canonical },
+  ],
+}, {
   '@context': 'https://schema.org', '@type': 'FAQPage',
   mainEntity: calculatorFaqs.map(({question, answer}) => ({'@type': 'Question', name: question, acceptedAnswer: {'@type': 'Answer', text: answer}})),
 }] : [];
@@ -38,6 +45,7 @@ const schemas = slug === 'promedio-ponderado' ? [{
       </div>
     </section>
     {slug === 'promedio-ponderado' && <>
+      <nav class="tools-related" aria-label="Aprende a usar la calculadora"><p><a href="#promedio-upc">Promedio por créditos</a> · <a href="#nota-porcentajes">Nota por porcentajes</a> · <a href="#preguntas-promedio">Preguntas frecuentes</a></p></nav>
       <section class="tools-explain" aria-labelledby="promedio-upc">
         <div><h2 id="promedio-upc">Cómo calcular tu promedio ponderado.</h2><p>Los cursos con más créditos tienen más peso en el resultado.</p></div>
         <div>
@@ -47,7 +55,7 @@ const schemas = slug === 'promedio-ponderado' ? [{
             <li>Divide la suma entre el total de créditos de los cursos incluidos.</li>
           </ol>
           <p class="tools-formula"><strong>Promedio ponderado = suma de (nota × créditos) ÷ total de créditos.</strong></p>
-          <div class="tools-example-table">
+          <div class="tools-example-table" data-example-credits>
             <table>
               <caption>Ejemplo ilustrativo con tres cursos</caption>
               <thead><tr><th scope="col">Curso</th><th scope="col">Nota</th><th scope="col">Créditos</th><th scope="col">Nota × créditos</th></tr></thead>
@@ -62,13 +70,33 @@ const schemas = slug === 'promedio-ponderado' ? [{
           <p>El promedio es <strong>146 ÷ 9 = 16,22</strong>, mostrado con dos decimales. Puedes ingresar estos valores en la calculadora para comprobarlo.</p>
         </div>
       </section>
+      <section class="tools-explain" aria-labelledby="nota-porcentajes">
+        <div><h2 id="nota-porcentajes">Cómo calcular la nota final por porcentajes.</h2><p>Para prácticas, trabajos y exámenes de un mismo curso, usa los pesos de su sílabo.</p></div>
+        <div>
+          <p>En la calculadora, elige <strong>«Nota de un curso, por porcentajes»</strong>. Ingresa la nota de cada evaluación y su peso. Los porcentajes deben sumar 100 %.</p>
+          <div class="tools-example-table" data-example-percentages>
+            <table>
+              <caption>Ejemplo ilustrativo: estos pesos no son una fórmula oficial UPC</caption>
+              <thead><tr><th scope="col">Evaluación</th><th scope="col">Nota</th><th scope="col">Peso (%)</th><th scope="col">Aporte</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Prácticas</th><td>14</td><td>20</td><td>2,80</td></tr>
+                <tr><th scope="row">Trabajo</th><td>16</td><td>30</td><td>4,80</td></tr>
+                <tr><th scope="row">Examen</th><td>18</td><td>50</td><td>9,00</td></tr>
+              </tbody>
+              <tfoot><tr><th scope="row">Total</th><td>—</td><td>100</td><td>16,60</td></tr></tfoot>
+            </table>
+          </div>
+          <p class="tools-formula"><strong>Nota final = (14 × 20 + 16 × 30 + 18 × 50) ÷ 100 = 16,60.</strong></p>
+          <p>Este resultado corresponde a un solo curso. Para el promedio del ciclo, usa la nota final y los créditos de cada curso. El redondeo y el resultado oficial dependen de las reglas de tu universidad.</p>
+        </div>
+      </section>
       <section class="tools-explain tools-calculator-faq" aria-labelledby="preguntas-promedio">
         <div><h2 id="preguntas-promedio">Preguntas sobre tu promedio.</h2><p>Comprueba qué datos necesitas antes de hacer las cuentas.</p></div>
         <div>{calculatorFaqs.map(({question, answer}) => <section><h3>{question}</h3><p>{answer}</p></section>)}<p>Consulta la <a href={page.source} target="_blank" rel="noopener noreferrer">explicación oficial de Explora UPC</a>.</p></div>
       </section>
       <section class="tools-explain" aria-labelledby="despues-promedio">
         <div><h2 id="despues-promedio">Prepara tu próximo paso.</h2></div>
-        <div><p>Si estás organizando tu matrícula, consulta las <a href="/profes/upc/">opiniones de profesores UPC</a> por nombre o curso. Durante el ciclo, puedes <a href="/blackboard-upc/">consultar tareas y notas de Blackboard con Campus</a>.</p></div>
+        <div><p>Si estás organizando tu matrícula, consulta las <a href="/profes/upc/">opiniones de profesores UPC</a> por nombre o curso y la <a href="/upc/verano-2027/">oferta de cursos de verano 2027 UPC</a> con sus horarios y NRC. Durante el ciclo, puedes <a href="/blackboard-upc/">consultar tareas y notas de Blackboard con Campus</a>.</p></div>
       </section>
     </>}
     {slug === 'citar-figura-apa-7' && <section class="tools-explain" aria-labelledby="nombrar-figuras">

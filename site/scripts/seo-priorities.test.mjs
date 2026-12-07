@@ -71,10 +71,27 @@ test('calculator keeps its canonical and visible FAQs match its structured data'
   const $=checkFaqs(await built('herramientas/promedio-ponderado/index.html'));
   assert.equal($('link[rel=canonical]').attr('href'),'https://campuscli.com/herramientas/promedio-ponderado/');
   assert.equal($('h1').length,1);
-  const rows=$('.tools-example-table tbody tr').toArray();
+  const rows=$('[data-example-credits] tbody tr').toArray();
   const products=rows.map(row=>$(row).find('td').toArray().map(cell=>Number($(cell).text())));
   for(const [grade,credits,product] of products)assert.equal(grade*credits,product);
   assert.equal((products.reduce((sum,row)=>sum+row[2],0)/products.reduce((sum,row)=>sum+row[1],0)).toFixed(2),'16.22');
+  const percentages=$('[data-example-percentages] tbody tr').toArray().map(row=>$(row).find('td').toArray().map(cell=>Number($(cell).text().replace(',','.'))));
+  assert.equal(percentages.length,3);
+  assert.equal(percentages.reduce((sum,row)=>sum+row[1],0),100);
+  for(const [grade,weight,contribution] of percentages)assert.equal(grade*weight/100,contribution);
+  assert.equal(percentages.reduce((sum,row)=>sum+row[2],0).toFixed(2),'16.60');
+});
+
+test('substantive UPC profiles outside the editorial list link to real course comparisons',()=>{
+  const data={...fixture('docente-fuera-de-la-seleccion'),courses:[{name:'Cálculo <avanzado>',code:'1MA1234'},{name:'Código inválido',code:'x\" onclick=alert(1)'}]};
+  const $=load(profileBody(data));
+  const context=$('.prof-public__reading-context');
+  assert.equal(context.length,1);
+  assert.equal(context.find('a[href="/profes/upc/?course=1MA1234"]').text(),'Cálculo <avanzado>');
+  assert.equal(context.find('a[onclick], avanzado').length,0);
+  assert.equal(context.find('a[href*="onclick"]').length,0);
+  assert.equal(load(profileBody({...data,reviews:[]}))('.prof-public__reading-context').length,0);
+  assert.equal(load(profileBody({...data,universitySlug:'ulima'}))('.prof-public__reading-context').length,0);
 });
 test('MCP FAQs, HTML and Markdown share the same answers and preserve the canonical',async()=>{
   const html=await built('blackboard-mcp/index.html'),$=checkFaqs(html),markdown=await built('blackboard-mcp/index.md');

@@ -1,0 +1,66 @@
+---
+import Base from '../../../../layouts/Base.astro';
+import VeranoCampito from '../../../../components/VeranoCampito.astro';
+import VeranoCurso from '../../../../components/VeranoCurso.astro';
+import VeranoFiltros from '../../../../components/VeranoFiltros.astro';
+import VeranoHorario from '../../../../components/VeranoHorario.astro';
+import VeranoInteracciones from '../../../../components/VeranoInteracciones.astro';
+import { BASE, ORIGIN, epe } from '../../../../lib/verano';
+
+// EPE (Banner 202705) es otro ciclo con sus propios NRC; sin el bloque no hay página.
+if (!epe) throw Error('Falta el bloque epe en upc-verano-2027.json');
+const url = `${ORIGIN}${BASE}epe/`;
+const cursos = Object.values(epe.cursos).sort((a, b) => a.title.localeCompare(b.title, 'es'));
+const actualizado = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Lima' }).format(new Date(epe.actualizado));
+const title = 'Cursos de verano 2027 UPC EPE: secciones, horarios y profesores | Campus';
+const description = `Qué cursos abre la UPC EPE en el verano 2027: ${cursos.length} cursos y ${epe.secciones} secciones con créditos, NRC, horario y profesor. Filtra por modalidad, sede y días. Actualizado el ${actualizado}.`;
+const schemas = [
+  { '@context': 'https://schema.org', '@type': 'WebPage', '@id': url + '#webpage', url, name: title, description,
+    inLanguage: 'es-PE', dateModified: epe.actualizado.slice(0, 10), isPartOf: { '@id': ORIGIN + '/#website' },
+    about: ['cursos de verano UPC EPE', 'verano 2027', 'matrícula UPC EPE', 'horarios UPC EPE'] },
+  { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Inicio', item: ORIGIN + '/' },
+    { '@type': 'ListItem', position: 2, name: 'Cursos de verano 2027 UPC', item: ORIGIN + BASE },
+    { '@type': 'ListItem', position: 3, name: 'EPE', item: url } ] },
+];
+---
+<Base title={title} description={description} canonical={url} schemas={schemas}
+  ogImage={`${ORIGIN}/assets/og-verano-2027-epe-v2.jpg`} ogImageAlt="Cursos de verano 2027 UPC EPE: horarios, profes y NRC"
+  ogTitle="Cursos de verano 2027 UPC EPE" headerAction={{ label: 'Probar Campus', href: '/?utm_source=verano-2027-epe&utm_medium=web' }}>
+  <link slot="head" rel="stylesheet" href="/verano.css?v=35" />
+  <main class="verano" data-verano-programa="epe">
+    <header class="v-hero">
+      <p class="v-eyebrow">UPC · EPE · Verano 2027</p>
+      <h1>¿Qué cursos EPE abren en verano?</h1>
+      <p class="v-lead">Los {cursos.length} cursos y {epe.secciones} secciones de EPE que la UPC publicó en Banner, con créditos, horario, sede y profesor. Filtra por los días que puedes, agrega secciones y arma tu horario sin cruces.</p>
+      <p class="v-sello">Actualizado el {actualizado} · Fuente: programación pública de Banner · ¿Estudias Pregrado? <a href={BASE}>Mira los cursos de Pregrado</a></p>
+    </header>
+
+    <aside class="v-franja-aviso" aria-label="Antes de matricularte">
+      <span class="v-aviso-i" aria-hidden="true">!</span>
+      <p><strong>Antes de matricularte:</strong> Banner solo publica las secciones con cupo libre, y la programación puede cambiar hasta la matrícula. Si un curso no aparece aquí, no significa que no se vaya a dictar: revisa Banner o pregunta en tu facultad. Los cupos son de la fecha de actualización. Los NRC de EPE no son los de Pregrado: usa los de esta página. Campus no está afiliado a la UPC. Los datos vienen de la programación pública de Banner.</p>
+    </aside>
+
+    <VeranoCampito origen="verano-2027-epe" programa="epe" />
+
+    <div class="v-layout">
+      <aside class="v-lado">
+        <VeranoFiltros cursos={epe.cursos} />
+        <VeranoHorario />
+      </aside>
+
+      <section class="v-resultados" aria-labelledby="titulo-resultados">
+        <div class="v-barra">
+          <h2 id="titulo-resultados" class="v-subtitulo">Cursos de verano EPE</h2>
+          <p class="v-total" data-total aria-live="polite">{cursos.length} cursos · {epe.secciones} secciones</p>
+        </div>
+        <p class="v-vacio" data-vacio hidden>Ningún curso coincide con esos filtros. Prueba quitando un día o una sede.</p>
+        <div class="v-lista" data-lista>
+          {cursos.map((curso) => <VeranoCurso curso={curso} />)}
+        </div>
+      </section>
+    </div>
+  </main>
+  <VeranoInteracciones />
+  <script>import '../../../../scripts/verano.ts'; import '../../../../scripts/verano-horario.ts'; import '../../../../scripts/verano-profes.ts';</script>
+</Base>

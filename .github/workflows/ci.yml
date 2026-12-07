@@ -69,6 +69,9 @@ jobs:
       - name: Student tools and review invitation funnel
         run: npm --prefix site run test:student-tools
         timeout-minutes: 2
+      - name: Summer catalogue, lazy controls and instructor opinions
+        run: npm --prefix site run test:verano-epe
+        timeout-minutes: 2
       - name: Imported README viewer
         run: npm --prefix site run test:library-readme
         timeout-minutes: 2
@@ -91,6 +94,9 @@ jobs:
         timeout-minutes: 2
       - name: Guest sample question and account call to action
         run: npm --prefix site run test:guest-sample
+        timeout-minutes: 2
+      - name: Guest wall experiment variants
+        run: npm --prefix site run test:guest-wall
         timeout-minutes: 2
       - name: Direct university choice and one-tap first questions
         run: npm --prefix site run test:first-question

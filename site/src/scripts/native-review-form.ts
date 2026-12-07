@@ -134,4 +134,40 @@ function initCatalogScroll(){
  },{rootMargin:'500px 0px'});
  observer.observe(link);
 }
-initReviewForm();void initProfileMore();initCatalogScroll();document.addEventListener('astro:page-load',()=>{initReviewForm();void initProfileMore();initCatalogScroll();});
+/**
+ * Filtro por cursos del directorio: al marcar o desmarcar un curso pide la misma página con los cursos
+ * elegidos y cambia solo el listado, sin recargar. Sin JS el botón «Aplicar» envía el formulario; si la
+ * petición falla, se navega a esa misma dirección como página normal.
+ */
+function initCourseFilter(){
+ const form=document.querySelector<HTMLFormElement>('form[data-course-filter]');
+ if(!form||form.dataset.bound)return;form.dataset.bound='true';
+ form.querySelector<HTMLElement>('[data-course-apply]')?.setAttribute('hidden','');
+ const clear=form.querySelector<HTMLElement>('[data-course-clear]');
+ let controller:AbortController|null=null;
+ form.addEventListener('change',async()=>{
+  const params=new URLSearchParams();
+  const query=(form.elements.namedItem('q') as HTMLInputElement|null)?.value;if(query)params.set('q',query);
+  const career=(form.elements.namedItem('career') as HTMLInputElement|null)?.value;if(career)params.set('career',career);
+  const checked=Array.from(form.querySelectorAll<HTMLInputElement>('input[name="course"]:checked'));
+  for(const input of checked)params.append('course',input.value);
+  clear?.toggleAttribute('hidden',!checked.length);
+  const url=`${new URL(form.action,location.href).pathname}${params.size?`?${params}`:''}`;
+  controller?.abort();controller=new AbortController();
+  const current=document.querySelector<HTMLElement>('[data-directory-results]');current?.setAttribute('aria-busy','true');
+  try{
+   const response=await fetch(url,{signal:controller.signal,headers:{Accept:'text/html'}});
+   if(!response.ok)throw new Error('page');
+   const next=new DOMParser().parseFromString(await response.text(),'text/html').querySelector('[data-directory-results]');
+   if(!next||!current)throw new Error('page');
+   current.replaceWith(next);history.replaceState(null,'',url);
+  }catch(error){if((error as Error).name!=='AbortError')location.href=url;}
+ });
+}
+/** Al elegir una carrera se aplica sola; sin JS queda el botón Buscar. */
+function initCareerSelect(){
+ const select=document.querySelector<HTMLSelectElement>('select[data-career-select]');
+ if(!select||select.dataset.bound)return;select.dataset.bound='true';
+ select.addEventListener('change',()=>select.form?.requestSubmit());
+}
+initReviewForm();void initProfileMore();initCatalogScroll();initCourseFilter();initCareerSelect();document.addEventListener('astro:page-load',()=>{initReviewForm();void initProfileMore();initCatalogScroll();initCourseFilter();initCareerSelect();});

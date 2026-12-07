@@ -616,3 +616,35 @@ test('la ficha ofrece preguntas listas con el profesor y su curso más reciente,
  // Un nombre con HTML no rompe el enlace.
  const hostile=profileBody({...data,professor:{...data.professor,name:'Ana "<b>'}});assert.doesNotMatch(hostile,/<b>/);assert.match(hostile,/pregunta=[^"]*%22%3Cb%3E/);
 });
+
+test('el directorio se divide por cursos: casillas combinables, resultados que se pueden reemplazar y paginación que las conserva',async()=>{
+ const professors=[{id:1,slug:'ana-perez',name:'Ana Pérez',courses:['Cálculo 1 · 1ACC0001'],publicRatingSourceCount:0,publicAverageRating:null}];
+ const chips=directoryBody({query:'calculo',page:1,pages:1,total:3,professors,courseMatches:[{code:'1ACC0001',name:'Cálculo <1>',professors:3},{code:'1ACC0002',name:'Cálculo 2',professors:1},{code:'javascript:x',name:'Malo',professors:9}]});
+ assert.match(chips,/Filtra por curso/);assert.match(chips,/<input type="checkbox" name="course" value="1ACC0001">/);assert.match(chips,/Cálculo &lt;1&gt;/);assert.match(chips,/3 profesores/);assert.match(chips,/1 profesor</);assert.doesNotMatch(chips,/javascript:x|Malo/);
+ assert.match(chips,/<input type="hidden" name="q" value="calculo">/);assert.match(chips,/data-course-filter/);assert.match(chips,/data-course-clear hidden/);assert.match(chips,/data-directory-results/);
+ const facts=directoryBody({query:'calculo',page:1,pages:1,total:2,professors,courseMatches:[{code:'1ACC0001',name:'Cálculo 1',professors:3,credits:7,inCurriculum:true,term:'202620',sections:70},{code:'1ACC0002',name:'Cálculo 1',professors:2,credits:6,inCurriculum:false,term:'202701',sections:1},{code:'1ACC0003',name:'Cálculo 3',professors:1,credits:null,inCurriculum:null,term:null,sections:null}]});
+ assert.match(facts,/7 créditos · En las mallas cargadas · 2026-2: 70 secciones/);assert.match(facts,/6 créditos · No figura en las mallas cargadas · Verano 2027: 1 sección</);
+ assert.equal((facts.match(/<small>[^<]*(créditos|malla)/g)||[]).length,2);
+ const filtered=directoryBody({query:'calculo',courses:[{code:'1ACC0001',name:'Cálculo 1'},{code:'1ACC0002',name:'Cálculo 2'}],courseMatches:[{code:'1ACC0001',name:'Cálculo 1',professors:3},{code:'1ACC0003',name:'Cálculo 3',professors:2}],page:1,pages:3,total:41,professors});
+ assert.equal((filtered.match(/name="course" value="[A-Z0-9]+" checked/g)||[]).length,2);assert.match(filtered,/value="1ACC0003"/);assert.equal((filtered.match(/value="1ACC0001"/g)||[]).length,1);
+ assert.doesNotMatch(filtered,/data-course-clear hidden/);assert.match(filtered,/que dictan alguno de estos cursos/);assert.match(filtered,/course=1ACC0001&(amp;)?course=1ACC0002&(amp;)?page=2/);assert.doesNotMatch(filtered,/Explora fichas/);
+ assert.match(directoryBody({query:'',course:{code:'1ACC0001',name:'Cálculo 1'},page:1,pages:1,total:1,professors}),/que dicta este curso/);
+ assert.doesNotMatch(directoryBody({query:'',page:1,pages:1,total:1,professors}),/Filtra por curso|data-course-filter/);
+ let asked;const response=await run('/profes/upc/?course=1acc0001&course=1ACC0002,1acc0001&course=../x',{fetchData:async url=>{asked=new URL(url).searchParams.get('course');return Response.json({query:'',courses:[{code:'1ACC0001',name:'Cálculo 1'}],courseMatches:[],page:1,pages:1,total:1,professors});}});
+ assert.equal(asked,'1ACC0001,1ACC0002');assert.match(await response.text(),/noindex/);
+ let none;await run('/profes/upc/?course=../x',{fetchData:async url=>{none=new URL(url).searchParams.has('course');return Response.json({query:'',page:1,pages:1,total:0,professors:[]});}});assert.equal(none,false);
+});
+
+test('el directorio de la UPC se puede filtrar por carrera y la conserva al paginar y al filtrar cursos',async()=>{
+ const professors=[{id:1,slug:'ana-perez',name:'Ana Pérez',courses:[],publicRatingSourceCount:0,publicAverageRating:null}];
+ const careerOptions=[{slug:'ingenieria-civil',name:'Ingeniería Civil'},{slug:'medicina',name:'Medicina'},{slug:'javascript:x ',name:'Malo'}];
+ const none=directoryBody({query:'',page:1,pages:1,total:3,professors,careerOptions,career:null});
+ assert.match(none,/<select id="catalog-career" name="career" data-career-select><option value="">Todas las carreras<\/option>/);assert.match(none,/value="medicina">Medicina</);assert.doesNotMatch(none,/Malo|selected/);
+ const chosen=directoryBody({query:'',page:1,pages:3,total:41,professors,careerOptions,career:{slug:'ingenieria-civil',name:'Ingeniería <Civil>'},courseMatches:[{code:'1ACC0001',name:'Cálculo 1',professors:3}]});
+ assert.match(chosen,/<option value="ingenieria-civil" selected>Ingeniería Civil<\/option>/);assert.match(chosen,/41 profesores que dictan cursos de Ingeniería &lt;Civil&gt;/);
+ assert.match(chosen,/<input type="hidden" name="career" value="ingenieria-civil">/);assert.match(chosen,/career=ingenieria-civil&(amp;)?page=2/);assert.match(chosen,/data-course-clear hidden[^>]*>|data-course-clear[^>]*href|href="[^"]*career=ingenieria-civil"[^>]*data-course-clear/);assert.doesNotMatch(chosen,/Explora fichas/);
+ assert.doesNotMatch(directoryBody({query:'',page:1,pages:1,total:1,professors}),/data-career-select/);
+ let asked;const response=await run('/profes/upc/?career=ingenieria-civil',{fetchData:async url=>{asked=new URL(url).searchParams.get('career');return Response.json({query:'',career:{slug:'ingenieria-civil',name:'Ingeniería Civil'},careerOptions,page:1,pages:1,total:1,professors});}});
+ assert.equal(asked,'ingenieria-civil');assert.match(await response.text(),/noindex/);
+ let bad;await run('/profes/upc/?career=Ingenieria%20Civil',{fetchData:async url=>{bad=new URL(url).searchParams.has('career');return Response.json({query:'',page:1,pages:1,total:0,professors:[]});}});assert.equal(bad,false);
+});

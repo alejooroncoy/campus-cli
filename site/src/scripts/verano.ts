@@ -13,6 +13,9 @@ const secciones = cursos.map((c) => [...c.querySelectorAll<HTMLElement>('[data-s
   dias: (s.dataset.dias ?? '').split(' ').filter(Boolean),
 })));
 const carreras = cursos.map((c) => new Map((c.dataset.carreras ?? '').split(' ').filter(Boolean).map((x) => x.split(':') as [string, string])));
+const nombresCarrera = new Map([...document.querySelectorAll<HTMLElement>('[data-combo] [role="option"]')]
+  .map(option => [option.dataset.value ?? '', plano(option.querySelector('span')?.textContent ?? '')]));
+const textos = cursos.map((curso, i) => `${curso.dataset.q ?? ''} ${[...carreras[i].keys()].map(slug => nombresCarrera.get(slug) ?? '').join(' ')}`);
 
 function aplicar() {
   if (!form) return;
@@ -27,7 +30,7 @@ function aplicar() {
     const ciclo = carrera ? carreras[i].get(carrera) : undefined;
     const etiqueta = curso.querySelector<HTMLElement>('[data-ciclo]');
     if (etiqueta) { etiqueta.hidden = !ciclo; etiqueta.textContent = ciclo ? `Ciclo ${ciclo}` : ''; }
-    const pasaTexto = q.every((p) => (curso.dataset.q ?? '').includes(p));
+    const pasaTexto = q.every((p) => textos[i].includes(p));
     const pasaCarrera = !carrera || !!ciclo;
     let visibles = 0;
     for (const s of secciones[i]) {

@@ -1,0 +1,19 @@
+<!-- Shared once per page. Course data, NRCs and profile links stay in the HTML;
+     these interactive controls are only needed when a course is opened. -->
+<template data-verano-acciones>
+  <div class="vs-acciones">
+    <button type="button" class="vs-nrc" data-nrc>
+      <span>NRC</span><b></b><svg class="vs-i" aria-hidden="true"><use href="#vi-copy" /></svg>
+    </button>
+    <button type="button" class="vs-agregar" data-agregar aria-pressed="false">
+      <span class="vs-agregar-mas" aria-hidden="true">+</span><span data-agregar-texto>Agregar</span>
+    </button>
+  </div>
+  <p class="vs-cruce" data-cruce hidden></p>
+</template>
+<template data-verano-opiniones>
+  <p class="v-profesor-nota">Opiniones sobre el profesor; pueden corresponder a otros cursos o ciclos. Cada fuente conserva su propia escala.</p>
+  <div data-profesor-fuentes><p>Abre esta sección para consultar las opiniones disponibles.</p></div>
+  <p data-profesor-estado role="status" aria-live="polite"></p>
+  <button type="button" class="v-profesor-reintentar" data-profesor-reintentar hidden>Volver a cargar opiniones</button>
+</template>
