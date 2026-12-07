@@ -26,7 +26,7 @@ El modo local consulta directamente los sistemas universitarios. Campus no cobra
 Requiere Node.js 22.13 o superior y un navegador para el login universitario.
 
 ```bash
-npm install -g campus-cli@3.5.0
+npm install -g campus-cli@3.6.0
 campus login
 campus courses list --json
 ```
