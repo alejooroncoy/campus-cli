@@ -8,7 +8,7 @@ export interface Session {
    * sin estar en la lista incluida. Se valida al usarla; sin estos campos manda `universityId`.
    */
   origin?: string;
-  loginKind?: 'saml' | 'native' | 'palermo_sso';
+  loginKind?: 'saml' | 'native' | 'browser' | 'palermo_sso';
   samlApId?: string;
   cookies: Cookie[];
   xsrfToken: string;
