@@ -80,3 +80,17 @@ test('build: con bloque epe toma su fila 202705 y, sin fila válida, deja el EPE
   const sinEpe = await run([pregrado]);
   assert.deepEqual(sinEpe.epe, fileEpe);
 });
+
+test('build: si falla solo la consulta EPE, Pregrado igual sale de la base', async () => {
+  const fileEpe = { term: '202705', periodo: 'Verano 2027 EPE', secciones: 1, actualizado: '2026-12-01T00:00:00.000Z', cursos: { OLD: { sections: [{ crn: '1' }] } } };
+  const fileDoc = JSON.stringify({ term: '202701', periodo: 'Verano 2027', secciones: 9, actualizado: '2026-12-01T00:00:00.000Z', cursos: {}, carreras: [], epe: fileEpe });
+  const written = [];
+  const fake = Object.assign(async (_strings, term) => {
+    if (term === '202705') throw Error('caída de la consulta EPE');
+    return [{ ...row, actualizado: new Date(row.actualizado) }];
+  }, { end: async () => {} });
+  const out = await pullVerano({ env: { VERANO_DATABASE_URL: 'x' }, read: async () => fileDoc, write: async (_f, text) => written.push(JSON.parse(text)), open: () => fake, log: { log() {}, warn() {} } });
+  assert.equal(out, 'base');
+  assert.equal(written[0].secciones, 2);
+  assert.deepEqual(written[0].epe, fileEpe);
+});

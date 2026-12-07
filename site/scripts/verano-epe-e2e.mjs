@@ -105,6 +105,11 @@ try {
   await epe.page.waitForLoadState('load');
   check(await epe.page.locator('[data-horario-n]').first().innerText() === '1', 'El horario EPE debe seguir ahí tras recargar.');
 
+  // 6a. En producción Vercel manda antes que el HTML estático: una redirección de /matricula/ en
+  // vercel.json anularía el regreso a EPE (este servidor de prueba no la aplica).
+  const vercel = JSON.parse(await readFile(resolve('vercel.json'), 'utf8'));
+  check(!(vercel.redirects ?? []).some(r => /^\/upc\/verano-2027\/matricula\/?$/.test(r.source)), 'vercel.json no debe redirigir /upc/verano-2027/matricula/: anularía el regreso del login a EPE.');
+
   // 6. Regreso del login: con un guardado EPE pendiente cae en EPE; sin él, en Pregrado.
   const retorno = await abrir(await browser.newContext({serviceWorkers: 'block'}), '/upc/verano-2027/matricula/');
   await retorno.page.waitForURL(/\/upc\/verano-2027\/$/);

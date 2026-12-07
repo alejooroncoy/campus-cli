@@ -17,11 +17,6 @@
       "permanent": false
     },
     {
-      "source": "/upc/verano-2027/matricula/",
-      "destination": "/upc/verano-2027/",
-      "permanent": false
-    },
-    {
       "source": "/ucal/",
       "destination": "/upc-compra-ucal/",
       "permanent": true
