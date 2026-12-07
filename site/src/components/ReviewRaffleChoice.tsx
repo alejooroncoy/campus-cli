@@ -1,4 +1,3 @@
-import '../styles/review-raffle-choice.css';
 import {useEffect,useState} from 'react';
 import {loadReviewRaffle,raffleConsentLabel,type RaffleCampaign} from '../lib/review-raffle';
 export default function ReviewRaffleChoice({enabled,selected,onChange}:{enabled:boolean;selected:boolean;onChange:(campaign:RaffleCampaign|null)=>void}){

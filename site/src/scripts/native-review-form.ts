@@ -1,4 +1,3 @@
-import '../styles/review-raffle-choice.css';
 import { track, analyticsSession } from './analytics';
 import {DEFAULT_PROFESSOR_UNIVERSITY,professorUniversity,sessionMatchesUniversity} from '../lib/professor-universities.mjs';
 // La universidad de la ficha la fija el servidor en data-university; sin ella (HTML anterior), la UPC.
