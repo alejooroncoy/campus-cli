@@ -1,8 +1,8 @@
 ---
-import { DIAS_FILTRO, MODALIDADES_FILTRO, sedesFiltro } from '../lib/verano';
-interface Props { carreras?: { slug: string; nombre: string; n?: number }[]; buscar?: boolean }
-const { carreras, buscar = true } = Astro.props;
-const sedes = sedesFiltro();
+import { DIAS_FILTRO, MODALIDADES_FILTRO, sedesFiltro, type Curso } from '../lib/verano';
+interface Props { carreras?: { slug: string; nombre: string; n?: number }[]; buscar?: boolean; cursos?: Record<string, Curso> }
+const { carreras, buscar = true, cursos } = Astro.props;
+const sedes = sedesFiltro(cursos);
 ---
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="vi-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>

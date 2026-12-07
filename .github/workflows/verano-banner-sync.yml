@@ -43,7 +43,8 @@ jobs:
           VERANO_DATABASE_URL: ${{ secrets.VERANO_DATABASE_URL }}
         run: node scripts/sync-verano-banner.mjs --db --summary "$RUNNER_TEMP/verano.md" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Redeploy del sitio
-        if: steps.sync.outputs.changed == 'true'
+        # always(): si un programa falló pero el otro se guardó, el sitio igual se redespliega y la corrida queda en rojo.
+        if: always() && steps.sync.outputs.changed == 'true'
         env:
           HOOK: ${{ secrets.VERANO_DEPLOY_HOOK_URL }}
         run: |

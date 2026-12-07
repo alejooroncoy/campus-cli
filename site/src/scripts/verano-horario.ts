@@ -6,7 +6,11 @@ type Bloque = { dia: number; ini: number; fin: number };
 // creditos es opcional: los horarios guardados antes de mostrar créditos no lo traen.
 type Elegida = { crn: string; codigo: string; titulo: string; creditos?: number; horario: string; lugar: string; mod: string; bloques: Bloque[] };
 
-const CLAVE = 'campus-verano-2027-horario';
+// EPE es otro ciclo con NRC propios (algunos iguales a los de Pregrado): su horario se guarda aparte.
+const EPE = document.querySelector<HTMLElement>('[data-verano-programa]')?.dataset.veranoPrograma === 'epe';
+const SUFIJO = EPE ? '-epe' : '';
+const ETIQUETA = EPE ? 'Verano 2027 EPE' : 'Verano 2027';
+const CLAVE = `campus-verano-2027${SUFIJO}-horario`;
 const INICIO = 7 * 60, FIN = 23 * 60;
 const DIAS = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
@@ -244,8 +248,8 @@ document.querySelector('[data-horario-copiar]')?.addEventListener('click', async
 
 // «Guardar en mi cuenta Campus»: con sesión, se guarda como un horario de la cuenta
 // (el mismo que usa la matrícula de Campus). Sin sesión, se entra y al volver se guarda solo.
-const PENDIENTE = 'campus-verano-2027-guardar';
-const TOKEN = 'campus-verano-2027-token';
+const PENDIENTE = `campus-verano-2027${SUFIJO}-guardar`;
+const TOKEN = `campus-verano-2027${SUFIJO}-token`;
 const botonesCuenta = document.querySelectorAll<HTMLButtonElement>('[data-horario-cuenta]');
 const estadosCuenta = document.querySelectorAll<HTMLElement>('[data-horario-cuenta-estado]');
 const avisar = (msg: string) => estadosCuenta.forEach(node => { node.hidden = false; node.textContent = msg; });
@@ -283,7 +287,7 @@ async function guardarEnCuenta() {
     try { token = localStorage.getItem(TOKEN) || undefined; } catch { /* nada */ }
     const r = await fetch('/api/matricula/horarios/guardar/', {
       method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token, label: 'Verano 2027', crns: seleccion.map((e) => e.crn), courses: seleccion.map((e) => ({ codigo: e.codigo, titulo: e.titulo })) }),
+      body: JSON.stringify({ token, label: ETIQUETA, crns: seleccion.map((e) => e.crn), courses: seleccion.map((e) => ({ codigo: e.codigo, titulo: e.titulo })) }),
       signal: AbortSignal.timeout(12000),
     });
     if (!r.ok) throw new Error(String(r.status));
@@ -292,7 +296,7 @@ async function guardarEnCuenta() {
     estadosCuenta.forEach(estadoCuenta => {
       estadoCuenta.hidden = false;
       estadoCuenta.textContent = seleccion.map(e => e.crn).join(',') === elegidas.map(e => e.crn).join(',')
-        ? 'Listo: tu horario «Verano 2027» quedó en tu cuenta Campus. '
+        ? `Listo: tu horario «${ETIQUETA}» quedó en tu cuenta Campus. `
         : 'Guardamos tu selección anterior. Hay cambios nuevos pendientes de guardar. ';
       const ver = document.createElement('a');
       ver.href = 'https://profes.campuscli.com/matricula';
