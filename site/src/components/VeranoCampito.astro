@@ -10,7 +10,7 @@ const href = `/app/plus/?reservar=${programa}&utm_source=${origen}&utm_medium=we
 ---
 <section class="v-campito" aria-labelledby={`v-campito-${origen}`} data-reserva data-inicio={desde}>
   <div>
-    <h2 id={`v-campito-${origen}`}>«Esto entra en el parcial». ¿Lo escuchaste?</h2>
+    <h2 id={`v-campito-${origen}`} data-reserva-gancho>«Esto entra en el parcial». ¿Lo escuchaste?</h2>
     <div class="v-demo" role="img" aria-label="Ejemplo: le preguntas a tu IA qué entra en el parcial y responde con el minuto de la clase en que lo dijo el profe.">
       <p class="v-demo-yo">¿Qué dijo el profe que entra en el parcial?</p>
       <p class="v-demo-ia"><b>Minuto 47:</b> «las semanas 3 y 4, con un ejercicio como el de hoy».</p>
@@ -27,6 +27,22 @@ const href = `/app/plus/?reservar=${programa}&utm_source=${origen}&utm_medium=we
   </div>
 </section>
 <script>
+  import { experimentVariant } from '../scripts/analytics.ts';
+  // Test A/B/C del gancho (verano-banner-gancho). «control» es el texto que ya viene en la página. La variante se
+  // pide poco antes de que el banner entre en pantalla: así solo cuenta como visto quien llega hasta él.
+  const GANCHOS: Record<string, string> = {
+    'una-vez': 'El profe lo dijo una sola vez.',
+    'minuto-47': 'Minuto 47: ahí dijo lo que entra en el parcial.',
+  };
+  const gancho = document.querySelector<HTMLElement>('[data-reserva-gancho]');
+  if (gancho) {
+    const cerca = new IntersectionObserver((entradas) => {
+      if (!entradas.some((entrada) => entrada.isIntersecting)) return;
+      cerca.disconnect();
+      void experimentVariant('verano-banner-gancho').then((variante) => { if (GANCHOS[variante]) gancho.textContent = GANCHOS[variante]; });
+    }, { rootMargin: '300px' });
+    cerca.observe(gancho);
+  }
   const bloque = document.querySelector<HTMLElement>('[data-reserva]');
   const cuenta = document.querySelector<HTMLElement>('[data-reserva-cuenta]');
   // Empezadas las clases ya no hay nada que reservar.
