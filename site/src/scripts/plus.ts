@@ -173,6 +173,8 @@ function mount(){
       const pending=state.orders.find(order=>order.status==='payment_review');
       const pendingFlow=state.orders.find(order=>order.status==='quoted'&&order.paymentMethod==='flow');
       pendingPayment=Boolean(pending||pendingFlow);
+      // Igual que el servidor: reserva quien no tiene un mes pagado por delante (vencido incluido). Con Plus vigente se renueva como siempre.
+      if(state.subscription&&!state.subscription.isTest&&Date.parse(state.subscription.activeUntil)>Date.now())reserve=null;
       // Renewing is offered only from the active branch below; any other state starts without it.
       find('renew').hidden=true;
       if(!pendingFlow){flowLink.removeAttribute('href');flowLink.hidden=true;}
@@ -203,9 +205,7 @@ function mount(){
         text('ready-title',state.subscription&&!state.subscription.isTest?'Renueva tu mes.':'Así activas tu mes.');
         // The three steps are for a first payment; someone renewing already knows them.
         find('manual-overview').hidden = qr || Boolean(state.subscription&&!state.subscription.isTest);
-        show('ready');message();find('checkout').textContent=state.orders.some(o=>o.status==='quoted')?'Retomar instrucciones de pago':state.subscription?'Renovar mi mes':qr?'Pagar con Yape o Plin':'Ver precio y cómo pagar';
-        // La reserva es para el primer pago: quien ya tuvo un mes renueva como siempre.
-        if(state.subscription&&!state.subscription.isTest)reserve=null;
+        show('ready');message();find('checkout').textContent=state.orders.some(o=>o.status==='quoted')?'Retomar instrucciones de pago':state.subscription&&!reserve?'Renovar mi mes':qr?'Pagar con Yape o Plin':'Ver precio y cómo pagar';
         if(reserve){text('ready-title','Reserva tu Campito de verano.');find('manual-overview').hidden=true;find('ready-copy').hidden=false;find('ready-copy').textContent=`${offerCopy(reserve,config)} `;
           const terms=document.createElement('a');terms.className='app-text-link';terms.href='/cancelaciones-y-devoluciones/';terms.textContent='Cancelaciones y devoluciones';find('ready-copy').append(terms);}}
       // The test notice describes the panel on screen, never a past test the student is not looking at.

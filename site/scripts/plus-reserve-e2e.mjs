@@ -73,6 +73,24 @@ try {
       await context.close();
     }
     {
+      // Con un Plus vencido el servidor también deja reservar: no se le puede cobrar un mes que empiece hoy.
+      const {context, page, errors, sent} = await scenario(width, '?reservar=epe', open, {subscription:{activeUntil:'2026-11-01T05:00:00Z', renewalCents:1000}, subscriptionState:'expired'});
+      await page.locator('[data-plus-view=ready]:visible').waitFor();
+      await pay(page);
+      assert.deepEqual(sent, [{reserve:true, program:'epe'}]);
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+    {
+      // Con Plus vigente y por vencer, el enlace de reserva no estorba la renovación.
+      const {context, page, errors, sent} = await scenario(width, '?reservar=epe', open, {currentPlan:'plus', subscription:{activeUntil:new Date(Date.now() + 3 * 86400000).toISOString(), renewalCents:1000}, subscriptionState:'expiring'});
+      await Promise.all([page.waitForRequest(request => request.url().includes('/api/app/plus/checkout')), page.locator('[data-plus-renew]:visible').click()]);
+      await page.waitForTimeout(200);
+      assert.deepEqual(sent, [{}]);
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+    {
       // Ya reservado y con la semana gratis terminada: no se le ofrece pagar de nuevo.
       const {context, page, errors} = await scenario(width, '', open, {subscription:{activeUntil:'2027-02-18T05:00:00Z', renewalCents:1000, startsAt:'2027-01-18T05:00:00Z'}, subscriptionState:'reserved',
         reservation:{reserved:true, program:'epe', startsAt:'2027-01-18T05:00:00Z', trialActive:false, refundable:true}});
@@ -82,6 +100,6 @@ try {
       assert.deepEqual(errors, []);
       await context.close();
     }
-    console.log(`${width}px: reserva abierta, servidor sin reserva y cuenta ya reservada, pasó.`);
+    console.log(`${width}px: reserva abierta, sin reserva, vencida, por vencer y ya reservada, pasó.`);
   }
 } finally { await browser.close(); server?.close(); }
