@@ -513,3 +513,22 @@ html:not(.v-con-sesion) .v-matricula-cabecera{display:none}
 .v-cuenta-privacidad{font-size:14px;color:var(--ink);text-underline-offset:3px}
 .vh-pie>.v-cuenta{margin-top:0}
 @media(prefers-reduced-motion:reduce){.v-profesor>summary>.vs-i{transition:none}}
+
+/* Embudo de Campito, debajo del aviso de matrícula */
+.v-campito{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:18px 24px;margin-top:16px;padding:clamp(20px,3vw,28px);border-radius:24px;background:linear-gradient(180deg,#fff,var(--sky-pale));border:1px solid #b9e6f4;box-shadow:0 24px 50px -44px rgba(16,42,58,.5)}
+.v-campito img{width:96px;height:96px;object-fit:contain;filter:drop-shadow(0 10px 14px rgba(16,42,58,.18))}
+.v-campito-tag{margin:0;color:#0b6a86;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.v-campito h2{margin:4px 0 0;font-size:clamp(21px,2.4vw,26px);letter-spacing:-.01em}
+.v-campito-cuerpo{margin:8px 0 0;max-width:62ch;line-height:1.5;color:var(--muted)}
+.v-campito-voz{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:#fff;max-width:62ch}
+.v-campito-voz blockquote{margin:0;font-style:italic;color:#506d7f;line-height:1.45}
+.v-campito-voz figcaption{margin-top:4px;font-size:13px;font-weight:600;color:var(--ink)}
+.v-campito-acciones{display:grid;justify-items:start;gap:10px}
+.v-campito .v-boton{position:relative;display:inline-flex;align-items:center;min-height:54px;margin:0;padding:0 62px 0 24px;border-radius:999px;background:var(--night);color:#fff;font-weight:600;white-space:nowrap;box-shadow:0 14px 28px -14px rgba(17,38,51,.6),inset 0 1px 0 rgba(255,255,255,.18);transition:transform .2s ease}
+.v-campito .v-boton::after{content:"";position:absolute;right:6px;top:50%;width:42px;height:42px;margin-top:-21px;border-radius:50%;background:var(--sky) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23112633' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/20px no-repeat}
+.v-campito .v-boton:hover{background:var(--night);transform:translateY(-2px)}
+.v-campito-link{font-size:14px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.v-campito-nota{margin:0;font-size:13px;color:var(--muted)}
+@media (max-width:1080px){.v-campito{grid-template-columns:auto minmax(0,1fr)}.v-campito-acciones{grid-column:1/-1}}
+@media (max-width:560px){.v-campito{grid-template-columns:1fr}.v-campito img{width:72px;height:72px}.v-campito-acciones{justify-items:stretch}.v-campito .v-boton{justify-content:center}.v-campito-link{text-align:center}}
+@media (prefers-reduced-motion:reduce){.v-campito .v-boton{transition:none}}
