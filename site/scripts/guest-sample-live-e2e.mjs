@@ -38,7 +38,7 @@ async function guest(ip, arm) {
   page.on('pageerror', e => errors.push(e.message));
   return {context, page, errors};
 }
-const wall = page => page.getByRole('heading', {name: 'Entra para hablar con Campito.'});
+const wall = page => page.getByRole('heading', {name: 'Tu ciclo, más claro con Campito.'});
 const box = page => page.getByRole('textbox', {name: 'Escribe tu pregunta a Campito'});
 
 try {
