@@ -26,7 +26,7 @@ const day = (value: string) => new Date(value).toLocaleDateString('es-PE', { day
 export function offerCopy(program: ReservationProgram, config: { reservation?: ReservationConfig }): string {
   const startsAt = config.reservation?.programs?.[program]?.startsAt;
   const trial = config.reservation?.trialDays ?? 0;
-  return `Pagas hoy tu primer mes y empieza con tus clases${startsAt ? `, el ${day(startsAt)}` : ''}. ${trial ? `En tu primera reserva tienes además ${trial} días gratis desde que se confirme el pago. ` : ''}Puedes pedir la devolución hasta que empiece.`;
+  return `Pagas hoy tu primer mes y empieza con tus clases${startsAt ? `, el ${day(startsAt)}` : ''}. ${trial ? `En tu primera reserva tienes además ${trial} días gratis desde que se confirme el pago. ` : ''}Puedes pedir la devolución hasta que empiece. Antes de ese día, fuera de los días gratis, tu cuenta sigue en Free y no se puede comprar otro mes.`;
 }
 
 export function reservedCopy(state: ReservationState): string {
