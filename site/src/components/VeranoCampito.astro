@@ -1,23 +1,51 @@
 ---
-// Embudo de las páginas de verano: quien llega a ver cursos suele ir a llevarlos. Después del aviso
-// de matrícula, Campito se presenta con una opinión real de la home (sin cifras inventadas).
-interface Props { origen: string }
-const { origen } = Astro.props;
-const utm = `utm_source=${origen}&utm_medium=web&utm_campaign=embudo-campito`;
+// Reserva de Campito para el verano, al estilo de las ofertas que más venden: problema primero,
+// precio ancla, fecha límite REAL (el precio de finales termina el 19-dic) y un solo botón.
+// Sin cifras ni escasez inventadas: la urgencia es la fecha de la oferta.
+interface Props { origen: string; programa?: 'pregrado' | 'epe' }
+const { origen, programa = 'pregrado' } = Astro.props;
+// Inicio de clases según Banner: Pregrado 202701 y EPE 202705.
+const { inicio, desde } = { pregrado: { inicio: '11 de enero', desde: '2027-01-11T05:00:00Z' }, epe: { inicio: '18 de enero', desde: '2027-01-18T05:00:00Z' } }[programa];
+const href = `/app/plus/?reservar=${programa}&utm_source=${origen}&utm_medium=web&utm_campaign=reserva-verano`;
 ---
-<section class="v-campito" aria-labelledby={`v-campito-${origen}`}>
-  <img src="/assets/campu/campito-clase-v1-256.webp" alt="" width="96" height="96" loading="lazy" />
-  <div class="v-campito-texto">
-    <p class="v-campito-tag">¿Vas a llevar verano?</p>
-    <h2 id={`v-campito-${origen}`}>Campito te ayuda a pasarlo</h2>
-    <p class="v-campito-cuerpo">En verano todo va rápido. Campito sigue tu clase contigo, te avisa si te distraes y te dice qué dijo el profe. Y tu IA (ChatGPT, Claude o Gemini) lee tus materiales de Blackboard y tus clases para que no te quedes atrás. Ya les ayuda a estudiantes de la UPC.</p>
-    <figure class="v-campito-voz">
-      <blockquote>«Le pedí los minutos en los que hablaba de los posibles temas que podían venir.»</blockquote>
-      <figcaption>Gustavo, Ingeniería de Software, 7.º ciclo · UPC</figcaption>
-    </figure>
+<section class="v-campito" aria-labelledby={`v-campito-${origen}`} data-reserva data-inicio={desde}>
+  <div>
+    <h2 id={`v-campito-${origen}`}>Un curso de verano son 7 semanas. Perderte una clase cuesta mucho.</h2>
+    <p class="v-campito-cuerpo">Campito te dice qué dijo el profe y en qué minuto, para que no te quedes atrás.</p>
   </div>
-  <div class="v-campito-acciones">
-    <a class="v-boton" href={`/?${utm}`}>Conocer Campito</a>
-    <p class="v-campito-nota">Tu primera clase es gratis.</p>
+  <div class="v-reserva">
+    <img src="/assets/campu/campito-clase-v1-256.webp" alt="" width="84" height="84" loading="lazy" />
+    <p class="v-reserva-precio" data-reserva-precio><s data-reserva-ancla>S/10</s><strong data-reserva-monto>S/5</strong><span data-reserva-periodo>tu primer mes, empieza el {inicio}</span></p>
+    <p class="v-reserva-cuenta" data-reserva-cuenta data-fin="2026-12-20T05:00:00Z">Este precio termina el 19 de diciembre. Quedan <b data-reserva-tiempo>…</b></p>
+    <a class="v-boton" href={href} data-reserva-boton>Reservar mi Campito de verano</a>
+    <p class="v-reserva-nota" data-reserva-nota>En tu primera reserva, 1 semana gratis desde que pagas. Devolución hasta que empiece el verano.</p>
   </div>
 </section>
+<script>
+  const bloque = document.querySelector<HTMLElement>('[data-reserva]');
+  const cuenta = document.querySelector<HTMLElement>('[data-reserva-cuenta]');
+  // Empezadas las clases ya no hay nada que reservar.
+  if (bloque && Date.now() >= Date.parse(bloque.dataset.inicio ?? '')) {
+    const poner = (parte: string, texto: string) => { const nodo = bloque.querySelector(`[data-reserva-${parte}]`); if (nodo) nodo.textContent = texto; };
+    poner('periodo', 'un mes de Plus con Campito');
+    poner('boton', 'Quiero Campito');
+    poner('nota', 'Pagas un mes y decides si sigues. Sin cobro automático.');
+  }
+  if (bloque && cuenta) {
+    const fin = Date.parse(cuenta.dataset.fin ?? '');
+    const tiempo = cuenta.querySelector('[data-reserva-tiempo]');
+    const pintar = () => {
+      const resta = fin - Date.now();
+      if (!(resta > 0)) { // Pasó la fecha: sin ancla ni cuenta atrás, el precio normal.
+        cuenta.hidden = true;
+        bloque.querySelector<HTMLElement>('[data-reserva-ancla]')?.setAttribute('hidden', '');
+        const monto = bloque.querySelector('[data-reserva-monto]'); if (monto) monto.textContent = 'S/10';
+        return false;
+      }
+      const d = Math.floor(resta / 864e5), h = Math.floor(resta % 864e5 / 36e5), m = Math.floor(resta % 36e5 / 6e4);
+      if (tiempo) tiempo.textContent = `${d} d ${String(h).padStart(2, '0')} h ${String(m).padStart(2, '0')} min`;
+      return true;
+    };
+    if (pintar()) setInterval(pintar, 30000);
+  }
+</script>
