@@ -1,3 +1,6 @@
+import { Agent } from 'node:https';
+import { publicLookup } from '../../../security/public-network.js';
+import { isBlackboardTenantHost } from '../universities.js';
 import axios, { AxiosInstance, AxiosError } from 'axios';
 import path from 'path';
 import { createHash } from 'node:crypto';
@@ -126,6 +129,8 @@ export function createClient(session: Session, options: ClientOptions = {}): Axi
 
   const client = axios.create({
     baseURL: baseUrl,
+    ...(!connection.builtIn && !isBlackboardTenantHost(new URL(baseUrl).hostname)
+      ? { httpsAgent: new Agent({ lookup: publicLookup }), proxy: false as const } : {}),
     headers: {
       Cookie: cookieStr,
       Accept: 'application/json',

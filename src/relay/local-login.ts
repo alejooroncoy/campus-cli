@@ -1,3 +1,4 @@
+import { publicFetch } from '../security/public-network.js';
 import { saveVerifiedLocalCapture, type VerifiedLocalCapture } from './local-session.js';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
@@ -62,11 +63,10 @@ export async function resolveLoginConnection(
   const response = await request(new URL('/v1/universities', url));
   if (!response.ok) throw new Error('No se pudo leer el catálogo de universidades del relay.');
   const body = await response.json().catch(() => undefined);
-  let fromLookup = false;
   let entry: unknown = Array.isArray(body?.universities) ? body.universities.find((item: unknown) => (item as { code?: unknown })?.code === code) : undefined;
   if (!entry && lookup) {
     const found = await request(new URL(`/v1/universities/${encodeURIComponent(code)}`, url));
-    if (found.ok) { entry = (await found.json().catch(() => undefined))?.university; fromLookup = true; }
+    if (found.ok) entry = (await found.json().catch(() => undefined))?.university;
     else if (found.status !== 404) throw new Error('No se pudo consultar esta universidad en el relay.');
   }
   if (!entry || (entry as { code?: unknown }).code !== code) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
@@ -76,8 +76,6 @@ export async function resolveLoginConnection(
   }
   if (!connection.local) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
   if (!isBlackboardTenantHost(new URL(connection.origin).hostname)) {
-    // Una universidad agregada por un alumno solo puede ser un tenant *.blackboard.com: un dominio propio exige el catálogo curado.
-    if (fromLookup) throw new Error('El relay publicó una conexión no válida para esta universidad; no se abrirá su login.');
     await confirmLearn(connection.origin);
   }
   return connection;
@@ -87,7 +85,7 @@ export async function resolveLoginConnection(
  * Un dominio propio (`learn.universidad.edu`) se abre solo si responde como Blackboard Learn.
  * Sin redirecciones: la respuesta tiene que venir de ese mismo host.
  */
-export async function assertBlackboardLearn(origin: string, fetcher: typeof fetch = fetch): Promise<void> {
+export async function assertBlackboardLearn(origin: string, fetcher: typeof fetch = publicFetch as typeof fetch): Promise<void> {
   const failure = new Error('Esa dirección no responde como un aula virtual Blackboard; no se abrirá su login.');
   let body: unknown;
   try {

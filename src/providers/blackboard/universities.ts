@@ -6,8 +6,8 @@
  * que el relay aplica a su tabla (`university-catalog.ts` en campus-cli-internal).
  */
 
-export type BlackboardLoginKind = 'saml' | 'native' | 'palermo_sso';
-const LOGIN_KINDS: ReadonlySet<string> = new Set<BlackboardLoginKind>(['saml', 'native', 'palermo_sso']);
+export type BlackboardLoginKind = 'saml' | 'native' | 'browser' | 'palermo_sso';
+const LOGIN_KINDS: ReadonlySet<string> = new Set<BlackboardLoginKind>(['saml', 'native', 'browser', 'palermo_sso']);
 
 export type BlackboardConnection = {
   readonly id: string;
@@ -60,7 +60,7 @@ export function isBlackboardTenantHost(host: string): boolean {
  * el alumno confirma el host antes de abrirlo, y uno parecido pasaría por el verdadero.
  * Sus cookies se aceptan solo del host exacto, igual que un tenant de *.blackboard.com.
  */
-function isPublicCustomHost(host: string): boolean {
+export function isPublicCustomHost(host: string): boolean {
   if (host.length > 253 || host === 'blackboard.com' || `.${host}.`.includes('.blackboard.com.')) return false;
   const known = [...Object.keys(VERIFIED_CUSTOM_ORIGINS), ...Object.values(BLACKBOARD_UNIVERSITIES).map(university => new URL(university.origin).hostname)];
   if (known.some(knownHost => host.startsWith(`${knownHost}.`))) return false;
@@ -154,7 +154,9 @@ function validatedConnection(input: {
     ? input.loginKind as BlackboardLoginKind : reject('unknown login kind');
   const samlApId = input.samlApId === null || input.samlApId === undefined ? undefined
     : typeof input.samlApId === 'string' && SAML_AP_ID.test(input.samlApId) ? input.samlApId : reject('invalid samlApId');
-  if (loginKind !== 'native' && !samlApId) reject(`${loginKind} requires samlApId`);
+  if ((loginKind === 'saml' || loginKind === 'palermo_sso') && !samlApId) reject(`${loginKind} requires samlApId`);
+
+  if (loginKind === 'browser' && samlApId) reject(`${loginKind} cannot carry samlApId`);
 
   // Sin lista explícita (una sesión guardada) solo se acepta el host: nunca más de lo que el catálogo pudo publicar.
   const domains = input.cookieDomains === undefined ? [host]
@@ -287,7 +289,7 @@ export function acceptsCookieDomain(connection: BlackboardConnection, cookieDoma
 }
 
 export function connectionLoginUrl(connection: BlackboardConnection): string {
-  if (connection.loginKind === 'native') return new URL('/webapps/login/', connection.origin).href;
+  if (connection.loginKind === 'native' || connection.loginKind === 'browser') return new URL('/webapps/login/', connection.origin).href;
   const { origin, samlApId } = connection;
   return `${origin}/auth-saml/saml/login?apId=${samlApId}&redirectUrl=${encodeURIComponent(`${origin}/ultra`)}`;
 }

@@ -239,11 +239,11 @@ test('el login local toma una universidad nueva del catálogo del relay y descar
   assert.deepEqual(confirmed, ['https://learn.otra.edu']);
   await assert.rejects(resolveLoginConnection('nueva-pe', url, catalog([ownDomain]).request, async () => { throw new Error('no Learn'); }), /no Learn/);
   await assert.rejects(resolveLoginConnection('nueva-pe', url, catalog([NEW], false).request), /catálogo/);
-  // Una universidad agregada por un alumno (ruta `lookup`) nunca puede traer un dominio propio, aunque el catálogo curado sí.
+  // Un dominio agregado por un alumno exige la misma confirmación y comprobación Learn.
   const lookupOnly = (university: unknown) => async (input: URL) =>
     new Response(JSON.stringify(input.pathname === '/v1/universities' ? { version: 'v', universities: [] } : { university }), { status: 200 });
-  await assert.rejects(resolveLoginConnection('nueva-pe', url, lookupOnly(ownDomain), confirm, true), /no válida/);
-  assert.deepEqual(confirmed, ['https://learn.otra.edu'], 'no se llegó a preguntar por el dominio propio');
+  assert.equal((await resolveLoginConnection('nueva-pe', url, lookupOnly(ownDomain), confirm, true)).origin, 'https://learn.otra.edu');
+  assert.deepEqual(confirmed, ['https://learn.otra.edu', 'https://learn.otra.edu']);
   assert.equal((await resolveLoginConnection('nueva-pe', url, lookupOnly(NEW), confirm, true)).origin, 'https://nueva.blackboard.com');
   await assert.rejects(resolveLoginConnection('../etc', url, fresh.request), /no admitida/);
 });
