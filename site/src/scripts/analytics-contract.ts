@@ -13,6 +13,7 @@ export const events = new Set([
   'campus_agent_followup_saved','campus_agent_support_opened',
   'campus_guest_signup_invite_viewed','campus_guest_signup_started','campus_guest_signup_dismissed',
   'campus_guest_sample_assigned','campus_guest_sample_served','campus_guest_sample_cta_clicked',
+  'campus_guest_wall_viewed','campus_guest_wall_cta_clicked',
   'campus_materials_handoff_ready','campus_materials_handoff_copied',
   'campus_plus_offer_viewed','campus_plus_step_viewed','campus_plus_checkout_started','campus_plus_quote_expired','campus_plus_flow_opened','campus_feedback_submitted',
   // La oferta del primer mes dentro de la app (banner): cuándo se ve y cuándo la ocultan.
@@ -37,6 +38,9 @@ export const events = new Set([
 // exposición ($feature_flag_called) y como propiedad $feature/<flag> de los eventos.
 export const experiments: Record<string, readonly string[]> = {
   'campito-hero-angle': ['control', 'ponte-al-dia', 'trabajo'],
+  'verano-banner-gancho': ['control', 'materiales', 'entregas'],
+  // Muro del asistente sin cuenta: el actual contra uno que enseña una respuesta de ejemplo antes de pedir la cuenta.
+  'guest-wall-preview': ['control', 'preview'],
 };
 const experimentValue = (key: string, value: unknown, input: Record<string, unknown>): boolean => {
   if (typeof value !== 'string') return false;
@@ -48,6 +52,7 @@ const experimentValue = (key: string, value: unknown, input: Record<string, unkn
 const categories: Record<string, readonly string[]> = {
   example:['professor_reviews','course_professors','grade_workbook','study_plan','academic_work'],
   guest_sample_arm:['sample','gate'],
+  guest_wall_variant:['control','preview'],
   calculation_mode: ['credits', 'percentages'],
   // Por qué el cálculo no dio resultado: solo la categoría, nunca los valores escritos.
   invalid_reason: ['empty_field', 'grade_range', 'credits_range', 'percent_sum', 'no_rows'],
@@ -64,9 +69,9 @@ const categories: Record<string, readonly string[]> = {
   activity:['connecting','search','course','reviews','answer','academic','grades'],
   feedback_kind:['agent','plus'],reason:['resolved','not_resolved','price','unclear_value','payment_difficult','not_needed','technical_problem','other'],
   home_university: ['upc', 'upn', 'ulima', 'palermo', 'otra'],
-  page: ['tools', 'tool_average', 'tool_thesis', 'tool_figure', 'tool_study', 'tool_courses', 'tool_apa_format', 'tool_apa_rules', 'shared_class', 'home', 'ucal', 'app', 'assistant', 'connect', 'profile', 'turnitin_app', 'plus', 'turnitin', 'professors', 'blackboard_upc', 'chatgpt', 'terminal', 'cli', 'mcp', 'blog', 'privacy', 'professor_directory', 'professor_profile', 'professor_review_form', 'professor_review_link', 'professor_reviews', 'library', 'library_item', 'library_app', 'campus_reviews', 'about', 'contact', 'terms', 'independence', 'campito', 'other'],
-  target: ['tools', 'tool_average', 'tool_thesis', 'tool_figure', 'tool_study', 'tool_courses', 'tool_apa_format', 'tool_apa_rules', 'ucal', 'app', 'assistant', 'connect', 'profile', 'turnitin_app', 'plus', 'turnitin', 'professors', 'blackboard_upc', 'chatgpt', 'terminal', 'cli', 'mcp', 'blog', 'privacy', 'professor_directory', 'professor_profile', 'professor_review_form', 'professor_review_link', 'professor_reviews', 'library', 'library_item', 'library_app', 'campus_reviews', 'about', 'contact', 'terms', 'independence', 'campito', 'other', 'plans', 'features', 'whatsapp', 'auth', 'campito_install', 'google', 'outlook', 'apple', 'copy'],
-  location: ['header', 'hero', 'trial', 'free', 'plus', 'features', 'research', 'onboarding', 'faq', 'closing', 'footer', 'app', 'professor_profile', 'professor_profile_cta', 'tool_result', 'tool_footer', 'review_invite', 'review_gate', 'plus_promo', 'sidebar_plan', 'other'],
+  page: ['tools', 'tool_average', 'tool_thesis', 'tool_figure', 'tool_study', 'tool_courses', 'tool_apa_format', 'tool_apa_rules', 'shared_class', 'home', 'ucal', 'app', 'assistant', 'connect', 'profile', 'turnitin_app', 'plus', 'turnitin', 'professors', 'blackboard_upc', 'chatgpt', 'terminal', 'cli', 'mcp', 'blog', 'privacy', 'professor_directory', 'professor_profile', 'professor_review_form', 'professor_review_link', 'professor_reviews', 'library', 'library_item', 'library_app', 'campus_reviews', 'about', 'contact', 'terms', 'independence', 'campito', 'verano', 'other'],
+  target: ['tools', 'tool_average', 'tool_thesis', 'tool_figure', 'tool_study', 'tool_courses', 'tool_apa_format', 'tool_apa_rules', 'ucal', 'app', 'assistant', 'connect', 'profile', 'turnitin_app', 'plus', 'turnitin', 'professors', 'blackboard_upc', 'chatgpt', 'terminal', 'cli', 'mcp', 'blog', 'privacy', 'professor_directory', 'professor_profile', 'professor_review_form', 'professor_review_link', 'professor_reviews', 'library', 'library_item', 'library_app', 'campus_reviews', 'about', 'contact', 'terms', 'independence', 'campito', 'verano', 'other', 'plans', 'features', 'whatsapp', 'auth', 'campito_install', 'google', 'outlook', 'apple', 'copy'],
+  location: ['header', 'hero', 'trial', 'free', 'plus', 'features', 'research', 'onboarding', 'faq', 'closing', 'footer', 'app', 'professor_profile', 'professor_profile_cta', 'tool_result', 'tool_footer', 'review_invite', 'review_gate', 'plus_promo', 'sidebar_plan', 'verano_banner', 'other'],
   section: ['plans', 'features', 'assignments', 'in_class', 'exam_review', 'research', 'onboarding', 'faq', 'closing'],
   intent: ['trial', 'free', 'plus', 'connect', 'turnitin', 'signup', 'support', 'navigate', 'ask', 'install'],
   selected_plan: ['trial', 'free', 'plus'], current_plan: ['guest', 'free', 'plus', 'unavailable'],
@@ -133,6 +138,7 @@ export function analyticsPage(path: string): string {
   if (professor) return professor[3] ? 'professor_review_form' : professor[2] ? 'professor_profile' : 'professor_directory';
   const tools: Record<string, string> = { '/herramientas/': 'tools', '/herramientas/promedio-ponderado/': 'tool_average', '/herramientas/citar-tesis-apa-7/': 'tool_thesis', '/herramientas/citar-figura-apa-7/': 'tool_figure', '/herramientas/estudiar-pdf/': 'tool_study', '/herramientas/cursos-verano-electivos/': 'tool_courses', '/herramientas/formato-apa-7/': 'tool_apa_format', '/herramientas/normas-apa-7ma-edicion/': 'tool_apa_rules' };
   if (tools[path]) return tools[path];
+  if (path.startsWith('/upc/verano-2027/')) return 'verano';
   if (path.startsWith('/biblioteca/') && path !== '/biblioteca/') return 'library_item';
   // Apuntes de una clase compartida: el enlace abre la clase, nunca viaja a la analítica.
   if (/^\/clase\/[^/]+\/$/.test(path)) return 'shared_class';

@@ -1,0 +1,95 @@
+---
+// Reserva de Campito para el verano, al estilo de las ofertas que más venden: problema primero,
+// precio ancla, fecha límite REAL (el precio de finales termina el 19-dic) y un solo botón.
+// Sin cifras ni escasez inventadas: la urgencia es la fecha de la oferta.
+interface Props { origen: string; programa?: 'pregrado' | 'epe' }
+const { origen, programa = 'pregrado' } = Astro.props;
+// Inicio de clases según Banner: Pregrado 202701 y EPE 202705.
+const { inicio, desde } = { pregrado: { inicio: '11 de enero', desde: '2027-01-11T05:00:00Z' }, epe: { inicio: '18 de enero', desde: '2027-01-18T05:00:00Z' } }[programa];
+const href = `/app/plus/?reservar=${programa}&utm_source=${origen}&utm_medium=web&utm_campaign=reserva-verano`;
+---
+<section class="v-campito" aria-labelledby={`v-campito-${origen}`} data-reserva data-inicio={desde}>
+  <div>
+    <h2 id={`v-campito-${origen}`} data-reserva-gancho>«Esto entra en el parcial». ¿Lo escuchaste?</h2>
+    <div class="v-demo" role="img" aria-label="Ejemplo: le preguntas a tu IA qué entra en el parcial y responde con el minuto de la clase en que lo dijo el profe.">
+      <p class="v-demo-yo" data-reserva-pregunta>¿Qué dijo el profe que entra en el parcial?</p>
+      <p class="v-demo-ia"><b data-reserva-clave>Minuto 47:</b> <span data-reserva-respuesta>«las semanas 3 y 4, con un ejercicio como el de hoy».</span></p>
+      <small>Ejemplo</small>
+    </div>
+    <p class="v-campito-cuerpo" data-reserva-cuerpo>Campito guarda lo que se dijo en tu clase. Tú se lo preguntas a tu IA, que también lee tu Blackboard.</p>
+  </div>
+  <div class="v-reserva">
+    <img src="/assets/campu/campito-clase-v1-256.webp" alt="" width="84" height="84" loading="lazy" />
+    <p class="v-reserva-precio" data-reserva-precio><s data-reserva-ancla>S/10</s><strong data-reserva-monto>S/5</strong><span data-reserva-periodo>tu primer mes, empieza el {inicio}</span></p>
+    <p class="v-reserva-cuenta" data-reserva-cuenta data-fin="2026-12-20T05:00:00Z">Este precio termina el 19 de diciembre. Quedan <b data-reserva-tiempo>…</b></p>
+    <a class="v-boton" href={href} data-reserva-boton>Reservar mi Campito de verano</a>
+    <p class="v-reserva-nota" data-reserva-nota>En tu primera reserva, 1 semana gratis desde que pagas. Devolución hasta que empiece el verano.</p>
+  </div>
+</section>
+<script>
+  import { experimentVariant } from '../scripts/analytics.ts';
+  // Test A/B/C del ángulo (verano-banner-gancho): lo dicho en clase («control», el que ya viene en la página),
+  // no buscar qué subirle a la IA, o las entregas. La variante se pide poco antes de que el banner entre en
+  // pantalla: así solo cuenta como visto quien llega hasta él.
+  const ANGULOS: Record<string, Record<'gancho' | 'pregunta' | 'clave' | 'respuesta' | 'cuerpo' | 'resumen', string>> = {
+    materiales: {
+      gancho: 'Deja de buscar qué subirle a tu IA.',
+      pregunta: 'Explícame lo que toca esta semana.',
+      clave: 'Revisé tu Blackboard:',
+      respuesta: 'hay una lectura y una práctica. Empecemos por la lectura.',
+      cuerpo: 'Campus conecta tu Blackboard con la IA que ya usas y ella busca tus materiales. Con Campito, también sabe lo que se dijo en clase.',
+      resumen: 'Ejemplo: le pides a tu IA que explique lo de esta semana y ella busca los materiales en tu Blackboard.',
+    },
+    entregas: {
+      gancho: '¿Qué tienes que entregar esta semana?',
+      pregunta: '¿Qué me falta entregar?',
+      clave: 'Dos cosas:',
+      respuesta: 'la práctica vence el jueves y el avance, el domingo.',
+      cuerpo: 'Tu IA lee tu Blackboard y te dice qué falta y para cuándo. Con Campito, también sabe lo que el profe pidió en clase.',
+      resumen: 'Ejemplo: le preguntas a tu IA qué te falta entregar y responde con las fechas de tu Blackboard.',
+    },
+  };
+  const gancho = document.querySelector<HTMLElement>('[data-reserva-gancho]');
+  if (gancho) {
+    const cerca = new IntersectionObserver((entradas) => {
+      if (!entradas.some((entrada) => entrada.isIntersecting)) return;
+      cerca.disconnect();
+      void experimentVariant('verano-banner-gancho').then((variante) => {
+        const angulo = ANGULOS[variante];
+        const seccion = gancho.closest('[data-reserva]');
+        if (!angulo || !seccion) return;
+        for (const parte of ['gancho', 'pregunta', 'clave', 'respuesta', 'cuerpo'] as const) {
+          const nodo = seccion.querySelector(`[data-reserva-${parte}]`); if (nodo) nodo.textContent = angulo[parte];
+        }
+        seccion.querySelector('.v-demo')?.setAttribute('aria-label', angulo.resumen);
+      });
+    }, { rootMargin: '300px' });
+    cerca.observe(gancho);
+  }
+  const bloque = document.querySelector<HTMLElement>('[data-reserva]');
+  const cuenta = document.querySelector<HTMLElement>('[data-reserva-cuenta]');
+  // Empezadas las clases ya no hay nada que reservar.
+  if (bloque && Date.now() >= Date.parse(bloque.dataset.inicio ?? '')) {
+    const poner = (parte: string, texto: string) => { const nodo = bloque.querySelector(`[data-reserva-${parte}]`); if (nodo) nodo.textContent = texto; };
+    poner('periodo', 'un mes de Plus con Campito');
+    poner('boton', 'Quiero Campito');
+    poner('nota', 'Pagas un mes y decides si sigues. Sin cobro automático.');
+  }
+  if (bloque && cuenta) {
+    const fin = Date.parse(cuenta.dataset.fin ?? '');
+    const tiempo = cuenta.querySelector('[data-reserva-tiempo]');
+    const pintar = () => {
+      const resta = fin - Date.now();
+      if (!(resta > 0)) { // Pasó la fecha: sin ancla ni cuenta atrás, el precio normal.
+        cuenta.hidden = true;
+        bloque.querySelector<HTMLElement>('[data-reserva-ancla]')?.setAttribute('hidden', '');
+        const monto = bloque.querySelector('[data-reserva-monto]'); if (monto) monto.textContent = 'S/10';
+        return false;
+      }
+      const d = Math.floor(resta / 864e5), h = Math.floor(resta % 864e5 / 36e5), m = Math.floor(resta % 36e5 / 6e4);
+      if (tiempo) tiempo.textContent = `${d} d ${String(h).padStart(2, '0')} h ${String(m).padStart(2, '0')} min`;
+      return true;
+    };
+    if (pintar()) setInterval(pintar, 30000);
+  }
+</script>
