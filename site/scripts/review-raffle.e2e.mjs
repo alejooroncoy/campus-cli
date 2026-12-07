@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {chromium,webkit} from 'playwright';
+import {startRaffleFixture} from './review-raffle-fixture.mjs';
+const fixture=await startRaffleFixture();
+try{for(const engine of [chromium,webkit]){
+ const browser=await engine.launch({headless:true});
+ try{for(const width of [375,1280]){
+  fixture.state.scenario='active';fixture.state.entries.length=0;fixture.state.submissions.length=0;
+  const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'}),page=await context.newPage(),errors=[],outbound=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',route=>{if(new URL(route.request().url()).origin!==fixture.origin){outbound.push(route.request().url());return route.abort();}return route.continue();});
+  await context.addInitScript(()=>localStorage.setItem('campus-university-choice-v1',JSON.stringify({version:1,university:{id:1,name:'UPC',shortName:'UPC'}})));
+  try{
+   await page.goto(fixture.origin+'/sorteos/');await page.getByText('Participaciones abiertas',{exact:true}).waitFor();
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   await page.getByRole('link',{name:'Leer las bases',exact:true}).click();await page.getByRole('heading',{name:'Bases del sorteo de reseñas',exact:true}).waitFor();assert.equal(await page.getByText(/Solo reseñas nuevas enviadas/).isVisible(),true);
+   await page.getByRole('link',{name:'Volver al sorteo',exact:true}).first().click();await page.getByText('Participaciones abiertas',{exact:true}).waitFor();
+   await page.locator('.raffle-hero [data-raffle-enter]').click();await page.getByRole('dialog').waitFor();
+   await page.getByRole('textbox',{name:'Curso',exact:true}).fill('Curso');await page.getByRole('button',{name:/Curso ficticio de prueba/}).click();
+   await page.getByRole('button',{name:/Docente ficticio de prueba/}).click();
+   await page.getByRole('textbox',{name:'Tu experiencia',exact:true}).fill('Explicó con ejemplos claros y las evaluaciones incluyeron lo practicado.');
+   const consent=page.getByRole('checkbox',{name:/Quiero participar/});await consent.waitFor();assert.equal(await consent.isChecked(),false);await consent.check();
+   await page.getByRole('button',{name:'Revisar reseña',exact:true}).click();await page.getByRole('button',{name:'Confirmar y enviar',exact:true}).click();
+   await page.getByText('Para participar, indica el curso, el ciclo y una experiencia propia de al menos 40 caracteres.',{exact:true}).first().waitFor();assert.equal(fixture.state.submissions.length,0);
+   await page.getByRole('textbox',{name:/Ciclo/}).fill('2026-2');await page.getByRole('button',{name:'Revisar reseña',exact:true}).click();
+   await page.getByRole('button',{name:'Confirmar y enviar',exact:true}).click();await page.getByRole('heading',{name:'Reseña recibida',exact:true}).waitFor();
+   assert.equal(fixture.state.submissions.length,1);assert.deepEqual(fixture.state.submissions[0].raffle,{rulesVersion:'2026-12-07',experienceConfirmed:true,eligibilityConfirmed:true});
+   await page.getByRole('link',{name:'Consultar mis participaciones y los sorteos'}).click();await page.getByText('Válida: suma una participación',{exact:true}).waitFor();assert.equal(await page.locator('.raffle-mine__entry').count(),1);
+   fixture.state.scenario='offline';await page.reload();await page.getByText('No pudimos comprobar el sorteo',{exact:true}).waitFor();assert.equal(await page.locator('.raffle-hero [data-raffle-enter]').getAttribute('aria-disabled'),'true');
+   fixture.state.scenario='guest';await page.getByRole('button',{name:'Volver a comprobar',exact:true}).click();await page.getByRole('button',{name:'Volver a cargar mis participaciones',exact:true}).click();await page.getByRole('link',{name:'Iniciar sesión para consultar',exact:true}).waitFor();
+   fixture.state.scenario='drawn';await page.reload();await page.getByText('Fechas y resultados',{exact:true}).click();await page.getByRole('link',{name:'Ver acta del sorteo',exact:true}).waitFor();assert.ok((await page.locator('[data-round-status]').first().textContent()).includes('Premio pendiente de entrega'));
+   fixture.state.scenario='held';await page.goto(fixture.origin+'/profes/upc/docente-ficticio-de-prueba/escribir/');
+   await page.getByRole('combobox',{name:'Curso (opcional)',exact:true}).selectOption('11');
+   await page.getByRole('textbox',{name:'Tu experiencia',exact:false}).fill('En esta prueba el docente explica bien, pero devuelve muy tarde los exámenes.');
+   await page.getByRole('textbox',{name:'Ciclo (opcional)',exact:true}).fill('2026-2');
+   await page.getByRole('checkbox',{name:/Quiero participar/}).check();await page.getByRole('button',{name:'Revisar mi reseña',exact:true}).click();
+   await page.getByRole('button',{name:'Confirmar y enviar',exact:true}).click();await page.getByText(/Tu participación está pendiente de revisión/).waitFor();
+   assert.equal(fixture.state.submissions.length,2);assert.ok(fixture.state.submissions[1].raffle);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   assert.deepEqual(errors,[]);console.log(JSON.stringify({engine:engine.name(),width,result:'passed',blockedExternalRequests:outbound.length}));
+  }finally{await context.close();}
+ }}finally{await browser.close();}
+}}finally{await fixture.close();}

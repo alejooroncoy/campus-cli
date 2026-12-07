@@ -1,0 +1,47 @@
+{
+  "created": "2026-12-07",
+  "method": "HTML5 playback of the approved 8-second local layer animation of the generated Campito render",
+  "source": "output/campito-3d/campito-camina-premio-centered-v3.mp4",
+  "provenance": "output/campito-3d/campito-animation-centered-v3-provenance.json",
+  "renderSource": "marketing/sorteos-resenas-2026/campito-3d-animation/render.mjs",
+  "duration": 8,
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "audioStreams": 0,
+  "subtitle": "Solo por mis reseñas",
+  "subtitleDisplay": "Original burned caption covered by page-colored floor band; responsive HTML caption 12–15px at 4.70–7.85s for readable mobile text. Always visible in reduced motion/error fallback.",
+  "playback": {
+    "autoplay": "Once on first visible entrance, muted and inline",
+    "replay": "Tap Campito/stage, Repetir animación button, Enter/Space",
+    "pause": "Explicit pause retained across scrolling; playing video suspended offscreen/hidden and resumed on return",
+    "end": "Hold last frame, no loop",
+    "sound": "No audio stream; muted/defaultMuted/volume0 enforced; no audio controls",
+    "reducedMotion": "Static offering/wink poster and readable phrase; no MP4 request",
+    "error": "Static poster/phrase, manual retry, review CTA preserved",
+    "webgl": "Not imported by this route"
+  },
+  "outputs": [
+    {
+      "path": "public/assets/campu/campito-prize-walk-v3.mp4",
+      "bytes": 507878,
+      "sha256": "73a48b72b49a0432988a6af26abb2ba0bbe196be8c70ad207bfe5fb395e71e3c"
+    },
+    {
+      "path": "public/assets/campu/campito-prize-start-v3.webp",
+      "bytes": 59264,
+      "sha256": "bf497914615c16e10be41963ca82dd09f5d6ea132bf4db9f4d8ed03353ad8604"
+    },
+    {
+      "path": "public/assets/campu/campito-prize-still-v3.webp",
+      "bytes": 111398,
+      "sha256": "760c8c16d603bf1af94ac2bd5f78447dea5bcfd642db6b2e90a13a33a966f382"
+    }
+  ],
+  "background": {
+    "value": "#f4f8f8",
+    "pageToken": "--canvas",
+    "request": "Match animation and poster background to the page; retain approved character, animation, timing and silent audio configuration."
+  },
+  "centering": "Character body settles at x640 of1280; heading uses the full620px column with no inherited570px cap."
+}

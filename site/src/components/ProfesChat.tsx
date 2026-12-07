@@ -1,6 +1,8 @@
 import CharacterGreeting from './CharacterGreeting';
 import GuestWall from './GuestWall';
 import {CHARACTER_NAME} from '../lib/character.mjs';
+import ReviewRaffleChoice from './ReviewRaffleChoice';
+import {raffleConsent,raffleReviewComplete,raffleRequirement,type RaffleCampaign} from '../lib/review-raffle';
 import AgentFeedback from './AgentFeedback';
 import { consumeConversationHandoff } from '../scripts/account-onboarding';
 import { analyticsHeaders, track } from '../scripts/analytics';
@@ -765,6 +767,7 @@ export default function ProfesChat() {
   const [reviewSending, setReviewSending] = useState(false);
   const [reviewError, setReviewError] = useState("");
   const [reviewResult, setReviewResult] = useState("");
+  const [reviewRaffle,setReviewRaffle]=useState<RaffleCampaign|null>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -1189,6 +1192,7 @@ export default function ProfesChat() {
 
   async function sendReview() {
     if (!reviewProfessor || reviewSending) return;
+    if(reviewRaffle&&!raffleReviewComplete(reviewText,Boolean(reviewCourse||reviewCourseName),reviewTerm)){setReviewError(raffleRequirement);setReviewStep('edit');return;}
     setReviewSending(true); setReviewError("");
     try {
       const response = await fetch("/api/app/profes/reviews", {
@@ -1197,11 +1201,13 @@ export default function ProfesChat() {
           ...(reviewCourse ? { courseId: reviewCourse.id } : {}),
           ...(reviewCourseName ? { courseName: reviewCourseName } : {}),
           ...(reviewRating ? { rating: Number(reviewRating) } : {}),
-          ...(reviewTerm ? { term: reviewTerm.trim() } : {}) }),
+          ...(reviewTerm ? { term: reviewTerm.trim() } : {}),
+          ...(reviewRaffle?{raffle:raffleConsent(reviewRaffle)}:{}) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "No pudimos enviar la reseña.");
-      setReviewResult(data.message ?? "Recibimos tu reseña.");
+      setReviewResult([data.message??'Recibimos tu reseña.',data.raffle?.message,data.raffle?.ticket?`Tu código de participación: ${data.raffle.ticket}`:null].filter(Boolean).join(' '));
+      setReviewRaffle(null);
       setReviewStep("done");
       try { sessionStorage.removeItem("campus-profes-review-draft"); } catch { /* Sent successfully. */ }
     } catch (error) { setReviewError(error instanceof Error ? error.message : "No pudimos enviar la reseña."); }
@@ -1608,7 +1614,7 @@ export default function ProfesChat() {
             <button type="button" className="app-profes-review__close" onClick={closeReview} disabled={reviewSending} aria-label="Cerrar reseña">×</button>
           </header>
           <div className="app-profes-review__body">
-            {reviewStep === "done" ? <p role="status">{reviewResult}</p>
+            {reviewStep === "done" ? <><p role="status">{reviewResult}</p>{session?.university?.shortName==='UPC'?<a className="app-profes-review__secondary" href="/sorteos/#participaciones">Consultar mis participaciones y los sorteos</a>:null}</>
               : reviewStep === "confirm" ? (
                 <div className="app-profes-review__preview">
                   <strong>{reviewProfessor?.name}</strong>
@@ -1669,6 +1675,8 @@ export default function ProfesChat() {
                   </div>
                 </>
               )}
+            <ReviewRaffleChoice enabled={reviewOpen&&(reviewStep==='edit'||reviewStep==='confirm')&&session?.university?.shortName==='UPC'} selected={Boolean(reviewRaffle)} onChange={setReviewRaffle}/>
+            {reviewRaffle&&!raffleReviewComplete(reviewText,Boolean(reviewCourse||reviewCourseName),reviewTerm)?<p className="review-raffle-choice__help">{raffleRequirement}</p>:null}
             {reviewError ? <>
               <p className="app-profes-review__error" role="alert">{reviewError}</p>
               {reviewStep === "select" ? <button type="button" className="app-profes-review__secondary" onClick={() => setReviewLookupAttempt(attempt => attempt + 1)}>Reintentar búsqueda</button> : null}

@@ -2,6 +2,7 @@ import { track, analyticsSession } from './analytics';
 import {DEFAULT_PROFESSOR_UNIVERSITY,professorUniversity,sessionMatchesUniversity} from '../lib/professor-universities.mjs';
 // La universidad de la ficha la fija el servidor en data-university; sin ella (HTML anterior), la UPC.
 const pageUniversity=(element:HTMLElement|null|undefined)=>professorUniversity(element?.dataset.university)??professorUniversity(DEFAULT_PROFESSOR_UNIVERSITY)!;
+import {loadReviewRaffle,raffleConsent,raffleConsentLabel,raffleReviewComplete,raffleRequirement,type RaffleCampaign} from '../lib/review-raffle';
 function initReviewForm(){
  const root=document.querySelector<HTMLElement>('[data-review-form-root]');
  if(!root||root.dataset.bound)return;root.dataset.bound='true';
@@ -9,6 +10,15 @@ function initReviewForm(){
  const editor=find<HTMLFormElement>('[data-review-editor]'),gate=find<HTMLElement>('[data-review-gate]'),confirm=find<HTMLElement>('[data-review-confirm]'),done=find<HTMLElement>('[data-review-done]'),error=find<HTMLElement>('[data-review-error]');
  const field=(name:string)=>editor.elements.namedItem(name) as HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement;
  const preview=root.dataset.preview==='true',university=pageUniversity(root);let sending=false;
+ let raffle:RaffleCampaign|null=null;let raffleSelected=false;
+ const rafflePanel=document.createElement('section');rafflePanel.className='review-raffle-choice';rafflePanel.hidden=true;
+ const raffleTitle=document.createElement('strong');raffleTitle.textContent='Esta reseña puede participar por S/15';
+ const raffleLabel=document.createElement('label'),raffleCheck=document.createElement('input'),raffleText=document.createElement('span');
+ raffleCheck.type='checkbox';raffleCheck.addEventListener('change',()=>{raffleSelected=raffleCheck.checked;});raffleText.textContent=raffleConsentLabel;raffleLabel.append(raffleCheck,raffleText);
+ const raffleHelp=document.createElement('p');raffleHelp.className='review-raffle-choice__help';raffleHelp.textContent='Curso, ciclo y una experiencia de al menos 40 caracteres. Cada reseña nueva y distinta suma una oportunidad. La reseña indicará que se recogió en una campaña con sorteo. ';
+ const bases=document.createElement('a');bases.href='/sorteos/bases/';bases.target='_blank';bases.rel='noopener noreferrer';bases.textContent='Leer bases (abre otra pestaña)';raffleHelp.append(bases);rafflePanel.append(raffleTitle,raffleLabel,raffleHelp);
+ editor.querySelector('button[type=submit]')!.before(rafflePanel);
+ if(!preview&&university.slug==='upc')void loadReviewRaffle().then(data=>{if(data.active&&data.rounds.some(r=>r.accepting)){raffle=data;rafflePanel.hidden=false;}}).catch(()=>{raffleHelp.textContent='No pudimos comprobar el sorteo. Recarga antes de enviar si quieres participar.';rafflePanel.replaceChildren(raffleHelp);rafflePanel.hidden=false;});
  const step=(n:number)=>{root.querySelectorAll<HTMLElement>('[data-review-step]').forEach(el=>{if(Number(el.dataset.reviewStep)===n)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');});};
  const showError=(message:string)=>{error.textContent=message;error.hidden=false;};
  // El slug solo es único dentro de una universidad: el borrador se guarda por universidad y profesor.
@@ -66,11 +76,12 @@ function initReviewForm(){
  editor.addEventListener('submit',event=>{
   event.preventDefault();if(!editor.reportValidity())return;
   const text=field('text').value.trim();if(text.length<10){showError('Escribe al menos 10 caracteres sobre tu experiencia.');return;}
+  if(raffleSelected&&!raffleReviewComplete(text,Boolean(courseSelect.value),field('term').value)){showError(raffleRequirement);return;}
   if(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i.test(text)||/(?:\+?51)?\s*9(?:[\s-]*\d){8}\b/.test(text)){showError('Quita correos y teléfonos del texto antes de compartirlo.');return;}
   error.hidden=true;find('[data-review-text]').textContent=text;
   const course=courseSelect;
   const courseLabel=course.value==='__other__'?courseName.value.trim():course.value?course.selectedOptions[0].textContent:'Curso no indicado';
-  find('[data-review-context]').textContent=[courseLabel,field('term').value?`Ciclo ${field('term').value}`:null].filter(Boolean).join(' · ');
+  find('[data-review-context]').textContent=[courseLabel,field('term').value?`Ciclo ${field('term').value}`:null,raffleSelected?'Participa en el sorteo semanal de S/15 con las bases aceptadas':null].filter(Boolean).join(' · ');
   find('[data-review-score]').textContent=field('rating').value?`Valoración al profesor: ${field('rating').value}/10`:'Sin puntuación numérica';
   if (!preview) track('campus_review_previewed');
   editor.hidden=true;confirm.hidden=false;step(3);confirm.querySelector('h2')!.setAttribute('tabindex','-1');confirm.querySelector('h2')!.focus();confirm.scrollIntoView({block:'start'});
@@ -80,9 +91,9 @@ function initReviewForm(){
   if(sending)return;sending=true;error.hidden=true;
   const button=find<HTMLButtonElement>('[data-review-submit]');button.disabled=true;button.setAttribute('aria-busy','true');
   try{
-   const input={professorId:Number(root.dataset.professorId),universitySlug:university.slug,text:field('text').value.trim(),...(courseSelect.value&&courseSelect.value!=='__other__'?{courseId:Number(courseSelect.value)}:{}),...(courseSelect.value==='__other__'?{courseName:courseName.value.trim()}:{}),...(field('rating').value?{rating:Number(field('rating').value)}:{}),...(field('term').value?{term:field('term').value}:{})};
+   const input={professorId:Number(root.dataset.professorId),universitySlug:university.slug,text:field('text').value.trim(),...(courseSelect.value&&courseSelect.value!=='__other__'?{courseId:Number(courseSelect.value)}:{}),...(courseSelect.value==='__other__'?{courseName:courseName.value.trim()}:{}),...(field('rating').value?{rating:Number(field('rating').value)}:{}),...(field('term').value?{term:field('term').value}:{}),...(raffleSelected&&raffle?{raffle:raffleConsent(raffle)}:{})};
    let message='Simulación completada. No se ha guardado ni publicado ninguna reseña.';
-   if(!preview){const response=await fetch('/api/app/profes/reviews/',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(input),signal:AbortSignal.timeout(15000)});const result=await response.json();if(!response.ok)throw new Error(result.error??'No pudimos recibir la reseña.');message=result.message;}
+   if(!preview){const response=await fetch('/api/app/profes/reviews/',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(input),signal:AbortSignal.timeout(15000)});const result=await response.json();if(!response.ok)throw new Error(result.error??'No pudimos recibir la reseña.');message=[result.message,result.raffle?.message,result.raffle?.ticket?`Tu código de participación: ${result.raffle.ticket}`:null].filter(Boolean).join(' ');}
    if (!preview) track('campus_review_received');
    confirm.hidden=true;done.hidden=false;find('[data-review-done-title]').textContent=preview?'Prueba del formulario completada':'Reseña recibida';find('[data-review-done-message]').textContent=message;
    try{sessionStorage.removeItem(key);}catch{}done.scrollIntoView({block:'start'});
