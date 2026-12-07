@@ -100,7 +100,7 @@ test('captureWithProfile reutiliza el perfil, va en headless y cierra el context
   try {
     const launches: Array<{ dir: string; headless?: boolean }> = [];
     let closes = 0;
-    const page = { goto: async () => {}, waitForURL: async () => {}, waitForTimeout: async () => {} };
+    const page = { url: () => 'https://aulavirtual.upc.edu.pe/ultra', evaluate: async () => ({ id: '_42_1', userAgent: 'Fixture browser' }), goto: async () => {}, waitForURL: async () => {}, waitForTimeout: async () => {} };
     const context = { newPage: async () => page, cookies: async () => [cookie()], close: async () => { closes++; } };
     const installs: Array<boolean | undefined> = [];
     const launch = (async (profile: string, options: any, extra?: { install?: boolean }) => { launches.push({ dir: profile, headless: options.headless }); installs.push(extra?.install); return context; }) as any;
@@ -110,7 +110,7 @@ test('captureWithProfile reutiliza el perfil, va en headless y cierra el context
     assert.deepEqual(installs, [false], 'la captura en segundo plano nunca descarga Chromium');
     assert.equal(fs.statSync(path.join(dir, 'p')).mode & 0o777, 0o700);
     assert.equal(closes, 1);
-    const stuck = { ...context, newPage: async () => ({ ...page, waitForURL: async () => { throw new Error('timeout en Microsoft'); } }) };
+    const stuck = { ...context, newPage: async () => ({ ...page, goto: async () => { throw new Error('timeout en Microsoft'); } }) };
     await assert.rejects(captureWithProfile('upc-pe', new AbortController().signal, { headless: true, profileDir: path.join(dir, 'p'), launch: (async () => stuck) as any }), SilentLoginUnavailable);
     assert.equal(closes, 2);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
@@ -262,4 +262,11 @@ test('una universidad del catálogo se renueva con la conexión guardada en el c
   assert.equal(await renewRelaySession({ ...f, capture: async () => { captures++; return sessionCapture(); } }), 'unavailable');
   assert.equal(captures, 0);
   assert.ok((f.store.load()?.sessionUpload?.nextAttemptAt ?? 0) > Date.now(), 'espera antes de volver a intentarlo');
+});
+
+test('renewal carries the captured browser User-Agent without trusting a claimed student ID', async t => {
+  const f = await relay(t); f.enroll(Date.now() + 60_000);
+  assert.equal(await renewRelaySession({ ...f, capture: async () => ({ ...await sessionCapture(), userId: '_42_1', userAgent: 'Renewed browser UA' }) }), 'renewed');
+  assert.equal(f.uploads[0].body.userAgent, 'Renewed browser UA');
+  assert.equal(f.uploads[0].body.userId, undefined);
 });

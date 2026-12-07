@@ -13,6 +13,8 @@ export interface Session {
   cookies: Cookie[];
   xsrfToken: string;
   userId?: string;
+  /** Browser identity used by the university's session fingerprint, without IdP cookies. */
+  userAgent?: string;
   userName?: string;
   expiresAt: number; // unix ms
   ssoExpiresAt?: number; // metadata only; Microsoft cookies stay in the browser profile

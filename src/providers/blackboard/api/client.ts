@@ -118,6 +118,9 @@ export type ClientOptions = {
 };
 
 export function createClient(session: Session, options: ClientOptions = {}): AxiosInstance {
+  if (session.userAgent !== undefined && (typeof session.userAgent !== 'string' || !/^[\x20-\x7e]{1,512}$/.test(session.userAgent))) {
+    throw new Error('Invalid university session user agent');
+  }
   // El origen sale de la sesión (validado con las reglas del catálogo) o, en sesiones viejas, del código.
   const connection = sessionConnection(session);
   const baseUrl = connection.origin;
@@ -135,6 +138,7 @@ export function createClient(session: Session, options: ClientOptions = {}): Axi
       Cookie: cookieStr,
       Accept: 'application/json',
       'Content-Type': 'application/json',
+      ...(session.userAgent ? { 'User-Agent': session.userAgent } : {}),
       ...(session.xsrfToken ? { 'X-Blackboard-XSRF': session.xsrfToken } : {}),
     },
     withCredentials: true,

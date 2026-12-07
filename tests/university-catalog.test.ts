@@ -286,3 +286,16 @@ test('confirmCustomDomain pregunta antes de contactar el host y luego comprueba 
     await assert.rejects(resolveLoginConnection('nueva-pe', new URL('https://relay.example'), request), /terminal interactiva/);
   }
 });
+
+test('official Blackboard service subdomains keep exact cookie isolation', () => {
+  for (const host of ['blackboard.soton.ac.uk', 'blackboard.syr.edu']) {
+    const entry = parseCatalogUniversity({ ...NEW, origin: `https://${host}`, login: { kind: 'browser' }, sessionCookieDomains: [host] });
+    const client = createClient({ universityId: entry.id, ...storedConnection(entry), xsrfToken: '', expiresAt: Date.now() + 60_000,
+      userAgent: 'Verified browser', cookies: [{ name: 'BbRouter', value: 'own', domain: host, path: '/' },
+        { name: 'BbRouter', value: 'foreign', domain: '.ac.uk', path: '/' }] });
+    assert.equal(client.defaults.headers.Cookie, 'BbRouter=own');
+    assert.equal(client.defaults.headers['User-Agent'], 'Verified browser');
+    assert.throws(() => createClient({ universityId: entry.id, ...storedConnection(entry), cookies: [], xsrfToken: '', expiresAt: Date.now()+1000,
+      userAgent: 'bad\r\nCookie: injected' }), /user agent/);
+  }
+});

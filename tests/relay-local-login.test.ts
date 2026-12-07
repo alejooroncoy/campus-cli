@@ -26,6 +26,8 @@ test('Playwright opens only the selected university and closes its temporary con
   let closes = 0;
   const requests: string[] = [];
   const page = {
+    url: () => 'https://upn.blackboard.com/ultra/courses',
+    evaluate: async () => ({ id: '_42_1', userAgent: 'Fixture browser' }),
     goto: async (value: string) => { requests.push(value); },
     waitForURL: async (matches: (url: URL) => boolean) => {
       assert.ok(matches(new URL('https://upn.blackboard.com/ultra/courses')));
@@ -265,4 +267,46 @@ test('la consulta por código no abre un login con datos malos, cerrada al modo 
   assert.match(await attempt([{ ...nueva, sessionCookieDomains: ['nueva.blackboard.com', 'blackboard.com'] }], true), /no válida/);
   assert.match(await attempt([{ ...nueva, local: false }], true), /todavía no admite/);
   assert.match(await attempt([], true), /todavía no admite/);
+});
+
+test('Classic login waits for university identity instead of accepting anonymous cookies', async () => {
+  let phase = 0, closes = 0;
+  const page = {
+    url: () => 'https://upn.blackboard.com/webapps/portal/execute/tabs/tabAction',
+    goto: async () => {}, waitForURL: async () => {},
+    evaluate: async (_fn: unknown, endpoint: string) => {
+      assert.equal(endpoint, 'https://upn.blackboard.com/learn/api/public/v1/users/me');
+      return phase ? { id: '_42_1', userAgent: 'Classic browser' } : null;
+    }, waitForTimeout: async () => { phase++; },
+  };
+  const browser = { newContext: async () => ({ newPage: async () => page,
+    cookies: async () => [{ ...cookie('upn.blackboard.com'), value: `capture-${phase}` }] }), close: async () => { closes++; } };
+  const capture = await captureLocalLogin('upn-pe', new AbortController().signal, async () => browser as any);
+  assert.equal(phase, 1, 'anonymous cookies did not finish login');
+  assert.equal(capture.userId, '_42_1');
+  assert.equal(capture.userAgent, 'Classic browser');
+  assert.equal(closes, 1);
+});
+
+test('a nonportable university session has a specific recovery diagnostic', async () => {
+  assert.match(await relayRejection({ status: 400, json: async () => ({ error: 'university_session_not_reusable' }) }), /misma red, navegador o dispositivo/);
+});
+
+test('a Microsoft device-policy block is diagnosed before returning to Blackboard', async () => {
+  let closed = false;
+  const browser = { newContext: async () => ({ newPage: async () => ({
+    goto: async () => {}, url: () => 'https://login.microsoftonline.com/error',
+    locator: () => ({ innerText: async () => 'AADSTS53000: DeviceNotCompliant' }),
+  }) }), close: async () => { closed = true; } };
+  await assert.rejects(captureLocalLogin('upc-pe', new AbortController().signal, async () => browser as any), /dispositivo administrado/);
+  assert.ok(closed);
+});
+
+test('local login carries browser User-Agent into the upload and the account-bound local capture', async t => {
+  const f = await relay(t); let local: any;
+  await loginLocally({ ...f, consent: true, localExecution: true, saveLocal: capture => { local = capture; },
+    capture: async () => ({ cookies: [cookie()], expiresAt: Date.now() + 60_000, userId: '_42_1', userAgent: 'Verified browser UA' }) });
+  assert.equal(f.received[0].userAgent, 'Verified browser UA');
+  assert.equal(f.received[0].userId, undefined, 'relay must establish the student independently');
+  assert.equal(local.userId, '_42_1'); assert.equal(local.userAgent, 'Verified browser UA');
 });

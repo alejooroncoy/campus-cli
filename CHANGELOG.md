@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.6.1] — 2026-12-07
+
+### Fixed
+- Se aceptan subdominios oficiales como `blackboard.universidad.edu`, manteniendo las cookies en el host exacto y las comprobaciones de DNS público.
+- El login y su renovación reconocen Blackboard Classic además de Ultra y comprueban la identidad dentro del navegador antes de aceptar la sesión.
+- La captura conserva el User-Agent para las consultas y renovaciones. Si el relay no puede verificar la sesión, el CLI explica que puede haber vencido o estar ligada a una red, navegador o dispositivo.
+- Los bloqueos explícitos de acceso de Microsoft por dispositivo o aplicación muestran el motivo institucional durante el login.
+- La página de inicio describe la compatibilidad por universidad y evita prometer funciones adicionales antes de comprobarlas.
+
+---
+
 ## [3.6.0] — 2026-12-07
 
 ### Added

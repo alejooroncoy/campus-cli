@@ -19,6 +19,8 @@ export function saveVerifiedLocalCapture(capture: VerifiedLocalCapture): void {
     // La sesión guarda su origen y tipo de login: el cliente no depende de la lista incluida.
     ...storedConnection(connection),
     cookies: capture.cookies,
+    ...(capture.userAgent ? { userAgent: capture.userAgent } : {}),
+    ...(capture.userId ? { userId: capture.userId } : {}),
     xsrfToken: router.match(/xsrf:([a-f0-9-]+)/i)?.[1]
       ?? capture.cookies.find(cookie => cookie.name === 'XSRF-TOKEN')?.value ?? '',
     expiresAt: capture.expiresAt,
