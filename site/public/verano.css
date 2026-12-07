@@ -543,3 +543,9 @@ html:not(.v-con-sesion) .v-matricula-cabecera{display:none}
 @media (prefers-reduced-motion:reduce){.v-campito .v-boton,.v-barra-reserva{transition:none}}
 
 .v-reserva .v-boton{justify-content:center;text-align:center}
+
+.v-demo{display:flex;flex-direction:column;gap:8px;margin:18px 0 4px;max-width:440px}
+.v-demo p{margin:0;padding:10px 14px;border-radius:16px;font-size:15px;line-height:1.4}
+.v-demo-yo{align-self:flex-end;background:#19b5e6;color:#0f2533;border-bottom-right-radius:4px!important;font-weight:600}
+.v-demo-ia{align-self:flex-start;background:#fff;color:#12293a;border-bottom-left-radius:4px!important}
+.v-demo small{font-size:12px;color:#9fb6c4}

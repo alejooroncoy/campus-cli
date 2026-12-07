@@ -10,8 +10,13 @@ const href = `/app/plus/?reservar=${programa}&utm_source=${origen}&utm_medium=we
 ---
 <section class="v-campito" aria-labelledby={`v-campito-${origen}`} data-reserva data-inicio={desde}>
   <div>
-    <h2 id={`v-campito-${origen}`}>Un curso de verano son 7 semanas. Perderte un dato es muy fácil.</h2>
-    <p class="v-campito-cuerpo">Campito te dice qué dijo el profe en clase y en qué minuto. Y conectas tu Blackboard con tu IA para que no se te pase lo que publican.</p>
+    <h2 id={`v-campito-${origen}`}>«Esto entra en el parcial». ¿Lo escuchaste?</h2>
+    <div class="v-demo" role="img" aria-label="Ejemplo: le preguntas a tu IA qué entra en el parcial y responde con el minuto de la clase en que lo dijo el profe.">
+      <p class="v-demo-yo">¿Qué dijo el profe que entra en el parcial?</p>
+      <p class="v-demo-ia"><b>Minuto 47:</b> «las semanas 3 y 4, con un ejercicio como el de hoy».</p>
+      <small>Ejemplo</small>
+    </div>
+    <p class="v-campito-cuerpo">Campito guarda lo que se dijo en tu clase. Tú se lo preguntas a tu IA, que también lee tu Blackboard.</p>
   </div>
   <div class="v-reserva">
     <img src="/assets/campu/campito-clase-v1-256.webp" alt="" width="84" height="84" loading="lazy" />
