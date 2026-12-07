@@ -12,11 +12,11 @@ const href = `/app/plus/?reservar=${programa}&utm_source=${origen}&utm_medium=we
   <div>
     <h2 id={`v-campito-${origen}`} data-reserva-gancho>«Esto entra en el parcial». ¿Lo escuchaste?</h2>
     <div class="v-demo" role="img" aria-label="Ejemplo: le preguntas a tu IA qué entra en el parcial y responde con el minuto de la clase en que lo dijo el profe.">
-      <p class="v-demo-yo">¿Qué dijo el profe que entra en el parcial?</p>
-      <p class="v-demo-ia"><b>Minuto 47:</b> «las semanas 3 y 4, con un ejercicio como el de hoy».</p>
+      <p class="v-demo-yo" data-reserva-pregunta>¿Qué dijo el profe que entra en el parcial?</p>
+      <p class="v-demo-ia"><b data-reserva-clave>Minuto 47:</b> <span data-reserva-respuesta>«las semanas 3 y 4, con un ejercicio como el de hoy».</span></p>
       <small>Ejemplo</small>
     </div>
-    <p class="v-campito-cuerpo">Campito guarda lo que se dijo en tu clase. Tú se lo preguntas a tu IA, que también lee tu Blackboard.</p>
+    <p class="v-campito-cuerpo" data-reserva-cuerpo>Campito guarda lo que se dijo en tu clase. Tú se lo preguntas a tu IA, que también lee tu Blackboard.</p>
   </div>
   <div class="v-reserva">
     <img src="/assets/campu/campito-clase-v1-256.webp" alt="" width="84" height="84" loading="lazy" />
@@ -28,18 +28,41 @@ const href = `/app/plus/?reservar=${programa}&utm_source=${origen}&utm_medium=we
 </section>
 <script>
   import { experimentVariant } from '../scripts/analytics.ts';
-  // Test A/B/C del gancho (verano-banner-gancho). «control» es el texto que ya viene en la página. La variante se
-  // pide poco antes de que el banner entre en pantalla: así solo cuenta como visto quien llega hasta él.
-  const GANCHOS: Record<string, string> = {
-    'una-vez': 'El profe lo dijo una sola vez.',
-    'minuto-47': 'Minuto 47: ahí dijo lo que entra en el parcial.',
+  // Test A/B/C del ángulo (verano-banner-gancho): lo dicho en clase («control», el que ya viene en la página),
+  // no buscar qué subirle a la IA, o las entregas. La variante se pide poco antes de que el banner entre en
+  // pantalla: así solo cuenta como visto quien llega hasta él.
+  const ANGULOS: Record<string, Record<'gancho' | 'pregunta' | 'clave' | 'respuesta' | 'cuerpo' | 'resumen', string>> = {
+    materiales: {
+      gancho: 'Deja de buscar qué subirle a tu IA.',
+      pregunta: 'Explícame lo que toca esta semana.',
+      clave: 'Revisé tu Blackboard:',
+      respuesta: 'hay una lectura y una práctica. Empecemos por la lectura.',
+      cuerpo: 'Campus conecta tu Blackboard con la IA que ya usas y ella busca tus materiales. Con Campito, también sabe lo que se dijo en clase.',
+      resumen: 'Ejemplo: le pides a tu IA que explique lo de esta semana y ella busca los materiales en tu Blackboard.',
+    },
+    entregas: {
+      gancho: '¿Qué tienes que entregar esta semana?',
+      pregunta: '¿Qué me falta entregar?',
+      clave: 'Dos cosas:',
+      respuesta: 'la práctica vence el jueves y el avance, el domingo.',
+      cuerpo: 'Tu IA lee tu Blackboard y te dice qué falta y para cuándo. Con Campito, también sabe lo que el profe pidió en clase.',
+      resumen: 'Ejemplo: le preguntas a tu IA qué te falta entregar y responde con las fechas de tu Blackboard.',
+    },
   };
   const gancho = document.querySelector<HTMLElement>('[data-reserva-gancho]');
   if (gancho) {
     const cerca = new IntersectionObserver((entradas) => {
       if (!entradas.some((entrada) => entrada.isIntersecting)) return;
       cerca.disconnect();
-      void experimentVariant('verano-banner-gancho').then((variante) => { if (GANCHOS[variante]) gancho.textContent = GANCHOS[variante]; });
+      void experimentVariant('verano-banner-gancho').then((variante) => {
+        const angulo = ANGULOS[variante];
+        const seccion = gancho.closest('[data-reserva]');
+        if (!angulo || !seccion) return;
+        for (const parte of ['gancho', 'pregunta', 'clave', 'respuesta', 'cuerpo'] as const) {
+          const nodo = seccion.querySelector(`[data-reserva-${parte}]`); if (nodo) nodo.textContent = angulo[parte];
+        }
+        seccion.querySelector('.v-demo')?.setAttribute('aria-label', angulo.resumen);
+      });
     }, { rootMargin: '300px' });
     cerca.observe(gancho);
   }

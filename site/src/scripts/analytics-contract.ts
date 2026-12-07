@@ -37,7 +37,7 @@ export const events = new Set([
 // exposición ($feature_flag_called) y como propiedad $feature/<flag> de los eventos.
 export const experiments: Record<string, readonly string[]> = {
   'campito-hero-angle': ['control', 'ponte-al-dia', 'trabajo'],
-  'verano-banner-gancho': ['control', 'una-vez', 'minuto-47'],
+  'verano-banner-gancho': ['control', 'materiales', 'entregas'],
 };
 const experimentValue = (key: string, value: unknown, input: Record<string, unknown>): boolean => {
   if (typeof value !== 'string') return false;
