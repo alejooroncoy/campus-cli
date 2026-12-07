@@ -4,7 +4,7 @@ import VeranoAvisoModalidad from '../../../components/VeranoAvisoModalidad.astro
 import VeranoCurso from '../../../components/VeranoCurso.astro';
 import VeranoFiltros from '../../../components/VeranoFiltros.astro';
 import VeranoHorario from '../../../components/VeranoHorario.astro';
-import { BASE, ORIGIN, carrerasPorCurso, cursosDeCarrera, fechaActualizado, verano } from '../../../lib/verano';
+import { BASE, ORIGIN, carrerasPorCurso, cursosDeCarrera, epe, fechaActualizado, verano } from '../../../lib/verano';
 
 const url = ORIGIN + BASE;
 const cursos = Object.values(verano.cursos).sort((a, b) => a.title.localeCompare(b.title, 'es'));
@@ -31,7 +31,7 @@ const schemas = [
       <p class="v-eyebrow">UPC · Pregrado · Verano 2027</p>
       <h1>¿Qué cursos abren en verano?</h1>
       <p class="v-lead">Los {cursos.length} cursos y {verano.secciones} secciones que la UPC publicó en Banner, con créditos, horario, sede y profesor. Filtra por tu carrera y los días que puedes, agrega secciones y arma tu horario sin cruces.</p>
-      <p class="v-sello">Actualizado el {actualizado} · Fuente: programación pública de Banner</p>
+      <p class="v-sello">Actualizado el {actualizado} · Fuente: programación pública de Banner{epe && <> · ¿Estudias EPE? <a href={`${BASE}epe/`}>Mira los cursos de EPE</a></>}</p>
     </header>
 
     <VeranoAvisoModalidad />

@@ -10,10 +10,10 @@ export type Curso = { code: string; title: string; creditos: number; sections: S
 export type CursoMalla = { codigo: string | null; nombre: string; tipo: string; en_verano: string[]; en_verano_retirado?: string[] };
 export type Carrera = { slug: string; nombre: string; anio_malla: number | null; ciclos: { ciclo: number; cursos: CursoMalla[] }[] };
 
-export const verano = data as unknown as {
-  universidad: string; term: string; periodo: string; actualizado: string; secciones: number;
-  cursos: Record<string, Curso>; carreras: Carrera[];
-};
+type Programa = { universidad: string; term: string; periodo: string; actualizado: string; secciones: number; cursos: Record<string, Curso> };
+export const verano = data as unknown as Programa & { carreras: Carrera[]; epe?: Programa };
+/** Verano 2027 EPE (Banner 202705): otro ciclo con sus propios NRC, sin mallas publicadas. */
+export const epe = verano.epe;
 
 export const BASE = '/upc/verano-2027/';
 export const ORIGIN = 'https://campuscli.com';
@@ -65,9 +65,9 @@ export const MODALIDADES_FILTRO = [
 export const DIAS_FILTRO = [1, 2, 3, 4, 5, 6].map((d) => ({ key: d, label: DIAS[d] }));
 
 /** Sedes presentes en la programación, de más a menos secciones. */
-export function sedesFiltro() {
+export function sedesFiltro(cursos: Record<string, Curso> = verano.cursos) {
   const n = new Map<string, number>();
-  for (const c of Object.values(verano.cursos)) for (const s of c.sections) for (const sd of s.sedes) n.set(sd, (n.get(sd) ?? 0) + 1);
+  for (const c of Object.values(cursos)) for (const s of c.sections) for (const sd of s.sedes) n.set(sd, (n.get(sd) ?? 0) + 1);
   return [...n].sort((a, b) => b[1] - a[1]).map(([key]) => ({ key, label: sede(key) }));
 }
 

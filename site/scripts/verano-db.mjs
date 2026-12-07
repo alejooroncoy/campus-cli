@@ -36,3 +36,8 @@ export function mergeIntoDocument(fileDoc, row) {
     carreras: updateCurricula(fileDoc.carreras, row.cursos).carreras,
   };
 }
+
+/** El bloque EPE del documento: los cursos de la base sobre los metadatos del JSON (sin mallas). */
+export function mergeEpe(fileEpe, row) {
+  return { ...fileEpe, actualizado: row.actualizado, secciones: row.secciones, cursos: row.cursos };
+}

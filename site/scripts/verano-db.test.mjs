@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeIntoDocument, validOffering } from './verano-db.mjs';
+import { mergeEpe, mergeIntoDocument, validOffering } from './verano-db.mjs';
 import { pullVerano } from './pull-verano-data.mjs';
 
 const sec = (crn) => ({ crn, modalidad: 'virtual', sedes: [], profesores: [], cupos: 3, bloques: [] });
@@ -48,4 +48,16 @@ test('build: con una fila válida reescribe el JSON con la oferta de la base', a
   assert.equal(out, 'base');
   assert.equal(written[0].secciones, 2);
   assert.equal(written[0].actualizado, row.actualizado);
+});
+
+test('EPE: la base reemplaza los cursos del bloque epe y conserva su término y período', () => {
+  const fileEpe = { universidad: 'UPC', term: '202705', periodo: 'Verano 2027 EPE', actualizado: '2026-12-01T00:00:00.000Z', secciones: 1, cursos: { OLD: { sections: [] } } };
+  const rowEpe = { term: '202705', cursos: { '1F': { code: '1F', sections: [{ crn: '92' }] } }, secciones: 1, actualizado: '2026-12-06T12:00:00.000Z' };
+  const doc = mergeEpe(fileEpe, rowEpe);
+  assert.equal(doc.term, '202705');
+  assert.equal(doc.periodo, 'Verano 2027 EPE');
+  assert.deepEqual(doc.cursos, rowEpe.cursos);
+  assert.equal(doc.carreras, undefined);
+  assert.equal(validOffering(rowEpe, '202705'), true);
+  assert.equal(validOffering(rowEpe, '202701'), false);
 });
