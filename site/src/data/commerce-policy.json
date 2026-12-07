@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-03",
-  "updatedLabel": "3 de diciembre de 2026",
+  "version": "2026-12-07",
+  "updatedLabel": "7 de diciembre de 2026",
   "responsible": "Alejandro Daniel Oroncoy Almeyda",
   "ruc": "10731724429",
   "email": "info@campuscli.com",
@@ -39,6 +39,7 @@
       "title": "Campus Plus: devoluciones",
       "bullets": [
         "Devolveré el pago duplicado o el importe cobrado en exceso.",
+        "Reserva de verano 2027: se paga por adelantado un periodo de 30 días que empieza el día de inicio del programa elegido. La primera reserva de cada cuenta Campus suma hasta 7 días gratis desde que se confirma el pago. El cliente puede pedir la devolución íntegra hasta el día en que empieza su programa, escribiendo a info@campuscli.com; al devolverla terminan también los días gratis. Desde ese día el periodo está en uso y se aplican las reglas de esta política.",
         "Si recibo un pago confirmado sin activar el acceso o no puedo prestar el servicio contratado, devolveré íntegramente el importe de ese periodo a solicitud del cliente.",
         "Ante una interrupción imputable a mi servicio durante un periodo pagado, ofreceré ampliar el acceso por el tiempo afectado o devolver la parte proporcional al tiempo no prestado. Si el incumplimiento hace que la prestación deje de ser útil, atenderé la devolución que corresponda conforme a los derechos del consumidor."
       ]

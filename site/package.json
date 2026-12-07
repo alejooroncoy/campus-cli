@@ -30,6 +30,7 @@
     "test:first-question": "node scripts/first-question-e2e.mjs",
     "test:account-required": "node scripts/account-required-e2e.mjs",
     "test:plus-flow-direct": "node scripts/plus-flow-direct-e2e.mjs",
+    "test:plus-reserve": "node --test scripts/plus-reservation.test.mjs && node scripts/plus-reserve-e2e.mjs",
     "test:home-header": "node scripts/home-header-e2e.mjs",
     "test:sidebar-guest-note": "node scripts/verify-sidebar-guest-note.mjs",
     "test:guest-sample": "node scripts/guest-sample-e2e.mjs",
