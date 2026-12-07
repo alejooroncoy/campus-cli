@@ -13,7 +13,7 @@ if(host){
  const start=async(restart:boolean)=>{
   if(reduced.matches){feedback('Campito te dice: «Solo por mis reseñas».');return;}
   const token=++request;userPaused=false;resumeWhenVisible=true;const retry=failed;failed=false;silence();source();if(retry)video.load();if(restart){video.currentTime=0;feedback('Campito vuelve a llegar con el premio.');}
-  try{await video.play();if(token!==request)return;started=true;if(!visible||document.hidden){video.pause();}else reveal();update();}
+  try{await video.play();if(token!==request){if(userPaused||!visible||document.hidden||reduced.matches)video.pause();update();return;}started=true;if(!visible||document.hidden){video.pause();}else reveal();update();}
   catch{if(token!==request)return;resumeWhenVisible=false;update();if(video.error)return;hint.textContent='Toca a Campito para ver la animación';}
  };
  const stopForVisibility=()=>{request++;if(!video.paused&&!video.ended)resumeWhenVisible=true;video.pause();update();};
@@ -22,7 +22,7 @@ if(host){
  replay.addEventListener('click',repeat);play.addEventListener('click',repeat);
  pause.addEventListener('click',()=>{if(video.paused){void start(false);}else{request++;userPaused=true;resumeWhenVisible=false;video.pause();update();}});
  video.addEventListener('volumechange',()=>{if(!video.muted||!video.defaultMuted||video.volume!==0)silence();});
- video.addEventListener('playing',()=>{started=true;silence();reveal();update();});video.addEventListener('pause',update);
+ video.addEventListener('playing',()=>{if(userPaused||!visible||document.hidden||reduced.matches){video.pause();update();return;}started=true;silence();reveal();update();});video.addEventListener('pause',update);
  video.addEventListener('timeupdate',update);video.addEventListener('seeked',update);
  video.addEventListener('ended',()=>{resumeWhenVisible=false;update();});
  video.addEventListener('error',()=>{request++;failed=true;resumeWhenVisible=false;cancelFrame();host.removeAttribute('data-scene-ready');update();feedback('Campito te dice: «Solo por mis reseñas».');});
@@ -31,6 +31,7 @@ if(host){
  reduced.addEventListener('change',()=>{request++;cancelFrame();video.pause();resumeWhenVisible=false;started=false;userPaused=false;host.removeAttribute('data-scene-ready');if(reduced.matches){video.removeAttribute('src');video.load();}else visiblePlayback();update();});
  window.addEventListener('pagehide',()=>{stopForVisibility();observer.disconnect();clearTimeout(feedbackTimer);cancelFrame();});
  window.addEventListener('pageshow',event=>{if(event.persisted)observer.observe(host);});
- silence();video.autoplay=!reduced.matches;update();
+ // The visibility controller owns autoplay so WebKit cannot resume a manual pause.
+ silence();video.autoplay=false;update();
 }
 export {};
