@@ -428,11 +428,15 @@ function profileCourseNames(data){
  return [...new Set([...teaching,...catalogCoursesOf(data)].map(course=>String(course.name??'').trim()).filter(Boolean))];
 }
 function profileReadingContext(data,ratings){
- if(universityOf(data).slug!=='upc'||!hasDiscoveryProfile(data.professor.slug))return '';
+ if(universityOf(data).slug!=='upc'||!isIndexableProfile(data))return '';
  const comments=unifiedReviewItems(data,ratings).filter(item=>!item.summary&&String(item.text??'').trim());
  const sources=[...new Set(comments.flatMap(item=>item.sources))];
  const courses=profileCourseNames(data).slice(0,3);
- return `<section class="prof-public__reading-context" aria-labelledby="antes-de-matricularte"><h2 id="antes-de-matricularte">Qué revisar antes de elegir</h2><p>${comments.length?`Esta página muestra ${comments.length} ${comments.length===1?'opinión con comentario':'opiniones con comentario'} de ${e(joinList(sources))}.`:'Comprueba si hay opiniones disponibles y qué fuentes las publican.'} Compara las experiencias del curso que vas a llevar y revisa sus fechas.</p>${courses.length?`<p>Cursos asociados: <strong>${e(joinList(courses))}</strong>. ${link('#cursos','Revisa los códigos, ciclos y fuentes disponibles')}.</p>`:''}<p class="prof-public__help">Las experiencias son opiniones de estudiantes. Un curso de un ciclo anterior no confirma que el docente tenga una sección o vacantes en la próxima matrícula.</p></section>`;
+ const relatedCourses=[...new Map([...(teachingCoursesOf(data)??[]),...catalogCoursesOf(data)]
+  .filter(course=>typeof course.name==='string'&&course.name.trim()&&/^[A-Z0-9]{3,12}$/.test(course.code??''))
+  .map(course=>[course.code,course])).values()].slice(0,3);
+ const comparisons=relatedCourses.map(course=>link(`${directoryPath('upc')}?course=${encodeURIComponent(course.code)}`,e(course.name))).join(' · ');
+ return `<section class="prof-public__reading-context" aria-labelledby="antes-de-matricularte"><h2 id="antes-de-matricularte">Qué revisar antes de elegir</h2><p>${comments.length?`Esta página muestra ${comments.length} ${comments.length===1?'opinión con comentario':'opiniones con comentario'} de ${e(joinList(sources))}.`:'Comprueba si hay opiniones disponibles y qué fuentes las publican.'} Compara las experiencias del curso que vas a llevar y revisa sus fechas.</p>${courses.length?`<p>Cursos asociados: <strong>${e(joinList(courses))}</strong>. ${link('#cursos','Revisa los códigos, ciclos y fuentes disponibles')}.</p>`:''}${comparisons?`<p>Compara profesores del mismo curso: ${comparisons}.</p>`:''}<p class="prof-public__help">Las experiencias son opiniones de estudiantes. Un curso de un ciclo anterior no confirma que el docente tenga una sección o vacantes en la próxima matrícula.</p></section>`;
 }
 /** Título y descripción con los datos reales de la ficha: es lo que se ve en el resultado de Google. */
 export function profileSEO(data){

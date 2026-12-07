@@ -22,6 +22,32 @@ const hora = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, 
 const filas = new Map<string, HTMLElement>();
 document.querySelectorAll<HTMLElement>('[data-seccion][data-crn]').forEach((li) => filas.set(li.dataset.crn!, li));
 
+// Keep each NRC readable without JavaScript. Copy/add buttons and conflict
+// messages share one template instead of repeating it for hundreds of sections.
+function iniciarCurso(curso: HTMLDetailsElement) {
+  const template = document.querySelector<HTMLTemplateElement>('[data-verano-acciones]');
+  if (!template) return;
+  curso.querySelectorAll<HTMLElement>('[data-seccion]').forEach(li => {
+    const pending = li.querySelector('[data-acciones-pendientes]');
+    if (!pending) return;
+    const controls = template.content.cloneNode(true) as DocumentFragment;
+    const crn = li.dataset.crn ?? '';
+    const copy = controls.querySelector<HTMLButtonElement>('[data-nrc]')!;
+    copy.dataset.nrc = crn;
+    copy.setAttribute('aria-label', `Copiar NRC ${crn}`);
+    copy.querySelector('b')!.textContent = crn;
+    const add = controls.querySelector<HTMLButtonElement>('[data-agregar]')!;
+    add.dataset.agregar = crn;
+    add.setAttribute('aria-label', `Agregar ${li.dataset.titulo}, NRC ${crn}, a mi horario`);
+    pending.replaceWith(controls);
+  });
+  pintar();
+}
+document.addEventListener('toggle', event => {
+  const curso = event.target;
+  if (curso instanceof HTMLDetailsElement && curso.open && curso.matches('[data-curso]')) iniciarCurso(curso);
+}, true);
+
 // Créditos válidos: entero positivo. Lo demás (texto, NaN, negativos) cuenta como desconocido.
 const creditosValidos = (x: unknown) => (typeof x === 'number' && Number.isInteger(x) && x > 0 ? x : undefined);
 
@@ -321,5 +347,6 @@ if (pendiente && elegidas.length) {
   }).catch(() => avisar('No pudimos comprobar tu sesión. Tu selección sigue aquí; vuelve a pulsar Guardar.'));
 }
 
+document.querySelectorAll<HTMLDetailsElement>('[data-curso][open]').forEach(iniciarCurso);
 pintar();
 export {};

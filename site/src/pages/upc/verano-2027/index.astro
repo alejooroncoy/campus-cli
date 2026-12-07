@@ -5,6 +5,7 @@ import VeranoCampito from '../../../components/VeranoCampito.astro';
 import VeranoCurso from '../../../components/VeranoCurso.astro';
 import VeranoFiltros from '../../../components/VeranoFiltros.astro';
 import VeranoHorario from '../../../components/VeranoHorario.astro';
+import VeranoInteracciones from '../../../components/VeranoInteracciones.astro';
 import { BASE, ORIGIN, carrerasPorCurso, cursosDeCarrera, epe, fechaActualizado, verano } from '../../../lib/verano';
 
 const url = ORIGIN + BASE;
@@ -86,5 +87,6 @@ const schemas = [
       </ul>
     </section>
   </main>
+  <VeranoInteracciones />
   <script>import '../../../scripts/verano.ts'; import '../../../scripts/verano-horario.ts'; import '../../../scripts/verano-profes.ts';</script>
 </Base>
