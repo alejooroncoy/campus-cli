@@ -4,14 +4,14 @@ import { uploadError } from './turnitin-upload';
 import type { CampusSession } from './campus-session';
 import { mountPlusSurvey } from './plus-survey.ts';
 import { firstMonthOffer, showPlusPrice } from './plus-pricing.ts';
-import { offerCopy, openProgram, requestedProgram, reservedCopy, type ReservationProgram, type ReservationState } from './plus-reservation.ts';
+import { asProgram, offerCopy, openProgram, requestedProgram, reservedCopy, type ReservationProgram, type ReservationState } from './plus-reservation.ts';
 
 /** La encuesta «¿qué te frena?» espera a que la persona haya mirado la oferta sin decidir; nunca compite con el primer clic. */
 const PLUS_SURVEY_DELAY_MS=20000;
 /** Si Flow no abrió en este tiempo, se muestra la vista con el enlace para continuar. */
 const FLOW_FALLBACK_MS=8000;
 
-type Order = {id:string;accountId:number;kind:string;cohort:string;status:string;amountCents:number;renewalCents:number;expiresAt:string;createdAt:string;activeUntil:string|null;note:string;isTest?:boolean;paymentMethod?:'flow'};
+type Order = {program?:string;id:string;accountId:number;kind:string;cohort:string;status:string;amountCents:number;renewalCents:number;expiresAt:string;createdAt:string;activeUntil:string|null;note:string;isTest?:boolean;paymentMethod?:'flow'};
 type SubscriptionState='none'|'reserved'|'active'|'expiring'|'expired';
 type State = {orders:Order[];currentPlan:string;subscription:{activeUntil:string;renewalCents:number;isTest?:boolean}|null;subscriptionState?:SubscriptionState;renewableFrom?:string|null;planByRole?:boolean;admin:boolean;enabled:boolean;eligible:boolean;blocked:boolean;unavailable:boolean;flowAvailable?:boolean;reservation?:ReservationState};
 const money=(cents:number)=>`S/${cents/100}`;
@@ -175,6 +175,9 @@ function mount(){
       pendingPayment=Boolean(pending||pendingFlow);
       // Igual que el servidor: reserva quien no tiene un mes pagado por delante (vencido incluido). Con Plus vigente se renueva como siempre.
       if(state.subscription&&!state.subscription.isTest&&Date.parse(state.subscription.activeUntil)>Date.now())reserve=null;
+      // Una orden abierta se retoma como se creó, aunque el enlace de la reserva se haya perdido (otra pestaña o equipo).
+      const quoted=state.orders.find(order=>order.status==='quoted');
+      if(quoted)reserve=asProgram(quoted.program);
       // Renewing is offered only from the active branch below; any other state starts without it.
       find('renew').hidden=true;
       if(!pendingFlow){flowLink.removeAttribute('href');flowLink.hidden=true;}

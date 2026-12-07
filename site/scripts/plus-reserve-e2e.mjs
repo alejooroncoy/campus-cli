@@ -91,6 +91,17 @@ try {
       await context.close();
     }
     {
+      // QR de la reserva a medias y sin el enlace: al retomarlo se manda el mismo programa.
+      const {context, page, errors, sent} = await scenario(width, '', open, {orders:[{id:'11111111-1111-4111-8111-111111111111', status:'quoted', paymentMethod:'flow', program:'epe', kind:'activation', cohort:'founder', amountCents:500, renewalCents:1000,
+        expiresAt:new Date(Date.now() + 1800000).toISOString(), createdAt:new Date().toISOString(), activeUntil:null, note:''}]});
+      await page.locator('[data-plus-view=flow]:visible').waitFor();
+      await Promise.all([page.waitForRequest(request => request.url().includes('/api/app/plus/checkout')), page.locator('[data-plus-flow-resume]').click()]);
+      await page.waitForTimeout(200);
+      assert.deepEqual(sent, [{reserve:true, program:'epe'}]);
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+    {
       // Ya reservado y con la semana gratis terminada: no se le ofrece pagar de nuevo.
       const {context, page, errors} = await scenario(width, '', open, {subscription:{activeUntil:'2027-02-18T05:00:00Z', renewalCents:1000, startsAt:'2027-01-18T05:00:00Z'}, subscriptionState:'reserved',
         reservation:{reserved:true, program:'epe', startsAt:'2027-01-18T05:00:00Z', trialActive:false, refundable:true}});
