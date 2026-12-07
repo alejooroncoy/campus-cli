@@ -532,3 +532,7 @@ html:not(.v-con-sesion) .v-matricula-cabecera{display:none}
 @media (max-width:1080px){.v-campito{grid-template-columns:auto minmax(0,1fr)}.v-campito-acciones{grid-column:1/-1}}
 @media (max-width:560px){.v-campito{grid-template-columns:1fr}.v-campito img{width:72px;height:72px}.v-campito-acciones{justify-items:stretch}.v-campito .v-boton{justify-content:center}.v-campito-link{text-align:center}}
 @media (prefers-reduced-motion:reduce){.v-campito .v-boton{transition:none}}
+.v-campito .v-boton-claro{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 24px;border-radius:999px;background:#fff;color:var(--ink);font-weight:600;border:1px solid #b9e6f4;transition:transform .2s ease}
+.v-campito .v-boton-claro:hover{transform:translateY(-2px)}
+@media (max-width:560px){.v-campito .v-boton-claro{justify-content:center}}
+@media (prefers-reduced-motion:reduce){.v-campito .v-boton-claro{transition:none}}
