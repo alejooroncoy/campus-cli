@@ -1,6 +1,6 @@
 {
   "name": "campus-cli",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "description": "CLI y servidor MCP local gratuito para tu universidad, con Campus Plus hospedado opcional.",
   "mcpName": "io.github.alejooroncoy/campus-cli",
   "main": "run.js",
