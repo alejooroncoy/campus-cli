@@ -189,3 +189,30 @@ test('JSON publicado: conteo de secciones y mallas consistentes con los cursos',
   const crns = Object.values(verano.cursos).flatMap((c) => c.sections.map((s) => s.crn));
   assert.equal(new Set(crns).size, crns.length, 'un NRC no se repite entre cursos');
 });
+
+test('documento: el orden de las claves (jsonb de Postgres) no cuenta como cambio', () => {
+  const a = { term: '1', actualizado: 'x', secciones: 1, cursos: { A: { code: 'A', title: 'T', sections: [{ crn: '1', cupos: 2 }] } }, carreras: [] };
+  const reordered = { ...a, cursos: { A: { sections: [{ cupos: 2, crn: '1' }], title: 'T', code: 'A' } } };
+  assert.equal(nextDocument(a, reordered.cursos, [], new Date()), null);
+});
+
+test('EPE: el JSON trae su ciclo 202705, solo códigos 1F y sin mallas', () => {
+  const epe = verano.epe;
+  assert.equal(epe.term, '202705');
+  assert.equal(epe.periodo, 'Verano 2027 EPE');
+  assert.ok(Object.keys(epe.cursos).length > 0);
+  assert.ok(Object.keys(epe.cursos).every((code) => code.startsWith('1F')));
+  assert.equal(epe.carreras, undefined);
+  assert.equal(epe.secciones, Object.values(epe.cursos).reduce((n, c) => n + c.sections.length, 0));
+  // Los códigos de EPE no se mezclan con los de Pregrado aunque algunos NRC coincidan.
+  assert.ok(Object.keys(epe.cursos).every((code) => !verano.cursos[code]));
+});
+
+test('nextDocument sin mallas (EPE) no inventa `carreras`', () => {
+  const previous = { term: '202705', periodo: 'Verano 2027 EPE', actualizado: '2026-12-01T00:00:00.000Z', secciones: 0, cursos: {} };
+  const courses = { '1FAA0001': { code: '1FAA0001', title: 'X', creditos: 1, sections: [{ crn: '1' }] } };
+  const next = nextDocument(previous, courses, undefined, new Date('2026-12-06T00:00:00Z'));
+  assert.equal(next.secciones, 1);
+  assert.equal('carreras' in next, false);
+  assert.equal(nextDocument(next, courses, undefined), null);
+});
