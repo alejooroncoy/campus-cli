@@ -33,6 +33,7 @@ export function reviewCard(r,options={}){
  ${options.profile?'':`<h3>${link(path,e(r.professor))}</h3>`}
  <div class="prof-public__chips"><span>${e(r.course??(r.courseStatus==='pending'?'Curso por confirmar':'Curso no indicado'))}</span>${r.term?`<span>Ciclo ${e(r.term)}</span>`:''}${options.sourceLabel?`<span class="prof-public__review-source">Fuente: ${e(options.sourceLabel)}</span>`:''}</div>
  <p class="prof-public__comment">${e(r.text)}</p>
+ ${r.incentiveDisclosure?`<p class="prof-public__help">${e(r.incentiveDisclosure)}</p>`:''}
  ${options.sourceLinks?`<div class="prof-public__source-links">${options.sourceLinks}</div>`:''}
  <footer><span>${dateText?`Publicada el ${e(dateText)}`:''}${r.editedAt?' · Editada':''}</span>${options.profile?'':link(path,`Ver ficha del profesor ${icon('arrow-right')}`)}</footer>
  ${thread?`<details class="prof-public__thread" data-review-thread="${r.id}"><summary>${icon('message-circle')}<span data-thread-label>Ver respuestas · Responder</span>${icon('arrow-down')}</summary><div class="prof-public__thread-content"><div data-reply-list></div><p data-reply-status role="status" aria-live="polite"></p><button type="button" class="prof-public__text-button" data-reply-more hidden>Ver más respuestas</button><button type="button" class="prof-public__text-button" data-reply-retry hidden>Volver a cargar</button><div data-reply-composer></div><noscript>Activa JavaScript para leer las respuestas y participar.</noscript></div></details>`:''}</article>`;
