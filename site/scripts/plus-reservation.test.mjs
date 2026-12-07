@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { asProgram, requestedProgram, openProgram, offerCopy, reservedCopy } from '../src/scripts/plus-reservation.ts';
+import { asProgram, keepInUrl, requestedProgram, openProgram, offerCopy, reservedCopy } from '../src/scripts/plus-reservation.ts';
 
 const config = { reservation: { trialDays: 7, programs: { epe: { startsAt: '2027-01-18T05:00:00Z', open: true }, pregrado: { startsAt: '2027-01-11T05:00:00Z', open: false } } } };
 
@@ -11,6 +11,8 @@ test('reserva: solo programas conocidos y el pedido sobrevive al inicio de sesiÃ
   assert.equal(requestedProgram('?reservar=epe&utm_source=x', storage), 'epe');
   assert.equal(requestedProgram('', storage), 'epe');
   assert.equal(requestedProgram('?reservar=nada', undefined), null);
+  assert.equal(keepInUrl('epe', 'https://x.test/app/plus/?utm_source=a', { removeItem: k => box.delete(k) }), '/app/plus/?utm_source=a&reservar=epe');
+  assert.equal(requestedProgram('', storage), null);
 });
 
 test('reserva: sin respuesta del servidor o cerrada no se ofrece', () => {

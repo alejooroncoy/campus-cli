@@ -16,6 +16,15 @@ export function requestedProgram(search: string, storage?: Pick<Storage, 'getIte
   } catch { return fromUrl; }
 }
 
+/** Con la sesión ya iniciada el pedido deja de vivir en la pestaña y pasa a la dirección: recargar lo conserva, y volver
+ *  luego a /app/plus/ ofrece Plus desde hoy. */
+export function keepInUrl(program: ReservationProgram, href: string, storage?: Pick<Storage, 'removeItem'>): string {
+  try { storage?.removeItem(RESERVE_KEY); } catch { /* La pestaña no permite guardar nada. */ }
+  const url = new URL(href);
+  url.searchParams.set('reservar', program);
+  return url.pathname + url.search + url.hash;
+}
+
 /** El programa solo si el servidor tiene abierta su reserva. */
 export function openProgram(program: ReservationProgram | null, config: { reservation?: ReservationConfig }): ReservationProgram | null {
   return program && config.reservation?.programs?.[program]?.open ? program : null;

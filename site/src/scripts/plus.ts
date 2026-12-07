@@ -4,7 +4,7 @@ import { uploadError } from './turnitin-upload';
 import type { CampusSession } from './campus-session';
 import { mountPlusSurvey } from './plus-survey.ts';
 import { firstMonthOffer, showPlusPrice } from './plus-pricing.ts';
-import { asProgram, offerCopy, openProgram, requestedProgram, reservedCopy, type ReservationProgram, type ReservationState } from './plus-reservation.ts';
+import { asProgram, keepInUrl, offerCopy, openProgram, requestedProgram, reservedCopy, type ReservationProgram, type ReservationState } from './plus-reservation.ts';
 
 /** La encuesta «¿qué te frena?» espera a que la persona haya mirado la oferta sin decidir; nunca compite con el primer clic. */
 const PLUS_SURVEY_DELAY_MS=20000;
@@ -165,6 +165,7 @@ function mount(){
       readyQr=false;
       if(!session.authenticated){showPlusPrice(root,config,true);pendingPayment=false;show('guest');message();return;}
       if(!config.ordersAvailable){show('unavailable');message('No pudimos comprobar los pagos de Plus. No realices un pago nuevo.',true);return;}
+      if(wanted)try{history.replaceState(history.state,'',keepInUrl(wanted,location.href,sessionStorage));}catch{/* Sin almacenamiento sigue en memoria. */}
       const state:State=await api('state');if(disposed)return;
       // La oferta es solo para la primera activación: el servidor dice cuánto costará la próxima orden de esta cuenta.
       showPlusPrice(root,config,firstMonthOffer(config,state as {firstMonthCents?:number}));

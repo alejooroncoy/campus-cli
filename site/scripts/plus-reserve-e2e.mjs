@@ -62,6 +62,10 @@ try {
       assert.match(await ready.locator('[data-plus-ready-copy]').innerText(), /18 de enero[\s\S]*7 días gratis/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       await pay(page); assert.deepEqual(sent, [{reserve:true, program:'epe'}]); assert.deepEqual(errors, []);
+      // Volver luego a la página sin el enlace ofrece Plus desde hoy: la reserva no se queda pegada a la pestaña.
+      await page.goto(base + '/app/plus/');
+      await ready.waitFor();
+      assert.doesNotMatch(await ready.innerText(), /Reserva/);
       await context.close();
     }
     {
