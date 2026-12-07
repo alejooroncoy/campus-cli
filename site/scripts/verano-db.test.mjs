@@ -61,3 +61,22 @@ test('EPE: la base reemplaza los cursos del bloque epe y conserva su término y 
   assert.equal(validOffering(rowEpe, '202705'), true);
   assert.equal(validOffering(rowEpe, '202701'), false);
 });
+
+test('build: con bloque epe toma su fila 202705 y, sin fila válida, deja el EPE del repo', async () => {
+  const fileEpe = { term: '202705', periodo: 'Verano 2027 EPE', secciones: 1, actualizado: '2026-12-01T00:00:00.000Z', cursos: { OLD: { sections: [{ crn: '1' }] } } };
+  const fileDoc = JSON.stringify({ term: '202701', periodo: 'Verano 2027', secciones: 9, actualizado: '2026-12-01T00:00:00.000Z', cursos: {}, carreras: [], epe: fileEpe });
+  const rowEpe = { term: '202705', cursos: { '1FAA0001': { code: '1FAA0001', sections: [{ crn: '5' }, { crn: '6' }] } }, secciones: 2, actualizado: new Date('2026-12-06T12:00:00.000Z') };
+  const run = async (rows) => {
+    const written = [];
+    const fake = Object.assign(async (_strings, term) => rows.filter((r) => r.term === term), { end: async () => {} });
+    await pullVerano({ env: { VERANO_DATABASE_URL: 'x' }, read: async () => fileDoc, write: async (_f, text) => written.push(JSON.parse(text)), open: () => fake, log: { log() {}, warn() {} } });
+    return written[0];
+  };
+  const pregrado = { ...row, actualizado: new Date(row.actualizado) };
+  const conEpe = await run([pregrado, rowEpe]);
+  assert.equal(conEpe.epe.secciones, 2);
+  assert.deepEqual(Object.keys(conEpe.epe.cursos), ['1FAA0001']);
+  assert.equal(conEpe.epe.periodo, 'Verano 2027 EPE');
+  const sinEpe = await run([pregrado]);
+  assert.deepEqual(sinEpe.epe, fileEpe);
+});

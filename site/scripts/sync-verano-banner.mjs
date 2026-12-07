@@ -402,15 +402,18 @@ async function main(args) {
     }
   }
 
-  let results;
-  try {
-    results = {
-      pregrado: await syncProgram(previous, { curricula: true, label: 'Pregrado' }),
-      epe: previousEpe ? await syncProgram(previousEpe, { curricula: false, label: 'EPE' }) : null,
-    };
-  } catch (error) {
+  // Un programa que falla no deja al otro sin guardar: se guarda lo que salió bien y la corrida termina en error.
+  const failures = [];
+  const attempt = async (label, run) => {
+    try { return await run(); } catch (error) { failures.push(`${label}: ${error.message}`); console.error(`${label}: ${error.message}`); return null; }
+  };
+  const results = {
+    pregrado: await attempt('Pregrado', () => syncProgram(previous, { curricula: true, label: 'Pregrado' })),
+    epe: previousEpe ? await attempt('EPE', () => syncProgram(previousEpe, { curricula: false, label: 'EPE' })) : null,
+  };
+  if (!results.pregrado && !results.epe) {
     await sql?.end({ timeout: 5 });
-    throw error;
+    throw Error(failures.join(' | '));
   }
   const { pregrado, epe } = results;
   const parts = [['Pregrado', pregrado], ['EPE', epe]].filter(([, r]) => r);
@@ -421,7 +424,7 @@ async function main(args) {
   const summary = parts.filter(([, r]) => r.summary).map(([label, r]) => `### ${label}\n\n${r.summary}`).join('\n\n');
   if (summaryFile && summary) await writeFile(summaryFile, summary + '\n');
 
-  const docPregrado = pregrado.next ?? (seeding.pregrado ? previous : null);
+  const docPregrado = pregrado ? (pregrado.next ?? (seeding.pregrado ? previous : null)) : null;
   const docEpe = epe ? (epe.next ?? (seeding.epe ? previousEpe : null)) : null;
   if (useDb) {
     try {
@@ -435,10 +438,11 @@ async function main(args) {
     } finally {
       await sql.end({ timeout: 5 });
     }
-  } else if ((pregrado.next || epe?.next) && !dryRun) {
-    const out = { ...(pregrado.next ?? previous), ...(previousEpe ? { epe: epe?.next ?? previousEpe } : {}) };
+  } else if ((pregrado?.next || epe?.next) && !dryRun) {
+    const out = { ...(pregrado?.next ?? previous), ...(previousEpe ? { epe: epe?.next ?? previousEpe } : {}) };
     await writeFile(DATA_FILE, JSON.stringify(out) + '\n');
   }
+  if (failures.length) throw Error(`Falló ${failures.length} de ${failures.length + parts.length} programas: ${failures.join(' | ')}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
