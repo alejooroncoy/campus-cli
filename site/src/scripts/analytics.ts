@@ -289,6 +289,7 @@ function locationFor(element: Element): string {
   if (element.closest('.tools-bottom')) return 'tool_footer';
   if (element.closest('[data-review-invite]')) return 'review_invite';
   if (element.closest('[data-review-gate]')) return 'review_gate';
+  if (element.closest('[data-reserva]')) return 'verano_banner';
   if (element.closest('.site-header')) return 'header';
   if (element.closest('.footer')) return 'footer';
   if (element.closest('.cp-plan--plus, .home-v2 .plan--plus')) return 'plus';

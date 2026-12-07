@@ -1,6 +1,7 @@
 ---
 import Base from '../../../../layouts/Base.astro';
 import VeranoAvisoModalidad from '../../../../components/VeranoAvisoModalidad.astro';
+import VeranoCampito from '../../../../components/VeranoCampito.astro';
 import VeranoCurso from '../../../../components/VeranoCurso.astro';
 import VeranoFiltros from '../../../../components/VeranoFiltros.astro';
 import VeranoHorario from '../../../../components/VeranoHorario.astro';
@@ -29,7 +30,7 @@ for (const p of pendientes) porCiclo.set(p.ciclo, [...(porCiclo.get(p.ciclo) ?? 
 ---
 <Base title={title} description={description} canonical={url} schemas={schemas}
   ogTitle={`Verano 2027: cursos de ${carrera.nombre}`} headerAction={{ label: 'Probar Campus', href: '/?utm_source=verano-2027&utm_medium=web' }}>
-  <link slot="head" rel="stylesheet" href="/verano.css?v=32" />
+  <link slot="head" rel="stylesheet" href="/verano.css?v=35" />
   <main class="verano">
     <nav class="v-migas" aria-label="Ruta"><a href={BASE}>Cursos de verano 2027 UPC</a><span aria-hidden="true">/</span><span>{carrera.nombre}</span></nav>
     <header class="v-hero">
@@ -45,6 +46,8 @@ for (const p of pendientes) porCiclo.set(p.ciclo, [...(porCiclo.get(p.ciclo) ?? 
       <span class="v-aviso-i" aria-hidden="true">!</span>
       <p><strong>Antes de matricularte:</strong> Usamos la malla oficial publicada{carrera.anio_malla ? ` en ${carrera.anio_malla}` : ''}. Si empezaste la carrera antes, tus cursos o códigos pueden variar; lo que ves en tu matrícula manda. Los cupos son de la fecha de actualización. Campus no está afiliado a la UPC. Los datos vienen de la programación pública de Banner y de las mallas oficiales publicadas.</p>
     </aside>
+
+    <VeranoCampito origen="verano-2027-carrera" />
 
     <div class="v-layout">
       <aside class="v-lado"><VeranoFiltros /><VeranoHorario /></aside>

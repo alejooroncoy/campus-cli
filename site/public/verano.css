@@ -513,3 +513,39 @@ html:not(.v-con-sesion) .v-matricula-cabecera{display:none}
 .v-cuenta-privacidad{font-size:14px;color:var(--ink);text-underline-offset:3px}
 .vh-pie>.v-cuenta{margin-top:0}
 @media(prefers-reduced-motion:reduce){.v-profesor>summary>.vs-i{transition:none}}
+
+/* Reserva de Campito: oferta con fecha límite real, precio ancla y un solo botón */
+.v-campito{position:relative;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px 40px;align-items:center;margin-top:16px;padding:clamp(22px,3.2vw,32px);border-radius:24px;background:radial-gradient(120% 140% at 100% 0,#1c4a63 0,var(--night) 55%);color:#fff;overflow:hidden;box-shadow:0 34px 70px -40px rgba(16,42,58,.8)}
+.v-campito-tag{display:inline-flex;align-items:center;gap:8px;margin:0;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#bfeaf8;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.v-campito h2{margin:14px 0 0;color:#fff;font-size:clamp(24px,3vw,32px);line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
+.v-campito-cuerpo{margin:14px 0 0;max-width:54ch;font-size:16.5px;line-height:1.5;color:#d6e4ea}
+.v-campito-lista{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px}
+.v-campito-lista li{display:flex;gap:10px;align-items:flex-start;font-size:15.5px;line-height:1.4;color:#fff}
+.v-campito-lista li::before{content:"";flex:none;width:22px;height:22px;margin-top:1px;border-radius:50%;background:var(--sky) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23112633' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/13px no-repeat}
+.v-campito-voz{margin:18px 0 0;padding:0;max-width:54ch}
+.v-campito-voz blockquote{margin:0;font-style:italic;color:#d6e4ea;line-height:1.45}
+.v-campito-voz figcaption{margin-top:4px;font-size:13px;font-weight:600;color:#9fc3d3}
+.v-reserva{position:relative;padding:24px;border-radius:22px;background:#fff;color:var(--ink);box-shadow:0 24px 50px -30px rgba(0,0,0,.6)}
+.v-reserva img{position:absolute;top:-34px;right:14px;width:84px;height:84px;object-fit:contain;filter:drop-shadow(0 10px 14px rgba(16,42,58,.25))}
+.v-reserva-eti{margin:0;font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#0b6a86}
+.v-reserva-precio{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:8px 0 0}
+.v-reserva-precio s{font-size:20px;color:#7a93a1}
+.v-reserva-precio strong{font-size:clamp(46px,6vw,60px);line-height:1;letter-spacing:-.03em}
+.v-reserva-precio span{font-size:14px;color:var(--muted)}
+.v-reserva-cuenta{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#fff4e0;border:1px solid #f3dfb8;font-size:14px;color:#6b4a0f}
+.v-reserva-cuenta b{font-variant-numeric:tabular-nums}
+.v-campito .v-boton{display:flex;align-items:center;justify-content:center;min-height:58px;margin-top:16px;padding:0 22px;border-radius:16px;background:var(--sky);color:#0b2330;font-weight:800;font-size:17px;box-shadow:0 14px 28px -12px rgba(15,160,210,.7);transition:transform .2s ease,filter .2s}
+.v-campito .v-boton:hover{background:var(--sky);filter:brightness(1.06);transform:translateY(-2px)}
+.v-reserva-nota{margin:12px 0 0;font-size:13px;line-height:1.4;color:var(--muted);text-align:center}
+.v-barra-reserva{display:none}
+@media (max-width:860px){.v-campito{grid-template-columns:1fr}.v-reserva{margin-top:22px}}
+@media (max-width:860px){.v-barra-reserva{position:fixed;left:12px;right:12px;bottom:12px;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 10px 10px 16px;border-radius:18px;background:var(--night);color:#fff;box-shadow:0 18px 40px -12px rgba(0,0,0,.6);transform:translateY(140%);transition:transform .25s ease}.v-barra-reserva.visible{transform:none}.v-barra-reserva span{font-size:14px;line-height:1.25}.v-barra-reserva b{display:block;font-size:16px}.v-barra-reserva a{flex:none;padding:12px 16px;border-radius:12px;background:var(--sky);color:#0b2330;font-weight:800;font-size:15px}}
+@media (prefers-reduced-motion:reduce){.v-campito .v-boton,.v-barra-reserva{transition:none}}
+
+.v-reserva .v-boton{justify-content:center;text-align:center}
+
+.v-demo{display:flex;flex-direction:column;gap:8px;margin:18px 0 4px;max-width:440px}
+.v-demo p{margin:0;padding:10px 14px;border-radius:16px;font-size:15px;line-height:1.4}
+.v-demo-yo{align-self:flex-end;background:#19b5e6;color:#0f2533;border-bottom-right-radius:4px!important;font-weight:600}
+.v-demo-ia{align-self:flex-start;background:#fff;color:#12293a;border-bottom-left-radius:4px!important}
+.v-demo small{font-size:12px;color:#9fb6c4}
