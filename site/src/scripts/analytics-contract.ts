@@ -13,6 +13,7 @@ export const events = new Set([
   'campus_agent_followup_saved','campus_agent_support_opened',
   'campus_guest_signup_invite_viewed','campus_guest_signup_started','campus_guest_signup_dismissed',
   'campus_guest_sample_assigned','campus_guest_sample_served','campus_guest_sample_cta_clicked',
+  'campus_guest_wall_viewed','campus_guest_wall_cta_clicked',
   'campus_materials_handoff_ready','campus_materials_handoff_copied',
   'campus_plus_offer_viewed','campus_plus_step_viewed','campus_plus_checkout_started','campus_plus_quote_expired','campus_plus_flow_opened','campus_feedback_submitted',
   // La oferta del primer mes dentro de la app (banner): cuándo se ve y cuándo la ocultan.
@@ -38,6 +39,8 @@ export const events = new Set([
 export const experiments: Record<string, readonly string[]> = {
   'campito-hero-angle': ['control', 'ponte-al-dia', 'trabajo'],
   'verano-banner-gancho': ['control', 'materiales', 'entregas'],
+  // Muro del asistente sin cuenta: el actual contra uno que enseña una respuesta de ejemplo antes de pedir la cuenta.
+  'guest-wall-preview': ['control', 'preview'],
 };
 const experimentValue = (key: string, value: unknown, input: Record<string, unknown>): boolean => {
   if (typeof value !== 'string') return false;
@@ -49,6 +52,7 @@ const experimentValue = (key: string, value: unknown, input: Record<string, unkn
 const categories: Record<string, readonly string[]> = {
   example:['professor_reviews','course_professors','grade_workbook','study_plan','academic_work'],
   guest_sample_arm:['sample','gate'],
+  guest_wall_variant:['control','preview'],
   calculation_mode: ['credits', 'percentages'],
   // Por qué el cálculo no dio resultado: solo la categoría, nunca los valores escritos.
   invalid_reason: ['empty_field', 'grade_range', 'credits_range', 'percent_sum', 'no_rows'],

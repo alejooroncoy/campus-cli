@@ -1513,6 +1513,25 @@ button:disabled {
   font-size: 19px;
   line-height: 1;
 }
+.app-wall-example {
+  margin: 22px auto 0;
+  max-width: 380px;
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid var(--app-line);
+  text-align: left;
+}
+.app-wall-example figcaption {
+  margin-bottom: 6px;
+  color: var(--app-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.app-wall-example p { margin: 0; font-size: 13px; line-height: 1.5; }
+.app-wall-example__q { color: var(--app-muted); }
+.app-wall-example .app-wall-example__a { margin-top: 4px; color: var(--app-ink); }
+.app-profile-entry[data-guest-wall="pending"] .app-profile-entry__content { visibility: hidden; }
 .app-profile-entry__first-time {
   margin-top: 19px;
   color: var(--app-ink);
