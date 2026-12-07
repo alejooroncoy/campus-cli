@@ -1,4 +1,4 @@
-export const raffleCampaign={slug:'resenas-2026',rulesVersion:'2026-12-07',prizeCents:1500,timeZone:'America/Lima',
+export const raffleCampaign={slug:'resenas-2026',rulesVersion:'2026-12-07.2',prizeCents:1500,timeZone:'America/Lima',
  reviewHref:'/app/asistente/?modal=review&raffle=resenas-2026',
  rounds:[
   {id:'resenas-2026-1',label:'13 de diciembre',closesAt:'2026-12-13T20:00:00-05:00',drawsAt:'2026-12-13T20:30:00-05:00'},

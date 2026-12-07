@@ -3,29 +3,32 @@ import {createServer} from 'node:http';
 import {readFile,stat} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {randomUUID} from 'node:crypto';
+import {PROFESSOR_UNIVERSITIES} from '../src/lib/professor-universities.mjs';
 import {raffleCampaign} from '../src/data/review-raffle.mjs';
 import {formBody,renderPublicPage} from '../src/lib/professor-pages.mjs';
 export async function startRaffleFixture(port=0){
- const root=resolve(import.meta.dirname,'../dist'),state={scenario:'active',submissions:[],entries:[]};
- const university={id:1,name:'Universidad Peruana de Ciencias Aplicadas',shortName:'UPC'};
- const campaign=()=>({slug:raffleCampaign.slug,rulesVersion:raffleCampaign.rulesVersion,active:state.scenario!=='inactive',timeZone:'America/Lima',rounds:raffleCampaign.rounds.map((r,i)=>({...r,opensAt:i?'2026-12-13T20:00:00-05:00':'2026-12-07T00:00:00-05:00',prizeCents:1500,validEntries:i?0:state.entries.length,accepting:i===0&&!['closed','inactive','drawn'].includes(state.scenario),result:i===0&&state.scenario==='drawn'?{drawnAt:r.drawsAt,participantCount:1,manifestSha256:'fixture-manifest-not-real',winnerTicket:'00000000-0000-4000-8000-000000000001',paymentStatus:'pending',paidAt:null}:null}))});
+ const root=resolve(import.meta.dirname,'../dist'),state={scenario:'active',universitySlug:'upc',submissions:[],entries:[]};
+ const universities=PROFESSOR_UNIVERSITIES.map((u,i)=>({...u,id:i+1}));
+ const university=()=>universities.find(u=>u.slug===state.universitySlug)??universities[0];
+ const campaign=()=>({slug:raffleCampaign.slug,rulesVersion:raffleCampaign.rulesVersion,active:state.scenario!=='inactive',timeZone:'America/Lima',universities,rounds:raffleCampaign.rounds.map((r,i)=>({...r,opensAt:i?'2026-12-13T20:00:00-05:00':'2026-12-07T00:00:00-05:00',prizeCents:1500,validEntries:i?0:state.entries.length,accepting:i===0&&!['closed','inactive','drawn'].includes(state.scenario),result:i===0&&state.scenario==='drawn'?{drawnAt:r.drawsAt,participantCount:1,manifestSha256:'fixture-manifest-not-real',winnerTicket:'00000000-0000-4000-8000-000000000001',paymentStatus:'pending',paidAt:null}:null}))});
  const server=createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost'),path=url.pathname.replace(/\/$/,'');
   const json=(value,status=200)=>{res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(value));};
-  if(path==='/profes/upc/docente-ficticio-de-prueba/escribir'){
+  const native=/^\/profes\/(upc|upn|ulima|palermo|ucv)\/docente-ficticio-de-prueba\/escribir$/.exec(path);
+  if(native){
    const template=await readFile(resolve(root,'../.generated/professors.html'),'utf8');
-   const html=renderPublicPage(template,{body:formBody({professor:{id:7,name:'Docente ficticio de prueba',slug:'docente-ficticio-de-prueba'},courses:[{id:11,name:'Curso ficticio de prueba',code:'QA100'}]}),title:'Formulario local de prueba',description:'Solo datos ficticios',canonical:'http://localhost/fixture/',noindex:true});
+   const html=renderPublicPage(template,{body:formBody({universitySlug:native[1],professor:{id:7,name:'Docente ficticio de prueba',slug:'docente-ficticio-de-prueba'},courses:[{id:11,name:'Curso ficticio de prueba',code:'QA100'}]}),title:'Formulario local de prueba',description:'Solo datos ficticios',canonical:'http://localhost/fixture/',noindex:true});
    res.writeHead(200,{'content-type':'text/html','cache-control':'no-store','x-robots-tag':'noindex'});res.end(html.replace(/<body([^>]*)>/,'<body$1><aside role="note">Vista previa local. Docente y reseñas ficticios; no se publica nada.</aside>'));return;
   }
   if(path==='/__e2e/state')return json(state);
   if(path==='/__e2e/scenario'){state.scenario=url.searchParams.get('value')??'active';return json({ok:true});}
   if(path==='/api/app/review-raffle')return state.scenario==='offline'?json({error:'Fallo sintético de conexión'},503):json(campaign());
   if(path==='/api/app/review-raffle/mine')return state.scenario==='guest'?json({},401):state.scenario==='offline'?json({},503):json({entries:state.entries});
-  if(path==='/api/app/session')return json({authenticated:state.scenario!=='guest',email:'fixture@example.test',analyticsAudience:'test',plan:'free',aiReady:true,profesAvailable:true,universityConfirmed:true,university,usage:{remaining:25,limit:25,period:'trial'},banner:{connected:false},features:{schedulePlanning:false}});
-  if(path==='/api/app/universities')return json({universities:[university]});
+  if(path==='/api/app/session')return json({authenticated:state.scenario!=='guest',email:'fixture@example.test',analyticsAudience:'test',plan:'free',aiReady:true,profesAvailable:true,universityConfirmed:true,university:university(),usage:{remaining:25,limit:25,period:'trial'},banner:{connected:false},features:{schedulePlanning:false}});
+  if(path==='/api/app/universities')return json({universities});
   if(path==='/api/app/profes/conversations')return json({conversations:[]});
   if(path==='/api/app/profes/review-courses')return json({courses:[{id:11,name:'Curso ficticio de prueba',code:'QA100'}]});
-  if(path==='/api/app/profes/review-professors')return json({professors:[{id:7,name:'Docente ficticio de prueba',university:'UPC'},{id:8,name:'Segundo docente ficticio',university:'UPC'}]});
+  if(path==='/api/app/profes/review-professors')return json({professors:[{id:7,name:'Docente ficticio de prueba',university:university().shortName},{id:8,name:'Segundo docente ficticio',university:university().shortName}]});
   if(path==='/api/app/profes/reviews'&&req.method==='POST'){
    let text='';for await(const chunk of req){text+=chunk;if(text.length>10000)return json({},413);}
    const input=JSON.parse(text);state.submissions.push(input);

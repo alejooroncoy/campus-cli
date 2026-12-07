@@ -15,10 +15,10 @@ function initReviewForm(){
  const raffleTitle=document.createElement('strong');raffleTitle.textContent='Esta reseña puede participar por S/15';
  const raffleLabel=document.createElement('label'),raffleCheck=document.createElement('input'),raffleText=document.createElement('span');
  raffleCheck.type='checkbox';raffleCheck.addEventListener('change',()=>{raffleSelected=raffleCheck.checked;});raffleText.textContent=raffleConsentLabel;raffleLabel.append(raffleCheck,raffleText);
- const raffleHelp=document.createElement('p');raffleHelp.className='review-raffle-choice__help';raffleHelp.textContent='Curso, ciclo y una experiencia de al menos 40 caracteres. Cada reseña nueva y distinta suma una oportunidad. La reseña indicará que se recogió en una campaña con sorteo. ';
+ const raffleHelp=document.createElement('p');raffleHelp.className='review-raffle-choice__help';raffleHelp.textContent='Curso, ciclo y una experiencia de al menos 40 caracteres. Puedes dejar varias reseñas. Tres reseñas válidas y distintas son tres oportunidades. La reseña indicará que se recogió en una campaña con sorteo. ';
  const bases=document.createElement('a');bases.href='/sorteos/bases/';bases.target='_blank';bases.rel='noopener noreferrer';bases.textContent='Leer bases (abre otra pestaña)';raffleHelp.append(bases);rafflePanel.append(raffleTitle,raffleLabel,raffleHelp);
  editor.querySelector('button[type=submit]')!.before(rafflePanel);
- if(!preview&&university.slug==='upc')void loadReviewRaffle().then(data=>{if(data.active&&data.rounds.some(r=>r.accepting)){raffle=data;rafflePanel.hidden=false;}}).catch(()=>{raffleHelp.textContent='No pudimos comprobar el sorteo. Recarga antes de enviar si quieres participar.';rafflePanel.replaceChildren(raffleHelp);rafflePanel.hidden=false;});
+ if(!preview)void loadReviewRaffle().then(data=>{if(data.active&&data.universities.some(u=>u.slug===university.slug)&&data.rounds.some(r=>r.accepting)){raffle=data;rafflePanel.hidden=false;}}).catch(()=>{raffleHelp.textContent='No pudimos comprobar el sorteo. Recarga antes de enviar si quieres participar.';rafflePanel.replaceChildren(raffleHelp);rafflePanel.hidden=false;});
  const step=(n:number)=>{root.querySelectorAll<HTMLElement>('[data-review-step]').forEach(el=>{if(Number(el.dataset.reviewStep)===n)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');});};
  const showError=(message:string)=>{error.textContent=message;error.hidden=false;};
  // El slug solo es único dentro de una universidad: el borrador se guarda por universidad y profesor.

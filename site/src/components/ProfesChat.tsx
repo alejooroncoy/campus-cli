@@ -1614,7 +1614,7 @@ export default function ProfesChat() {
             <button type="button" className="app-profes-review__close" onClick={closeReview} disabled={reviewSending} aria-label="Cerrar reseña">×</button>
           </header>
           <div className="app-profes-review__body">
-            {reviewStep === "done" ? <><p role="status">{reviewResult}</p>{session?.university?.shortName==='UPC'?<a className="app-profes-review__secondary" href="/sorteos/#participaciones">Consultar mis participaciones y los sorteos</a>:null}</>
+            {reviewStep === "done" ? <><p role="status">{reviewResult}</p>{session?.universityConfirmed?<a className="app-profes-review__secondary" href="/sorteos/#participaciones">Consultar mis participaciones y los sorteos</a>:null}</>
               : reviewStep === "confirm" ? (
                 <div className="app-profes-review__preview">
                   <strong>{reviewProfessor?.name}</strong>
@@ -1675,7 +1675,7 @@ export default function ProfesChat() {
                   </div>
                 </>
               )}
-            <ReviewRaffleChoice enabled={reviewOpen&&(reviewStep==='edit'||reviewStep==='confirm')&&session?.university?.shortName==='UPC'} selected={Boolean(reviewRaffle)} onChange={setReviewRaffle}/>
+            <ReviewRaffleChoice enabled={reviewOpen&&(reviewStep==='edit'||reviewStep==='confirm')&&session?.universityConfirmed===true} universityId={session?.university?.id} selected={Boolean(reviewRaffle)} onChange={setReviewRaffle}/>
             {reviewRaffle&&!raffleReviewComplete(reviewText,Boolean(reviewCourse||reviewCourseName),reviewTerm)?<p className="review-raffle-choice__help">{raffleRequirement}</p>:null}
             {reviewError ? <>
               <p className="app-profes-review__error" role="alert">{reviewError}</p>
