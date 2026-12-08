@@ -12,7 +12,7 @@ const API = '/api/app/classes';
 const MAX_BYTES = 96 * 1024 * 1024;
 const MAX_SECONDS = 10800;
 type Course = { id: string; name: string; source: 'blackboard' | 'banner'; code?: string };
-const statusLabel: Record<string, string> = { draft: 'Audio por sincronizar', queued: 'Esperando transcripción', processing: 'Transcribiendo en español', ready: 'Texto listo', failed: 'No se pudo transcribir' };
+const statusLabel: Record<string, string> = { draft: 'Sin transcribir', queued: 'Esperando transcripción', processing: 'Transcribiendo en español', ready: 'Texto listo', failed: 'No se pudo transcribir' };
 /** Duración legible: «11 s», «45 min», «1 h 32 min». */
 function durationLabel(seconds: number) {
   const s = Math.max(0, Math.round(seconds));
@@ -130,6 +130,8 @@ export default function ClassRecorder() {
   const feedbackClass = useRef<ClassRecording | undefined>(undefined);
   const [menuId, setMenuId] = useState('');
   const [opening, setOpening] = useState('');
+  // Parte cuyo audio se está subiendo ahora: solo entonces la tarjeta muestra los pasos antes de transcribir.
+  const [syncing, setSyncing] = useState('');
   /** Panel para grabar: cerrado si ya tienes clases (la lista es lo principal), abierto al tocar «Grabar clase». */
   const [recordOpen, setRecordOpen] = useState(false), recordPanel = useRef<HTMLElement>(null), recordButton = useRef<HTMLButtonElement>(null), focusAfter = useRef<'panel' | 'button' | null>(null);
   const [uclass, setUclass] = useState<UClassSummary>({ loaded: false, count: 0 }), [uclassTry, setUclassTry] = useState(0);
@@ -623,7 +625,7 @@ export default function ClassRecorder() {
     } catch (e) { setMessage(errorText(e)); } finally { setBusy(false); }
   }
   async function sync(item: ClassRecording) {
-    setBusy(true); setMessage('Sincronizando el audio…');
+    setBusy(true); setSyncing(item.id); setMessage('Sincronizando el audio…');
     try {
       if (!config?.enabled || item.owner !== owner.current) throw new Error('No está disponible el guardado en tu cuenta. Conserva la copia local.');
       let remote;
@@ -642,7 +644,7 @@ export default function ClassRecorder() {
       else setMessage('Audio guardado en tu cuenta. La transcripción aún no está habilitada.');
       if (item.parts) await saveClass({ ...item, cloud: 'draft' });
       await refresh();
-    } catch (e) { setMessage(errorText(e) + ' Tu copia local se conserva; puedes volver a sincronizar.'); } finally { setBusy(false); }
+    } catch (e) { setMessage(errorText(e) + ' Tu copia local se conserva; puedes volver a sincronizar.'); } finally { setBusy(false); setSyncing(''); }
   }
   async function remove(item: ClassRecording) {
     setBusy(true);
@@ -809,7 +811,7 @@ export default function ClassRecorder() {
           {shownSource === 'recorded' && <button type="button" className="classes-refresh" disabled={busy || locked} onClick={() => void refresh().catch(e => setMessage(errorText(e)))}>Actualizar</button>}
         </div>
         {shownSource === 'recorded' && uclass.failed && <p className="classes-note classes-uclass-failed" role="status">No pudimos cargar tus clases de UClass. <button type="button" onClick={retryUclass}>Reintentar</button></p>}
-        {shownSource === 'recorded' && (!rows.length ? <EmptyClasses /> : groupByDay(rows, item => item.recordedAt).map(day => <div key={day.label} className="classes-day"><h3 className="classes-day__label">{day.label}</h3><ul className="classes-list">{day.items.map(item => { const group = partsOf(item); const inProgress = ['draft', 'queued', 'processing'].includes(item.status ?? ''); const status = item.status ?? item.state; return <li key={item.id} className="classes-row" data-status={status}>
+        {shownSource === 'recorded' && (!rows.length ? <EmptyClasses /> : groupByDay(rows, item => item.recordedAt).map(day => <div key={day.label} className="classes-day"><h3 className="classes-day__label">{day.label}</h3><ul className="classes-list">{day.items.map(item => { const group = partsOf(item); const uploading = group.some(p => p.id === syncing); const inProgress = uploading || ['queued', 'processing'].includes(item.status ?? ''); const status = item.status ?? item.state; return <li key={item.id} className="classes-row" data-status={status}>
           {/* Toda la fila abre la clase (patrón de Waking Up, Insight Timer y X en Mobbin); lo secundario va en «⋯». */}
           <button type="button" className="classes-row__open" disabled={busy || locked || !item.bytes} aria-expanded={isOpen(item)} aria-controls={`class-detail-${item.id}`}
             onClick={() => { if (isOpen(item)) { setSelected(null); setFull(null); setAudioUrl(''); } else void select(item); }}
@@ -827,7 +829,7 @@ export default function ClassRecorder() {
             </span>
           </button>
           <button type="button" className="classes-row__more" disabled={busy || locked} aria-label={`Más opciones de ${item.title}`} aria-expanded={menuId === item.id} onClick={() => { setMenuId(menuId === item.id ? '' : item.id); setDeleteId(''); }}>⋯</button>
-          {inProgress && <div className="classes-row__steps"><TranscriptionSteps status={item.status} /></div>}
+          {inProgress && <div className="classes-row__steps"><TranscriptionSteps status={uploading ? 'uploading' : item.status} /></div>}
           {opening === item.id && <p className="classes-row__opening" role="status"><span className="classes-signedout__spinner" aria-hidden="true" />Abriendo la clase…</p>}
           {isOpen(item) && detailPanel()}
           {((config.enabled && pendingParts(group).length > 0) || (config.model === 'elevenlabs/scribe_v2' && item.status === 'ready' && item.transcriptionModel !== config.model) || menuId === item.id) && <div className="classes-item-actions">

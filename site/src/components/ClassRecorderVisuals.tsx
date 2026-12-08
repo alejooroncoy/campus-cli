@@ -33,20 +33,20 @@ export function LevelBars({ level, active, bars = 28 }: { level: number; active:
   </span>;
 }
 
-const STEPS: { key: string; label: string }[] = [
-  { key: 'upload', label: 'Audio en tu cuenta' },
+const STEPS: { key: string; label: string; active?: string }[] = [
+  { key: 'upload', label: 'Audio en tu cuenta', active: 'Subiendo el audio' },
   { key: 'transcribe', label: 'Transcribiendo en español' },
   { key: 'ready', label: 'Texto listo para repasar' },
 ];
-/** Progreso de una clase después de grabar, derivado solo de su estado. */
+/** Progreso mientras algo está pasando de verdad: se sube el audio o se transcribe. Un borrador quieto no es progreso. */
 export function TranscriptionSteps({ status }: { status?: string }) {
-  const at = status === 'ready' ? 3 : status === 'processing' ? 1 : status === 'queued' ? 1 : status === 'draft' ? 0 : -1;
+  const at = status === 'ready' ? 3 : status === 'processing' ? 1 : status === 'queued' ? 1 : status === 'uploading' ? 0 : -1;
   if (at < 0 || at >= 3) return null;
   return <div className="classes-steps" role="status" aria-label="Progreso de la transcripción">
     <img src="/assets/campu/campu-body-v3-192.webp" width="40" height="40" alt="" aria-hidden="true" />
     <ol>
       {STEPS.map((step, i) => <li key={step.key} data-state={i < at ? 'done' : i === at ? 'current' : 'next'}>
-        <span aria-hidden="true" />{step.label}{i === at && status === 'queued' ? ' · en cola' : ''}
+        <span aria-hidden="true" />{i === at ? step.active ?? step.label : step.label}{i === at && status === 'queued' ? ' · en cola' : ''}
       </li>)}
     </ol>
   </div>;
