@@ -129,7 +129,7 @@ export const GET: APIRoute = async () => {
       ...(post.data.author ? [`Autor: ${post.data.author}`] : []),
       "",
       ...summary,
-      post.body?.trim() ?? "",
+      post.body?.trim().replace(/\]\(\/(?!\/)/g, "](https://campuscli.com/") ?? "",
       ...faq,
     ].join("\n");
   });

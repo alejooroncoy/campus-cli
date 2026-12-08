@@ -816,7 +816,7 @@ details p { max-width: 580px; padding: 0 22px 22px; margin: 0; color: var(--mute
 }
 
 .article-head .eyebrow,
-.article-head > .crumbs {
+.article-head.article-head > .crumbs {
   margin: 0;
 }
 

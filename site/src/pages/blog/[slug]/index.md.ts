@@ -72,7 +72,7 @@ export const GET: APIRoute = ({ props }) => {
   // The blank line matters: without it the first paragraph of the body runs
   // into the last bullet above it, and a strict parser reads it as part of
   // that list item instead of as prose.
-  const markdown = `${[...header, ""].join("\n")}${post.body?.trim() ?? ""}\n${faq.join("\n")}`.trimEnd();
+  const markdown = `${[...header, ""].join("\n")}${post.body?.trim().replace(/\]\(\/(?!\/)/g, "](https://campuscli.com/") ?? ""}\n${faq.join("\n")}`.trimEnd();
 
   return new Response(`${markdown}\n`, {
     headers: {
