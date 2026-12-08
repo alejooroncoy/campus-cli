@@ -9,7 +9,7 @@ import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
 <AppShell title="Mi suscripción" active="suscripcion">
   <link rel="stylesheet" href="/campus-plus.css?v=7" />
   <div class="plus-page" data-plus-root>
-    <section class="app-page-heading app-page-heading--compact"><p class="app-kicker">CAMPUS PLUS</p><h1>Mi suscripción</h1><p>Encuentra lo que explicó el profe y pregunta desde tu celular. <span data-plus-price>S/10 al mes</span>.</p></section>
+    <section class="app-page-heading app-page-heading--compact"><p class="app-kicker">CAMPUS PLUS</p><h1>Mi suscripción</h1><p>Encuentra lo que explicó el profe y pregunta desde tu celular.</p><p data-plus-price data-regular="S/10 al mes" hidden></p></section>
     <p class="plus-message" role="status" aria-live="polite" aria-atomic="true" aria-busy="true" data-plus-message data-loading="true"><span class="app-sr-only">Comprobando tu cuenta…</span><span class="app-skeleton plus-message__skeleton" aria-hidden="true"></span></p>
     <p class="plus-qa" role="note" data-plus-qa hidden><strong>Modo de prueba.</strong> Esta activación no tiene pago real, dura 24 horas y no realiza ningún cobro.</p>
     <section class="app-panel plus-subscription" data-plus-subscription hidden aria-labelledby="plus-sub-title">
@@ -22,21 +22,26 @@ import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
       <div class="plus-actions" data-plus-sub-actions hidden><button class="app-button" type="button" data-plus-renew hidden>Renovar 30 días</button><a class="app-button" data-plus-sub-connect href="/app/copilot/">Conectar Campus a tu IA</a><a class="app-text-link" href="/app/asistente/">Hablar con {CHARACTER_NAME}</a></div>
     </section>
     <section class="app-panel" data-plus-view="guest" hidden>
-      <h2>Primero, entra a tu cuenta Campus.</h2><p>Activa Campus Plus por <span data-plus-price>S/10 al mes</span>. Paga con Yape o Plin, sin cobro automático.</p>
-      <a class="app-button" data-astro-reload href="/api/app/auth/start?return=%2Fapp%2Fplus%2F">Crear cuenta o entrar</a>
+      <h2>Primero, entra a tu cuenta Campus.</h2>
+      <p data-plus-guest-reservation hidden></p>
+      <p data-plus-price data-regular="S/10 al mes" hidden></p>
+      <p>Paga con Yape o Plin, sin cobro automático.</p>
+      <a class="app-button" data-astro-reload data-plus-login href="/api/app/auth/start?return=%2Fapp%2Fplus%2F">Crear cuenta o entrar</a>
       <p class="plus-muted">Crear tu cuenta no realiza ningún cobro.</p>
     </section>
     <section class="app-panel" data-plus-view="ready" hidden>
       <h2 data-plus-ready-title>Así activas tu mes.</h2>
       <p data-plus-ready-copy hidden>Te llevamos a Flow, donde verás el monto y el QR para pagar con Yape o Plin. Tu mes se activa cuando Flow confirma el pago. <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
+      <p data-plus-ready-reservation hidden><span data-plus-reservation-copy></span> <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
       <ol class="plus-overview" data-plus-manual-overview><li><span>1</span><div><strong>Consulta tu precio</strong><p>Verás el monto y a quién pagar.</p></div></li><li><span>2</span><div><strong>Paga con Yape o Plin</strong><p>Haz el pago desde tu aplicación.</p></div></li><li><span>3</span><div><strong>Envía aquí tu comprobante</strong><p>Revisaremos el abono para activar Plus.</p></div></li></ol>
       <button class="app-button" type="button" data-plus-checkout>Ver precio y cómo pagar</button>
       <p class="plus-muted">Pulsar no cobra nada. Cada pago cubre 30 días, sin renovación automática.</p>
       <p class="plus-account" data-plus-account></p>
     </section>
-    <section class="app-panel" data-plus-view="university" hidden><h2>Confirma tu universidad.</h2><p>Campus Plus está disponible para estudiantes de la UPC, la UPN, la Universidad de Lima y la Universidad de Palermo. Elige tu universidad en tu perfil antes de pagar.</p><a class="app-button" href="/app/perfil/?universidad=pendiente&amp;return=%2Fapp%2Fplus%2F">Elegir mi universidad</a></section>
+    <section class="app-panel" data-plus-view="university" hidden><h2>Confirma tu universidad.</h2><p>Campus Plus está disponible para estudiantes de la UPC, la UPN, la Universidad de Lima y la Universidad de Palermo. Elige tu universidad en tu perfil antes de pagar.</p><a class="app-button" data-plus-university-link href="/app/perfil/?universidad=pendiente&amp;return=%2Fapp%2Fplus%2F">Elegir mi universidad</a></section>
     <section class="app-panel" data-plus-view="payment" hidden aria-labelledby="plus-pay-title">
-      <div class="plus-order-summary"><div><p class="app-kicker" data-plus-offer></p><h2 id="plus-pay-title" tabindex="-1">Tu pago de este mes</h2><p class="plus-price"><strong data-plus-amount></strong><span>por 30 días de Plus</span></p></div><p class="plus-muted" data-plus-renewal></p></div>
+      <div class="plus-order-summary"><div><p class="app-kicker" data-plus-offer></p><h2 id="plus-pay-title" data-plus-payment-title tabindex="-1">Tu pago de este mes</h2><p class="plus-price"><strong data-plus-amount></strong><span>por 30 días de Plus</span></p></div><p class="plus-muted" data-plus-renewal></p></div>
+      <p data-plus-payment-reservation hidden></p>
       <ol class="plus-steps">
         <li><h3><span class="plus-step-number">1</span> Paga con Yape o Plin</h3><p>Abre tu aplicación y envía <strong data-plus-pay-amount></strong> a este destinatario.</p><dl class="plus-payment"><div><dt>Número de Yape o Plin</dt><dd><span data-plus-phone></span><button type="button" class="app-text-link" data-plus-copy aria-label="Copiar número de Yape o Plin">Copiar número</button></dd></div><div><dt>A nombre de</dt><dd data-plus-holder></dd></div></dl><p class="plus-muted">Antes de confirmar, comprueba que el titular y el monto coincidan. Guarda una captura de tu pago.</p><p class="plus-muted plus-expiry" data-plus-expiry></p></li>
         <li><h3><span class="plus-step-number">2</span> Envía tu comprobante</h3><p>¿Ya pagaste? Adjunta la captura o el PDF para que podamos verificarlo.</p><form data-plus-form>
@@ -51,7 +56,8 @@ import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
       </ol>
     </section>
     <section class="app-panel" data-plus-view="flow" hidden aria-labelledby="plus-flow-title">
-      <div class="plus-order-summary"><div><p class="app-kicker" data-plus-flow-kicker>PAGO CON QR</p><h2 id="plus-flow-title" data-plus-flow-title>Paga con Yape o Plin.</h2><p class="plus-price"><strong data-plus-flow-amount></strong><span>por 30 días de Plus</span></p></div><p class="plus-muted"><span data-plus-flow-renewal></span> <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p></div>
+      <div class="plus-order-summary"><div><p class="app-kicker" data-plus-flow-kicker>PAGO CON QR</p><h2 id="plus-flow-title" data-plus-flow-title tabindex="-1">Paga con Yape o Plin.</h2><p class="plus-price"><strong data-plus-flow-amount></strong><span>por 30 días de Plus</span></p></div><p class="plus-muted"><span data-plus-flow-renewal></span> <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p></div>
+      <p data-plus-flow-reservation hidden></p>
       <p data-plus-flow-copy>En Flow verás el QR para pagar con Yape o Plin. Plus se activa cuando Flow confirma el pago.</p>
       <div class="plus-actions"><a class="app-button" data-plus-flow-link hidden>Ir a pagar por QR</a><button class="app-button" type="button" data-plus-flow-resume hidden>Terminar mi pago</button><button class="plus-link-button" type="button" data-plus-refresh>Actualizar estado</button></div>
     </section>

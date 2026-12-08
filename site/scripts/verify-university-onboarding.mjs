@@ -21,6 +21,12 @@ for(const value of ['https://evil.test/','//evil.test/','javascript:alert(1)','/
  assert.equal(universityReturnPath(value),null);assert.equal(universityDoneHref(`?universidad=pendiente&return=${encodeURIComponent(value)}`),'/app/asistente/');
 }
 assert.equal(universityReturnPath('/app/copilot/?return=https%3A%2F%2Fevil.test'),'/app/copilot/');
+for (const program of ['pregrado','epe']) {
+  const plus = `/app/plus/?reservar=${program}`;
+  const setup = new URL(universitySetupHref('/app/plus/', `?reservar=${program}&extra=1`), 'https://local.test');
+  assert.equal(universityDoneHref(setup.search), plus);
+}
+assert.equal(universityReturnPath('/app/plus/?reservar=otro'), '/app/plus/');
 console.log('University onboarding: preserves chat and connector destinations, profile edits and legacy links; external/malformed returns fail closed.');
 
 const review='/profes/upc/juan-carlos-morales-arevalo/escribir/';
