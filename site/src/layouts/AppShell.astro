@@ -53,7 +53,7 @@ const mobileNav = [
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Campus" />
     <link rel="stylesheet" href="/app-dashboard.css?v=30" />
-    {isChat && <link rel="stylesheet" href="/profes-chat.css?v=38" />}
+    {isChat && <link rel="stylesheet" href="/profes-chat.css?v=39" />}
     <script is:inline async src="/campus-session-bootstrap.js?v=4"></script>
     {isChat && <script is:inline src="/campus-conversation-bootstrap.js?v=1" data-astro-rerun></script>}
     {/* The mounted chat owns its conversation URLs and browser history. */}
@@ -71,12 +71,12 @@ const mobileNav = [
             <img src="/assets/campus-logo.webp" width="36" height="36" alt="" />
             <span>Campus</span>
           </a>
-          {isChat && <a class="app-topbar-connect" href="/app/copilot/">Conectar Campus a tu IA <span aria-hidden="true">→</span></a>}
+          {isChat && <a class="app-topbar-connect" href="/app/copilot/">Conectar IA <span aria-hidden="true">→</span></a>}
           {active === "copilot" && <a class="app-topbar-connect app-topbar-assistant" href="/app/asistente/" aria-label={`Abrir ${CHARACTER_NAME}`}><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><use href="/assets/lucide.svg#message-circle"></use></svg><span class="app-topbar-assistant__full">Abrir {CHARACTER_NAME}</span><span class="app-topbar-assistant__short" aria-hidden="true">{CHARACTER_NAME}</span><span aria-hidden="true">→</span></a>}
         </header>
 
         {/* La oferta del primer mes de Plus. La revela plus-promo.ts solo a cuentas Free con la oferta vigente. */}
-        {active !== "suscripcion" && (
+        {!isChat && active !== "suscripcion" && (
           <aside class="app-pwa-banner app-plus-promo" data-plus-promo aria-label="Oferta de Campus Plus" hidden>
             <div class="app-pwa-banner__content">
               <span class="app-pwa-banner__icon app-plus-promo__icon" aria-hidden="true">
@@ -94,7 +94,7 @@ const mobileNav = [
           </aside>
         )}
 
-        <div id="app-pwa-banner" class="app-pwa-banner" hidden>
+        {!isChat && <div id="app-pwa-banner" class="app-pwa-banner" hidden>
           <div class="app-pwa-banner__content">
             <span class="app-pwa-banner__icon" aria-hidden="true">
               <svg viewBox="0 0 24 24"><use href="/assets/lucide.svg#sparkles"></use></svg>
@@ -108,7 +108,7 @@ const mobileNav = [
             <button type="button" id="app-pwa-install-btn" class="app-button app-button--pwa">Instalar</button>
             <button type="button" id="app-pwa-dismiss-btn" class="app-pwa-banner__close" aria-label="Cerrar invitación">✕</button>
           </div>
-        </div>
+        </div>}
 
         <main id="app-content" class:list={["app-main", { "app-main--profes": isChat, "app-main--clases": active === "clases" }]} tabindex="-1">
           <slot />
