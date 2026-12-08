@@ -85,7 +85,7 @@ function initReviewLink() {
     clearError();renderRaffle();saveDraft();
     if(state.raffleRulesVersion&&!selectedCourse())courseInput.focus();
   });
-  $('[data-raffle-retry]').addEventListener('click',()=>{void fetchCampaign().catch(()=>{});});
+  $('[data-raffle-retry]').addEventListener('click',()=>{void fetchCampaign().then(clearError).catch(()=>{});});
   term.addEventListener('input',()=>saveDraft());
 
   // ---- Autocompletado accesible: input + listbox, flechas, Enter y Escape.
