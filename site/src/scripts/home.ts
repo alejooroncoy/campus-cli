@@ -1,5 +1,6 @@
 import { track } from './analytics';
 import { partnerUniversity } from './web-analytics';
+import { blackboardEntryOrigin, blackboardEntryCookie } from './blackboard-entry';
 /**
  * Movimiento de la home (rediseño de noviembre 2026, maqueta A en public/maqueta/a.html).
  *
@@ -166,6 +167,18 @@ function motionToggle(root: HTMLElement, calm: boolean): void {
     apply(!motion.paused);
     try { if (motion.paused) localStorage.setItem(MOTION_KEY, 'paused'); else localStorage.removeItem(MOTION_KEY); } catch { /* Opcional. */ }
   }));
+  const form = root.querySelector<HTMLFormElement>('[data-blackboard-entry]');
+  form?.addEventListener('submit', event => {
+    event.preventDefault();
+    const input = form.querySelector<HTMLInputElement>('input');
+    const error = form.querySelector<HTMLElement>('[data-blackboard-entry-error]');
+    const origin = blackboardEntryOrigin(input?.value ?? '');
+    if (error) error.hidden = Boolean(origin);
+    if (!origin) { input?.setAttribute('aria-invalid', 'true'); input?.focus(); return; }
+    input?.removeAttribute('aria-invalid');
+    document.cookie = blackboardEntryCookie(origin, location.hostname, location.protocol === 'https:');
+    location.assign('/app/copilot/');
+  });
 }
 
 /**

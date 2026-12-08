@@ -119,22 +119,29 @@ try {
 
     // Otra: alta con Blackboard en el conector hospedado, sin lista de espera.
     await page.getByRole('radio', {name: 'Otra'}).click();
-    check(await visible('.hv-hero .actions a[href="/app/copilot/"]') === 1, '[selector] «Otra» ofrece conectar la IA al servicio hospedado.');
+    check(await page.locator('[data-blackboard-entry] button[type="submit"]').isVisible(), '[selector] «Otra» ofrece el link de Blackboard y Conectar mi IA.');
     check(await visible('.hv-hero .actions a[href="/campito/"]') === 0, '[selector] «Otra» no ofrece Campito en vivo de UPC.');
-    check(await page.locator('[data-for="nueva"]').isVisible(), '[selector] Se explica el alta por URL y dominio propio.');
+    check(await page.getByLabel('Link de tu Blackboard').isVisible(), '[selector] Se puede pegar el link sin un párrafo de instrucciones.');
     check(await page.locator('[data-uni-ask]').count() === 0, '[selector] El alta ya no depende de pedir soporte por WhatsApp.');
     check(await visible('.hv-final a[href="/app/copilot/"]') === 1, '[selector] El cierre también conduce al conector.');
     check(await page.evaluate(() => localStorage.getItem('campus-home-university')) === null, '[selector] «Otra» no reemplaza una universidad concreta guardada.');
+    await page.getByLabel('Link de tu Blackboard').fill('javascript:alert(1)');
+    await page.locator('[data-blackboard-entry] button[type="submit"]').click();
+    check(await page.locator('[data-blackboard-entry-error]').isVisible(), '[alta] Un link inválido no navega ni se guarda.');
+    check((await context.cookies()).every(cookie => cookie.name !== 'campus_blackboard_link'), '[alta] Un link rechazado no deja sugerencias de conexión.');
+    await page.getByLabel('Link de tu Blackboard').fill('https://cibertec.blackboard.com/ultra/courses/private?token=never-store');
+    await page.locator('[data-blackboard-entry] button[type="submit"]').click();
+    await page.waitForURL(base + '/app/copilot/');
+    check(new URL(page.url()).pathname === '/app/copilot/', '[alta] El botón navega a Conectar Campus a tu IA.');
+    const suggestion = (await context.cookies()).find(cookie => cookie.name === 'campus_blackboard_link');
+    check(decodeURIComponent(suggestion?.value ?? '') === 'https://cibertec.blackboard.com', '[alta] Solo se conserva el origen público, sin curso ni tokens.');
+    check((await page.locator('.connector-heading').innerText()).includes('dominio propio'), '[alta] La guía explica cómo agregar el Blackboard de otra institución.');
+    check(await page.locator('code').filter({hasText: 'https://mcp.campuscli.com/mcp'}).count() > 0, '[alta] La guía usa el endpoint hospedado de producción.');
     const sent = await page.evaluate(() => JSON.parse(sessionStorage.getItem('campus-analytics-debug') || '[]'));
     const names = sent.map(e => `${e.event}:${e.properties?.home_university ?? ''}`);
     check(names.includes('campus_home_university_selected:upn'), '[analítica] La selección de UPN se conserva.');
     check(names.includes('campus_home_university_selected:otra'), '[analítica] El alta de otra universidad se mide sin datos académicos.');
-
-    // El CTA llega a la guía del servicio real sin elegir UPC ni alterar cuentas.
-    await page.locator('.hv-hero .actions a[href="/app/copilot/"]').filter({visible: true}).click();
-    check(new URL(page.url()).pathname === '/app/copilot/', '[alta] El botón navega a Conectar Campus a tu IA.');
-    check((await page.locator('.connector-heading').innerText()).includes('dominio propio'), '[alta] La guía explica cómo agregar el Blackboard de otra institución.');
-    check(await page.locator('code').filter({hasText: 'https://mcp.campuscli.com/mcp'}).count() > 0, '[alta] La guía usa el endpoint hospedado de producción.');
+    check(!JSON.stringify(sent).includes('never-store') && !JSON.stringify(sent).includes('cibertec.blackboard.com'), '[analítica] El link pegado no se envía a analítica.');
     await page.goto(base + '/');
 
     // La UPN sí se recuerda al volver.
