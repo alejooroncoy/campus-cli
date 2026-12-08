@@ -117,24 +117,25 @@ try {
     check(await visible('.hv-final a[href="/campito/"]') === 0, '[selector] Con la UPN, el cierre no ofrece la extensión.');
     if (trial) check(await visible('#planes .plan--free a[href="/app/"]') === 1, '[selector] Con la UPN y la clase gratis activa, la tarjeta Gratis lleva a la app.');
 
-    // Otra: formulario para pedir Campus; arma el mensaje de WhatsApp y no se recuerda.
+    // Otra: alta con Blackboard en el conector hospedado, sin lista de espera.
     await page.getByRole('radio', {name: 'Otra'}).click();
-    check(await page.locator('[data-uni-ask]').isVisible(), '[selector] «Otra» muestra el formulario para pedir Campus.');
-    await page.locator('#uni-ask-name').fill('  a');
-    await page.locator('[data-uni-ask] button[type="submit"]').click();
-    check(await page.locator('[data-uni-ask-error]').isVisible(), '[selector] Un nombre de una letra (con espacios) muestra el aviso «Escribe el nombre de tu universidad».');
-    await page.locator('#uni-ask-name').fill('Universidad San Martín');
-    await page.locator('[data-uni-ask] button[type="submit"]').click();
-    const href = await page.locator('[data-uni-ask-link]').getAttribute('href');
-    check(href.startsWith('https://wa.me/51946189585?text=') && decodeURIComponent(href).includes('Universidad San Martín'), '[selector] El pedido abre WhatsApp de soporte con el nombre ya escrito.');
-    check(await page.locator('[data-uni-ask-done]').isVisible(), '[selector] Tras enviar se ve el aviso con el enlace de respaldo.');
-    check(await page.evaluate(() => localStorage.getItem('campus-home-university')) === null, '[selector] «Otra» no se guarda en el navegador.');
-    // Analítica (en local se guarda lo que se enviaría): la universidad viaja como código, nunca el nombre escrito.
+    check(await visible('.hv-hero .actions a[href="/app/copilot/"]') === 1, '[selector] «Otra» ofrece conectar la IA al servicio hospedado.');
+    check(await visible('.hv-hero .actions a[href="/campito/"]') === 0, '[selector] «Otra» no ofrece Campito en vivo de UPC.');
+    check(await page.locator('[data-for="nueva"]').isVisible(), '[selector] Se explica el alta por URL y dominio propio.');
+    check(await page.locator('[data-uni-ask]').count() === 0, '[selector] El alta ya no depende de pedir soporte por WhatsApp.');
+    check(await visible('.hv-final a[href="/app/copilot/"]') === 1, '[selector] El cierre también conduce al conector.');
+    check(await page.evaluate(() => localStorage.getItem('campus-home-university')) === null, '[selector] «Otra» no reemplaza una universidad concreta guardada.');
     const sent = await page.evaluate(() => JSON.parse(sessionStorage.getItem('campus-analytics-debug') || '[]'));
     const names = sent.map(e => `${e.event}:${e.properties?.home_university ?? ''}`);
-    check(names.includes('campus_home_university_selected:upn'), `[analítica] Elegir la UPN se mide con home_university=upn (llegó: ${names.join(', ')}).`);
-    check(names.includes('campus_university_requested:otra'), '[analítica] El pedido de otra universidad se mide.');
-    check(!JSON.stringify(sent).includes('San Martín'), '[analítica] El nombre escrito de la universidad nunca se envía.');
+    check(names.includes('campus_home_university_selected:upn'), '[analítica] La selección de UPN se conserva.');
+    check(names.includes('campus_home_university_selected:otra'), '[analítica] El alta de otra universidad se mide sin datos académicos.');
+
+    // El CTA llega a la guía del servicio real sin elegir UPC ni alterar cuentas.
+    await page.locator('.hv-hero .actions a[href="/app/copilot/"]').filter({visible: true}).click();
+    check(new URL(page.url()).pathname === '/app/copilot/', '[alta] El botón navega a Conectar Campus a tu IA.');
+    check((await page.locator('.connector-heading').innerText()).includes('dominio propio'), '[alta] La guía explica cómo agregar el Blackboard de otra institución.');
+    check(await page.locator('code').filter({hasText: 'https://mcp.campuscli.com/mcp'}).count() > 0, '[alta] La guía usa el endpoint hospedado de producción.');
+    await page.goto(base + '/');
 
     // La UPN sí se recuerda al volver.
     await page.getByRole('radio', {name: 'UPN'}).click();
