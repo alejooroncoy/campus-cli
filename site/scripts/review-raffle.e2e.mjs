@@ -71,6 +71,21 @@ try{for(const engine of [chromium,webkit]){
    await page.screenshot({path:new URL(`../.test-results/review-raffle/${engine.name()}-${width}-new-professor-pending.png`,import.meta.url).pathname,fullPage:true});
    const created=fixture.state.submissions.at(-1);assert.equal(created.newProfessorName,'Ana Perez');assert.equal(Object.hasOwn(created,'professorId'),false);assert.equal(created.courseName,'Curso ficticio de prueba');assert.equal(Object.hasOwn(created,'courseId'),false);assert.equal(created.raffle.rulesVersion,'2026-12-07.3');
    await page.getByText(/Tu participación está pendiente de revisión/).waitFor();
+   if(engine===chromium&&width===375){
+    const onboardingContext=await browser.newContext({viewport:{width:375,height:900},serviceWorkers:'block'}),onboarding=await onboardingContext.newPage();
+    onboarding.on('pageerror',error=>errors.push(error.message));
+    let confirmed=false,registered=null;
+    await onboarding.route(/\/api\/app\/session\/?$/,async route=>{const response=await route.fetch();const original=await response.json();await route.fulfill({json:{...original,universityConfirmed:confirmed,university:registered??original.university}});});
+    await onboarding.route(/\/api\/app\/university\/?$/,async route=>{const input=route.request().postDataJSON();registered={id:99,name:input.universityName+' (oficial)',shortName:null,coverage:false};confirmed=true;await route.fulfill({json:{university:registered}});});
+    await onboarding.goto(fixture.origin+'/app/asistente/?modal=review&raffle=resenas-2026');
+    await onboarding.getByRole('button',{name:'Buscar',exact:true}).click();
+    await onboarding.getByRole('searchbox',{name:'Busca o elige tu universidad',exact:true}).fill('Universidad Registrada Nueva');
+    await onboarding.getByRole('button',{name:'Añadir «Universidad Registrada Nueva»',exact:true}).click();
+    await onboarding.getByRole('button',{name:'Empezar con Campus',exact:true}).click();
+    await onboarding.getByRole('dialog').waitFor();await onboarding.getByRole('textbox',{name:'Curso',exact:true}).waitFor();
+    assert.equal(registered.id,99);assert.equal(await onboarding.getByRole('alert').count(),0);assert.equal(await onboarding.evaluate(()=>JSON.parse(localStorage.getItem('campus-university-choice-v1')).university.id),99);
+    await onboarding.getByRole('button',{name:'Cerrar reseña',exact:true}).click();await onboarding.waitForFunction(()=>document.body.style.overflow!=='hidden');await onboarding.unrouteAll({behavior:'wait'});await onboardingContext.close();
+   }
    assert.deepEqual(errors,[]);console.log(JSON.stringify({engine:engine.name(),width,result:'passed',blockedExternalRequests:outbound.length}));
   }finally{await context.close();}
  }}finally{await browser.close();}

@@ -728,7 +728,9 @@ export default function ProfesChat() {
       const result = await response.json();
       if (!response.ok) throw Error(result.error ?? 'No pudimos guardar tu universidad.');
       const verified = await getCampusSession(true);
-      if (!verified.authenticated || !verified.universityConfirmed || verified.university?.id !== value.id || verified.university?.name !== value.name) throw Error('No pudimos comprobar tu universidad. Inténtalo otra vez.');
+      const savedUniversity=verified.university,expectedId=value.id??result.university?.id;
+      if (!verified.authenticated || !verified.universityConfirmed || !savedUniversity || typeof expectedId!=='number' || !Number.isSafeInteger(expectedId) || expectedId<=0 || savedUniversity.id!==expectedId) throw Error('No pudimos comprobar tu universidad. Inténtalo otra vez.');
+      value={id:expectedId,name:savedUniversity.name,shortName:savedUniversity.shortName??null,coverage:verified.profesAvailable===true};
       if (session.university && (session.university.id !== value.id || session.university.name !== value.name)) startNewConversation();
       applyAccessSession(verified);
     } else if (guestUniversity && (guestUniversity.id !== value.id || guestUniversity.name !== value.name)) startNewConversation();
@@ -1065,7 +1067,7 @@ export default function ProfesChat() {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { cancelAnimationFrame(frame); document.body.style.overflow = previousOverflow; };
-  }, [reviewOpen]);
+  }, [reviewOpen,guestNeedsUniversity,session?.authenticated]);
 
   useEffect(() => {
     if (reviewOpen && reviewStep === "edit") reviewExperience.current?.focus();
