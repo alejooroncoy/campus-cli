@@ -1209,7 +1209,7 @@ export default function ProfesChat() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "No pudimos enviar la reseña.");
-      setReviewResult([data.message??'Recibimos tu reseña.',data.raffle?.message,data.raffle?.ticket?`Tu código de participación: ${data.raffle.ticket}`:null].filter(Boolean).join(' '));
+      setReviewResult([data.message??'Recibimos tu reseña.',data.raffle?.message,data.raffle?.code?`Tu código de participación: ${data.raffle.code}`:data.raffle?.ticket?'Consulta tu código en Mis participaciones.':null].filter(Boolean).join(' '));
       setReviewRaffle(null);
       setReviewStep("done");
       try { sessionStorage.removeItem("campus-profes-review-draft"); } catch { /* Sent successfully. */ }
@@ -1495,11 +1495,12 @@ export default function ProfesChat() {
 
       {/* Top Toolbar for Profes */}
       <div className="app-profes-toolbar">
-        {session?.authenticated && session.universityConfirmed && session.university ? <button type="button" className="app-university-context" onClick={() => setChangingUniversity(true)}><span className="app-university-context__target"><small>Tu universidad</small>{universityLabel(session.university)}</span><span className="app-university-context__change">Cambiar universidad</span></button>
-          : null}
         <div className={`app-assistant-account${["free", "plus"].includes(account.state) && !account.retry ? " app-assistant-account--in-sidebar" : ""}`} data-state={account.state} aria-label="Tu plan y consultas">
           <div className="app-assistant-account__summary">
+            <div className="app-assistant-account__identity">
+              {session?.authenticated && session.universityConfirmed && session.university ? <button type="button" className="app-university-context" onClick={() => setChangingUniversity(true)} aria-label={`Cambiar universidad: ${universityLabel(session.university)}`} title={universityLabel(session.university)}>{session.university.shortName === "UP" ? universityLabel(session.university) : session.university.shortName || session.university.name}</button> : null}
             <strong className="app-assistant-account__label"><span className="app-assistant-account__dot" aria-hidden="true" />{account.state === "loading" ? <><span className="app-sr-only">{account.label}</span><span className="app-skeleton app-skeleton--short" aria-hidden="true" /></> : account.label}</strong>
+            </div>
             <span className="app-assistant-account__balance" aria-live="polite">{account.state === "loading" ? <><span className="app-sr-only">{account.available}</span><span className="app-skeleton app-skeleton--line" aria-hidden="true" /></> : account.available}</span>
           </div>
           {account.retry ? <button type="button" className="app-assistant-account__retry" onClick={() => { void retryAccess(); }} disabled={busy || balanceRetrying} aria-busy={balanceRetrying}>{balanceRetrying ? <><span className="app-sr-only">Comprobando…</span><span className="app-skeleton app-skeleton--short" aria-hidden="true" /></> : "Reintentar"}</button>
@@ -1534,7 +1535,7 @@ export default function ProfesChat() {
             </span>
           ) : null}
         </div>
-        <div className="app-profes-toolbar__right">
+        {messages.length || currentConversationId ? <div className="app-profes-toolbar__right">
           <button
             type="button"
             className="app-profes-toolbar__btn app-profes-toolbar__new-btn"
@@ -1549,7 +1550,7 @@ export default function ProfesChat() {
             </svg>
             <span>Nueva consulta</span>
           </button>
-        </div>
+        </div> : null}
       </div>
 
       {messages.length === 0 && loadingConversation && currentConversationId ? (
@@ -1558,7 +1559,7 @@ export default function ProfesChat() {
         </div>
       ) : messages.length === 0 ? (
         <div className="app-profes-ai__welcome">
-          <div className="app-profes-ai__campu-intro"><CharacterGreeting size={64} /><p><strong>Soy {CHARACTER_NAME}</strong><span>Tu agente de Campus</span></p></div>
+          <div className="app-profes-ai__campu-intro"><CharacterGreeting size={64} /><p><strong>{CHARACTER_NAME}</strong><span>Tu agente de Campus</span></p></div>
           <h1>{studentFirstName ? `Hola, ${studentFirstName}. ¿En qué te ayudo?` : "¿En qué te ayudo hoy?"}</h1>
         </div>
       ) : messages.length > 0 ? (

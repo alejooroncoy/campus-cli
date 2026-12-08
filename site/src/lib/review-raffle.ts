@@ -1,4 +1,4 @@
-export type RaffleRound={id:string;opensAt:string;closesAt:string;drawsAt:string;prizeCents:number;validEntries:number;accepting:boolean;result:null|{drawnAt:string;participantCount:number;manifestSha256:string;winnerTicket:string|null;paymentStatus:'pending'|'paid'|'no_entries';paidAt:string|null}};
+export type RaffleRound={id:string;opensAt:string;closesAt:string;drawsAt:string;prizeCents:number;validEntries:number;accepting:boolean;result:null|{drawnAt:string;participantCount:number;manifestSha256:string;winnerTicket:string|null;winnerCode?:string|null;paymentStatus:'pending'|'paid'|'no_entries';paidAt:string|null}};
 export type RaffleUniversity={id:number;slug:string;name:string;shortName:string|null};
 export type RaffleCampaign={slug:string;rulesVersion:string;active:boolean;timeZone:string;universityScope:'all_registered';universities:RaffleUniversity[];rounds:RaffleRound[]};
 export async function loadReviewRaffle():Promise<RaffleCampaign>{

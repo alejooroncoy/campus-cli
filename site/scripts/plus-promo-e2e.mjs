@@ -87,7 +87,8 @@ const banner = page => page.locator('[data-plus-promo]');
 const decided = (page, state) => page.locator(`[data-plus-promo][data-state="${state}"]`).waitFor({state:'attached', timeout:15000});
 try {
   for (const width of [390, 1280]) {
-    for (const path of ['/app/novedades/', '/app/perfil/', '/app/asistente/']) {
+    { const {context,page,errors}=await open(width,'/app/asistente/');await page.locator('.app-assistant-account').waitFor();assert.equal(await banner(page).count(),0,'El chat mantiene el foco en consultar');assert.equal(await page.locator('#app-pwa-banner').count(),0);assert.deepEqual(errors,[]);await context.close(); }
+    for (const path of ['/app/novedades/', '/app/perfil/']) {
       const {context, page, errors} = await open(width, path);
       await banner(page).waitFor({state:'visible', timeout:15000});
       assert.match(await banner(page).innerText(), /S\/5 tu primer mes \(oferta hasta el 19 de diciembre\), luego S\/10 al mes\./, `${path} ${width}px: oferta con el precio del servidor`);

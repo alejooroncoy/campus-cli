@@ -1051,15 +1051,14 @@
   display: none;
 }
 .app-profes-ai:not(.has-messages) {
-  justify-content: center;
+  justify-content: flex-start;
   position: relative;
   min-height: calc(100dvh - 164px);
   padding-bottom: 70px;
 }
 .app-profes-ai:not(.has-messages) .app-profes-toolbar {
-  position: absolute;
-  top: 0;
-  left: 0;
+  position: static;
+  margin-bottom: 64px;
 }
 .app-profes-ai__welcome {
   margin: 0 auto 30px;
@@ -1220,8 +1219,9 @@
   }
   .app-profes-ai:not(.has-messages) {
     min-height: calc(100dvh - 220px);
-    padding: 58px 0 20px;
+    padding: 0 0 20px;
   }
+  .app-profes-ai:not(.has-messages) .app-profes-toolbar { margin-bottom: 40px; }
   .app-profes-ai__welcome {
     margin-bottom: 24px;
   }
@@ -1383,33 +1383,33 @@
   }
 }
 
-/* Compact account status with an explicit sign-in or plan action. */
-.app-profes-toolbar{flex-wrap:wrap}
-.app-assistant-account{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:1 1 100%;min-width:0;max-width:440px;margin-bottom:8px;padding:10px 12px;border:1px solid var(--app-line);border-radius:12px;background:var(--app-paper)}
+/* University, plan and balance share one quiet toolbar. */
+.app-profes-toolbar{flex-wrap:nowrap;gap:8px}
+.app-assistant-account{display:flex;align-items:center;gap:16px;flex:1;min-width:0;max-width:440px;padding:0;background:transparent}
 .app-assistant-account__summary{min-width:0;flex:1}
-/* Con barra lateral (más de 700px) el plan ya se ve ahí; en móvil se queda en el chat. */
-@media(min-width:701px){.app-assistant-account--in-sidebar{display:none}}
-.app-assistant-account__label{display:inline-flex;align-items:center;gap:6px;padding:3px 7px;border-radius:5px;background:var(--app-canvas);color:var(--app-muted);font-size:11px;line-height:1.4;font-weight:600}
-.app-assistant-account__dot{width:5px;height:5px;flex:none;border-radius:50%;background:var(--app-muted)}
-.app-assistant-account[data-state="free"] .app-assistant-account__label{background:var(--app-sky-pale);color:var(--app-link)}
-.app-assistant-account[data-state="free"] .app-assistant-account__dot{background:var(--app-link)}
-.app-assistant-account[data-state="plus"] .app-assistant-account__label{background:var(--app-ink);color:var(--app-paper)}
-.app-assistant-account[data-state="plus"] .app-assistant-account__dot{background:var(--app-accent)}
-.app-assistant-account__balance{display:block;margin-top:5px;font-size:12px;line-height:1.5;color:var(--app-ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.app-assistant-account__link,.app-assistant-account__retry{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:none;min-height:44px;padding:9px 12px;border:1px solid var(--app-line);border-radius:9px;background:var(--app-canvas);color:var(--app-ink);font:inherit;font-size:12px;font-weight:600;line-height:1.4;text-decoration:none;cursor:pointer}
+@media(min-width:701px){.app-assistant-account--in-sidebar :is(.app-assistant-account__label,.app-assistant-account__balance,.app-assistant-account__link){display:none}}
+.app-assistant-account__identity{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
+.app-assistant-account__label{display:inline-flex;align-items:center;gap:6px;color:var(--app-muted);font-size:12px;line-height:1.4;font-weight:500}
+.app-assistant-account__dot{display:none}
+.app-assistant-account[data-state="plus"] .app-assistant-account__label{color:var(--app-link)}
+.app-assistant-account__balance{display:block;margin-top:2px;font-size:12px;line-height:1.5;color:var(--app-muted);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.app-assistant-account__link,.app-assistant-account__retry{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;min-height:44px;padding:8px;border:0;border-radius:8px;background:transparent;color:var(--app-link);font:inherit;font-size:12px;font-weight:600;line-height:1.4;text-decoration:none;cursor:pointer}
 .app-assistant-account[data-state="guest"] .app-assistant-account__link{background:var(--app-ink);border-color:var(--app-ink);color:var(--app-paper)}
 .app-assistant-account__link svg{flex:none}
 .app-assistant-account a:focus-visible,.app-assistant-account button:focus-visible{outline:2px solid var(--app-link);outline-offset:3px}
 .app-assistant-account__retry:disabled{opacity:.6;cursor:wait}
-.app-profes-ai:not(.has-messages){padding-top:92px}
-@media(hover:hover){.app-assistant-account__link:hover,.app-assistant-account__retry:hover{border-color:var(--app-link)}.app-assistant-account[data-state="guest"] .app-assistant-account__link:hover{background:#1c4255;border-color:#1c4255}}
+@media(hover:hover){.app-assistant-account__link:hover,.app-assistant-account__retry:hover{background:var(--app-sky-pale)}.app-assistant-account[data-state="guest"] .app-assistant-account__link:hover{background:#1c4255}}
 @media(max-width:700px){
-  .app-assistant-account{max-width:none;margin-bottom:0;gap:12px}
-  .app-profes-ai:not(.has-messages){padding-top:144px}
+  .app-assistant-account{max-width:none;gap:8px}
   .app-profes-toolbar__left,.app-profes-toolbar__right{flex:0 1 auto}
-  .app-profes-toolbar__btn{font-size:12px;padding-inline:10px;min-height:44px}
+  .app-profes-toolbar__btn{width:44px;min-height:44px;padding:10px;border:0;background:transparent;color:var(--app-muted)}
+  .app-profes-toolbar__btn>span{display:none}
+  .app-profes-toolbar__btn svg{width:19px;height:19px}
+  .app-profes-toolbar__btn:focus-visible{outline:2px solid var(--app-link);outline-offset:2px}
+  .app-profes-ai.has-messages .app-assistant-account__link{display:none}
+  .app-profes-ai__welcome h1{font-size:clamp(23px,6vw,28px);text-wrap:balance}
 }
-@media(max-width:360px){.app-assistant-account{gap:8px;padding:10px}.app-assistant-account__link{gap:5px;padding-inline:9px}.app-assistant-account__balance{font-size:11px}}
+@media(max-width:360px){.app-assistant-account__identity{gap:4px 8px}.app-assistant-account__link{gap:4px;padding-inline:4px}.app-assistant-account__link svg{display:none}}
 
 .app-profes-history__loading{display:grid;gap:12px;margin:8px;padding:8px}.app-profes-history__loading .app-skeleton{height:12px}.app-profes-history__loading .app-skeleton--line{width:90%}.app-profes-history__loading .app-skeleton--short{width:62%}
 .app-profes-ai__older-messages .app-skeleton{width:104px;height:11px}
@@ -1453,12 +1453,10 @@
 .app-guest-university__continue:disabled{opacity:.5;cursor:default}
 .app-guest-university__note{font-size:12px!important;margin-bottom:0!important}.app-guest-university__error{font-size:13px!important;color:var(--app-ink)!important;margin:0!important}
 .app-guest-university__back{display:flex;align-items:center;justify-content:center;min-height:44px;margin:12px auto 0;padding:8px;border:0;background:transparent;color:var(--app-link);text-align:center;text-decoration:underline;font:inherit;font-size:13px;cursor:pointer}
-.app-guest-university :is(button,input,a):focus-visible,.app-university-context:focus-visible{outline:2px solid var(--app-link);outline-offset:3px}
-.app-university-context{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:1 1 100%;min-width:0;min-height:56px;padding:0;border:0;background:transparent;color:var(--app-ink);font:inherit;font-size:13px;font-weight:600;text-decoration:none;text-align:left;overflow-wrap:anywhere;cursor:pointer}
-.app-university-context__target{display:grid;gap:4px;min-width:0;line-height:1.5}
-.app-university-context__target small{color:var(--app-muted);font-size:11px;font-weight:400}
-.app-university-context__change{color:var(--app-link);font-size:12px;text-decoration:underline;flex:none}
-.app-profes-ai:not(.has-messages):has(.app-university-context){padding-top:148px}
+.app-guest-university :is(button,input,a):focus-visible{outline:2px solid var(--app-link);outline-offset:3px}
+.app-university-context{display:inline-flex;align-items:center;min-width:0;max-width:100%;min-height:44px;padding:0;border:0;background:transparent;color:var(--app-ink);font:inherit;font-size:12px;font-weight:600;overflow-wrap:anywhere;cursor:pointer}
+.app-university-context:hover{text-decoration:underline;text-underline-offset:3px}
+.app-university-context:focus-visible{outline:2px solid var(--app-link);outline-offset:3px}
 .app-profes-ai__recovery{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:0 0 12px;min-width:0}
 .app-profes-ai__recovery .app-profes-ai__error{margin:0}
 .app-profes-ai__retry{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px;border:1px solid var(--app-line);border-radius:12px;background:var(--app-paper);color:var(--app-ink);font:inherit;font-size:13px;font-weight:650;cursor:pointer}
@@ -1472,7 +1470,7 @@
 .app-profes-ai__feedback-option:focus-visible{outline:2px solid var(--app-link);outline-offset:3px}
 .app-profes-ai__feedback-option:disabled{opacity:.55;cursor:progress}
 @media(max-width:700px){.app-profes-ai__feedback-option{min-height:44px;padding:8px 18px}}
-@media(max-width:700px){.app-profes-ai:not(.has-messages):has(.app-university-context){padding-top:220px}.app-guest-university{margin-top:8px;margin-bottom:24px}.app-university-context{gap:12px}.app-university-context__change{max-width:76px}}
+@media(max-width:700px){.app-guest-university{margin-top:8px;margin-bottom:24px}}
 /* En móvil el botón de confirmar queda fijo sobre la barra inferior: sin esto asoma tapado y solo se ve haciendo scroll. */
 @media(max-width:700px){.app-guest-university__continue{position:sticky;bottom:calc(var(--app-mobile-nav-height,92px) + 12px);z-index:2;box-shadow:0 0 0 6px var(--app-paper),0 8px 20px rgba(0,0,0,.12)}}
 /* Pantalla de universidad: modo oscuro con «Las más elegidas» en tarjetas de color. Los colores se redefinen aquí para que lista, buscador y botones existentes se adapten solos. */
@@ -1528,3 +1526,5 @@
 
 .app-profes-ai__campu-intro>.character-greeting { flex:none; }
 @media(max-width:620px) { .app-profes-ai__campu-intro>.character-greeting { max-width:54px; } }
+
+@media(max-width:700px){.app-topbar-connect{padding:10px 4px;border:0;font-size:12px;min-height:44px;display:inline-flex;align-items:center;gap:6px}}
