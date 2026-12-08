@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { transform } from 'esbuild';
 import {readReviewSearchEntry} from '../src/scripts/review-search-entry.ts';
+import {validReviewUniversityChoice,reviewUniversityMatches} from '../src/scripts/review-university-choice.ts';
 
 const source = await readFile(new URL('../src/scripts/review-professor-name.ts', import.meta.url), 'utf8');
 const fn = source.slice(source.indexOf('export function validNewProfessorName'), source.indexOf('\n}\n', source.indexOf('export function validNewProfessorName')) + 2);
@@ -29,4 +30,19 @@ test('una universidad desconocida o un nombre demasiado largo no se convierten e
   assert.equal(readReviewSearchEntry('?university=otra'), null);
   assert.equal(readReviewSearchEntry('?q='+'a'.repeat(81)),null);
   assert.equal(readReviewSearchEntry(''),null);
+});
+
+test('se puede elegir una universidad fuera de los cinco catálogos o escribir una nueva',()=>{
+ assert.equal(validReviewUniversityChoice({id:99,name:'Universidad Campus QA'}),true);
+ assert.equal(validReviewUniversityChoice({id:null,name:'Université de Montréal'}),true);
+ assert.equal(validReviewUniversityChoice({name:'清华大学'}),true);
+ for(const choice of [{id:0,name:'Universidad QA'},{id:Infinity,name:'Universidad QA'},{name:'<b>Universidad</b>'},{name:'a'.repeat(161)},null])assert.equal(validReviewUniversityChoice(choice),false);
+});
+
+test('la reseña solo continúa si la universidad elegida coincide con la cuenta confirmada',()=>{
+ assert.equal(reviewUniversityMatches({id:99,name:'Universidad QA'},{id:99,name:'Nombre canónico'}),true);
+ assert.equal(reviewUniversityMatches({id:99,name:'Universidad QA'},{id:1,name:'Universidad QA'}),false);
+ assert.equal(reviewUniversityMatches({name:'Université de Montréal'},{id:null,name:'UNIVERSITE DE MONTREAL'}),true);
+ assert.equal(reviewUniversityMatches({name:'Universidad QA'},{id:1,name:'UPC'}),false);
+ assert.equal(reviewUniversityMatches({name:'Universidad QA'},null),false);
 });

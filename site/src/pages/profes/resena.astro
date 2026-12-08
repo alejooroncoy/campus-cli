@@ -13,7 +13,7 @@ import { PROFESSOR_UNIVERSITIES } from "../../lib/professor-universities.mjs";
     <header class="resena__head">
       <p class="resena__eyebrow">Reseña de estudiante</p>
       <h1>Cuenta cómo te fue con tu profe</h1>
-      <p class="resena__sub">Tu nombre no se muestra. Buena, regular o mala, todo ayuda al que se matricula.</p>
+      <p class="resena__sub">De cualquier universidad. Tu nombre no se muestra. Buena, regular o mala, tu experiencia ayuda.</p>
     </header>
 
     <form class="resena__card" data-review-link-form novalidate>
@@ -32,8 +32,22 @@ import { PROFESSOR_UNIVERSITIES } from "../../lib/professor-universities.mjs";
           <legend>¿De qué universidad es?</legend>
           <div class="resena__uni-options">
             {PROFESSOR_UNIVERSITIES.map(u => <label><input type="radio" name="universidad" value={u.slug} /><span>{u.shortName}</span></label>)}
+            <label><input type="radio" name="universidad" value="__other__" /><span>Otra universidad</span></label>
           </div>
         </fieldset>
+        <div class="resena__field" data-other-university hidden>
+          <label for="resena-universidad">Nombre de tu universidad</label>
+          <div class="resena__chip" data-university-chip hidden>
+            <span data-university-chip-text></span>
+            <button type="button" class="resena__chip-x" data-university-clear aria-label="Cambiar de universidad">×</button>
+          </div>
+          <div class="resena__combo" data-university-combo>
+            <input id="resena-universidad" type="text" autocomplete="off" maxlength="160" placeholder="Busca o escribe el nombre completo"
+              role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="resena-universidad-list" data-university-input />
+            <ul id="resena-universidad-list" class="resena__list" role="listbox" hidden data-university-list></ul>
+          </div>
+          <p class="resena__hint">Si no aparece, puedes agregarla con su nombre completo.</p>
+        </div>
       </div>
 
       <div class="resena__field">
@@ -111,6 +125,7 @@ import { PROFESSOR_UNIVERSITIES } from "../../lib/professor-universities.mjs";
   .resena__list li.resena__note{color:var(--r-muted);cursor:default;font-size:.82rem;background:none}
   .resena__chip{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#edf7fd;color:#125a85;border:1px solid #bfe0f2;border-radius:10px;padding:9px 10px 9px 12px;font-size:.95rem}
   .resena__chip-x{border:0;background:transparent;color:inherit;font-size:1.3rem;line-height:1;cursor:pointer;padding:0 4px}
+  .resena__chip>span{min-width:0;overflow-wrap:anywhere}
   .resena__unis{border:0;margin:6px 0 0;padding:0;min-width:0;display:flex;flex-direction:column;gap:7px}
   .resena__uni-options,.resena__scale{display:flex;flex-wrap:wrap;gap:6px}
   .resena__uni-options label,.resena__scale label{position:relative;cursor:pointer}
