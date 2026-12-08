@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+await mkdir(new URL('../.test-results/review-raffle/',import.meta.url),{recursive:true});
 import {chromium,webkit} from 'playwright';
 import {startRaffleFixture} from './review-raffle-fixture.mjs';
 const fixture=await startRaffleFixture();
 try{for(const engine of [chromium,webkit]){
  const browser=await engine.launch({headless:true});
  try{for(const width of [375,1280]){
-  fixture.state.universitySlug='upc';fixture.state.scenario='active';fixture.state.entries.length=0;fixture.state.submissions.length=0;
+  fixture.state.noProfessor=false;fixture.state.universitySlug='upc';fixture.state.scenario='active';fixture.state.entries.length=0;fixture.state.submissions.length=0;
   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'}),page=await context.newPage(),errors=[],outbound=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',route=>{if(new URL(route.request().url()).origin!==fixture.origin){outbound.push(route.request().url());return route.abort();}return route.continue();});
@@ -24,7 +26,7 @@ try{for(const engine of [chromium,webkit]){
    await page.getByText('Para participar, indica el curso, el ciclo y una experiencia propia de al menos 40 caracteres.',{exact:true}).first().waitFor();assert.equal(fixture.state.submissions.length,0);
    await page.getByRole('textbox',{name:/Ciclo/}).fill('2026-2');await page.getByRole('button',{name:'Revisar reseña',exact:true}).click();
    await page.getByRole('button',{name:'Confirmar y enviar',exact:true}).click();await page.getByRole('heading',{name:'Reseña recibida',exact:true}).waitFor();
-   assert.equal(fixture.state.submissions.length,1);assert.deepEqual(fixture.state.submissions[0].raffle,{rulesVersion:'2026-12-07.2',experienceConfirmed:true,eligibilityConfirmed:true});
+   assert.equal(fixture.state.submissions.length,1);assert.deepEqual(fixture.state.submissions[0].raffle,{rulesVersion:'2026-12-07.3',experienceConfirmed:true,eligibilityConfirmed:true});
    await page.getByRole('link',{name:'Consultar mis participaciones y los sorteos'}).click();await page.getByText('Válida: suma una participación',{exact:true}).waitFor();assert.equal(await page.locator('.raffle-mine__entry').count(),1);
    fixture.state.scenario='offline';await page.reload();await page.getByText('No pudimos comprobar el sorteo',{exact:true}).waitFor();assert.equal(await page.locator('.raffle-hero [data-raffle-enter]').getAttribute('aria-disabled'),'true');
    fixture.state.scenario='guest';await page.getByRole('button',{name:'Volver a comprobar',exact:true}).click();await page.getByRole('button',{name:'Volver a cargar mis participaciones',exact:true}).click();await page.getByRole('link',{name:'Iniciar sesión para consultar',exact:true}).waitFor();
@@ -46,7 +48,7 @@ try{for(const engine of [chromium,webkit]){
     await page.getByRole('textbox',{name:'Ciclo (opcional)',exact:true}).fill('2026-2');
     await page.getByRole('button',{name:'Revisar mi reseña',exact:true}).click();await page.getByRole('button',{name:'Confirmar y enviar',exact:true}).click();
     await page.getByRole('heading',{name:'Reseña recibida',exact:true}).waitFor();
-    const submitted=fixture.state.submissions.at(-1);assert.equal(submitted.universitySlug,slug);assert.equal(submitted.raffle.rulesVersion,'2026-12-07.2');
+    const submitted=fixture.state.submissions.at(-1);assert.equal(submitted.universitySlug,slug);assert.equal(submitted.raffle.rulesVersion,'2026-12-07.3');
    }
    fixture.state.universitySlug='upn';await page.goto(fixture.origin+'/app/asistente/?modal=review&raffle=resenas-2026');
    await page.getByRole('dialog').waitFor();
@@ -55,7 +57,20 @@ try{for(const engine of [chromium,webkit]){
    await page.getByRole('textbox',{name:'Tu experiencia',exact:true}).fill('Otra experiencia propia en UPN: las prácticas y la devolución de exámenes me ayudaron bastante.');
    await page.getByRole('textbox',{name:/Ciclo/}).fill('2026-2');await page.getByRole('button',{name:'Revisar reseña',exact:true}).click();
    await page.getByRole('button',{name:'Confirmar y enviar',exact:true}).click();await page.getByRole('heading',{name:'Reseña recibida',exact:true}).waitFor();
-   assert.equal(fixture.state.submissions.at(-1).raffle.rulesVersion,'2026-12-07.2');
+   assert.equal(fixture.state.submissions.at(-1).raffle.rulesVersion,'2026-12-07.3');
+   fixture.state.universitySlug='other';fixture.state.noProfessor=true;
+   await page.goto(fixture.origin+'/app/asistente/?modal=review&raffle=resenas-2026');await page.getByRole('dialog').waitFor();
+   await page.getByRole('textbox',{name:'Curso',exact:true}).fill('Curso');await page.getByRole('button',{name:/Curso ficticio de prueba/}).click();
+   await page.getByRole('button',{name:'¿No aparece tu docente? Búscalo por nombre',exact:true}).click();
+   await page.getByRole('textbox',{name:'Nombre del docente',exact:true}).fill('Ana Perez');
+   await page.getByRole('button',{name:'No aparece: añadir «Ana Perez» como profesor nuevo',exact:true}).click();
+   await page.getByRole('checkbox',{name:/Quiero participar/}).check();
+   await page.getByRole('textbox',{name:'Tu experiencia',exact:true}).fill('Mi experiencia con la docente nueva fue buena: explicó los ejercicios y devolvió comentarios útiles.');
+   await page.getByRole('textbox',{name:/Ciclo/}).fill('2026-2');await page.getByRole('button',{name:'Revisar reseña',exact:true}).click();
+   await page.getByRole('button',{name:'Confirmar y enviar',exact:true}).click();await page.getByRole('heading',{name:'Reseña recibida',exact:true}).waitFor();
+   await page.screenshot({path:new URL(`../.test-results/review-raffle/${engine.name()}-${width}-new-professor-pending.png`,import.meta.url).pathname,fullPage:true});
+   const created=fixture.state.submissions.at(-1);assert.equal(created.newProfessorName,'Ana Perez');assert.equal(Object.hasOwn(created,'professorId'),false);assert.equal(created.courseName,'Curso ficticio de prueba');assert.equal(Object.hasOwn(created,'courseId'),false);assert.equal(created.raffle.rulesVersion,'2026-12-07.3');
+   await page.getByText(/Tu participación está pendiente de revisión/).waitFor();
    assert.deepEqual(errors,[]);console.log(JSON.stringify({engine:engine.name(),width,result:'passed',blockedExternalRequests:outbound.length}));
   }finally{await context.close();}
  }}finally{await browser.close();}
