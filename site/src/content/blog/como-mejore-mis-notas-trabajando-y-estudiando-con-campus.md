@@ -20,11 +20,15 @@ summary:
 ---
 Trabajo y estudio desde hace varios ciclos, no es algo nuevo para mí. Ese equilibrio, con el tiempo, lo aprendes a sostener. Lo que realmente te desborda es cuando empiezas a sumar más responsabilidades o más proyectos encima de lo que ya venías cargando. Este ciclo sumé, además de trabajar y estudiar, intentar sacar adelante mi propio emprendimiento, y fue el ciclo con más carga que he tenido hasta ahora. Aun así saqué el mejor ponderado de mis últimos ciclos. La diferencia no fue tener más tiempo: fue dejar de perder el poco que me quedaba en cosas que no debían costarme nada.
 
+![Campito señalando un reloj](/assets/blog/campito-reminder.webp)
+
 ## El problema no era estudiar, era llegar a estudiar
 
 Trabajar y estudiar a la vez ya me exigía ser eficiente con mi tiempo. Pero cuando sumé el emprendimiento encima de eso, cada minuto extra que perdía se sentía. Sentarme a repasar Blackboard curso por curso (entrar, buscar en qué carpeta estaba el enunciado, confirmar si había un anuncio con un cambio de fecha, revisar qué pedía la rúbrica) era justo el tipo de tiempo que ya no me sobraba. Y no es un problema de organización personal: es que el Aula Virtual está pensada para que la navegues, no para que le preguntes directamente lo que necesitas.
 
 El tiempo que me tomaba *encontrar* la información era, muchas veces, más largo que el tiempo que me tomaba usarla una vez que la tenía.
+
+![Campito uniendo un enchufe con su conector](/assets/blog/campito-connection.webp)
 
 ## De ahí nació blackboard-cli, antes de que fuera Campus
 
@@ -33,6 +37,8 @@ La idea no salió de un plan de negocio. Salió de una pregunta simple que me hi
 ## Este ciclo: revisar a fondo cada proyecto final sin perder la tarde
 
 Este ciclo tuve varios cursos con proyectos finales que pesan fuerte en la nota: Diseño de Experimentos de Ingeniería de Software, Fundamentos de Arquitectura de Software, Desarrollo de Soluciones IOT. En lugar de abrir Blackboard, bajar al contenido del curso y armar mentalmente qué pedía cada enunciado, le pedía directamente a mi asistente que revisara el enunciado y la rúbrica de cada proyecto y me dijera qué me faltaba cubrir. La revisión exhaustiva que antes me tomaba una tarde completa curso por curso, la resolvía en minutos, y llegaba a la parte de verdad (escribir, programar, argumentar) con más tiempo y con claridad de qué se esperaba exactamente.
+
+![Campito revisando una lista de pendientes](/assets/blog/campito-weekly.webp)
 
 ## Los resultados, con números reales
 
