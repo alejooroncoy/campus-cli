@@ -10,7 +10,7 @@ export async function startRaffleFixture(port=0){
  const root=resolve(import.meta.dirname,'../dist'),state={scenario:'active',universitySlug:'upc',submissions:[],entries:[],noProfessor:false};
  const universities=[...PROFESSOR_UNIVERSITIES.map((u,i)=>({...u,id:i+1})),{id:6,slug:'other',name:'Universidad adicional registrada',shortName:'OTRA'}];
  const university=()=>universities.find(u=>u.slug===state.universitySlug)??universities[0];
- const campaign=()=>({slug:raffleCampaign.slug,rulesVersion:raffleCampaign.rulesVersion,active:state.scenario!=='inactive',timeZone:'America/Lima',universityScope:'all_registered',universities:universities.filter(u=>u.slug!=='other'),rounds:raffleCampaign.rounds.map((r,i)=>({...r,opensAt:i?'2026-12-13T20:00:00-05:00':'2026-12-07T00:00:00-05:00',prizeCents:1500,validEntries:i?0:state.entries.filter(e=>e.state==='valid').length,accepting:i===0&&!['closed','inactive','drawn'].includes(state.scenario),result:i===0&&state.scenario==='drawn'?{drawnAt:r.drawsAt,participantCount:1,manifestSha256:'fixture-manifest-not-real',winnerTicket:'00000000-0000-4000-8000-000000000001',paymentStatus:'pending',paidAt:null}:null}))});
+ const campaign=()=>({slug:raffleCampaign.slug,rulesVersion:raffleCampaign.rulesVersion,active:state.scenario!=='inactive',timeZone:'America/Lima',universityScope:'all_registered',universities:universities.filter(u=>u.slug!=='other'),rounds:raffleCampaign.rounds.map((r,i)=>({...r,opensAt:i?'2026-12-13T20:00:00-05:00':'2026-12-07T00:00:00-05:00',prizeCents:1500,validEntries:i?0:state.entries.filter(e=>e.state==='valid').length,accepting:i===0&&!['closed','inactive','drawn'].includes(state.scenario),result:i===0&&state.scenario==='drawn'?{drawnAt:r.drawsAt,participantCount:1,manifestSha256:'fixture-manifest-not-real',winnerTicket:'00000000-0000-4000-8000-000000000001',winnerCode:'CP-000001',paymentStatus:'pending',paidAt:null}:null}))});
  const server=createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost'),path=url.pathname.replace(/\/$/,'');
   const json=(value,status=200)=>{res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(value));};
@@ -32,9 +32,9 @@ export async function startRaffleFixture(port=0){
   if(path==='/api/app/profes/reviews'&&req.method==='POST'){
    let text='';for await(const chunk of req){text+=chunk;if(text.length>10000)return json({},413);}
    const input=JSON.parse(text);state.submissions.push(input);
-   const ticket=randomUUID(),status=state.scenario==='held'||input.newProfessorName?'pending':'valid';
-   if(input.raffle)state.entries.push({ticket,roundId:'resenas-2026-1',professor:'Docente ficticio de prueba',course:'Curso ficticio de prueba',term:input.term,state:status,winner:false});
-   return json({reviewId:state.submissions.length,professorPending:Boolean(input.newProfessorName),professor:'Docente ficticio de prueba',message:'Reseña de prueba recibida; no se ha publicado.',...(input.raffle?{raffle:{status,ticket,message:status==='pending'?'Tu participación está pendiente de revisión.':'Tu reseña suma una participación de prueba.'}}:{})},201);
+   const ticket=randomUUID(),code='CP-'+String(state.submissions.length).padStart(6,'0'),status=state.scenario==='held'||input.newProfessorName?'pending':'valid';
+   if(input.raffle)state.entries.push({ticket,code,roundId:'resenas-2026-1',professor:'Docente ficticio de prueba',course:'Curso ficticio de prueba',term:input.term,state:status,winner:false});
+   return json({reviewId:state.submissions.length,professorPending:Boolean(input.newProfessorName),professor:'Docente ficticio de prueba',message:'Reseña de prueba recibida; no se ha publicado.',...(input.raffle?{raffle:{status,ticket,code,message:status==='pending'?'Tu participación está pendiente de revisión.':'Tu reseña suma una participación de prueba.'}}:{})},201);
   }
   if(path.startsWith('/api/app/'))return json({});
   try{

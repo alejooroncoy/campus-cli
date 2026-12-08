@@ -24,7 +24,7 @@ if(root){
     const row=root!.querySelector<HTMLElement>(`[data-raffle-round="${round.id}"]`);if(!row)continue;
     const label=row.querySelector<HTMLElement>('[data-round-status]')!,manifest=row.querySelector<HTMLAnchorElement>('[data-round-manifest]')!;
     const result=round.result;
-    label.textContent=result?(result.participantCount===0?'Sin participaciones válidas':`Ganador: ${result.winnerTicket} · ${result.paymentStatus==='paid'?'Premio entregado':'Premio pendiente de entrega'}`):round.accepting?`${round.validEntries} ${round.validEntries===1?'participación válida':'participaciones válidas'} · Abierto`:Date.parse(round.closesAt)<Date.now()?'Cerrado · Resultado pendiente':'Próximamente';
+    label.textContent=result?(result.participantCount===0?'Sin participaciones válidas':`${result.winnerCode?`Ganador: ${result.winnerCode}`:'Ganador disponible en el acta'} · ${result.paymentStatus==='paid'?'Premio entregado':'Premio pendiente de entrega'}`):round.accepting?`${round.validEntries} ${round.validEntries===1?'participación válida':'participaciones válidas'} · Abierto`:Date.parse(round.closesAt)<Date.now()?'Cerrado · Resultado pendiente':'Próximamente';
     label.style.overflowWrap='anywhere';manifest.hidden=!result;
    }
   }catch(error){gate(false);status.textContent='No pudimos comprobar el sorteo';notice.textContent=error instanceof Error?error.message:'Vuelve a intentarlo.';notice.hidden=false;retry.hidden=false;}
@@ -47,7 +47,7 @@ if(root){
     const title=document.createElement('strong');title.textContent=entry.professor;
     const context=document.createElement('p');context.textContent=`${entry.course??'Curso por confirmar'} · ${entry.term??''}`;
     const state=document.createElement('p');state.textContent=entry.winner?'Tu participación resultó ganadora. Campus coordinará la entrega contigo.':labels[entry.state]??'Estado por comprobar';
-    const code=document.createElement('code');code.textContent=`Tu código: ${entry.ticket}`;
+    const code=document.createElement('code');code.textContent=entry.code?`Tu código: ${entry.code}`:'Tu código estará disponible al actualizar tus participaciones.';
     article.append(title,context,state,code);mineList.append(article);
    }
   }catch(error){mineStatus.textContent=error instanceof Error?error.message:'Vuelve a intentarlo.';mineRetry.hidden=false;}
