@@ -2,6 +2,7 @@ import { track } from './analytics';
 import { professorUniversity, PROFESSOR_UNIVERSITY_SLUGS } from '../lib/professor-universities.mjs';
 import {readReviewSearchEntry} from './review-search-entry';
 import {validReviewUniversityChoice,reviewUniversityMatches,reviewUniversityNameKey,type ReviewUniversityChoice} from './review-university-choice';
+import {loadReviewRaffle,raffleConsent,raffleReviewComplete,type RaffleCampaign} from '../lib/review-raffle';
 
 // Enlace único de reseñas (/profes/resena/). El alumno elige profe y curso con autocompletado y escribe
 // sin cuenta. «Enviar reseña» guarda el borrador; si no hay sesión, entra con Google y al volver la
@@ -10,7 +11,7 @@ import {validReviewUniversityChoice,reviewUniversityMatches,reviewUniversityName
 type Professor = { id: number; slug: string; name: string; universitySlug: string; university: string };
 type Course = { id?: number; name: string; code?: string | null; linked: boolean };
 type Draft = { professor: Professor | null; newProfessor: string | null; university: string | null; otherUniversity:ReviewUniversityChoice|null; course: Course | null;
-  text: string; rating: string; pendingSubmit: boolean; savedAt: number };
+  text: string; rating: string; courseQuery:string; term:string; raffleEntry:boolean; raffleRulesVersion:string|null; pendingSubmit: boolean; savedAt: number };
 const DRAFT_KEY = 'campus-review-link:v1';
 // Un borrador con envío pendiente solo se envía solo si vuelve del login en este rato.
 const PENDING_TTL = 30 * 60 * 1000;
@@ -29,6 +30,8 @@ function initReviewLink() {
   const text = $<HTMLTextAreaElement>('[data-review-text]');
   const rating = $<HTMLSelectElement>('[data-review-rating]');
   const details = $<HTMLDetailsElement>('[data-review-details]');
+  const term = $<HTMLInputElement>('[data-review-term]');
+  const raffleBox = $<HTMLInputElement>('[data-raffle-consent]');
   const count = $('[data-review-count]');
   const uniFieldset = $('[data-new-university]');
   const uniPanel = $('[data-university-panel]');
@@ -37,8 +40,10 @@ function initReviewLink() {
   // Mientras se pide la universidad, el único botón es el del panel.
   const showUniversityPanel = (visible: boolean) => { uniPanel.hidden = !visible; submit.hidden = visible; legal.hidden = visible; };
 
-  const state: Draft = { professor: null, newProfessor: null, university: null, otherUniversity:null, course: null, text: '', rating: '', pendingSubmit: false, savedAt: 0 };
+  const raffleEntry = new URLSearchParams(location.search).get('raffle')==='resenas-2026';
+  const state: Draft = { professor: null, newProfessor: null, university: null, otherUniversity:null, course: null, text: '', rating: '', courseQuery:'',term:'',raffleEntry,raffleRulesVersion:null,pendingSubmit: false, savedAt: 0 };
   const searchEntry = readReviewSearchEntry(location.search);
+  const freshEntry = Boolean(searchEntry||raffleEntry);
   let sending = false, started = false;
 
   const showError = (message: string) => { error.textContent = message; error.hidden = false; error.scrollIntoView({ block: 'nearest' }); };
@@ -47,7 +52,7 @@ function initReviewLink() {
   const startOnce = () => { if (!started) { started = true; track('campus_review_form_started'); } };
 
   function saveDraft(pendingSubmit = false) {
-    state.text = text.value; state.rating = rating.value;
+    state.text = text.value; state.rating = rating.value; state.term=term.value.trim();state.courseQuery=courseInput.value;
     state.pendingSubmit = pendingSubmit; state.savedAt = Date.now();
     try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(state)); } catch { /* sin almacenamiento el formulario sigue funcionando */ }
   }
@@ -55,6 +60,33 @@ function initReviewLink() {
     try { const raw = sessionStorage.getItem(DRAFT_KEY); return raw ? JSON.parse(raw) as Draft : null; } catch { return null; }
   }
   const forgetDraft = () => { try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* nada que borrar */ } };
+
+  // The raffle is an explicit choice. A failed check never silently removes consent or promises a ticket.
+  let campaign:RaffleCampaign|null=null,campaignRequest:Promise<RaffleCampaign>|null=null,campaignFailed=false;
+  function renderRaffle(){
+    const selected=Boolean(state.raffleRulesVersion),available=Boolean(campaign?.active&&campaign.rounds.some(r=>r.accepting));
+    $('[data-review-raffle]').hidden=!state.raffleEntry;
+    raffleBox.checked=selected;raffleBox.disabled=!selected&&!available;
+    $('[data-raffle-fields]').hidden=!selected;
+    const courseField=$('[data-review-course-field]');
+    $(selected?'[data-raffle-course-slot]':'[data-optional-course-slot]').append(courseField);
+    $('[data-review-details-label]').textContent=selected?'Añadir una nota':'Añadir curso y nota';
+    courseInput.required=selected;term.required=selected;text.minLength=selected?40:10;
+    $('[data-raffle-status]').textContent=campaignFailed?'No pudimos comprobar el sorteo. Reintenta o desmarca la casilla para enviar solo tu reseña.':!campaign?'Comprobando el sorteo…':available?'Una reseña nueva, válida y distinta suma una oportunidad. Las críticas también cuentan.':'El sorteo no está abierto. Puedes enviar tu reseña sin participar.';
+    $('[data-raffle-retry]').hidden=!campaignFailed;
+  }
+  function fetchCampaign():Promise<RaffleCampaign>{
+    if(campaignRequest)return campaignRequest;
+    campaignRequest=loadReviewRaffle().then(data=>{campaign=data;campaignFailed=false;renderRaffle();return data;}).catch(error=>{campaign=null;campaignFailed=true;renderRaffle();throw error;}).finally(()=>{campaignRequest=null;});
+    return campaignRequest;
+  }
+  raffleBox.addEventListener('change',()=>{
+    state.raffleRulesVersion=raffleBox.checked&&campaign?campaign.rulesVersion:null;
+    clearError();renderRaffle();saveDraft();
+    if(state.raffleRulesVersion&&!selectedCourse())courseInput.focus();
+  });
+  $('[data-raffle-retry]').addEventListener('click',()=>{void fetchCampaign().catch(()=>{});});
+  term.addEventListener('input',()=>saveDraft());
 
   // ---- Autocompletado accesible: input + listbox, flechas, Enter y Escape.
   type Option = { label: string; hint?: string; kind?: 'add' | 'note'; pick?: () => void };
@@ -88,7 +120,11 @@ function initReviewLink() {
     };
     input.addEventListener('input', () => { startOnce(); window.clearTimeout(timer); timer = window.setTimeout(refresh, 180); });
     input.addEventListener('focus', () => { if (input.value.trim().length >= minChars) void refresh(); });
-    input.addEventListener('blur', () => window.setTimeout(close, 120));
+    input.addEventListener('blur', () => {
+      // A delayed search must not reopen above the next field after the student moves on.
+      seq++;window.clearTimeout(timer);
+      window.setTimeout(()=>{if(document.activeElement!==input)close();},120);
+    });
     input.addEventListener('keydown', event => {
       const pickable = options.map((o, i) => o.pick ? i : -1).filter(i => i >= 0);
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -182,6 +218,13 @@ function initReviewLink() {
     if (!course) courseInput.value = '';
     saveDraft();
   }
+  // A typed course is enough: choosing an autocomplete suggestion is optional.
+  function selectedCourse():Course|null{
+    if(state.course)return state.course;
+    const name=courseInput.value.replace(/\s+/g,' ').trim();
+    return name.length>=2&&name.length<=120?{name,linked:false}:null;
+  }
+  courseInput.addEventListener('input',()=>saveDraft());
   combobox(courseInput, $<HTMLUListElement>('[data-course-list]'), async query => {
     if(state.newProfessor&&state.university==='__other__'){
       if(!state.otherUniversity)return[{label:'Elige primero tu universidad.',kind:'note'}];
@@ -214,13 +257,14 @@ function initReviewLink() {
   function payload() {
     const university = universityOfState();
     const chosenRating = rating.value;
-    const course = state.course;
+    const course = selectedCourse();
     return {
       ...(state.professor ? { professorId: state.professor.id } : { newProfessorName: state.newProfessor }),
       ...(university ? { universitySlug: university } : {}),
       text: text.value.trim(),
       ...(course?.linked && course.id && state.professor ? { courseId: course.id } : course ? { courseName: [course.code, course.name].filter(Boolean).join(' ').slice(0, 120) } : {}),
       ...(chosenRating ? { rating: Number(chosenRating) } : {}),
+      ...(state.raffleRulesVersion&&campaign?{term:term.value.trim(),raffle:raffleConsent(campaign)}:{}),
     };
   }
   function validate(): string | null {
@@ -231,6 +275,9 @@ function initReviewLink() {
     const value = text.value.trim();
     if (value.length < 10) return 'Cuenta un poco más: al menos 10 caracteres.';
     if (/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i.test(value) || /(?:\+?51)?\s*9(?:[\s-]*\d){8}\b/.test(value)) return 'Quita correos y teléfonos del texto antes de enviarlo.';
+    if(state.raffleRulesVersion&&!selectedCourse()){courseInput.focus();return 'Escribe el curso que llevaste para participar.';}
+    if(state.raffleRulesVersion&&!/^20\d{2}-[0123]$/.test(term.value.trim())){term.focus();return 'Escribe el ciclo en este formato: 2026-2.';}
+    if(state.raffleRulesVersion&&!raffleReviewComplete(value,Boolean(selectedCourse()),term.value.trim())){text.focus();return 'Cuenta un poco más para participar: al menos 40 caracteres.';}
     return null;
   }
   function busy(on: boolean, button = submit) { sending = on; button.toggleAttribute('disabled', on); button.setAttribute('aria-busy', String(on)); }
@@ -292,6 +339,11 @@ function initReviewLink() {
     if (problem) { showError(problem); return; }
     clearError(); showUniversityPanel(false); busy(true); saveDraft(true);
     try {
+      if(state.raffleRulesVersion){
+        try{await fetchCampaign();}catch{saveDraft(false);showError('No pudimos comprobar el sorteo. Reintenta o desmarca la casilla para enviar solo tu reseña.');return;}
+        if(!campaign?.active||!campaign.rounds.some(r=>r.accepting)){saveDraft(false);showError('El sorteo no está abierto. Desmarca la casilla si quieres enviar solo tu reseña.');return;}
+        if(state.raffleRulesVersion!==campaign.rulesVersion){saveDraft(false);showError('Las bases cambiaron. Desmarca y vuelve a marcar la casilla después de leerlas.');return;}
+      }
       if(state.newProfessor&&state.university==='__other__'&&!await ensureOtherUniversity())return;
       const response = await fetch('/api/app/profes/reviews/', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
         body: JSON.stringify(payload()), signal: AbortSignal.timeout(15000) });
@@ -320,16 +372,20 @@ function initReviewLink() {
     form.hidden = true; done.hidden = false;
     $('[data-done-title]').textContent = body.professorPending ? 'Reseña guardada' : body.heldForModeration ? 'Reseña recibida' : 'Reseña enviada';
     $('[data-done-message]').textContent = body.message ?? 'Gracias por contarlo.';
+    const receipt=$('[data-raffle-receipt]'),raffleLink=$<HTMLAnchorElement>('[data-done-raffle]');
+    receipt.hidden=!state.raffleRulesVersion;raffleLink.hidden=!state.raffleRulesVersion;
+    const publicCode=typeof body.raffle?.code==='string'&&/^[A-Z0-9-]{2,40}$/i.test(body.raffle.code)?body.raffle.code:null;
+    receipt.textContent=state.raffleRulesVersion?(body.raffle?.message??'Tu reseña llegó, pero aún no confirmamos tu participación. Revisa Mis participaciones.')+(publicCode?` Tu código: ${publicCode}.`:''):'';
     const profileLink = $<HTMLAnchorElement>('[data-done-profile]');
     const university = professor ? professorUniversity(professor.universitySlug) : null;
-    profileLink.hidden = !professor || !university || body.professorPending;
+    profileLink.hidden = Boolean(state.raffleRulesVersion) || !professor || !university || body.professorPending;
     if (professor && university) profileLink.href = `/profes/${university.slug}/${professor.slug}/`;
     $('[data-done-title]').focus();
   }
   $('[data-review-another]').addEventListener('click', () => {
-    Object.assign(state, { professor: null, newProfessor: null, university: null, otherUniversity:null, course: null, text: '', rating: '' });
-    text.value = ''; syncCount(); rating.value = ''; details.open = false;
-    profInput.value = ''; renderProfessor(); setCourse(null); forgetDraft();
+    Object.assign(state, { professor: null, newProfessor: null, university: null, otherUniversity:null, course: null, text: '', rating: '',courseQuery:'',term:'',raffleRulesVersion:null });
+    text.value = ''; syncCount(); rating.value = ''; term.value='';details.open = false;
+    profInput.value = ''; renderProfessor(); setCourse(null);renderRaffle();forgetDraft();
     done.hidden = true; form.hidden = false; profInput.focus();
   });
 
@@ -345,11 +401,15 @@ function initReviewLink() {
     state.university = state.newProfessor ? '__other__' : null;
     text.value = typeof saved.text === 'string' ? saved.text : '';
     rating.value = /^(?:[0-9]|10)$/.test(String(saved.rating)) ? String(saved.rating) : '';
-    details.open = Boolean(saved.course || rating.value);
+    term.value=typeof saved.term==='string'?saved.term.slice(0,6):'';
+    state.raffleRulesVersion=typeof saved.raffleRulesVersion==='string'?saved.raffleRulesVersion:null;
+    state.raffleEntry=raffleEntry||saved.raffleEntry===true||Boolean(state.raffleRulesVersion);
+    details.open = Boolean((saved.course||saved.courseQuery)&&!state.raffleRulesVersion||rating.value);
     renderProfessor(); syncCount();
     state.course = null;
     if (saved.course && typeof saved.course.name === 'string') setCourse(saved.course);
-    if (saved.pendingSubmit && !searchEntry && Date.now() - saved.savedAt < PENDING_TTL) {
+    else if(typeof saved.courseQuery==='string')courseInput.value=saved.courseQuery.slice(0,120);
+    if (saved.pendingSubmit && !freshEntry && Date.now() - saved.savedAt < PENDING_TTL) {
       // Solo se envía sola si volvió del login con sesión. Si el alumno cerró Google sin entrar, el
       // borrador se queda y espera su clic: recargar no debe mandarlo otra vez a Google.
       saveDraft(false);
@@ -358,7 +418,7 @@ function initReviewLink() {
         .then(session => { if (session?.authenticated) { started = true; void send(); } })
         .catch(() => { /* sin sesión confirmada, el borrador espera el clic */ });
     } else saveDraft(false);
-    if (searchEntry) {
+    if (freshEntry) {
       const note = document.createElement('p'); note.className = 'resena__hint'; note.setAttribute('role', 'status');
       note.textContent = 'Recuperamos la reseña que ya habías empezado. Puedes continuarla o cambiar de profe.';
       form.prepend(note);
@@ -368,6 +428,8 @@ function initReviewLink() {
     // Keep matching profiles visible before the student explicitly chooses to add a new name.
     void professorCombo.refresh();
   }
+  renderRaffle();
+  if(state.raffleEntry)void fetchCampaign().catch(()=>{});
 }
 
 initReviewLink();

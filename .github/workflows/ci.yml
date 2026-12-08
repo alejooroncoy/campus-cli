@@ -66,6 +66,9 @@ jobs:
       - name: Install site browsers (Chromium and WebKit)
         run: npm --prefix site exec -- playwright install chromium webkit
         timeout-minutes: 5
+      - name: Direct review from raffle landing, login draft and optional consent
+        run: node site/scripts/review-link-raffle.e2e.mjs
+        timeout-minutes: 3
       - name: Review raffle consent, receipt and silent Campito replay
         run: |
           node site/scripts/review-raffle.e2e.mjs

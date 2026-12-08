@@ -4,18 +4,13 @@ if(root){
  const find=<T extends HTMLElement>(selector:string)=>root.querySelector<T>(selector)!;
  const notice=find('[data-raffle-notice]'),status=find('[data-raffle-status]'),next=find('[data-raffle-next]');
  const retry=find<HTMLButtonElement>('[data-raffle-retry]');
- const enter=Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href*="raffle=resenas-2026"]'));
  const date=(value:string)=>new Intl.DateTimeFormat('es-PE',{day:'numeric',month:'long',timeZone:'America/Lima'}).format(new Date(value));
  let campaign:RaffleCampaign|null=null,loading=false;
- const gate=(enabled:boolean)=>enter.forEach(a=>{a.setAttribute('aria-disabled',String(!enabled));});
- gate(false);
- enter.forEach(a=>a.addEventListener('click',event=>{if(a.getAttribute('aria-disabled')==='true'){event.preventDefault();notice.scrollIntoView({block:'center'});notice.focus();}}));
  notice.tabIndex=-1;
  async function load(){
   if(loading)return;loading=true;retry.hidden=true;
   try{
    campaign=await loadReviewRaffle();const open=campaign.rounds.find(r=>r.accepting);
-   gate(Boolean(open&&campaign.active));
    status.textContent=open?'Participaciones abiertas':campaign.active?'Participaciones cerradas':'Convocatoria en preparación';
    next.textContent=open?`Próximo sorteo: ${date(open.drawsAt)}, 8:30 p. m.`:'Del 13 de diciembre al 3 de enero';
    notice.textContent=!campaign.active?'La campaña está en preparación. Todavía no se registran participaciones.':open?'Acepta las bases en el formulario para registrar tu participación. Cada experiencia nueva y válida suma una oportunidad.':'El periodo de participación ha terminado. Consulta los resultados de cada semana aquí.';
@@ -27,7 +22,7 @@ if(root){
     label.textContent=result?(result.participantCount===0?'Sin participaciones válidas':`${result.winnerCode?`Ganador: ${result.winnerCode}`:'Ganador disponible en el acta'} · ${result.paymentStatus==='paid'?'Premio entregado':'Premio pendiente de entrega'}`):round.accepting?`${round.validEntries} ${round.validEntries===1?'participación válida':'participaciones válidas'} · Abierto`:Date.parse(round.closesAt)<Date.now()?'Cerrado · Resultado pendiente':'Próximamente';
     label.style.overflowWrap='anywhere';manifest.hidden=!result;
    }
-  }catch(error){gate(false);status.textContent='No pudimos comprobar el sorteo';notice.textContent=error instanceof Error?error.message:'Vuelve a intentarlo.';notice.hidden=false;retry.hidden=false;}
+  }catch(error){status.textContent='No pudimos comprobar el sorteo';notice.textContent=`${error instanceof Error?error.message:'Vuelve a intentarlo.'} Puedes escribir tu reseña; el sorteo se comprobará antes de participar.`;notice.hidden=false;retry.hidden=false;}
   finally{loading=false;}
  }
  retry.addEventListener('click',()=>void load());
