@@ -232,7 +232,7 @@
 .home-v2 .core .bubble::after {content: ""; position: absolute; left: 50%; bottom: -7px; width: 14px; height: 14px; background: var(--paper); transform: translateX(-50%) rotate(45deg); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);}
 .home-v2 .core .bubble .alert {transition: opacity .3s, transform .3s var(--ease);}
 .home-v2 .core .bubble .alert.swap {opacity: 0; transform: translateY(6px) scale(.96);}
-.home-v2 .core .halo {position: absolute; left: 50%; bottom: 8%; width: 70%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle, rgba(23,182,231,.28), transparent 65%); animation: hv-halo 3s ease-in-out infinite; z-index: -1;}
+.home-v2 .core .halo {position: absolute; left: 50%; bottom: 8%; width: 70%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle, rgba(23,182,231,.28), transparent 65%); animation: hv-halo 3s ease-in-out infinite; z-index: -1; pointer-events: none;}
 .home-v2 .campu-wrap {animation: hv-drop 1s cubic-bezier(.34,1.4,.64,1) .5s both;}
 .home-v2 .campu {display: block; width: clamp(160px, 17vw, 220px); height: auto; filter: drop-shadow(0 22px 20px rgba(0,0,0,.16)); transform-origin: 50% 100%; animation: hv-breathe 3.2s ease-in-out 1.6s infinite;}
 .home-v2 .campu.hop {animation: hv-hop .55s cubic-bezier(.34,1.56,.64,1);}
