@@ -55,6 +55,9 @@ try {
     check(h.titleTop === null || h.bottom <= h.titleTop, `[${label}] El header no debe tapar el título de la portada (header termina en ${Math.round(h.bottom)} px, título empieza en ${Math.round(h.titleTop)} px).`);
     await page.screenshot({path: `${shots}/${label}-1-arriba.png`});
 
+    check(await page.locator('.unis__label').innerText() === 'Tu universidad también, si usa Blackboard.', `[${label}] La cobertura incluye nuevas universidades Blackboard.`);
+    check(await page.locator('.unis').evaluate(node => { const r = node.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }), `[${label}] La fila de universidades cabe en la pantalla.`);
+
     // 2. Al bajar con la rueda: se vuelve píldora, queda pegado arriba y entra en la pantalla.
     await page.mouse.wheel(0, 1200);
     await settle(page);
@@ -89,8 +92,12 @@ try {
       check(await page.locator('.site-menu').evaluate(m => m.open), '[celular] El botón de menú debe abrir el menú.');
       check(await page.locator('.site-menu__panel a').first().isVisible(), '[celular] Con el menú abierto deben verse sus enlaces.');
       await page.screenshot({path: `${shots}/${label}-4-menu.png`});
+      await page.locator('.site-menu summary').click();
     }
 
+    await page.locator('.unis').evaluate(node => node.scrollIntoView({block: 'center', behavior: 'instant'}));
+    await settle(page);
+    await page.screenshot({path: `${shots}/${label}-5-universidades.png`});
     check(errors.length === 0, `[${label}] La página no debe tener errores de JavaScript: ${errors.join(' | ')}`);
     await context.close();
   }
@@ -118,7 +125,9 @@ try {
     if (trial) check(await visible('#planes .plan--free a[href="/app/"]') === 1, '[selector] Con la UPN y la clase gratis activa, la tarjeta Gratis lleva a la app.');
 
     // Otra: alta con Blackboard en el conector hospedado, sin lista de espera.
-    await page.getByRole('radio', {name: 'Otra'}).click();
+    await page.getByRole('link', {name: 'Tu universidad', exact: true}).click();
+    check(await page.getByRole('radio', {name: 'Otra'}).getAttribute('aria-checked') === 'true', '[cobertura] Tu universidad abre el formulario de Otra.');
+    check(await page.getByLabel('Link de tu Blackboard').evaluate(input => input === document.activeElement), '[cobertura] El link de Blackboard queda enfocado.');
     check(await page.locator('[data-blackboard-entry] button[type="submit"]').isVisible(), '[selector] «Otra» ofrece el link de Blackboard y Conectar mi IA.');
     check(await visible('.hv-hero .actions a[href="/campito/"]') === 0, '[selector] «Otra» no ofrece Campito en vivo de UPC.');
     check(await page.getByLabel('Link de tu Blackboard').isVisible(), '[selector] Se puede pegar el link sin un párrafo de instrucciones.');
@@ -159,6 +168,21 @@ try {
     });
     check(overlap === 0, `[en clase] El medidor de la clase no debe quedar debajo del header (se tapan ${Math.round(overlap)} px).`);
     check(errors.length === 0, `[selector] Sin errores de JavaScript: ${errors.join(' | ')}`);
+    await context.close();
+  }
+  // El formulario no depende de que las animaciones estén habilitadas.
+  {
+    const context = await browser.newContext({viewport: {width: 390, height: 844}, serviceWorkers: 'block', reducedMotion: 'reduce'});
+    const page = await context.newPage();
+    await page.route(url => !url.href.startsWith(base), route => route.abort());
+    await page.goto(base + '/');
+    await page.getByRole('link', {name: 'Tu universidad', exact: true}).click();
+    check(await page.getByRole('radio', {name: 'Otra'}).getAttribute('aria-checked') === 'true', '[movimiento reducido] Tu universidad abre el formulario.');
+    await page.getByLabel('Link de tu Blackboard').fill('blackboard.soton.ac.uk/ultra');
+    await page.locator('[data-blackboard-entry] button[type="submit"]').click();
+    await page.waitForURL(base + '/app/copilot/');
+    const cookie = (await context.cookies()).find(cookie => cookie.name === 'campus_blackboard_link');
+    check(decodeURIComponent(cookie?.value ?? '') === 'https://blackboard.soton.ac.uk', '[movimiento reducido] El formulario conserva el link y continúa al conector.');
     await context.close();
   }
   console.log(`Header y selector de la home: ${checks} comprobaciones pasaron. Capturas en .test-results/home-header/`);

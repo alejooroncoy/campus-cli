@@ -167,18 +167,6 @@ function motionToggle(root: HTMLElement, calm: boolean): void {
     apply(!motion.paused);
     try { if (motion.paused) localStorage.setItem(MOTION_KEY, 'paused'); else localStorage.removeItem(MOTION_KEY); } catch { /* Opcional. */ }
   }));
-  const form = root.querySelector<HTMLFormElement>('[data-blackboard-entry]');
-  form?.addEventListener('submit', event => {
-    event.preventDefault();
-    const input = form.querySelector<HTMLInputElement>('input');
-    const error = form.querySelector<HTMLElement>('[data-blackboard-entry-error]');
-    const origin = blackboardEntryOrigin(input?.value ?? '');
-    if (error) error.hidden = Boolean(origin);
-    if (!origin) { input?.setAttribute('aria-invalid', 'true'); input?.focus(); return; }
-    input?.removeAttribute('aria-invalid');
-    document.cookie = blackboardEntryCookie(origin, location.hostname, location.protocol === 'https:');
-    location.assign('/app/copilot/');
-  });
 }
 
 /**
@@ -228,6 +216,28 @@ function universityPicker(root: HTMLElement): void {
     if (status) status.textContent = uni === 'otra' ? 'Puedes agregar tu universidad con su dirección de Blackboard al conectar tu IA.' : `Mostrando las opciones para la ${uni && UNIS[uni] ? UNIS[uni].name : 'UPC'}.`;
     if (uni) track('campus_home_university_selected', { home_university: uni });
   }));
+  root.querySelector<HTMLAnchorElement>('[data-show-blackboard-entry]')?.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const other = buttons.find(button => button.dataset.uniOpt === 'otra');
+    const input = root.querySelector<HTMLInputElement>('#blackboard-link');
+    if (!other || !input) return;
+    event.preventDefault();
+    other.click();
+    input.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    input.focus({ preventScroll: true });
+  });
+  const form = root.querySelector<HTMLFormElement>('[data-blackboard-entry]');
+  form?.addEventListener('submit', event => {
+    event.preventDefault();
+    const input = form.querySelector<HTMLInputElement>('input');
+    const error = form.querySelector<HTMLElement>('[data-blackboard-entry-error]');
+    const origin = blackboardEntryOrigin(input?.value ?? '');
+    if (error) error.hidden = Boolean(origin);
+    if (!origin) { input?.setAttribute('aria-invalid', 'true'); input?.focus(); return; }
+    input?.removeAttribute('aria-invalid');
+    document.cookie = blackboardEntryCookie(origin, location.hostname, location.protocol === 'https:');
+    location.assign('/app/copilot/');
+  });
 }
 
 function loopVideos(root: HTMLElement, calm: boolean): void {
