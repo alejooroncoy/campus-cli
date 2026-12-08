@@ -42,7 +42,39 @@ for (const [slug, family] of [['promedio-ponderado','tool_average'],['citar-tesi
   assert.equal(view.$current_url, 'https://campuscli.com' + path);
   assert.deepEqual(safeAnalyticsProperties({ tool: family === 'tool_average' ? 'average' : 'private', page: family, grade: 18, credits: 4, course: 'Private course', result: 16 }), { ...(family === 'tool_average' ? {tool:'average'} : {}), page: family });
 }
-assert.equal(analyticsPage('/herramientas/private-slug/'), 'other');
+for (const [input, path, page] of [
+  ['/herramientas/private-slug/', '/herramientas/:tool/', 'tool_other'],
+  ['/sorteos/?utm_source=private', '/sorteos/', 'review_raffle'],
+  ['/sorteos/bases/', '/sorteos/bases/', 'review_raffle'],
+  ['/upc/verano-2027/', '/upc/verano-2027/', 'verano'],
+  ['/upc/verano-2027/epe/', '/upc/verano-2027/epe/', 'verano'],
+  ['/upc/verano-2027/matricula/', '/upc/verano-2027/matricula/', 'verano'],
+  ['/upc/verano-2027/private-slug/?code=private', '/upc/verano-2027/:carrera/', 'verano'],
+  ['/ucal/', '/upc-compra-ucal/', 'ucal'],
+  ['/ucal/avisos/', '/ucal/avisos/', 'ucal_announcements'],
+  ['/reclamos/', '/reclamos/', 'complaints'],
+  ['/cancelaciones-y-devoluciones/', '/cancelaciones-y-devoluciones/', 'refunds'],
+  ['/app/clases/private-id/?code=private', '/app/clases/', 'classes_app'],
+  ['/app/novedades/', '/app/novedades/', 'updates_app'],
+  ['/app/review/', '/app/asistente/', 'assistant'],
+  ['/app/resenas/', '/app/resenas/', 'campus_reviews'],
+  ['/app/private-route/private-id/', '/app/:other/', 'app_other'],
+  ['/application/private-id/', '/:other/', 'other'],
+]) {
+  const properties = webPageProperties(input, 'https://campuscli.com', '', 390);
+  assert.equal(properties.$pathname, path, input);
+  assert.equal(properties.$current_url, 'https://campuscli.com' + path, input);
+  assert.equal(analyticsPage(input), page, input);
+  assert.deepEqual(safeAnalyticsProperties({ page, target: page }), { page, target: page });
+  assert.deepEqual(safeWebProperties({ ...properties, $prev_pageview_pathname: path }), {
+    ...properties, $prev_pageview_pathname: path,
+  });
+}
+assert.deepEqual(safeWebProperties({
+  $current_url: 'https://campuscli.com/app/clases/private-id/',
+  $pathname: '/app/clases/private-id/',
+  $prev_pageview_pathname: '/upc/verano-2027/private-slug/',
+}), {});
 assert.deepEqual(safeAnalyticsProperties({ tool: 'average', calculation_mode: 'percentages', invalid_reason: 'percent_sum', grade: 18 }), { tool: 'average', calculation_mode: 'percentages', invalid_reason: 'percent_sum' });
 assert.deepEqual(safeAnalyticsProperties({ invalid_reason: 'Curso privado 17.5' }), {}, 'a free-text reason never leaves the browser');
 assert.deepEqual(safeWebProperties({

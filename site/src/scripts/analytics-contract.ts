@@ -49,6 +49,70 @@ const experimentValue = (key: string, value: unknown, input: Record<string, unkn
   if (key === '$feature_flag_response') return typeof input.$feature_flag === 'string' && Boolean(experiments[input.$feature_flag]?.includes(value));
   return false;
 };
+// Fixed PostHog paths and labels. Dynamic URLs resolve to these families.
+const otherPath = '/:other/';
+const routePages = new Map<string, string>(Object.entries({
+  '/': 'home',
+  '/upc-compra-ucal/': 'ucal',
+  '/ucal/avisos/': 'ucal_announcements',
+  '/campito/': 'campito',
+  '/sorteos/': 'review_raffle',
+  '/sorteos/bases/': 'review_raffle',
+  '/app/': 'app',
+  '/app/asistente/': 'assistant',
+  '/app/clases/': 'classes_app',
+  '/app/novedades/': 'updates_app',
+  '/app/copilot/': 'connect',
+  '/app/perfil/': 'profile',
+  '/app/plus/': 'plus',
+  '/app/turnitin/': 'turnitin_app',
+  '/app/biblioteca/': 'library_app',
+  '/app/resenas/': 'campus_reviews',
+  '/app/:other/': 'app_other',
+  '/turnitin/': 'turnitin',
+  '/profes/': 'professors',
+  '/profes/resena/': 'professor_review_link',
+  '/profes/resenas/': 'professor_reviews',
+  '/biblioteca/': 'library',
+  '/biblioteca/:item/': 'library_item',
+  '/opiniones-campus/': 'campus_reviews',
+  '/clase/:token/': 'shared_class',
+  '/herramientas/': 'tools',
+  '/herramientas/promedio-ponderado/': 'tool_average',
+  '/herramientas/citar-tesis-apa-7/': 'tool_thesis',
+  '/herramientas/citar-figura-apa-7/': 'tool_figure',
+  '/herramientas/estudiar-pdf/': 'tool_study',
+  '/herramientas/cursos-verano-electivos/': 'tool_courses',
+  '/herramientas/formato-apa-7/': 'tool_apa_format',
+  '/herramientas/normas-apa-7ma-edicion/': 'tool_apa_rules',
+  '/herramientas/:tool/': 'tool_other',
+  '/upc/verano-2027/': 'verano',
+  '/upc/verano-2027/epe/': 'verano',
+  '/upc/verano-2027/matricula/': 'verano',
+  '/upc/verano-2027/:carrera/': 'verano',
+  '/campus-cli/': 'cli',
+  '/blackboard-upc/': 'blackboard_upc',
+  '/blackboard-chatgpt/': 'chatgpt',
+  '/blackboard-cli/': 'terminal',
+  '/blackboard-mcp/': 'mcp',
+  '/blog/': 'blog',
+  '/privacidad/': 'privacy',
+  '/about/': 'about',
+  '/contacto/': 'contact',
+  '/reclamos/': 'complaints',
+  '/terminos/': 'terms',
+  '/cancelaciones-y-devoluciones/': 'refunds',
+  '/no-afiliacion/': 'independence',
+  [otherPath]: 'other',
+}));
+for (const university of PROFESSOR_UNIVERSITY_SLUGS) {
+  const directory = `/profes/${university}/`;
+  routePages.set(directory, 'professor_directory');
+  routePages.set(`${directory}:professor/`, 'professor_profile');
+  routePages.set(`${directory}:professor/escribir/`, 'professor_review_form');
+}
+const pageLabels = [...new Set(routePages.values())];
+
 const categories: Record<string, readonly string[]> = {
   example:['professor_reviews','course_professors','grade_workbook','study_plan','academic_work'],
   guest_sample_arm:['sample','gate'],
@@ -69,8 +133,9 @@ const categories: Record<string, readonly string[]> = {
   activity:['connecting','search','course','reviews','answer','academic','grades'],
   feedback_kind:['agent','plus'],reason:['resolved','not_resolved','price','unclear_value','payment_difficult','not_needed','technical_problem','other'],
   home_university: ['upc', 'upn', 'ulima', 'palermo', 'otra'],
-  page: ['tools', 'tool_average', 'tool_thesis', 'tool_figure', 'tool_study', 'tool_courses', 'tool_apa_format', 'tool_apa_rules', 'shared_class', 'home', 'ucal', 'app', 'assistant', 'connect', 'profile', 'turnitin_app', 'plus', 'turnitin', 'professors', 'blackboard_upc', 'chatgpt', 'terminal', 'cli', 'mcp', 'blog', 'privacy', 'professor_directory', 'professor_profile', 'professor_review_form', 'professor_review_link', 'professor_reviews', 'library', 'library_item', 'library_app', 'campus_reviews', 'about', 'contact', 'terms', 'independence', 'campito', 'verano', 'other'],
-  target: ['tools', 'tool_average', 'tool_thesis', 'tool_figure', 'tool_study', 'tool_courses', 'tool_apa_format', 'tool_apa_rules', 'ucal', 'app', 'assistant', 'connect', 'profile', 'turnitin_app', 'plus', 'turnitin', 'professors', 'blackboard_upc', 'chatgpt', 'terminal', 'cli', 'mcp', 'blog', 'privacy', 'professor_directory', 'professor_profile', 'professor_review_form', 'professor_review_link', 'professor_reviews', 'library', 'library_item', 'library_app', 'campus_reviews', 'about', 'contact', 'terms', 'independence', 'campito', 'verano', 'other', 'plans', 'features', 'whatsapp', 'auth', 'campito_install', 'google', 'outlook', 'apple', 'copy'],
+  page: pageLabels,
+  target: [...pageLabels.filter(page => page !== 'home' && page !== 'shared_class'),
+    'plans', 'features', 'whatsapp', 'auth', 'campito_install', 'google', 'outlook', 'apple', 'copy'],
   location: ['header', 'hero', 'trial', 'free', 'plus', 'features', 'research', 'onboarding', 'faq', 'closing', 'footer', 'app', 'professor_profile', 'professor_profile_cta', 'tool_result', 'tool_footer', 'review_invite', 'review_gate', 'plus_promo', 'sidebar_plan', 'verano_banner', 'other'],
   section: ['plans', 'features', 'assignments', 'in_class', 'exam_review', 'research', 'onboarding', 'faq', 'closing'],
   intent: ['trial', 'free', 'plus', 'connect', 'turnitin', 'signup', 'support', 'navigate', 'ask', 'install'],
@@ -130,18 +195,30 @@ const normalizedPath = (path: string) => path.split(/[?#]/, 1)[0].replace(/\/$/,
 export function analyticsUniversity(path: string): string | undefined {
   return normalizedPath(path).match(professorRoute)?.[1];
 }
-export function analyticsPage(path: string): string {
-  path = normalizedPath(path);
-  if (/^\/app\/(?:profes|asistente)\//.test(path)) return 'assistant';
-  // Classify public route families without exporting names, slugs or document IDs.
+export function isAnalyticsPath(value: unknown): value is string {
+  return typeof value === 'string' && routePages.has(value);
+}
+export function analyticsPath(input: string): string {
+  const path = normalizedPath(input);
+  if (routePages.has(path)) return path;
+  if (path === '/ucal/') return '/upc-compra-ucal/';
+  if (path === '/app/review/' || /^\/app\/(?:profes|asistente)\//.test(path)) return '/app/asistente/';
+  if (path.startsWith('/app/clases/')) return '/app/clases/';
+  if (path.startsWith('/app/')) return '/app/:other/';
+
   const professor = path.match(professorRoute);
-  if (professor) return professor[3] ? 'professor_review_form' : professor[2] ? 'professor_profile' : 'professor_directory';
-  const tools: Record<string, string> = { '/herramientas/': 'tools', '/herramientas/promedio-ponderado/': 'tool_average', '/herramientas/citar-tesis-apa-7/': 'tool_thesis', '/herramientas/citar-figura-apa-7/': 'tool_figure', '/herramientas/estudiar-pdf/': 'tool_study', '/herramientas/cursos-verano-electivos/': 'tool_courses', '/herramientas/formato-apa-7/': 'tool_apa_format', '/herramientas/normas-apa-7ma-edicion/': 'tool_apa_rules' };
-  if (tools[path]) return tools[path];
-  if (path.startsWith('/upc/verano-2027/')) return 'verano';
-  if (path.startsWith('/biblioteca/') && path !== '/biblioteca/') return 'library_item';
-  // Apuntes de una clase compartida: el enlace abre la clase, nunca viaja a la analítica.
-  if (/^\/clase\/[^/]+\/$/.test(path)) return 'shared_class';
-  const routes: Record<string, string> = { '/upc-compra-ucal/': 'ucal', '/ucal/': 'ucal', '/profes/resenas/': 'professor_reviews', '/profes/resena/': 'professor_review_link', '/biblioteca/': 'library', '/app/biblioteca/': 'library_app', '/opiniones-campus/': 'campus_reviews', '/app/resenas/': 'campus_reviews', '/about/': 'about', '/contacto/': 'contact', '/terminos/': 'terms', '/no-afiliacion/': 'independence', '/': 'home', '/app/': 'app', '/app/asistente/': 'assistant', '/app/plus/': 'plus', '/app/copilot/': 'connect', '/app/perfil/': 'profile', '/app/turnitin/': 'turnitin_app', '/turnitin/': 'turnitin', '/profes/': 'professors', '/campus-cli/': 'cli', '/blackboard-upc/': 'blackboard_upc', '/blackboard-chatgpt/': 'chatgpt', '/blackboard-cli/': 'terminal', '/blackboard-mcp/': 'mcp', '/privacidad/': 'privacy', '/campito/': 'campito' };
-  return routes[path] ?? (path.startsWith('/blog/') ? 'blog' : path.startsWith('/blackboard-mcp/') ? 'mcp' : 'other');
+  if (professor) {
+    const [, university, slug, review] = professor;
+    return `/profes/${university}/${slug ? ':professor/' : ''}${review ? 'escribir/' : ''}`;
+  }
+  if (/^\/clase\/[^/]+\/$/.test(path)) return '/clase/:token/';
+  if (path.startsWith('/upc/verano-2027/')) return '/upc/verano-2027/:carrera/';
+  if (path.startsWith('/biblioteca/')) return '/biblioteca/:item/';
+  if (path.startsWith('/herramientas/')) return '/herramientas/:tool/';
+  if (path.startsWith('/blog/')) return '/blog/';
+  if (path.startsWith('/blackboard-mcp/')) return '/blackboard-mcp/';
+  return otherPath;
+}
+export function analyticsPage(path: string): string {
+  return routePages.get(analyticsPath(path)) ?? 'other';
 }
