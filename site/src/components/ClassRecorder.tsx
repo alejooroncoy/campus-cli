@@ -12,7 +12,7 @@ const API = '/api/app/classes';
 const MAX_BYTES = 96 * 1024 * 1024;
 const MAX_SECONDS = 10800;
 type Course = { id: string; name: string; source: 'blackboard' | 'banner'; code?: string };
-const statusLabel: Record<string, string> = { draft: 'Audio por sincronizar', queued: 'Esperando transcripción', processing: 'Transcribiendo en español', ready: 'Texto listo', failed: 'No se pudo transcribir' };
+const statusLabel: Record<string, string> = { draft: 'Sin transcribir', queued: 'Esperando transcripción', processing: 'Transcribiendo en español', ready: 'Texto listo', failed: 'No se pudo transcribir' };
 /** Duración legible: «11 s», «45 min», «1 h 32 min». */
 function durationLabel(seconds: number) {
   const s = Math.max(0, Math.round(seconds));
@@ -130,6 +130,8 @@ export default function ClassRecorder() {
   const feedbackClass = useRef<ClassRecording | undefined>(undefined);
   const [menuId, setMenuId] = useState('');
   const [opening, setOpening] = useState('');
+  // Partes cuyo audio sube desde aquí ahora mismo. Son varias porque al cortarse el micrófono una subida puede solaparse con la siguiente.
+  const [syncing, setSyncing] = useState<string[]>([]);
   /** Panel para grabar: cerrado si ya tienes clases (la lista es lo principal), abierto al tocar «Grabar clase». */
   const [recordOpen, setRecordOpen] = useState(false), recordPanel = useRef<HTMLElement>(null), recordButton = useRef<HTMLButtonElement>(null), focusAfter = useRef<'panel' | 'button' | null>(null);
   const [uclass, setUclass] = useState<UClassSummary>({ loaded: false, count: 0 }), [uclassTry, setUclassTry] = useState(0);
@@ -584,8 +586,10 @@ export default function ClassRecorder() {
       else if (offline) setMessage('No pudimos conectar con tu cuenta: abrimos la copia de este dispositivo. El texto aparecerá cuando vuelva la conexión.');
     } catch (e) { setMessage(errorText(e)); } finally { setBusy(false); setOpening(''); }
   }
+  /** Borrador sin copia aquí (lo sube el celular u otro equipo): desde este dispositivo no hay audio que enviar. */
+  const awaitingAudio = (p: ClassRecording) => p.status === 'draft' && p.parts === undefined;
   /** Partes que aún falta subir o transcribir: el botón de la clase depende de todas, no solo de la primera. */
-  const pendingParts = (group: ClassRecording[]) => group.filter(p => !['ready','queued','processing'].includes(p.status ?? ''));
+  const pendingParts = (group: ClassRecording[]) => group.filter(p => !['ready','queued','processing'].includes(p.status ?? '') && !awaitingAudio(p));
   const canSync = (p: ClassRecording) => Boolean(p.bytes) && (p.attempts ?? 0) < 3;
   /** Partes de una clase interrumpida, en orden; una clase normal es su única parte. */
   function partsOf(item: ClassRecording) {
@@ -628,6 +632,7 @@ export default function ClassRecorder() {
       if (!config?.enabled || item.owner !== owner.current) throw new Error('No está disponible el guardado en tu cuenta. Conserva la copia local.');
       let remote;
       if (!item.cloud || item.cloud === 'draft') {
+        setSyncing(ids => [...ids, item.id]);
         const blob = await localClassAudio(item);
         if (!blob.size || blob.size > config.maxBytes) throw new Error('El audio está vacío o supera los 96 MB. Descarga el original.');
         const metadata = { id: item.id, title: item.title, course: item.course, ...(item.courseId ? { courseId: item.courseId, courseSource: item.courseSource } : {}), ...(item.continuesId ? { continuesId: item.continuesId } : {}), recordedAt: item.recordedAt, mime: item.mime, bytes: blob.size, durationSeconds: item.durationSeconds, partCount: Math.ceil(blob.size / config.partBytes), consent: true };
@@ -642,7 +647,7 @@ export default function ClassRecorder() {
       else setMessage('Audio guardado en tu cuenta. La transcripción aún no está habilitada.');
       if (item.parts) await saveClass({ ...item, cloud: 'draft' });
       await refresh();
-    } catch (e) { setMessage(errorText(e) + ' Tu copia local se conserva; puedes volver a sincronizar.'); } finally { setBusy(false); }
+    } catch (e) { setMessage(errorText(e) + ' Tu copia local se conserva; puedes volver a sincronizar.'); } finally { setBusy(false); setSyncing(ids => ids.filter(id => id !== item.id)); }
   }
   async function remove(item: ClassRecording) {
     setBusy(true);
@@ -809,7 +814,7 @@ export default function ClassRecorder() {
           {shownSource === 'recorded' && <button type="button" className="classes-refresh" disabled={busy || locked} onClick={() => void refresh().catch(e => setMessage(errorText(e)))}>Actualizar</button>}
         </div>
         {shownSource === 'recorded' && uclass.failed && <p className="classes-note classes-uclass-failed" role="status">No pudimos cargar tus clases de UClass. <button type="button" onClick={retryUclass}>Reintentar</button></p>}
-        {shownSource === 'recorded' && (!rows.length ? <EmptyClasses /> : groupByDay(rows, item => item.recordedAt).map(day => <div key={day.label} className="classes-day"><h3 className="classes-day__label">{day.label}</h3><ul className="classes-list">{day.items.map(item => { const group = partsOf(item); const inProgress = ['draft', 'queued', 'processing'].includes(item.status ?? ''); const status = item.status ?? item.state; return <li key={item.id} className="classes-row" data-status={status}>
+        {shownSource === 'recorded' && (!rows.length ? <EmptyClasses /> : groupByDay(rows, item => item.recordedAt).map(day => <div key={day.label} className="classes-day"><h3 className="classes-day__label">{day.label}</h3><ul className="classes-list">{day.items.map(item => { const group = partsOf(item); const uploading = group.some(p => syncing.includes(p.id)); const transcribing = group.find(p => p.status === 'processing') ?? group.find(p => p.status === 'queued'); const inProgress = uploading || Boolean(transcribing); const status = item.status ?? item.state; return <li key={item.id} className="classes-row" data-status={status}>
           {/* Toda la fila abre la clase (patrón de Waking Up, Insight Timer y X en Mobbin); lo secundario va en «⋯». */}
           <button type="button" className="classes-row__open" disabled={busy || locked || !item.bytes} aria-expanded={isOpen(item)} aria-controls={`class-detail-${item.id}`}
             onClick={() => { if (isOpen(item)) { setSelected(null); setFull(null); setAudioUrl(''); } else void select(item); }}
@@ -822,16 +827,16 @@ export default function ClassRecorder() {
                 <span className="classes-row__fact"><svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>{limaTime(item.recordedAt)}</span>
                 <span className="classes-row__fact">{durationLabel(group.reduce((n, p) => n + p.durationSeconds, 0))}</span>
                 {group.length > 1 && <span className="classes-row__fact">{group.length} partes</span>}
-                {!inProgress && <span className="classes-badge" data-status={status}>{item.status === 'ready' ? '✓ ' : ''}{item.status ? statusLabel[item.status] : item.state === 'interrupted' ? 'Grabación interrumpida · Revisa el audio' : 'Guardada en este dispositivo'}</span>}
+                {!inProgress && <span className="classes-badge" data-status={status}>{item.status === 'ready' ? '✓ ' : ''}{awaitingAudio(item) ? 'Falta subir el audio' : item.status ? statusLabel[item.status] : item.state === 'interrupted' ? 'Grabación interrumpida · Revisa el audio' : 'Guardada en este dispositivo'}</span>}
               </span>
             </span>
           </button>
           <button type="button" className="classes-row__more" disabled={busy || locked} aria-label={`Más opciones de ${item.title}`} aria-expanded={menuId === item.id} onClick={() => { setMenuId(menuId === item.id ? '' : item.id); setDeleteId(''); }}>⋯</button>
-          {inProgress && <div className="classes-row__steps"><TranscriptionSteps status={item.status} /></div>}
+          {inProgress && <div className="classes-row__steps"><TranscriptionSteps status={uploading ? 'uploading' : transcribing?.status} /></div>}
           {opening === item.id && <p className="classes-row__opening" role="status"><span className="classes-signedout__spinner" aria-hidden="true" />Abriendo la clase…</p>}
           {isOpen(item) && detailPanel()}
           {((config.enabled && pendingParts(group).length > 0) || (config.model === 'elevenlabs/scribe_v2' && item.status === 'ready' && item.transcriptionModel !== config.model) || menuId === item.id) && <div className="classes-item-actions">
-            {config.enabled && pendingParts(group).length > 0 && <button className="app-button app-button--secondary" disabled={busy || locked || !pendingParts(group).some(canSync)} onClick={() => void (async () => { for (const part of pendingParts(group)) if (canSync(part)) await sync(part); })()}>{pendingParts(group).some(p => p.status === 'failed') ? 'Reintentar transcripción' : config.transcribing ? 'Transcribir clase' : 'Sincronizar'}</button>}
+            {config.enabled && pendingParts(group).length > 0 && <button className="app-button app-button--secondary" disabled={busy || locked || uploading || !pendingParts(group).some(canSync)} onClick={() => void (async () => { for (const part of pendingParts(group)) if (canSync(part)) await sync(part); })()}>{pendingParts(group).some(p => p.status === 'failed') ? 'Reintentar transcripción' : config.transcribing ? 'Transcribir clase' : 'Sincronizar'}</button>}
             {config.model === 'elevenlabs/scribe_v2' && item.status === 'ready' && item.transcriptionModel !== config.model && <button className="app-button app-button--secondary" disabled={busy || locked || (item.attempts ?? 0) >= 3} onClick={() => void improveTranscript(item)}>Mejorar transcripción</button>}
             {menuId === item.id && <button className="classes-delete" disabled={busy || locked} onClick={() => setDeleteId(item.id)}>Eliminar clase</button>}
             {deleteId === item.id && <div className="classes-confirm"><span>{group.length > 1 ? `Se eliminarán el audio y el texto de las ${group.length} partes de esta clase.` : 'Se eliminarán el audio y el texto de esta clase.'}</span><button className="app-button app-button--secondary" disabled={busy} onClick={() => { setDeleteId(''); setMenuId(''); }}>Cancelar</button><button className="app-button" disabled={busy} onClick={() => void remove(item)}>Sí, eliminar</button></div>}
