@@ -43,7 +43,7 @@ export function TranscriptionSteps({ status }: { status?: string }) {
   const at = status === 'ready' ? 3 : status === 'processing' ? 1 : status === 'queued' ? 1 : status === 'uploading' ? 0 : -1;
   if (at < 0 || at >= 3) return null;
   return <div className="classes-steps" role="status" aria-label="Progreso de la transcripción">
-    <img src="/assets/campu/campu-body-v3-192.webp" width="40" height="40" alt="" aria-hidden="true" />
+    <img src="/assets/campu/campu-wave-v2-96.webp" width="40" height="40" alt="" aria-hidden="true" />
     <ol>
       {STEPS.map((step, i) => <li key={step.key} data-state={i < at ? 'done' : i === at ? 'current' : 'next'}>
         <span aria-hidden="true" />{i === at ? step.active ?? step.label : step.label}{i === at && status === 'queued' ? ' · en cola' : ''}
