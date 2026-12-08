@@ -5,7 +5,7 @@ import {createServer} from 'node:http';
 import {readFile, stat, mkdir} from 'node:fs/promises';
 import {resolve, extname} from 'node:path';
 import assert from 'node:assert/strict';
-import {chromium} from 'playwright';
+import {chromium, webkit} from 'playwright';
 
 const root = resolve('dist');
 const shots = resolve('.test-results/home-header');
@@ -39,6 +39,40 @@ let checks = 0;
 const check = (ok, message) => { assert.ok(ok, message); checks++; };
 
 try {
+  // En el ancho intermedio el halo de Campito invade visualmente el formulario.
+  // Se comprueba el destino real de los clics, sin forzarlos ni saltarse las capas.
+  for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
+    const hitBrowser = type === chromium ? browser : await type.launch({headless:true});
+    try {
+      for (const width of [667,390,840]) {
+        const context = await hitBrowser.newContext({viewport:{width,height:828},serviceWorkers:'block'});
+        const page = await context.newPage();
+        await page.route(url=>!url.href.startsWith(base),route=>route.abort());
+        await page.route('**/api/app/session/',route=>route.fulfill({json:{authenticated:false,aiReady:false}}));
+        await page.route(url=>url.pathname==='/v1/university-preview',route=>route.fulfill({json:{status:'found',origin:'https://uniandesec.blackboard.com',loginMethod:'browser'}}));
+        await page.goto(base+'/');
+        await page.getByRole('radio',{name:'Otra',exact:true}).click();
+        const button=page.locator('[data-blackboard-entry] button[type="submit"]');
+        await button.scrollIntoViewIfNeeded();
+        await settle(page);
+        const targets=await button.evaluate(node=>{
+          const r=node.getBoundingClientRect();
+          return [.1,.5,.9].map(x=>{const hit=document.elementFromPoint(r.left+r.width*x,r.top+r.height/2);return {inButton:node.contains(hit),hit:hit?.className};});
+        });
+        check(targets.every(point=>point.inButton),`[${engine} ${width}px] El botón recibe los clics en todo su ancho: ${JSON.stringify(targets)}`);
+        let r=await button.boundingBox();
+        await page.mouse.click(r.x+r.width/2,r.y+r.height/2);
+        check(await page.getByLabel('Link de tu Blackboard').evaluate(input=>input===document.activeElement&&input.validity.valueMissing),`[${engine} ${width}px] Un clic con el campo vacío enfoca la dirección requerida.`);
+        await page.getByLabel('Link de tu Blackboard').fill('https://uniandesec.blackboard.com/');
+        r=await button.boundingBox();
+        await page.mouse.click(r.x+r.width/2,r.y+r.height/2);
+        await page.waitForURL(base+'/app/copilot/');
+        await page.locator('[data-blackboard-onboarding][data-state="found"]').waitFor();
+        check(await page.locator('[data-onboarding-domain]').innerText()==='uniandesec.blackboard.com',`[${engine} ${width}px] El clic físico continúa al onboarding de esa universidad.`);
+        await context.close();
+      }
+    } finally {if(hitBrowser!==browser)await hitBrowser.close();}
+  }
   for (const [label, viewport] of [['computadora', {width: 1440, height: 900}], ['celular', {width: 390, height: 844}]]) {
     const context = await browser.newContext({viewport, serviceWorkers: 'block', reducedMotion: 'reduce'});
     const page = await context.newPage();
