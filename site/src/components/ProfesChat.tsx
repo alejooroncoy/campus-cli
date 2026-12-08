@@ -1,6 +1,7 @@
 import CharacterGreeting from './CharacterGreeting';
 import GuestWall from './GuestWall';
 import {CHARACTER_NAME} from '../lib/character.mjs';
+import {validNewProfessorName} from '../scripts/review-professor-name';
 import ReviewRaffleChoice from './ReviewRaffleChoice';
 import {raffleConsent,raffleReviewComplete,raffleRequirement,type RaffleCampaign} from '../lib/review-raffle';
 import AgentFeedback from './AgentFeedback';
@@ -125,7 +126,7 @@ interface ProfessorData {
   summary?: string;
 }
 
-type ReviewProfessor = { id: number; name: string; university: string };
+type ReviewProfessor = { id: number|null; name: string; university: string };
 type ReviewCourse = { id: number; name: string; code: string | null };
 
 function wantsToReview(text: string) {
@@ -727,7 +728,9 @@ export default function ProfesChat() {
       const result = await response.json();
       if (!response.ok) throw Error(result.error ?? 'No pudimos guardar tu universidad.');
       const verified = await getCampusSession(true);
-      if (!verified.authenticated || !verified.universityConfirmed || verified.university?.id !== value.id || verified.university?.name !== value.name) throw Error('No pudimos comprobar tu universidad. Inténtalo otra vez.');
+      const savedUniversity=verified.university,expectedId=value.id??result.university?.id;
+      if (!verified.authenticated || !verified.universityConfirmed || !savedUniversity || typeof expectedId!=='number' || !Number.isSafeInteger(expectedId) || expectedId<=0 || savedUniversity.id!==expectedId) throw Error('No pudimos comprobar tu universidad. Inténtalo otra vez.');
+      value={id:expectedId,name:savedUniversity.name,shortName:savedUniversity.shortName??null,coverage:verified.profesAvailable===true};
       if (session.university && (session.university.id !== value.id || session.university.name !== value.name)) startNewConversation();
       applyAccessSession(verified);
     } else if (guestUniversity && (guestUniversity.id !== value.id || guestUniversity.name !== value.name)) startNewConversation();
@@ -1064,7 +1067,7 @@ export default function ProfesChat() {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { cancelAnimationFrame(frame); document.body.style.overflow = previousOverflow; };
-  }, [reviewOpen]);
+  }, [reviewOpen,guestNeedsUniversity,session?.authenticated]);
 
   useEffect(() => {
     if (reviewOpen && reviewStep === "edit") reviewExperience.current?.focus();
@@ -1197,8 +1200,8 @@ export default function ProfesChat() {
     try {
       const response = await fetch("/api/app/profes/reviews", {
         method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", ...analyticsHeaders() },
-        body: JSON.stringify({ professorId: reviewProfessor.id, text: reviewText.trim(),
-          ...(reviewCourse ? { courseId: reviewCourse.id } : {}),
+        body: JSON.stringify({ ...(reviewProfessor.id===null?{newProfessorName:reviewProfessor.name}:{professorId:reviewProfessor.id}), text: reviewText.trim(),
+          ...(reviewCourse ? reviewProfessor.id===null?{courseName:reviewCourse.name}:{ courseId: reviewCourse.id } : {}),
           ...(reviewCourseName ? { courseName: reviewCourseName } : {}),
           ...(reviewRating ? { rating: Number(reviewRating) } : {}),
           ...(reviewTerm ? { term: reviewTerm.trim() } : {}),
@@ -1652,8 +1655,9 @@ export default function ProfesChat() {
                         </div>
                       ) : !reviewError ? <p role="status">{reviewCourse && reviewSearchMode === "course" ? "No tenemos docentes asociados a este curso todavía. Puedes buscar al tuyo por nombre." : reviewQuery.trim().length >= 2 ? "Sin resultados. Prueba con otro nombre o código." : "Escribe al menos dos letras para buscar."}</p> : null}
                     </div>
+                    {reviewSearchMode==='professor'&&!reviewSearching&&validNewProfessorName(reviewQuery)?<button type="button" className="app-profes-review__secondary app-profes-review__add" onClick={()=>{setReviewProfessor({id:null,name:reviewQuery.trim(),university:session?.university?.shortName??session?.university?.name??'Tu universidad'});setReviewStep('edit');setReviewError('');}}>No aparece: añadir «{reviewQuery.trim()}» como profesor nuevo</button>:null}
                     {reviewSearchMode === "course" && !reviewCourse && reviewQuery.trim().length >= 2 && !reviewSearching && reviewCourses.length === 0 ? <button type="button" className="app-profes-review__secondary" onClick={() => { setReviewCourseName(reviewQuery.trim()); setReviewCourse(null); setReviewProfessor(null); setReviewSearchMode("professor"); setReviewQuery(""); setReviewCourses([]); setReviewProfessors([]); setReviewError(""); }}>No aparece: añadir “{reviewQuery.trim()}”</button> : null}
-                    {reviewCourse && reviewSearchMode === "course" ? <button type="button" className="app-profes-review__secondary" onClick={() => changeReviewSearchMode("professor")}>¿No aparece tu docente? Búscalo por nombre</button> : null}
+                    {reviewCourse && reviewSearchMode === "course" ? <button type="button" className="app-profes-review__secondary" onClick={() => {setReviewSearchMode("professor");setReviewQuery("");setReviewProfessors([]);setReviewError("");}}>¿No aparece tu docente? Búscalo por nombre</button> : null}
                   </> : <p>{!authenticated ? "Inicia sesión para elegir al docente y compartir tu experiencia." : "Elige tu universidad en Mi perfil para encontrar tus cursos y docentes."}</p>}
                 </>
               ) : (
@@ -1662,9 +1666,11 @@ export default function ProfesChat() {
                     <div><strong>{reviewProfessor?.name}</strong><span>{(reviewCourse?.name ?? reviewCourseName) || reviewProfessor?.university}</span></div>
                     <button type="button" className="app-profes-review__secondary" onClick={() => setReviewStep("select")}>Cambiar</button>
                   </div>
+                  {reviewProfessor?.id===null?<p className="app-profes-review__draft-note">Revisaremos el nombre del profesor antes de publicarlo. Si participas en el sorteo, tu oportunidad quedará pendiente de esa revisión.</p>:null}
                   <label htmlFor="review-text">Tu experiencia</label>
                   <textarea ref={reviewExperience} id="review-text" value={reviewText} onChange={event => setReviewText(event.target.value)} minLength={10} maxLength={1500} placeholder="¿Cómo explica, evalúa y acompaña a sus estudiantes?" />
                   <div className="app-profes-review__text-meta"><span>Tu nombre no se mostrará públicamente.</span><span>{reviewText.length}/1500</span></div>
+                  {!reviewCourse?<label htmlFor="review-course-name">Curso <small>(opcional)</small><input id="review-course-name" value={reviewCourseName} onChange={event=>setReviewCourseName(event.target.value)} minLength={2} maxLength={120} placeholder="Nombre del curso que llevaste"/></label>:null}
                   <div className="app-profes-review__two">
                     <label htmlFor="review-rating">Calificación <small>(opcional)</small>
                       <input id="review-rating" type="number" min="0" max="10" step="0.5" value={reviewRating} onChange={event => setReviewRating(event.target.value)} placeholder="De 0 a 10" />
@@ -1763,7 +1769,7 @@ export default function ProfesChat() {
               </button>
             ))}
           </div>
-          {hasCatalogCoverage && !sampleMode ? <button type="button" className="app-profes-ai__review-start" onClick={openReview}>Dejar una reseña</button> : null}
+          {(hasCatalogCoverage||session?.authenticated&&session.universityConfirmed) && !sampleMode ? <button type="button" className="app-profes-ai__review-start" onClick={openReview}>Dejar una reseña</button> : null}
         </div>
       ) : null}
 

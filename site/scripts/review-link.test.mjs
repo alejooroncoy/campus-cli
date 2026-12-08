@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { transform } from 'esbuild';
 
-const source = await readFile(new URL('../src/scripts/review-link.ts', import.meta.url), 'utf8');
+const source = await readFile(new URL('../src/scripts/review-professor-name.ts', import.meta.url), 'utf8');
 const fn = source.slice(source.indexOf('export function validNewProfessorName'), source.indexOf('\n}\n', source.indexOf('export function validNewProfessorName')) + 2);
 const { code } = await transform(fn, { loader: 'ts', format: 'esm' });
 const { validNewProfessorName } = await import(`data:text/javascript,${encodeURIComponent(code)}`);
