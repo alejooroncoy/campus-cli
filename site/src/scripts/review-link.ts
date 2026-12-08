@@ -1,5 +1,7 @@
 import { track } from './analytics';
 import { professorUniversity, PROFESSOR_UNIVERSITY_SLUGS } from '../lib/professor-universities.mjs';
+import {readReviewSearchEntry} from './review-search-entry';
+import {validReviewUniversityChoice,reviewUniversityMatches,reviewUniversityNameKey,type ReviewUniversityChoice} from './review-university-choice';
 
 // Enlace único de reseñas (/profes/resena/). El alumno elige profe y curso con autocompletado y escribe
 // sin cuenta. «Enviar reseña» guarda el borrador; si no hay sesión, entra con Google y al volver la
@@ -7,7 +9,7 @@ import { professorUniversity, PROFESSOR_UNIVERSITY_SLUGS } from '../lib/professo
 
 type Professor = { id: number; slug: string; name: string; universitySlug: string; university: string };
 type Course = { id?: number; name: string; code?: string | null; linked: boolean };
-type Draft = { professor: Professor | null; newProfessor: string | null; university: string | null; course: Course | null;
+type Draft = { professor: Professor | null; newProfessor: string | null; university: string | null; otherUniversity:ReviewUniversityChoice|null; course: Course | null;
   text: string; rating: string; pendingSubmit: boolean; savedAt: number };
 const DRAFT_KEY = 'campus-review-link:v1';
 // Un borrador con envío pendiente solo se envía solo si vuelve del login en este rato.
@@ -25,6 +27,8 @@ function initReviewLink() {
   const error = $('[data-review-error]');
   const submit = $<HTMLButtonElement>('[data-review-submit]');
   const text = $<HTMLTextAreaElement>('[data-review-text]');
+  const rating = $<HTMLSelectElement>('[data-review-rating]');
+  const details = $<HTMLDetailsElement>('[data-review-details]');
   const count = $('[data-review-count]');
   const uniFieldset = $('[data-new-university]');
   const uniPanel = $('[data-university-panel]');
@@ -33,16 +37,17 @@ function initReviewLink() {
   // Mientras se pide la universidad, el único botón es el del panel.
   const showUniversityPanel = (visible: boolean) => { uniPanel.hidden = !visible; submit.hidden = visible; legal.hidden = visible; };
 
-  const state: Draft = { professor: null, newProfessor: null, university: null, course: null, text: '', rating: '', pendingSubmit: false, savedAt: 0 };
+  const state: Draft = { professor: null, newProfessor: null, university: null, otherUniversity:null, course: null, text: '', rating: '', pendingSubmit: false, savedAt: 0 };
+  const searchEntry = readReviewSearchEntry(location.search);
   let sending = false, started = false;
 
   const showError = (message: string) => { error.textContent = message; error.hidden = false; error.scrollIntoView({ block: 'nearest' }); };
   const clearError = () => { error.hidden = true; };
-  const universityOfState = () => state.professor?.universitySlug ?? state.university;
+  const universityOfState = () => state.professor?.universitySlug ?? (state.university==='__other__'?null:state.university);
   const startOnce = () => { if (!started) { started = true; track('campus_review_form_started'); } };
 
   function saveDraft(pendingSubmit = false) {
-    state.text = text.value; state.rating = (form.querySelector<HTMLInputElement>('input[name=rating]:checked')?.value) ?? '';
+    state.text = text.value; state.rating = rating.value;
     state.pendingSubmit = pendingSubmit; state.savedAt = Date.now();
     try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(state)); } catch { /* sin almacenamiento el formulario sigue funcionando */ }
   }
@@ -107,23 +112,53 @@ function initReviewLink() {
   // ---- Profe
   const profInput = $<HTMLInputElement>('[data-professor-input]');
   const profCombo = $('[data-professor-combo]'), profChip = $('[data-professor-chip]');
+  const otherUniField=$('[data-other-university]'),otherUniInput=$<HTMLInputElement>('[data-university-input]');
+  function renderOtherUniversity(){
+    otherUniField.hidden=!state.newProfessor||state.university!=='__other__';
+    $('[data-university-chip]').hidden=!state.otherUniversity;
+    $('[data-university-combo]').hidden=Boolean(state.otherUniversity);
+    $('[data-university-hint]').hidden=Boolean(state.otherUniversity);
+    $('[data-university-chip-text]').textContent=state.otherUniversity?.name??'';
+  }
+  function setOtherUniversity(choice:ReviewUniversityChoice|null){
+    state.otherUniversity=choice;showUniversityPanel(false);clearError();renderOtherUniversity();setCourse(null);saveDraft();
+    if(choice)text.focus();else otherUniInput.focus();
+  }
+  let universityChoices:ReviewUniversityChoice[]|null=null;
+  combobox(otherUniInput,$<HTMLUListElement>('[data-university-list]'),async query=>{
+    const typed=query.replace(/\s+/g,' ').trim();const key=reviewUniversityNameKey(typed);
+    let failed=false;
+    try{universityChoices??=(await getJSON('/api/app/universities/')).universities.filter(validReviewUniversityChoice);}catch{failed=true;}
+    const found=(universityChoices??[]).filter(u=>reviewUniversityNameKey(`${u.name} ${u.shortName??''}`).includes(key)).slice(0,8);
+    const options:Option[]=found.map(u=>({label:u.name,hint:u.shortName??undefined,pick:()=>setOtherUniversity(u)}));
+    if(failed)options.push({label:'No pudimos cargar la lista. Puedes escribir el nombre completo.',kind:'note'});
+    if(validReviewUniversityChoice({name:typed})&&!found.some(u=>reviewUniversityNameKey(u.name)===key||reviewUniversityNameKey(u.shortName??'')===key))
+      options.push({label:`Usar «${typed}»`,kind:'add',pick:()=>setOtherUniversity({name:typed})});
+    return options;
+  },2);
+  $('[data-university-clear]').addEventListener('click',()=>{otherUniInput.value='';setOtherUniversity(null);});
   function renderProfessor() {
-    const chosen = state.professor ? `${state.professor.name} · ${state.professor.university}` : state.newProfessor ? `${state.newProfessor} · profe nuevo` : '';
+    const chosen = state.professor ? `${state.professor.name} · ${state.professor.university}` : state.newProfessor ?? '';
     profChip.hidden = !chosen; profCombo.hidden = Boolean(chosen);
     $('[data-professor-chip-text]').textContent = chosen;
     uniFieldset.hidden = !state.newProfessor;
-    form.querySelectorAll<HTMLInputElement>('input[name=universidad]').forEach(radio => { radio.checked = radio.value === state.university; });
+    renderOtherUniversity();
   }
   function setProfessor(professor: Professor | null, newName: string | null = null) {
     const changed = professor?.id !== state.professor?.id || newName !== state.newProfessor;
     state.professor = professor; state.newProfessor = newName;
-    if (!newName) state.university = null;
+    if (!newName) {state.university = null;state.otherUniversity=null;}
+    else {
+      // A single university search also accepts schools outside the five public catalogs.
+      state.university = '__other__';
+      state.otherUniversity ??= professorUniversity(searchEntry?.university);
+    }
     if (changed) setCourse(null);
     showUniversityPanel(false); clearError(); renderProfessor(); saveDraft();
-    if (newName && !state.university) form.querySelector<HTMLInputElement>('input[name=universidad]')?.focus();
-    else if (professor || newName) courseInput.focus();
+    if (newName && !state.otherUniversity) otherUniInput.focus();
+    else if (professor || newName) text.focus();
   }
-  combobox(profInput, $<HTMLUListElement>('[data-professor-list]'), async query => {
+  const professorCombo = combobox(profInput, $<HTMLUListElement>('[data-professor-list]'), async query => {
     const data = await getJSON(`/api/app/profes/review-search/?q=${encodeURIComponent(query)}`);
     const found: Professor[] = Array.isArray(data.professors) ? data.professors : [];
     const typed = query.replace(/\s+/g, ' ').trim();
@@ -136,11 +171,6 @@ function initReviewLink() {
     return options;
   }, 2);
   $('[data-professor-clear]').addEventListener('click', () => { setProfessor(null, null); profInput.value = ''; profInput.focus(); });
-  form.querySelectorAll<HTMLInputElement>('input[name=universidad]').forEach(radio => radio.addEventListener('change', () => {
-    // El panel de confirmación apuntaba a la universidad anterior: se cierra y el próximo envío pregunta por esta.
-    showUniversityPanel(false); $<HTMLButtonElement>('[data-university-confirm]').onclick = null;
-    state.university = radio.value; setCourse(null); saveDraft(); courseInput.focus();
-  }));
 
   // ---- Curso
   const courseInput = $<HTMLInputElement>('[data-course-input]');
@@ -153,6 +183,11 @@ function initReviewLink() {
     saveDraft();
   }
   combobox(courseInput, $<HTMLUListElement>('[data-course-list]'), async query => {
+    if(state.newProfessor&&state.university==='__other__'){
+      if(!state.otherUniversity)return[{label:'Elige primero tu universidad.',kind:'note'}];
+      const name=query.replace(/\s+/g,' ').trim();
+      return name.length>=2?[{label:`Agregar «${name}»`,kind:'add',pick:()=>setCourse({name,linked:false})}]:[{label:'Escribe el nombre del curso para agregarlo.',kind:'note'}];
+    }
     const university = universityOfState();
     const params = new URLSearchParams({ q: query });
     if (state.professor) params.set('professorId', String(state.professor.id));
@@ -173,31 +208,58 @@ function initReviewLink() {
   // ---- Texto y nota
   const syncCount = () => { count.textContent = String(text.value.length); };
   text.addEventListener('input', () => { startOnce(); syncCount(); saveDraft(); });
-  form.querySelectorAll<HTMLInputElement>('input[name=rating]').forEach(radio => radio.addEventListener('change', () => saveDraft()));
+  rating.addEventListener('change', () => saveDraft());
 
   // ---- Envío
   function payload() {
     const university = universityOfState();
-    const rating = form.querySelector<HTMLInputElement>('input[name=rating]:checked')?.value;
+    const chosenRating = rating.value;
     const course = state.course;
     return {
       ...(state.professor ? { professorId: state.professor.id } : { newProfessorName: state.newProfessor }),
       ...(university ? { universitySlug: university } : {}),
       text: text.value.trim(),
       ...(course?.linked && course.id && state.professor ? { courseId: course.id } : course ? { courseName: [course.code, course.name].filter(Boolean).join(' ').slice(0, 120) } : {}),
-      ...(rating ? { rating: Number(rating) } : {}),
+      ...(chosenRating ? { rating: Number(chosenRating) } : {}),
     };
   }
   function validate(): string | null {
     if (!state.professor && !state.newProfessor) return 'Elige a tu profe de la lista o agrégalo.';
     if (state.newProfessor && !validNewProfessorName(state.newProfessor)) return 'Escribe el nombre y el apellido del profe, solo con letras.';
     if (state.newProfessor && !state.university) return 'Elige la universidad de tu profe.';
+    if (state.newProfessor && state.university==='__other__' && !validReviewUniversityChoice(state.otherUniversity))return 'Busca tu universidad o escribe su nombre completo y elígela.';
     const value = text.value.trim();
     if (value.length < 10) return 'Cuenta un poco más: al menos 10 caracteres.';
     if (/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i.test(value) || /(?:\+?51)?\s*9(?:[\s-]*\d){8}\b/.test(value)) return 'Quita correos y teléfonos del texto antes de enviarlo.';
     return null;
   }
   function busy(on: boolean, button = submit) { sending = on; button.toggleAttribute('disabled', on); button.setAttribute('aria-busy', String(on)); }
+
+  async function ensureOtherUniversity():Promise<boolean>{
+    const choice=state.otherUniversity!;
+    const response=await fetch('/api/app/session/',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(8000)});
+    if(!response.ok)throw Error('No pudimos comprobar tu cuenta. Inténtalo de nuevo.');
+    const profile=await response.json();
+    if(!profile.authenticated){track('campus_cta_clicked',{location:'review_gate',target:'auth'});location.assign(`/api/app/auth/start?return=${encodeURIComponent('/profes/resena/')}`);return false;}
+    if(profile.universityConfirmed&&reviewUniversityMatches(choice,profile.university))return true;
+    saveDraft(false);
+    const mismatch=profile.universityConfirmed&&profile.university?.name;
+    $('[data-university-text]').textContent=mismatch?`Tu cuenta dice ${profile.university.shortName??profile.university.name}. Este profe es de ${choice.name}.`:`¿Estudias en ${choice.name}?`;
+    $('[data-university-note]').hidden=!mismatch;
+    const button=$<HTMLButtonElement>('[data-university-confirm]');button.textContent=mismatch?`Cambiar a ${choice.name} y seguir`:`Sí, estudio en ${choice.name}`;
+    button.onclick=async()=>{
+      if(sending)return;busy(true,button);clearError();
+      try{
+        const result=await fetch('/api/app/university/',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(choice.id?{universityId:choice.id}:{universityName:choice.name}),signal:AbortSignal.timeout(10000)});
+        const body=await result.json().catch(()=>({}));
+        if(!result.ok||!validReviewUniversityChoice(body.university)){showError(body.error??'No pudimos confirmar tu universidad. Inténtalo de nuevo.');return;}
+        state.otherUniversity=body.university;renderOtherUniversity();saveDraft();showUniversityPanel(false);
+      }catch{showError('No pudimos confirmar tu universidad. Revisa tu conexión.');return;}
+      finally{busy(false,button);}
+      await send();
+    };
+    showUniversityPanel(true);uniPanel.scrollIntoView({block:'center'});button.focus();return false;
+  }
 
   function askUniversity(body: any) {
     const target = body.university as { id: number; slug: string; shortName: string } | undefined;
@@ -230,6 +292,7 @@ function initReviewLink() {
     if (problem) { showError(problem); return; }
     clearError(); showUniversityPanel(false); busy(true); saveDraft(true);
     try {
+      if(state.newProfessor&&state.university==='__other__'&&!await ensureOtherUniversity())return;
       const response = await fetch('/api/app/profes/reviews/', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
         body: JSON.stringify(payload()), signal: AbortSignal.timeout(15000) });
       const body = await response.json().catch(() => ({}));
@@ -264,8 +327,8 @@ function initReviewLink() {
     $('[data-done-title]').focus();
   }
   $('[data-review-another]').addEventListener('click', () => {
-    Object.assign(state, { professor: null, newProfessor: null, university: null, course: null, text: '', rating: '' });
-    text.value = ''; syncCount(); form.querySelectorAll<HTMLInputElement>('input[name=rating]').forEach(radio => { radio.checked = false; });
+    Object.assign(state, { professor: null, newProfessor: null, university: null, otherUniversity:null, course: null, text: '', rating: '' });
+    text.value = ''; syncCount(); rating.value = ''; details.open = false;
     profInput.value = ''; renderProfessor(); setCourse(null); forgetDraft();
     done.hidden = true; form.hidden = false; profInput.focus();
   });
@@ -278,14 +341,15 @@ function initReviewLink() {
     const validUni = (slug: string | null) => slug && (PROFESSOR_UNIVERSITY_SLUGS as readonly string[]).includes(slug) ? slug : null;
     state.professor = saved.professor && validUni(saved.professor.universitySlug) ? saved.professor : null;
     state.newProfessor = !state.professor && typeof saved.newProfessor === 'string' ? saved.newProfessor : null;
-    state.university = state.newProfessor ? validUni(saved.university) : null;
+    state.otherUniversity=state.newProfessor?(validReviewUniversityChoice(saved.otherUniversity)?saved.otherUniversity:professorUniversity(validUni(saved.university))):null;
+    state.university = state.newProfessor ? '__other__' : null;
     text.value = typeof saved.text === 'string' ? saved.text : '';
-    const rating = form.querySelector<HTMLInputElement>(`input[name=rating][value="${CSS.escape(String(saved.rating ?? ''))}"]`);
-    if (rating) rating.checked = true;
+    rating.value = /^(?:[0-9]|10)$/.test(String(saved.rating)) ? String(saved.rating) : '';
+    details.open = Boolean(saved.course || rating.value);
     renderProfessor(); syncCount();
     state.course = null;
     if (saved.course && typeof saved.course.name === 'string') setCourse(saved.course);
-    if (saved.pendingSubmit && Date.now() - saved.savedAt < PENDING_TTL) {
+    if (saved.pendingSubmit && !searchEntry && Date.now() - saved.savedAt < PENDING_TTL) {
       // Solo se envía sola si volvió del login con sesión. Si el alumno cerró Google sin entrar, el
       // borrador se queda y espera su clic: recargar no debe mandarlo otra vez a Google.
       saveDraft(false);
@@ -294,6 +358,15 @@ function initReviewLink() {
         .then(session => { if (session?.authenticated) { started = true; void send(); } })
         .catch(() => { /* sin sesión confirmada, el borrador espera el clic */ });
     } else saveDraft(false);
+    if (searchEntry) {
+      const note = document.createElement('p'); note.className = 'resena__hint'; note.setAttribute('role', 'status');
+      note.textContent = 'Recuperamos la reseña que ya habías empezado. Puedes continuarla o cambiar de profe.';
+      form.prepend(note);
+    }
+  } else if (searchEntry?.query) {
+    profInput.value = searchEntry.query;
+    // Keep matching profiles visible before the student explicitly chooses to add a new name.
+    void professorCombo.refresh();
   }
 }
 
