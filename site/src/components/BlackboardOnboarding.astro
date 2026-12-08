@@ -15,10 +15,10 @@
   </div>
   <p class="blackboard-domain" data-onboarding-domain></p>
   <div class="blackboard-onboarding__actions">
-    <a class="app-button" data-onboarding-account hidden href="/api/app/auth/start?connect=blackboard&amp;return=%2Fapp%2Fcopilot%2F">Crear mi cuenta gratis <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="/assets/lucide.svg#arrow-right"></use></svg></a>
+    <a class="app-button" data-onboarding-account hidden href="/api/app/auth/start/?connect=blackboard&amp;return=%2Fapp%2Fcopilot%2F"><span data-onboarding-account-label>Crear mi cuenta gratis</span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="/assets/lucide.svg#arrow-right"></use></svg></a>
     <button class="app-button" type="button" data-onboarding-choose hidden>Elegir mi IA <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="/assets/lucide.svg#arrow-right"></use></svg></button>
     <button class="app-button" type="button" data-onboarding-retry hidden>Volver a buscar</button>
-    <a class="app-text-link" data-onboarding-existing hidden href="/api/app/auth/start?connect=blackboard&amp;return=%2Fapp%2Fcopilot%2F">Ya tengo una cuenta</a>
+    <a class="app-text-link" data-onboarding-existing hidden href="/api/app/auth/start/?connect=blackboard&amp;return=%2Fapp%2Fcopilot%2F">Ya tengo una cuenta</a>
     <a class="app-text-link" data-onboarding-change href="/">Usar otro link</a>
   </div>
   <p class="blackboard-onboarding__note" data-onboarding-note hidden>Después confirmarás tu universidad y entrarás con su acceso oficial.</p>
@@ -52,7 +52,9 @@
   .blackboard-onboarding__copy p{margin:0 auto;max-width:46ch;font-size:16px;line-height:1.55;color:var(--app-muted);text-wrap:balance;}
   .blackboard-domain{display:inline-block;max-width:100%;box-sizing:border-box;margin:18px 0 26px;padding:8px 12px;font-size:14px;font-weight:600;overflow-wrap:anywhere;color:var(--app-ink);background:#e8f1f3;border-radius:8px;}
   .blackboard-onboarding__actions{display:flex;flex-direction:column;align-items:center;gap:16px;}
-  .blackboard-onboarding__actions .app-button{display:inline-flex;gap:12px;align-items:center;justify-content:center;min-height:50px;padding:12px 24px;}
+  .blackboard-onboarding__actions .app-button{display:inline-flex;gap:16px;align-items:center;justify-content:center;min-height:54px;padding:14px 26px;border:0;border-radius:12px;background:var(--app-ink);color:#fff;font-size:16px;font-weight:700;line-height:1.3;text-decoration:none;}
+  .blackboard-onboarding__actions .app-button:hover{background:#1c4358;color:#fff;}
+  .blackboard-onboarding__actions .app-button:focus-visible{outline:3px solid #087b9b;outline-offset:4px;}
   .blackboard-onboarding__actions [hidden]{display:none;}
   .blackboard-onboarding__note{margin:24px auto 0;max-width:43ch;font-size:13px;line-height:1.5;color:var(--app-muted);}
   @keyframes campus-search{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-7px) rotate(2deg)}}

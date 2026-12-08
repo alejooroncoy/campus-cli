@@ -192,7 +192,7 @@ try {
   for (const [label, viewport] of [['computadora',{width:1440,height:900}],['celular',{width:390,height:844}]]) {
     const context = await browser.newContext({viewport,serviceWorkers:'block',reducedMotion:label==='celular'?'reduce':'no-preference'});
     const page = await context.newPage();
-    let authenticated=false, release, previewFails=false, connectionOrigin='https://uniandesec.blackboard.com';
+    let authenticated=false, release, previewFails=false, networkFails=false, connectionOrigin='https://uniandesec.blackboard.com';
     const gate=new Promise(resolve=>{release=resolve;});
     await context.addCookies([{name:'campus_blackboard_link',value:encodeURIComponent('https://uniandesec.blackboard.com'),url:base}]);
     await page.route(url=>!url.href.startsWith(base),route=>route.abort());
@@ -201,6 +201,7 @@ try {
       check(!route.request().headers().cookie&&!route.request().headers().authorization,'[búsqueda] El relay público no recibe cookies ni autorización.');
       check(JSON.stringify(route.request().postDataJSON())===JSON.stringify({url:'https://uniandesec.blackboard.com'}),'[búsqueda] Solo se envía el origen público.');
       await gate;
+      if(networkFails){await route.abort();return;}
       if(previewFails){await route.fulfill({status:422,json:{error:'No se pudo abrir el aula virtual.'}});return;}
       await route.fulfill({json:{status:'found',origin:'https://uniandesec.blackboard.com',loginMethod:'credentials'}});
     });
@@ -213,6 +214,13 @@ try {
     await page.locator('[data-blackboard-onboarding][data-state="found"]').waitFor();
     check(!await page.locator('[data-onboarding-choose]').isVisible(),`[${label}] Encontrar Blackboard no afirma que la cuenta esté conectada.`);
     check((await page.locator('[data-onboarding-account]').getAttribute('href')).includes('connect=blackboard'),`[${label}] Crear cuenta continúa al acceso universitario.`);
+    const contrast=await page.locator('[data-onboarding-account]').evaluate(button=>{
+      const style=getComputedStyle(button);
+      const luminance=color=>{const c=color.match(/[\d.]+/g).slice(0,3).map(Number).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return c[0]*.2126+c[1]*.7152+c[2]*.0722;};
+      const a=luminance(style.color),b=luminance(style.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+    });
+    check(contrast>=7,`[${label}] El botón de crear cuenta tiene alto contraste (${contrast.toFixed(2)}:1).`);
+    check(await page.locator('[data-onboarding-account] svg').isVisible(),`[${label}] La flecha se conserva al actualizar el texto del botón.`);
     await page.screenshot({path:`${shots}/${label}-7-encontrado.png`});
     // La fixture simula el retorno de la cuenta, sin abrir Google ni usar una sesión real.
     authenticated=true;
@@ -238,6 +246,10 @@ try {
     await page.getByRole('button',{name:'Volver a buscar'}).click();
     await page.locator('[data-blackboard-onboarding][data-state="found"]').waitFor();
     check(await page.locator('[data-onboarding-account]').isVisible(),`[${label}] El reintento vuelve a buscar y recupera el recorrido.`);
+    networkFails=true;
+    await page.reload();
+    await page.locator('[data-blackboard-onboarding][data-state="error"]').waitFor();
+    check(await page.locator('[data-onboarding-description]').innerText()==='No pudimos abrir tu aula virtual. Revisa tu conexión e inténtalo otra vez.',`[${label}] Una caída de red muestra una recuperación clara, sin errores técnicos.`);
     await context.close();
   }
   console.log(`Header y selector de la home: ${checks} comprobaciones pasaron. Capturas en .test-results/home-header/`);

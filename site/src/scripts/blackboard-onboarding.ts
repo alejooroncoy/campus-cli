@@ -1,6 +1,8 @@
 import { getCampusSession } from './campus-session';
 import { blackboardEntryOrigin, blackboardEntryCookie, readBlackboardEntry, rememberBlackboardEntry, forgetBlackboardEntry } from './blackboard-entry';
 
+class OnboardingError extends Error {}
+
 export function mountBlackboardOnboarding(): void {
   const root = document.querySelector<HTMLElement>('[data-blackboard-onboarding]');
   const guide = document.querySelector<HTMLElement>('[data-connector-guide]');
@@ -14,6 +16,7 @@ export function mountBlackboardOnboarding(): void {
   const domain = root.querySelector<HTMLElement>('[data-onboarding-domain]')!;
   const status = root.querySelector<HTMLElement>('[data-onboarding-status]')!;
   const account = root.querySelector<HTMLAnchorElement>('[data-onboarding-account]')!;
+  const accountLabel = root.querySelector<HTMLElement>('[data-onboarding-account-label]')!;
   const existing = root.querySelector<HTMLElement>('[data-onboarding-existing]')!;
   const choose = root.querySelector<HTMLButtonElement>('[data-onboarding-choose]')!;
   const retry = root.querySelector<HTMLButtonElement>('[data-onboarding-retry]')!;
@@ -43,44 +46,44 @@ export function mountBlackboardOnboarding(): void {
         body: JSON.stringify({url: origin}), signal: AbortSignal.timeout(60_000),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'No pudimos abrir tu Blackboard. Revisa el link e inténtalo otra vez.');
+      if (!response.ok) throw new OnboardingError(typeof result.error === 'string' ? result.error : 'No pudimos abrir tu Blackboard. Revisa el link e inténtalo otra vez.');
       const canonical = typeof result.origin === 'string' ? blackboardEntryOrigin(result.origin) : null;
-      if (result.status !== 'found' || !canonical) throw new Error('No pudimos confirmar ese Blackboard. Inténtalo otra vez.');
+      if (result.status !== 'found' || !canonical) throw new OnboardingError('No pudimos confirmar ese Blackboard. Inténtalo otra vez.');
       if (id !== runId || !root.isConnected) return;
       origin = canonical;
       rememberBlackboardEntry(origin);
       document.cookie = blackboardEntryCookie(origin, location.hostname, location.protocol === 'https:');
       const session = await sessionPromise;
       if (id !== runId || !root.isConnected) return;
-      if (session?.accessBlocked || session?.accessUnavailable) throw new Error('No pudimos comprobar el acceso de tu cuenta. Revisa tu cuenta o vuelve a intentarlo.');
+      if (session?.accessBlocked || session?.accessUnavailable) throw new OnboardingError('No pudimos comprobar el acceso de tu cuenta. Revisa tu cuenta o vuelve a intentarlo.');
       if (session?.authenticated) {
         const checked = await fetch('/api/app/blackboard/connection/', {credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(20_000)});
         const connection = await checked.json();
         if (id !== runId || !root.isConnected) return;
-        if (!checked.ok || connection.status === 'unavailable') throw new Error('Encontramos tu Blackboard, pero no pudimos comprobar tu conexión. Vuelve a intentarlo.');
+        if (!checked.ok || connection.status === 'unavailable') throw new OnboardingError('Encontramos tu Blackboard, pero no pudimos comprobar tu conexión. Vuelve a intentarlo.');
         if (connection.status === 'connected') {
           const connectedOrigin = typeof connection.origin === 'string' ? blackboardEntryOrigin(connection.origin) : null;
-          if (!connectedOrigin) throw new Error('Tu cuenta tiene una conexión, pero no pudimos confirmar su universidad. Vuelve a comprobarla.');
+          if (!connectedOrigin) throw new OnboardingError('Tu cuenta tiene una conexión, pero no pudimos confirmar su universidad. Vuelve a comprobarla.');
           if (connectedOrigin !== origin) {
             render('conflict', 'Tu cuenta tiene otro Blackboard.', `Ya está conectada a ${new URL(connectedOrigin).hostname}. Revisa esa conexión antes de cambiar de universidad.`, 2);
-            account.textContent = 'Revisar mi cuenta'; account.href = '/app/perfil/'; account.hidden = false;
+            accountLabel.textContent = 'Revisar mi cuenta'; account.href = '/app/perfil/'; account.hidden = false;
             return;
           }
           render('connected', 'Tu universidad ya está conectada.', 'Verificamos tu acceso y tus cursos. Ahora elige la IA en la que quieres usar Campus.', 3);
           choose.hidden = false;
           return;
         }
-        if (!['connection_required', 'login_required'].includes(connection.status)) throw new Error('No pudimos comprobar tu conexión. Inténtalo otra vez.');
+        if (!['connection_required', 'login_required'].includes(connection.status)) throw new OnboardingError('No pudimos comprobar tu conexión. Inténtalo otra vez.');
       }
       render('found', 'Encontramos tu Blackboard.', session?.authenticated ? 'Ahora conecta tu universidad con su acceso oficial.' : 'Crea tu cuenta gratis para guardar la conexión y continuar.', 2);
-      account.href = '/api/app/auth/start?connect=blackboard&return=%2Fapp%2Fcopilot%2F';
-      account.textContent = session?.authenticated ? 'Conectar mi universidad' : 'Crear mi cuenta gratis';
+      account.href = '/api/app/auth/start/?connect=blackboard&return=%2Fapp%2Fcopilot%2F';
+      accountLabel.textContent = session?.authenticated ? 'Conectar mi universidad' : 'Crear mi cuenta gratis';
       account.hidden = false;
       existing.hidden = Boolean(session?.authenticated);
       note.hidden = false;
     } catch (error) {
       if (id !== runId || !root.isConnected) return;
-      render('error', 'No pudimos revisar ese Blackboard.', error instanceof Error && error.name !== 'TimeoutError' ? error.message : 'Tu aula tardó demasiado en responder. Inténtalo otra vez.', 1);
+      render('error', 'No pudimos revisar ese Blackboard.', error instanceof OnboardingError ? error.message : 'No pudimos abrir tu aula virtual. Revisa tu conexión e inténtalo otra vez.', 1);
       retry.hidden = false;
     }
   };
