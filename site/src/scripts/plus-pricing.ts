@@ -10,7 +10,7 @@ export function msUntilPromoEnd(endsAt: string | undefined, now = Date.now()): n
   return Number.isFinite(left) && left <= 2 ** 31 - 1 ? Math.max(0, left) : null;
 }
 
-/** El precio lo decide el servidor que cobra; sin respuesta o fuera de la oferta queda el texto de S/10. */
+/** Devuelve el precio promocional vigente según el servidor. */
 export function priceCopy(config: PlusPricing, now = Date.now()): string | null {
   const monthly = config.monthlyPriceCents, first = config.firstMonthCents, ends = Date.parse(config.promo?.endsAt ?? '');
   if (!Number.isSafeInteger(monthly) || !Number.isSafeInteger(first) || !(first! > 0 && first! < monthly!) || !(ends > now)) return null;
@@ -28,6 +28,7 @@ export function showPlusPrice(root: HTMLElement, config: PlusPricing, firstMonth
   root.querySelectorAll<HTMLElement>('[data-plus-price]').forEach(node => {
     node.dataset.regular ??= node.textContent ?? '';
     node.textContent = offer ?? node.dataset.regular;
+    node.hidden = false;
   });
   // Sin tope, una oferta a más de 24 días reprogramaba el temporizador al instante y en bucle.
   const left = msUntilPromoEnd(config.promo?.endsAt, now);
