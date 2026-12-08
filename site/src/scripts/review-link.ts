@@ -1,5 +1,6 @@
 import { track } from './analytics';
 import { professorUniversity, PROFESSOR_UNIVERSITY_SLUGS } from '../lib/professor-universities.mjs';
+import {readReviewSearchEntry} from './review-search-entry';
 
 // Enlace único de reseñas (/profes/resena/). El alumno elige profe y curso con autocompletado y escribe
 // sin cuenta. «Enviar reseña» guarda el borrador; si no hay sesión, entra con Google y al volver la
@@ -34,6 +35,7 @@ function initReviewLink() {
   const showUniversityPanel = (visible: boolean) => { uniPanel.hidden = !visible; submit.hidden = visible; legal.hidden = visible; };
 
   const state: Draft = { professor: null, newProfessor: null, university: null, course: null, text: '', rating: '', pendingSubmit: false, savedAt: 0 };
+  const searchEntry = readReviewSearchEntry(location.search);
   let sending = false, started = false;
 
   const showError = (message: string) => { error.textContent = message; error.hidden = false; error.scrollIntoView({ block: 'nearest' }); };
@@ -118,12 +120,13 @@ function initReviewLink() {
     const changed = professor?.id !== state.professor?.id || newName !== state.newProfessor;
     state.professor = professor; state.newProfessor = newName;
     if (!newName) state.university = null;
+    else state.university ??= searchEntry?.university ?? null;
     if (changed) setCourse(null);
     showUniversityPanel(false); clearError(); renderProfessor(); saveDraft();
     if (newName && !state.university) form.querySelector<HTMLInputElement>('input[name=universidad]')?.focus();
     else if (professor || newName) courseInput.focus();
   }
-  combobox(profInput, $<HTMLUListElement>('[data-professor-list]'), async query => {
+  const professorCombo = combobox(profInput, $<HTMLUListElement>('[data-professor-list]'), async query => {
     const data = await getJSON(`/api/app/profes/review-search/?q=${encodeURIComponent(query)}`);
     const found: Professor[] = Array.isArray(data.professors) ? data.professors : [];
     const typed = query.replace(/\s+/g, ' ').trim();
@@ -285,7 +288,7 @@ function initReviewLink() {
     renderProfessor(); syncCount();
     state.course = null;
     if (saved.course && typeof saved.course.name === 'string') setCourse(saved.course);
-    if (saved.pendingSubmit && Date.now() - saved.savedAt < PENDING_TTL) {
+    if (saved.pendingSubmit && !searchEntry && Date.now() - saved.savedAt < PENDING_TTL) {
       // Solo se envía sola si volvió del login con sesión. Si el alumno cerró Google sin entrar, el
       // borrador se queda y espera su clic: recargar no debe mandarlo otra vez a Google.
       saveDraft(false);
@@ -294,6 +297,15 @@ function initReviewLink() {
         .then(session => { if (session?.authenticated) { started = true; void send(); } })
         .catch(() => { /* sin sesión confirmada, el borrador espera el clic */ });
     } else saveDraft(false);
+    if (searchEntry) {
+      const note = document.createElement('p'); note.className = 'resena__hint'; note.setAttribute('role', 'status');
+      note.textContent = 'Recuperamos la reseña que ya habías empezado. Puedes continuarla o cambiar de profe.';
+      form.prepend(note);
+    }
+  } else if (searchEntry?.query) {
+    profInput.value = searchEntry.query;
+    // Keep matching profiles visible before the student explicitly chooses to add a new name.
+    void professorCombo.refresh();
   }
 }
 

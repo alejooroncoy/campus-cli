@@ -50,6 +50,25 @@ test('directory shows one public score instead of source-specific rating blocks'
  assert.match(body,/9.2\/10 · 1 fuente/);assert.doesNotMatch(body,/ProfeMatch|MisProfesores|reseña de Campus/);
 });
 
+test('sin resultados se puede agregar y reseñar al profesor conservando la consulta y su universidad',()=>{
+ for(const university of ['upc','upn','ulima','palermo','ucv']){
+  const html=directoryBody({universitySlug:university,query:"José O'Neill & Pérez",page:1,pages:1,total:0,professors:[]});
+  assert.match(html,/Agregar profesor y escribir reseña/);
+  const href=html.match(/class="button" href="([^\"]+)">Agregar profesor/)[1].replaceAll('&amp;','&');
+  const url=new URL(href,'https://campuscli.com');
+  assert.equal(url.pathname,'/profes/resena/');assert.equal(url.searchParams.get('q'),"José O'Neill & Pérez");assert.equal(url.searchParams.get('university'),university);
+ }
+ const unsafe=directoryBody({query:'\"><img src=x onerror=alert(1)>',page:1,pages:1,total:0,professors:[]});
+ assert.doesNotMatch(unsafe,/<img src=x/);
+});
+
+test('una coincidencia parcial también deja agregar al profesor que falta sin presentar el catálogo como vacío',()=>{
+ const html=directoryBody({universitySlug:'upn',query:'Morales',page:1,pages:1,total:1,professors:[{...data.professor,courses:[]}]});
+ assert.match(html,/¿Tu profe no está en esta lista\?/);assert.match(html,/Agrégalo y escribe tu reseña\./);
+ assert.doesNotMatch(html,/No encontramos profesores con esta búsqueda/);
+ assert.doesNotMatch(directoryBody({query:'',page:1,pages:1,total:1,professors:[{...data.professor,courses:[]}]}),/prof-public__add-professor/);
+});
+
 test('rewritten canonical URLs resolve without a slash redirect before the renderer',async()=>{
  const response=await run('/api/professors/?route=/profes/upc/juan-carlos-morales-arevalo/');
  assert.equal(response.status,200);assert.match(await response.text(),/<h1>Juan Carlos Morales Arevalo<\/h1>/);
