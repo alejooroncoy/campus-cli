@@ -528,6 +528,7 @@
 .app-profes-review__primary { display: inline-flex; justify-content: center; padding: 12px 18px; border: 0; border-radius: 10px; background: var(--app-ink); color: #fff; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
 .app-profes-review__primary:disabled { opacity: .4; cursor: not-allowed; }
 .app-profes-review__secondary { padding: 6px 0; border: 0; background: transparent; color: var(--app-muted); font: inherit; font-size: 12px; cursor: pointer; }
+.app-profes-review__add { min-height: 44px; text-align: left; max-width: 100%; }
 .app-profes-review__secondary:hover { color: var(--app-ink); text-decoration: underline; }
 .app-profes-review__draft-note { color: var(--app-muted); font-size: 12px; }
 .app-profes-review__error { margin-top: 16px !important; color: var(--app-danger) !important; }

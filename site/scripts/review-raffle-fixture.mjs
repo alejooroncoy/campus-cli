@@ -7,10 +7,10 @@ import {PROFESSOR_UNIVERSITIES} from '../src/lib/professor-universities.mjs';
 import {raffleCampaign} from '../src/data/review-raffle.mjs';
 import {formBody,renderPublicPage} from '../src/lib/professor-pages.mjs';
 export async function startRaffleFixture(port=0){
- const root=resolve(import.meta.dirname,'../dist'),state={scenario:'active',universitySlug:'upc',submissions:[],entries:[]};
- const universities=PROFESSOR_UNIVERSITIES.map((u,i)=>({...u,id:i+1}));
+ const root=resolve(import.meta.dirname,'../dist'),state={scenario:'active',universitySlug:'upc',submissions:[],entries:[],noProfessor:false};
+ const universities=[...PROFESSOR_UNIVERSITIES.map((u,i)=>({...u,id:i+1})),{id:6,slug:'other',name:'Universidad adicional registrada',shortName:'OTRA'}];
  const university=()=>universities.find(u=>u.slug===state.universitySlug)??universities[0];
- const campaign=()=>({slug:raffleCampaign.slug,rulesVersion:raffleCampaign.rulesVersion,active:state.scenario!=='inactive',timeZone:'America/Lima',universities,rounds:raffleCampaign.rounds.map((r,i)=>({...r,opensAt:i?'2026-12-13T20:00:00-05:00':'2026-12-07T00:00:00-05:00',prizeCents:1500,validEntries:i?0:state.entries.length,accepting:i===0&&!['closed','inactive','drawn'].includes(state.scenario),result:i===0&&state.scenario==='drawn'?{drawnAt:r.drawsAt,participantCount:1,manifestSha256:'fixture-manifest-not-real',winnerTicket:'00000000-0000-4000-8000-000000000001',paymentStatus:'pending',paidAt:null}:null}))});
+ const campaign=()=>({slug:raffleCampaign.slug,rulesVersion:raffleCampaign.rulesVersion,active:state.scenario!=='inactive',timeZone:'America/Lima',universityScope:'all_registered',universities:universities.filter(u=>u.slug!=='other'),rounds:raffleCampaign.rounds.map((r,i)=>({...r,opensAt:i?'2026-12-13T20:00:00-05:00':'2026-12-07T00:00:00-05:00',prizeCents:1500,validEntries:i?0:state.entries.filter(e=>e.state==='valid').length,accepting:i===0&&!['closed','inactive','drawn'].includes(state.scenario),result:i===0&&state.scenario==='drawn'?{drawnAt:r.drawsAt,participantCount:1,manifestSha256:'fixture-manifest-not-real',winnerTicket:'00000000-0000-4000-8000-000000000001',paymentStatus:'pending',paidAt:null}:null}))});
  const server=createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost'),path=url.pathname.replace(/\/$/,'');
   const json=(value,status=200)=>{res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(value));};
@@ -24,17 +24,17 @@ export async function startRaffleFixture(port=0){
   if(path==='/__e2e/scenario'){state.scenario=url.searchParams.get('value')??'active';return json({ok:true});}
   if(path==='/api/app/review-raffle')return state.scenario==='offline'?json({error:'Fallo sintético de conexión'},503):json(campaign());
   if(path==='/api/app/review-raffle/mine')return state.scenario==='guest'?json({},401):state.scenario==='offline'?json({},503):json({entries:state.entries});
-  if(path==='/api/app/session')return json({authenticated:state.scenario!=='guest',email:'fixture@example.test',analyticsAudience:'test',plan:'free',aiReady:true,profesAvailable:true,universityConfirmed:true,university:university(),usage:{remaining:25,limit:25,period:'trial'},banner:{connected:false},features:{schedulePlanning:false}});
+  if(path==='/api/app/session')return json({authenticated:state.scenario!=='guest',email:'fixture@example.test',analyticsAudience:'test',plan:'free',aiReady:true,profesAvailable:university().slug!=='other',universityConfirmed:true,university:university(),usage:{remaining:25,limit:25,period:'trial'},banner:{connected:false},features:{schedulePlanning:false}});
   if(path==='/api/app/universities')return json({universities});
   if(path==='/api/app/profes/conversations')return json({conversations:[]});
   if(path==='/api/app/profes/review-courses')return json({courses:[{id:11,name:'Curso ficticio de prueba',code:'QA100'}]});
-  if(path==='/api/app/profes/review-professors')return json({professors:[{id:7,name:'Docente ficticio de prueba',university:university().shortName},{id:8,name:'Segundo docente ficticio',university:university().shortName}]});
+  if(path==='/api/app/profes/review-professors')return json({professors:state.noProfessor?[]:[{id:7,name:'Docente ficticio de prueba',university:university().shortName},{id:8,name:'Segundo docente ficticio',university:university().shortName}]});
   if(path==='/api/app/profes/reviews'&&req.method==='POST'){
    let text='';for await(const chunk of req){text+=chunk;if(text.length>10000)return json({},413);}
    const input=JSON.parse(text);state.submissions.push(input);
-   const ticket=randomUUID(),status=state.scenario==='held'?'pending':'valid';
+   const ticket=randomUUID(),status=state.scenario==='held'||input.newProfessorName?'pending':'valid';
    if(input.raffle)state.entries.push({ticket,roundId:'resenas-2026-1',professor:'Docente ficticio de prueba',course:'Curso ficticio de prueba',term:input.term,state:status,winner:false});
-   return json({reviewId:state.submissions.length,professor:'Docente ficticio de prueba',message:'Reseña de prueba recibida; no se ha publicado.',...(input.raffle?{raffle:{status,ticket,message:status==='pending'?'Tu participación está pendiente de revisión.':'Tu reseña suma una participación de prueba.'}}:{})},201);
+   return json({reviewId:state.submissions.length,professorPending:Boolean(input.newProfessorName),professor:'Docente ficticio de prueba',message:'Reseña de prueba recibida; no se ha publicado.',...(input.raffle?{raffle:{status,ticket,message:status==='pending'?'Tu participación está pendiente de revisión.':'Tu reseña suma una participación de prueba.'}}:{})},201);
   }
   if(path.startsWith('/api/app/'))return json({});
   try{
