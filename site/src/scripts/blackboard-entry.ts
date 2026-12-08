@@ -1,6 +1,7 @@
 import { isPublicCustomHost } from '../../../src/providers/blackboard/universities';
 
 export const BLACKBOARD_LINK_COOKIE = 'campus_blackboard_link';
+export const BLACKBOARD_ENTRY_KEY = 'campus_blackboard_entry';
 const tenant = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.blackboard\.com$/;
 
 /** A suggestion only. The relay verifies Blackboard and the student's identity. */
@@ -20,4 +21,29 @@ export function blackboardEntryCookie(origin: string, hostname: string, secure: 
   // Public origin only: course paths, query strings and identity cookies never travel here.
   const domain = ['campuscli.com', 'www.campuscli.com'].includes(hostname) ? '; Domain=campuscli.com' : '';
   return `${BLACKBOARD_LINK_COOKIE}=${encodeURIComponent(origin)}; Path=/; Max-Age=1800; SameSite=Lax${domain}${secure ? '; Secure' : ''}`;
+}
+
+export function rememberBlackboardEntry(origin: string): void {
+  if (blackboardEntryOrigin(origin) !== origin) return;
+  try { sessionStorage.setItem(BLACKBOARD_ENTRY_KEY, JSON.stringify({origin, until: Date.now() + 30 * 60_000})); } catch { /* The hint cookie is the fallback. */ }
+}
+
+export function readBlackboardEntry(): string | null {
+  const values = document.cookie.split(';').map(value => value.trim()).filter(value => value.startsWith(`${BLACKBOARD_LINK_COOKIE}=`));
+  if (values.length === 1) {
+    try {
+      const origin = blackboardEntryOrigin(decodeURIComponent(values[0].slice(BLACKBOARD_LINK_COOKIE.length + 1)));
+      if (origin) { rememberBlackboardEntry(origin); return origin; }
+    } catch { /* Ignore malformed cookies. */ }
+  }
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(BLACKBOARD_ENTRY_KEY) ?? 'null');
+    return saved && saved.until > Date.now() && typeof saved.origin === 'string' ? blackboardEntryOrigin(saved.origin) : null;
+  } catch { return null; }
+}
+
+export function forgetBlackboardEntry(): void {
+  try { sessionStorage.removeItem(BLACKBOARD_ENTRY_KEY); } catch { /* Optional. */ }
+  const domain = ['campuscli.com', 'www.campuscli.com'].includes(location.hostname) ? '; Domain=campuscli.com' : '';
+  document.cookie = `${BLACKBOARD_LINK_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${domain}${location.protocol === 'https:' ? '; Secure' : ''}`;
 }

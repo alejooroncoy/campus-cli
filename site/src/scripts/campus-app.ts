@@ -240,7 +240,7 @@ function initPage() {
     renderCopilotAccount(copilotAccount, value);
     renderProfileAccount(profileAccount, value);
     if (profileError) profileError.hidden = true;
-    if (value.authenticated && !value.universityConfirmed && !["/app/perfil/", "/app/turnitin/", "/app/asistente/", "/app/profes/"].includes(location.pathname) && !/^\/app\/(?:asistente|profes)\/c\//.test(location.pathname)) {
+    if (value.authenticated && !value.universityConfirmed && !["/app/perfil/", "/app/copilot/", "/app/turnitin/", "/app/asistente/", "/app/profes/"].includes(location.pathname) && !/^\/app\/(?:asistente|profes)\/c\//.test(location.pathname)) {
       location.assign(universitySetupHref(location.pathname, location.search));
       return;
     }

@@ -108,6 +108,8 @@ try {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.route(url => !url.href.startsWith(base), route => route.abort());
+    await page.route('**/api/app/session/', route => route.fulfill({json:{authenticated:false,aiReady:false}}));
+    await page.route(url=>url.pathname==='/v1/university-preview', route => route.fulfill({json:{status:'found',origin:'https://cibertec.blackboard.com',loginMethod:'browser'}}));
     await page.goto(base + '/');
     const visible = sel => page.locator(sel).filter({visible: true}).count();
     const trial = await page.locator('.home-v2 .plan--free a[href="/campito/"]').count() > 0;
@@ -144,7 +146,8 @@ try {
     check(new URL(page.url()).pathname === '/app/copilot/', '[alta] El botón navega a Conectar Campus a tu IA.');
     const suggestion = (await context.cookies()).find(cookie => cookie.name === 'campus_blackboard_link');
     check(decodeURIComponent(suggestion?.value ?? '') === 'https://cibertec.blackboard.com', '[alta] Solo se conserva el origen público, sin curso ni tokens.');
-    check((await page.locator('.connector-heading').innerText()).includes('dominio propio'), '[alta] La guía explica cómo agregar el Blackboard de otra institución.');
+    await page.locator('[data-blackboard-onboarding][data-state="found"]').waitFor();
+    check(await page.locator('[data-onboarding-domain]').innerText() === 'cibertec.blackboard.com', '[alta] El siguiente paso conserva y muestra la universidad elegida.');
     check(await page.locator('code').filter({hasText: 'https://mcp.campuscli.com/mcp'}).count() > 0, '[alta] La guía usa el endpoint hospedado de producción.');
     const sent = await page.evaluate(() => JSON.parse(sessionStorage.getItem('campus-analytics-debug') || '[]'));
     const names = sent.map(e => `${e.event}:${e.properties?.home_university ?? ''}`);
@@ -183,6 +186,58 @@ try {
     await page.waitForURL(base + '/app/copilot/');
     const cookie = (await context.cookies()).find(cookie => cookie.name === 'campus_blackboard_link');
     check(decodeURIComponent(cookie?.value ?? '') === 'https://blackboard.soton.ac.uk', '[movimiento reducido] El formulario conserva el link y continúa al conector.');
+    await context.close();
+  }
+  // Onboarding realista: búsqueda pendiente, cuenta, sesión universitaria verificada y elección de IA.
+  for (const [label, viewport] of [['computadora',{width:1440,height:900}],['celular',{width:390,height:844}]]) {
+    const context = await browser.newContext({viewport,serviceWorkers:'block',reducedMotion:label==='celular'?'reduce':'no-preference'});
+    const page = await context.newPage();
+    let authenticated=false, release, previewFails=false, connectionOrigin='https://uniandesec.blackboard.com';
+    const gate=new Promise(resolve=>{release=resolve;});
+    await context.addCookies([{name:'campus_blackboard_link',value:encodeURIComponent('https://uniandesec.blackboard.com'),url:base}]);
+    await page.route(url=>!url.href.startsWith(base),route=>route.abort());
+    await page.route('**/api/app/session/',route=>route.fulfill({json:{authenticated,aiReady:false,plan:'free',universityConfirmed:false}}));
+    await page.route(url=>url.pathname==='/v1/university-preview',async route=>{
+      check(!route.request().headers().cookie&&!route.request().headers().authorization,'[búsqueda] El relay público no recibe cookies ni autorización.');
+      check(JSON.stringify(route.request().postDataJSON())===JSON.stringify({url:'https://uniandesec.blackboard.com'}),'[búsqueda] Solo se envía el origen público.');
+      await gate;
+      if(previewFails){await route.fulfill({status:422,json:{error:'No se pudo abrir el aula virtual.'}});return;}
+      await route.fulfill({json:{status:'found',origin:'https://uniandesec.blackboard.com',loginMethod:'credentials'}});
+    });
+    await page.route('**/api/app/blackboard/connection/',route=>route.fulfill({json:{status:'connected',origin:connectionOrigin,courseCount:3}}));
+    await page.goto(base+'/app/copilot/');
+    await page.locator('[data-blackboard-onboarding][data-state="searching"]').waitFor();
+    check(await page.locator('[data-onboarding-title]').innerText()==='Buscando tu Blackboard…',`[${label}] Se muestra la búsqueda mientras responde el relay.`);
+    check(!await page.locator('[data-connector-guide]').isVisible(),`[${label}] La guía genérica espera a su paso.`);
+    await page.screenshot({path:`${shots}/${label}-6-buscando.png`}); release();
+    await page.locator('[data-blackboard-onboarding][data-state="found"]').waitFor();
+    check(!await page.locator('[data-onboarding-choose]').isVisible(),`[${label}] Encontrar Blackboard no afirma que la cuenta esté conectada.`);
+    check((await page.locator('[data-onboarding-account]').getAttribute('href')).includes('connect=blackboard'),`[${label}] Crear cuenta continúa al acceso universitario.`);
+    await page.screenshot({path:`${shots}/${label}-7-encontrado.png`});
+    // La fixture simula el retorno de la cuenta, sin abrir Google ni usar una sesión real.
+    authenticated=true;
+    await context.clearCookies({name:'campus_blackboard_link'});
+    await page.goto(base+'/app/copilot/?onboarding=blackboard');
+    await page.locator('[data-blackboard-onboarding][data-state="connected"]').waitFor();
+    check(await page.locator('[data-onboarding-domain]').innerText()==='uniandesec.blackboard.com',`[${label}] El link se conserva al volver aunque el relay ya consumió la sugerencia.`);
+    await page.screenshot({path:`${shots}/${label}-8-conectado.png`});
+    await page.getByRole('button',{name:'Elegir mi IA'}).click();
+    check(await page.getByRole('heading',{name:'¿En qué IA quieres usar Campus?'}).isVisible(),`[${label}] La elección de IA aparece después de verificar el acceso.`);
+    check(await page.evaluate(()=>sessionStorage.getItem('campus_blackboard_entry'))===null,`[${label}] Terminar elimina la sugerencia temporal.`);
+    await context.addCookies([{name:'campus_blackboard_link',value:encodeURIComponent('https://uniandesec.blackboard.com'),url:base}]);
+    connectionOrigin='https://upn.blackboard.com';
+    await page.goto(base+'/app/copilot/');
+    await page.locator('[data-blackboard-onboarding][data-state="conflict"]').waitFor();
+    check(await page.locator('[data-onboarding-account]').getAttribute('href')==='/app/perfil/',`[${label}] Otra conexión se revisa sin sustituirla.`);
+    check(!await page.locator('[data-onboarding-choose]').isVisible(),`[${label}] Una universidad distinta nunca aparece como conectada.`);
+    authenticated=false;previewFails=true;
+    await page.reload();
+    await page.locator('[data-blackboard-onboarding][data-state="error"]').waitFor();
+    check(!await page.locator('[data-onboarding-account]').isVisible(),`[${label}] Un fallo de búsqueda no muestra un éxito ni crea una cuenta.`);
+    previewFails=false;
+    await page.getByRole('button',{name:'Volver a buscar'}).click();
+    await page.locator('[data-blackboard-onboarding][data-state="found"]').waitFor();
+    check(await page.locator('[data-onboarding-account]').isVisible(),`[${label}] El reintento vuelve a buscar y recupera el recorrido.`);
     await context.close();
   }
   console.log(`Header y selector de la home: ${checks} comprobaciones pasaron. Capturas en .test-results/home-header/`);

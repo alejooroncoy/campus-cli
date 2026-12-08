@@ -1,6 +1,6 @@
 import { track } from './analytics';
 import { partnerUniversity } from './web-analytics';
-import { blackboardEntryOrigin, blackboardEntryCookie } from './blackboard-entry';
+import { blackboardEntryOrigin, blackboardEntryCookie, rememberBlackboardEntry } from './blackboard-entry';
 /**
  * Movimiento de la home (rediseño de noviembre 2026, maqueta A en public/maqueta/a.html).
  *
@@ -236,6 +236,7 @@ function universityPicker(root: HTMLElement): void {
     if (!origin) { input?.setAttribute('aria-invalid', 'true'); input?.focus(); return; }
     input?.removeAttribute('aria-invalid');
     document.cookie = blackboardEntryCookie(origin, location.hostname, location.protocol === 'https:');
+    rememberBlackboardEntry(origin);
     location.assign('/app/copilot/');
   });
 }

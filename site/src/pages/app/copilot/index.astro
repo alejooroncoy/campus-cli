@@ -1,12 +1,15 @@
 ---
 import AppShell from "../../../layouts/AppShell.astro";
 import {CHARACTER_NAME} from "../../../lib/character.mjs";
+import BlackboardOnboarding from '../../../components/BlackboardOnboarding.astro';
 const connectorName = "Campus";
 const connectorUrl = "https://mcp.campuscli.com/mcp";
 // Claude solo rellena el formulario desde /customize/connectors; /new con #settings ya no lo abre.
 const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=${encodeURIComponent(connectorName)}&connectorUrl=${encodeURIComponent(connectorUrl)}`;
 ---
 <AppShell title="Conectar Campus a tu IA" active="copilot">
+  <BlackboardOnboarding />
+  <div data-connector-guide>
   <a class="app-assistant-return" data-assistant-return hidden>
     <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m12 19-7-7 7-7M5 12h14" /></svg>
     <span>Volver a mi conversación</span>
@@ -23,10 +26,8 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
     <p data-handoff-status role="status" aria-live="polite"></p>
   </section>
   <section class="app-page-heading app-page-heading--compact connector-heading">
-    <p class="app-kicker">Conector Campus</p>
     <h1>Conecta Campus a tu IA.</h1>
-    <p>Añade Campus como plugin a tu ChatGPT, Claude u otra IA compatible para consultar tu Aula Virtual desde allí. El asistente web de Campus se usa por separado.</p>
-    <p>¿Tu universidad no aparece? Al autorizar Campus, abre “¿No está tu institución?” e introduce la URL de su Blackboard, también si usa dominio propio. Completa su acceso oficial; Campus comprobará la sesión antes de guardar la conexión.</p>
+    <p>Elige tu IA y añade Campus para consultar tus cursos, tareas y materiales desde tu chat.</p>
     <div class="connector-explainer" role="img" aria-label="Tu IA usa el conector Campus para consultar tus cursos y tareas de tu Aula Virtual, después de autorizar tu cuenta.">
       <div class="connector-explainer__node"><span class="connector-explainer__providers" aria-hidden="true"><img src="/assets/openai-mark.svg" width="22" height="22" alt="" /><img src="/assets/claude-mark.svg" width="22" height="22" alt="" /></span><strong>Tu IA</strong><span>Tu chat habitual</span></div>
       <svg class="connector-explainer__arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
@@ -134,6 +135,7 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
   </section>
 
   <p class="app-connector-footnote">Tu Aula Virtual se autoriza en la ventana segura de Campus que abre tu IA al añadir el conector. En esta página nunca escribes tu contraseña universitaria.</p>
+  </div>
 </AppShell>
 <script>
   import {assistantReturnPath} from '../../../scripts/assistant-handoff';
@@ -181,6 +183,7 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
   window.addEventListener('campus:session-updated',event=>restoreAssistantLink((event as CustomEvent<CampusSession>).detail));
 </script>
 <style>
+  [data-connector-guide][hidden] { display:none; }
   .connector-heading > p:not(.app-kicker) { max-width:54ch; margin:0; font-size:14px; line-height:1.65; color:var(--app-muted); }
   .connector-explainer { display:grid; grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr) 20px minmax(0,1fr); align-items:center; gap:12px; width:100%; box-sizing:border-box; margin:24px 0 4px; padding:18px 0; border-top:1px solid var(--app-line); border-bottom:1px solid var(--app-line); }
   @media(min-width:1100px) {

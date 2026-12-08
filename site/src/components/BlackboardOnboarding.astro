@@ -1,0 +1,62 @@
+<section class="blackboard-onboarding" data-blackboard-onboarding data-state="searching" hidden data-ph-no-capture aria-labelledby="blackboard-onboarding-title">
+  <ol class="blackboard-steps" aria-label="Pasos para conectar tu universidad">
+    <li aria-current="step"><span aria-hidden="true">1</span>Tu Blackboard</li>
+    <li><span aria-hidden="true">2</span>Tu cuenta</li>
+    <li><span aria-hidden="true">3</span>Tu IA</li>
+  </ol>
+  <div class="blackboard-search" aria-hidden="true">
+    <div class="blackboard-search__trail"><i></i><i></i><i></i></div>
+    <img src="/assets/campu/campu-wave-v2-480.webp" alt="" width="220" height="220" />
+    <span class="blackboard-search__icon"><svg viewBox="0 0 24 24" width="26" height="26"><use data-onboarding-icon href="/assets/lucide.svg#search"></use></svg></span>
+  </div>
+  <div class="blackboard-onboarding__copy" role="status" aria-live="polite" aria-atomic="true" aria-busy="true" data-onboarding-status>
+    <h1 id="blackboard-onboarding-title" data-onboarding-title>Buscando tu Blackboard…</h1>
+    <p data-onboarding-description>Revisamos tu aula virtual y cómo inicias sesión.</p>
+  </div>
+  <p class="blackboard-domain" data-onboarding-domain></p>
+  <div class="blackboard-onboarding__actions">
+    <a class="app-button" data-onboarding-account hidden href="/api/app/auth/start?connect=blackboard&amp;return=%2Fapp%2Fcopilot%2F">Crear mi cuenta gratis <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="/assets/lucide.svg#arrow-right"></use></svg></a>
+    <button class="app-button" type="button" data-onboarding-choose hidden>Elegir mi IA <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="/assets/lucide.svg#arrow-right"></use></svg></button>
+    <button class="app-button" type="button" data-onboarding-retry hidden>Volver a buscar</button>
+    <a class="app-text-link" data-onboarding-existing hidden href="/api/app/auth/start?connect=blackboard&amp;return=%2Fapp%2Fcopilot%2F">Ya tengo una cuenta</a>
+    <a class="app-text-link" data-onboarding-change href="/">Usar otro link</a>
+  </div>
+  <p class="blackboard-onboarding__note" data-onboarding-note hidden>Después confirmarás tu universidad y entrarás con su acceso oficial.</p>
+</section>
+
+<script>
+  import { mountBlackboardOnboarding } from '../scripts/blackboard-onboarding';
+  mountBlackboardOnboarding();
+  document.addEventListener('astro:page-load', mountBlackboardOnboarding);
+</script>
+
+<style>
+  .blackboard-onboarding{width:min(100%,680px);margin:12px auto 48px;text-align:center;color:var(--app-ink);}
+  .blackboard-onboarding[hidden]{display:none;}
+  :global(body:has([data-blackboard-onboarding]:not([hidden])) .app-campito-pill){display:none;}
+  .blackboard-steps{list-style:none;display:flex;justify-content:center;gap:28px;padding:0;margin:0 0 30px;color:var(--app-muted);font-size:13px;}
+  .blackboard-steps li{display:flex;align-items:center;gap:8px;}
+  .blackboard-steps li>span{display:grid;place-items:center;width:26px;height:26px;border:1px solid var(--app-line);border-radius:50%;font-size:12px;}
+  .blackboard-steps [aria-current]{color:var(--app-ink);font-weight:700;}
+  .blackboard-steps [aria-current]>span{background:var(--app-ink);border-color:var(--app-ink);color:white;}
+  .blackboard-search{position:relative;width:236px;margin:0 auto 16px;}
+  .blackboard-search img{display:block;width:220px;height:220px;object-fit:contain;margin:auto;}
+  .blackboard-search__icon{position:absolute;right:6px;bottom:30px;display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:white;color:#087b9b;box-shadow:0 8px 24px #12303f1a;}
+  .blackboard-search__trail{position:absolute;top:36px;left:22px;display:flex;gap:5px;}
+  .blackboard-search__trail i{width:6px;height:6px;border-radius:50%;background:#087b9b;}
+  [data-state="searching"] .blackboard-search img{animation:campus-search 2.4s ease-in-out infinite;}
+  [data-state="searching"] .blackboard-search__trail i{animation:campus-search-dot 1.2s ease-in-out infinite;}
+  .blackboard-search__trail i:nth-child(2){animation-delay:.15s;}.blackboard-search__trail i:nth-child(3){animation-delay:.3s;}
+  .blackboard-onboarding:not([data-state="searching"]) .blackboard-search__trail{display:none;}
+  .blackboard-onboarding__copy h1{margin:0 auto 12px;font-size:clamp(28px,4vw,40px);line-height:1.15;letter-spacing:-.03em;text-wrap:balance;max-width:22ch;}
+  .blackboard-onboarding__copy p{margin:0 auto;max-width:46ch;font-size:16px;line-height:1.55;color:var(--app-muted);text-wrap:balance;}
+  .blackboard-domain{display:inline-block;max-width:100%;box-sizing:border-box;margin:18px 0 26px;padding:8px 12px;font-size:14px;font-weight:600;overflow-wrap:anywhere;color:var(--app-ink);background:#e8f1f3;border-radius:8px;}
+  .blackboard-onboarding__actions{display:flex;flex-direction:column;align-items:center;gap:16px;}
+  .blackboard-onboarding__actions .app-button{display:inline-flex;gap:12px;align-items:center;justify-content:center;min-height:50px;padding:12px 24px;}
+  .blackboard-onboarding__actions [hidden]{display:none;}
+  .blackboard-onboarding__note{margin:24px auto 0;max-width:43ch;font-size:13px;line-height:1.5;color:var(--app-muted);}
+  @keyframes campus-search{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-7px) rotate(2deg)}}
+  @keyframes campus-search-dot{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-4px)}}
+  @media(max-width:520px){.blackboard-onboarding{margin-top:8px;}.blackboard-steps{gap:16px;font-size:12px;margin-bottom:24px;}.blackboard-steps li{gap:5px;}.blackboard-search{width:200px;}.blackboard-search img{width:190px;height:190px;}.blackboard-search__icon{right:0;bottom:22px;}.blackboard-onboarding__actions .app-button{width:min(100%,320px);box-sizing:border-box;}}
+  @media(prefers-reduced-motion:reduce){.blackboard-search img,.blackboard-search__trail i{animation:none!important;}}
+</style>
