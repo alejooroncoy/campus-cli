@@ -37,6 +37,18 @@ const settle = page => page.waitForTimeout(600);
 
 let checks = 0;
 const check = (ok, message) => { assert.ok(ok, message); checks++; };
+const checkHalo = async (page, label) => {
+  await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.core .bubble')).opacity) >= .99);
+  const halo = await page.locator('.core .halo').evaluate(node => {
+    const glow = node.getBoundingClientRect();
+    const mascot = document.querySelector('.campu-wrap').getBoundingClientRect();
+    return {centerX: Math.abs(glow.x + glow.width / 2 - mascot.x - mascot.width / 2) / mascot.width,
+      centerY: Math.abs(glow.y + glow.height / 2 - mascot.y - mascot.height / 2) / mascot.height,
+      size: glow.width / mascot.width, pointerEvents: getComputedStyle(node).pointerEvents};
+  });
+  check(halo.centerX < .1 && halo.centerY < .1 && halo.size <= 1.7 && halo.pointerEvents === 'none',
+    `[${label}] El resplandor queda centrado detrás de Campito, a su escala y sin interceptar clics: ${JSON.stringify(halo)}`);
+};
 
 try {
   // En el ancho intermedio el halo de Campito invade visualmente el formulario.
@@ -55,6 +67,7 @@ try {
         const button=page.locator('[data-blackboard-entry] button[type="submit"]');
         await button.scrollIntoViewIfNeeded();
         await settle(page);
+        await checkHalo(page, `${engine} ${width}px`);
         const targets=await button.evaluate(node=>{
           const r=node.getBoundingClientRect();
           return [.1,.5,.9].map(x=>{const hit=document.elementFromPoint(r.left+r.width*x,r.top+r.height/2);return {inButton:node.contains(hit),hit:hit?.className};});
@@ -84,6 +97,7 @@ try {
     // 1. Al abrir la home, arriba de todo: header completo y sin tapar el título.
     await page.goto(base + '/');
     await settle(page);
+    await checkHalo(page, label);
     let h = await header(page);
     check(!h.compact, `[${label}] Arriba de la página el header debe verse completo, no como píldora.`);
     check(h.titleTop === null || h.bottom <= h.titleTop, `[${label}] El header no debe tapar el título de la portada (header termina en ${Math.round(h.bottom)} px, título empieza en ${Math.round(h.titleTop)} px).`);
