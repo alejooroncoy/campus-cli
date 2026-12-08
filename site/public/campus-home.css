@@ -67,12 +67,16 @@
 .home-v2 .loop-clase {display: block; width: 100%; height: auto; background: transparent;}
 .home-v2 .loop-wrap .motion-toggle {position: absolute; right: -8px; bottom: 6px;}
 .home-v2 .trial-line {margin-top: 14px;}
-.home-v2 .unis {display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 10px; margin-top: 22px; font-size: 14px; color: var(--muted);}
-.home-v2 .unis {gap: 10px 22px;}
-.home-v2 .unis .uni {display: inline-flex; align-items: center; gap: 8px; filter: grayscale(1); opacity: .62; transition: filter .3s, opacity .3s;}
-.home-v2 .unis .uni:hover {filter: none; opacity: 1;}
-.home-v2 .unis .uni img {height: 30px; width: auto; display: block;}
-.home-v2 .unis .uni b {font-size: 16px; color: var(--ink); letter-spacing: .02em;}
+.home-v2 .unis {display:grid;justify-items:center;gap:18px;margin-top:28px;color:var(--muted);}
+.home-v2 .unis__label {margin:0;max-width:34ch;font-size:16px;line-height:1.5;text-wrap:balance;}
+.home-v2 .unis__label strong {color:var(--ink);font-weight:600;}
+.home-v2 .unis .uni {display:inline-flex;align-items:center;gap:8px;filter:grayscale(1);opacity:.7;transition:filter .3s,opacity .3s;}
+.home-v2 .unis .uni:hover {filter:none;opacity:1;}
+.home-v2 .unis .uni img {height:28px;width:auto;display:block;}
+.home-v2 .unis .uni b {font-size:16px;color:var(--ink);}
+.home-v2 .uni-add {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;color:var(--ink);font-size:14px;font-weight:600;text-decoration:none;}
+.home-v2 .uni-add:hover {border-color:var(--sky-deep);background:var(--paper);}
+.home-v2 .uni-add:focus-visible {outline:3px solid var(--sky-deep);outline-offset:3px;}
 .home-v2 .ext-panel {justify-self: center; width: min(320px, 100%); border-radius: 16px; background: #fff; border: 1px solid var(--line); box-shadow: 0 24px 40px -30px rgba(0,0,0,.45); overflow: hidden; text-align: left;}
 .home-v2 .ext-panel .ext-top {display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: #eef3f5; border-bottom: 1px solid var(--line); font-size: 12.5px; font-weight: 600; color: var(--ink-soft);}
 .home-v2 .ext-panel .ext-top img {width: 22px; height: 22px;}
@@ -182,7 +186,8 @@
   .home-v2 .chapter .line, .home-v2 .chapter h2 img {transform: none !important;}
   .home-v2 .step {opacity: 1; transform: none;}
 }
-.home-v2 .uni-logos { display: contents; }
+.home-v2 .uni-logos {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:16px 24px;max-width:640px;}
+@media(max-width:520px){.home-v2 .uni-logos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px;width:min(320px,100%);}.home-v2 .unis .uni{justify-self:center;}.home-v2 .uni-add{grid-column:1 / -1;justify-self:center;}}
 /* styles.min.css limita todos los h1 a 570 px: en la home el titular va centrado y a lo ancho. */
 .home-v2 .hv-hero h1 { max-width: none; margin-inline: auto; }
 .home-v2 .hv-hero { padding-top: clamp(28px, 4vw, 56px); }
@@ -445,3 +450,11 @@
 .home-v2 .price-v2 .plan--plus.plus-v2 .plus-safe li {padding: 0; margin: 0;}
 .home-v2 .price-v2 .plan--plus.plus-v2 .plus-safe li::before {position: static; content: "✓ "; width: auto; height: auto; background: none; color: var(--sky-deep);}
 .home-v2 .price-v2 .plan--plus.plus-v2 .plus-moments {padding: 20px 0 0;}
+
+/* Alta de otra universidad: solo el link y la acción. */
+.home-v2 .uni-connect {width:min(620px,100%);margin:16px auto 0;}
+.home-v2 .uni-connect__row {display:flex;flex-wrap:wrap;gap:12px;justify-content:center;}
+.home-v2 .uni-connect input {flex:1 1 250px;min-width:0;min-height:56px;padding:0 18px;border:1px solid var(--line);border-radius:16px;background:var(--paper);color:var(--ink);font:inherit;font-size:16px;}
+.home-v2 .uni-connect input:focus-visible {outline:2px solid var(--sky-deep);outline-offset:2px;}
+.home-v2 .uni-connect__error {margin-top:8px;color:var(--alert);font-size:14px;}
+@media(max-width:520px){.home-v2 .uni-connect .btn{width:100%;justify-content:center;}}

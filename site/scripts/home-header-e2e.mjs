@@ -55,6 +55,9 @@ try {
     check(h.titleTop === null || h.bottom <= h.titleTop, `[${label}] El header no debe tapar el título de la portada (header termina en ${Math.round(h.bottom)} px, título empieza en ${Math.round(h.titleTop)} px).`);
     await page.screenshot({path: `${shots}/${label}-1-arriba.png`});
 
+    check(await page.locator('.unis__label').innerText() === 'Tu universidad también, si usa Blackboard.', `[${label}] La cobertura incluye nuevas universidades Blackboard.`);
+    check(await page.locator('.unis').evaluate(node => { const r = node.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }), `[${label}] La fila de universidades cabe en la pantalla.`);
+
     // 2. Al bajar con la rueda: se vuelve píldora, queda pegado arriba y entra en la pantalla.
     await page.mouse.wheel(0, 1200);
     await settle(page);
@@ -89,8 +92,12 @@ try {
       check(await page.locator('.site-menu').evaluate(m => m.open), '[celular] El botón de menú debe abrir el menú.');
       check(await page.locator('.site-menu__panel a').first().isVisible(), '[celular] Con el menú abierto deben verse sus enlaces.');
       await page.screenshot({path: `${shots}/${label}-4-menu.png`});
+      await page.locator('.site-menu summary').click();
     }
 
+    await page.locator('.unis').evaluate(node => node.scrollIntoView({block: 'center', behavior: 'instant'}));
+    await settle(page);
+    await page.screenshot({path: `${shots}/${label}-5-universidades.png`});
     check(errors.length === 0, `[${label}] La página no debe tener errores de JavaScript: ${errors.join(' | ')}`);
     await context.close();
   }
@@ -101,6 +108,8 @@ try {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.route(url => !url.href.startsWith(base), route => route.abort());
+    await page.route('**/api/app/session/', route => route.fulfill({json:{authenticated:false,aiReady:false}}));
+    await page.route(url=>url.pathname==='/v1/university-preview', route => route.fulfill({json:{status:'found',origin:'https://cibertec.blackboard.com',loginMethod:'browser'}}));
     await page.goto(base + '/');
     const visible = sel => page.locator(sel).filter({visible: true}).count();
     const trial = await page.locator('.home-v2 .plan--free a[href="/campito/"]').count() > 0;
@@ -117,24 +126,35 @@ try {
     check(await visible('.hv-final a[href="/campito/"]') === 0, '[selector] Con la UPN, el cierre no ofrece la extensión.');
     if (trial) check(await visible('#planes .plan--free a[href="/app/"]') === 1, '[selector] Con la UPN y la clase gratis activa, la tarjeta Gratis lleva a la app.');
 
-    // Otra: formulario para pedir Campus; arma el mensaje de WhatsApp y no se recuerda.
-    await page.getByRole('radio', {name: 'Otra'}).click();
-    check(await page.locator('[data-uni-ask]').isVisible(), '[selector] «Otra» muestra el formulario para pedir Campus.');
-    await page.locator('#uni-ask-name').fill('  a');
-    await page.locator('[data-uni-ask] button[type="submit"]').click();
-    check(await page.locator('[data-uni-ask-error]').isVisible(), '[selector] Un nombre de una letra (con espacios) muestra el aviso «Escribe el nombre de tu universidad».');
-    await page.locator('#uni-ask-name').fill('Universidad San Martín');
-    await page.locator('[data-uni-ask] button[type="submit"]').click();
-    const href = await page.locator('[data-uni-ask-link]').getAttribute('href');
-    check(href.startsWith('https://wa.me/51946189585?text=') && decodeURIComponent(href).includes('Universidad San Martín'), '[selector] El pedido abre WhatsApp de soporte con el nombre ya escrito.');
-    check(await page.locator('[data-uni-ask-done]').isVisible(), '[selector] Tras enviar se ve el aviso con el enlace de respaldo.');
-    check(await page.evaluate(() => localStorage.getItem('campus-home-university')) === null, '[selector] «Otra» no se guarda en el navegador.');
-    // Analítica (en local se guarda lo que se enviaría): la universidad viaja como código, nunca el nombre escrito.
+    // Otra: alta con Blackboard en el conector hospedado, sin lista de espera.
+    await page.getByRole('link', {name: 'Tu universidad', exact: true}).click();
+    check(await page.getByRole('radio', {name: 'Otra'}).getAttribute('aria-checked') === 'true', '[cobertura] Tu universidad abre el formulario de Otra.');
+    check(await page.getByLabel('Link de tu Blackboard').evaluate(input => input === document.activeElement), '[cobertura] El link de Blackboard queda enfocado.');
+    check(await page.locator('[data-blackboard-entry] button[type="submit"]').isVisible(), '[selector] «Otra» ofrece el link de Blackboard y Conectar mi IA.');
+    check(await visible('.hv-hero .actions a[href="/campito/"]') === 0, '[selector] «Otra» no ofrece Campito en vivo de UPC.');
+    check(await page.getByLabel('Link de tu Blackboard').isVisible(), '[selector] Se puede pegar el link sin un párrafo de instrucciones.');
+    check(await page.locator('[data-uni-ask]').count() === 0, '[selector] El alta ya no depende de pedir soporte por WhatsApp.');
+    check(await visible('.hv-final a[href="/app/copilot/"]') === 1, '[selector] El cierre también conduce al conector.');
+    check(await page.evaluate(() => localStorage.getItem('campus-home-university')) === null, '[selector] «Otra» no reemplaza una universidad concreta guardada.');
+    await page.getByLabel('Link de tu Blackboard').fill('javascript:alert(1)');
+    await page.locator('[data-blackboard-entry] button[type="submit"]').click();
+    check(await page.locator('[data-blackboard-entry-error]').isVisible(), '[alta] Un link inválido no navega ni se guarda.');
+    check((await context.cookies()).every(cookie => cookie.name !== 'campus_blackboard_link'), '[alta] Un link rechazado no deja sugerencias de conexión.');
+    await page.getByLabel('Link de tu Blackboard').fill('https://cibertec.blackboard.com/ultra/courses/private?token=never-store');
+    await page.locator('[data-blackboard-entry] button[type="submit"]').click();
+    await page.waitForURL(base + '/app/copilot/');
+    check(new URL(page.url()).pathname === '/app/copilot/', '[alta] El botón navega a Conectar Campus a tu IA.');
+    const suggestion = (await context.cookies()).find(cookie => cookie.name === 'campus_blackboard_link');
+    check(decodeURIComponent(suggestion?.value ?? '') === 'https://cibertec.blackboard.com', '[alta] Solo se conserva el origen público, sin curso ni tokens.');
+    await page.locator('[data-blackboard-onboarding][data-state="found"]').waitFor();
+    check(await page.locator('[data-onboarding-domain]').innerText() === 'cibertec.blackboard.com', '[alta] El siguiente paso conserva y muestra la universidad elegida.');
+    check(await page.locator('code').filter({hasText: 'https://mcp.campuscli.com/mcp'}).count() > 0, '[alta] La guía usa el endpoint hospedado de producción.');
     const sent = await page.evaluate(() => JSON.parse(sessionStorage.getItem('campus-analytics-debug') || '[]'));
     const names = sent.map(e => `${e.event}:${e.properties?.home_university ?? ''}`);
-    check(names.includes('campus_home_university_selected:upn'), `[analítica] Elegir la UPN se mide con home_university=upn (llegó: ${names.join(', ')}).`);
-    check(names.includes('campus_university_requested:otra'), '[analítica] El pedido de otra universidad se mide.');
-    check(!JSON.stringify(sent).includes('San Martín'), '[analítica] El nombre escrito de la universidad nunca se envía.');
+    check(names.includes('campus_home_university_selected:upn'), '[analítica] La selección de UPN se conserva.');
+    check(names.includes('campus_home_university_selected:otra'), '[analítica] El alta de otra universidad se mide sin datos académicos.');
+    check(!JSON.stringify(sent).includes('never-store') && !JSON.stringify(sent).includes('cibertec.blackboard.com'), '[analítica] El link pegado no se envía a analítica.');
+    await page.goto(base + '/');
 
     // La UPN sí se recuerda al volver.
     await page.getByRole('radio', {name: 'UPN'}).click();
@@ -151,6 +171,85 @@ try {
     });
     check(overlap === 0, `[en clase] El medidor de la clase no debe quedar debajo del header (se tapan ${Math.round(overlap)} px).`);
     check(errors.length === 0, `[selector] Sin errores de JavaScript: ${errors.join(' | ')}`);
+    await context.close();
+  }
+  // El formulario no depende de que las animaciones estén habilitadas.
+  {
+    const context = await browser.newContext({viewport: {width: 390, height: 844}, serviceWorkers: 'block', reducedMotion: 'reduce'});
+    const page = await context.newPage();
+    await page.route(url => !url.href.startsWith(base), route => route.abort());
+    await page.goto(base + '/');
+    await page.getByRole('link', {name: 'Tu universidad', exact: true}).click();
+    check(await page.getByRole('radio', {name: 'Otra'}).getAttribute('aria-checked') === 'true', '[movimiento reducido] Tu universidad abre el formulario.');
+    await page.getByLabel('Link de tu Blackboard').fill('blackboard.soton.ac.uk/ultra');
+    await page.locator('[data-blackboard-entry] button[type="submit"]').click();
+    await page.waitForURL(base + '/app/copilot/');
+    const cookie = (await context.cookies()).find(cookie => cookie.name === 'campus_blackboard_link');
+    check(decodeURIComponent(cookie?.value ?? '') === 'https://blackboard.soton.ac.uk', '[movimiento reducido] El formulario conserva el link y continúa al conector.');
+    await context.close();
+  }
+  // Onboarding realista: búsqueda pendiente, cuenta, sesión universitaria verificada y elección de IA.
+  for (const [label, viewport] of [['computadora',{width:1440,height:900}],['celular',{width:390,height:844}]]) {
+    const context = await browser.newContext({viewport,serviceWorkers:'block',reducedMotion:label==='celular'?'reduce':'no-preference'});
+    const page = await context.newPage();
+    let authenticated=false, release, previewFails=false, networkFails=false, connectionOrigin='https://uniandesec.blackboard.com';
+    const gate=new Promise(resolve=>{release=resolve;});
+    await context.addCookies([{name:'campus_blackboard_link',value:encodeURIComponent('https://uniandesec.blackboard.com'),url:base}]);
+    await page.route(url=>!url.href.startsWith(base),route=>route.abort());
+    await page.route('**/api/app/session/',route=>route.fulfill({json:{authenticated,aiReady:false,plan:'free',universityConfirmed:false}}));
+    await page.route(url=>url.pathname==='/v1/university-preview',async route=>{
+      check(!route.request().headers().cookie&&!route.request().headers().authorization,'[búsqueda] El relay público no recibe cookies ni autorización.');
+      check(JSON.stringify(route.request().postDataJSON())===JSON.stringify({url:'https://uniandesec.blackboard.com'}),'[búsqueda] Solo se envía el origen público.');
+      await gate;
+      if(networkFails){await route.abort();return;}
+      if(previewFails){await route.fulfill({status:422,json:{error:'No se pudo abrir el aula virtual.'}});return;}
+      await route.fulfill({json:{status:'found',origin:'https://uniandesec.blackboard.com',loginMethod:'credentials'}});
+    });
+    await page.route('**/api/app/blackboard/connection/',route=>route.fulfill({json:{status:'connected',origin:connectionOrigin,courseCount:3}}));
+    await page.goto(base+'/app/copilot/');
+    await page.locator('[data-blackboard-onboarding][data-state="searching"]').waitFor();
+    check(await page.locator('[data-onboarding-title]').innerText()==='Buscando tu Blackboard…',`[${label}] Se muestra la búsqueda mientras responde el relay.`);
+    check(!await page.locator('[data-connector-guide]').isVisible(),`[${label}] La guía genérica espera a su paso.`);
+    await page.screenshot({path:`${shots}/${label}-6-buscando.png`}); release();
+    await page.locator('[data-blackboard-onboarding][data-state="found"]').waitFor();
+    check(!await page.locator('[data-onboarding-choose]').isVisible(),`[${label}] Encontrar Blackboard no afirma que la cuenta esté conectada.`);
+    check((await page.locator('[data-onboarding-account]').getAttribute('href')).includes('connect=blackboard'),`[${label}] Crear cuenta continúa al acceso universitario.`);
+    const contrast=await page.locator('[data-onboarding-account]').evaluate(button=>{
+      const style=getComputedStyle(button);
+      const luminance=color=>{const c=color.match(/[\d.]+/g).slice(0,3).map(Number).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return c[0]*.2126+c[1]*.7152+c[2]*.0722;};
+      const a=luminance(style.color),b=luminance(style.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+    });
+    check(contrast>=7,`[${label}] El botón de crear cuenta tiene alto contraste (${contrast.toFixed(2)}:1).`);
+    check(await page.locator('[data-onboarding-account] svg').isVisible(),`[${label}] La flecha se conserva al actualizar el texto del botón.`);
+    await page.screenshot({path:`${shots}/${label}-7-encontrado.png`});
+    // La fixture simula el retorno de la cuenta, sin abrir Google ni usar una sesión real.
+    authenticated=true;
+    await context.clearCookies({name:'campus_blackboard_link'});
+    await page.goto(base+'/app/copilot/?onboarding=blackboard');
+    await page.locator('[data-blackboard-onboarding][data-state="connected"]').waitFor();
+    check(await page.locator('[data-onboarding-domain]').innerText()==='uniandesec.blackboard.com',`[${label}] El link se conserva al volver aunque el relay ya consumió la sugerencia.`);
+    await page.screenshot({path:`${shots}/${label}-8-conectado.png`});
+    await page.getByRole('button',{name:'Elegir mi IA'}).click();
+    check(await page.getByRole('heading',{name:'¿En qué IA quieres usar Campus?'}).isVisible(),`[${label}] La elección de IA aparece después de verificar el acceso.`);
+    check(await page.evaluate(()=>sessionStorage.getItem('campus_blackboard_entry'))===null,`[${label}] Terminar elimina la sugerencia temporal.`);
+    await context.addCookies([{name:'campus_blackboard_link',value:encodeURIComponent('https://uniandesec.blackboard.com'),url:base}]);
+    connectionOrigin='https://upn.blackboard.com';
+    await page.goto(base+'/app/copilot/');
+    await page.locator('[data-blackboard-onboarding][data-state="conflict"]').waitFor();
+    check(await page.locator('[data-onboarding-account]').getAttribute('href')==='/app/perfil/',`[${label}] Otra conexión se revisa sin sustituirla.`);
+    check(!await page.locator('[data-onboarding-choose]').isVisible(),`[${label}] Una universidad distinta nunca aparece como conectada.`);
+    authenticated=false;previewFails=true;
+    await page.reload();
+    await page.locator('[data-blackboard-onboarding][data-state="error"]').waitFor();
+    check(!await page.locator('[data-onboarding-account]').isVisible(),`[${label}] Un fallo de búsqueda no muestra un éxito ni crea una cuenta.`);
+    previewFails=false;
+    await page.getByRole('button',{name:'Volver a buscar'}).click();
+    await page.locator('[data-blackboard-onboarding][data-state="found"]').waitFor();
+    check(await page.locator('[data-onboarding-account]').isVisible(),`[${label}] El reintento vuelve a buscar y recupera el recorrido.`);
+    networkFails=true;
+    await page.reload();
+    await page.locator('[data-blackboard-onboarding][data-state="error"]').waitFor();
+    check(await page.locator('[data-onboarding-description]').innerText()==='No pudimos abrir tu aula virtual. Revisa tu conexión e inténtalo otra vez.',`[${label}] Una caída de red muestra una recuperación clara, sin errores técnicos.`);
     await context.close();
   }
   console.log(`Header y selector de la home: ${checks} comprobaciones pasaron. Capturas en .test-results/home-header/`);

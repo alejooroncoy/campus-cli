@@ -74,6 +74,9 @@ jobs:
       - name: Student tools and review invitation funnel
         run: npm --prefix site run test:student-tools
         timeout-minutes: 2
+      - name: Home university choice and hosted connector entry
+        run: npm --prefix site run test:home-header
+        timeout-minutes: 2
       - name: Summer catalogue, lazy controls and instructor opinions
         run: npm --prefix site run test:verano-epe
         timeout-minutes: 2
