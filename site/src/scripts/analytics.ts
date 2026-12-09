@@ -443,7 +443,7 @@ export function setupAnalytics(): void {
       if (!local && key && !identity) rememberEntry(key, true);
       if (currentPlan === 'guest') beginAccountHandoff(url.searchParams.get('return') ?? location.pathname);
     }
-    const veranoPrograma = anchor.dataset.veranoPrograma;
+    const veranoPrograma = loc === 'verano_banner' ? anchor.dataset.veranoPrograma : undefined;
     // Un toque también confirma la vista si ocurre antes de los 800 ms.
     if (veranoPrograma && event.isTrusted) trackVeranoCtaView(veranoPrograma);
     track('campus_cta_clicked', { location: loc, target, intent, provider, verano_program: veranoPrograma });
