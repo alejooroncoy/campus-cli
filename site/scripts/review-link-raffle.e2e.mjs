@@ -79,6 +79,16 @@ try{for(const engine of [chromium,webkit]){
    await page.locator('[data-review-submit]').click();await page.locator('[data-review-done]').waitFor();
    assert.equal(fixture.state.submissions.length,5);assert.equal(fixture.state.submissions[4].newProfessorName,'Ana Perez');assert.equal(Object.hasOwn(fixture.state.submissions[4],'professorId'),false);
    await page.getByText('Tu participación está pendiente de revisión.',{exact:false}).waitFor();await page.getByText('Tu código: CP-000005.',{exact:false}).waitFor();
+   // The production catalog may omit shortName: a known acronym must select its real ID, not create a school.
+   await reset();await page.route(/\/api\/app\/universities\/?$/,r=>r.fulfill({json:{universities:[{id:99,name:'Universidad Privada del Norte',shortName:null}]}}));
+   await page.goto(fixture.origin+'/sorteos/');await page.getByRole('link',{name:'Escribir mi reseña',exact:true}).click();
+   await page.waitForFunction(()=>!document.querySelector('[data-professor-create]').disabled);await page.getByRole('button',{name:'Agregar profesor',exact:true}).click();
+   await page.locator('[data-professor-create-input]').fill('María Del Solar');await page.getByRole('button',{name:'Usar este profesor',exact:true}).click();
+   await page.locator('[data-university-input]').fill('UPN');await page.locator('[data-university-list] li').filter({hasText:'Universidad Privada del Norte'}).click();
+   assert.equal(await page.locator('[data-university-list] .resena__add').count(),0);
+   assert.equal(await page.locator('[data-university-chip-text]').textContent(),'Universidad Privada del Norte');
+   assert.equal(await page.evaluate(key=>JSON.parse(sessionStorage.getItem(key)).otherUniversity.id,draftKey),99);
+   await page.unroute(/\/api\/app\/universities\/?$/);
    // Visible add actions work even when searching is unavailable, and preserve unfinished names.
    await reset();fixture.state.scenario='guest';let declaredUniversity=null;const declarations=[];
    await page.route(/\/api\/app\/profes\/review-search\/?\?/,r=>r.fulfill({status:503,json:{error:'Búsqueda local no disponible'}}));

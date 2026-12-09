@@ -1,5 +1,17 @@
+import {PROFESSOR_UNIVERSITIES} from '../lib/professor-universities.mjs';
+
 export type ReviewUniversityChoice={id?:number|null;name:string;shortName?:string|null};
 export const reviewUniversityNameKey=(name:string)=>name.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('es').replace(/\s+/g,' ').trim();
+export function reviewUniversitySearchMatches(choice:ReviewUniversityChoice,query:string,exact=false):boolean{
+  const name=reviewUniversityNameKey(choice.name),key=reviewUniversityNameKey(query);
+  const known=PROFESSOR_UNIVERSITIES.find(university=>reviewUniversityNameKey(university.name)===name);
+  // The live catalog can omit shortName. Initials help find any registered school;
+  // known aliases also cover names such as UPC and Ulima. Selection remains explicit.
+  const words=name.split(/[^\p{L}\p{N}]+/u);
+  const initials=(omitArticles:boolean)=>words.filter(word=>word&&!['de','del','y','e',...(omitArticles?['la','las','los','el']:[])].includes(word)).map(word=>word[0]).join('');
+  return [name,choice.shortName,known?.shortName,known?.slug,initials(false),initials(true)]
+    .some(value=>typeof value==='string'&&Boolean(value)&&(exact?reviewUniversityNameKey(value)===key:reviewUniversityNameKey(value).includes(key)));
+}
 export function validReviewUniversityChoice(value:unknown):value is ReviewUniversityChoice{
   if(!value||typeof value!=='object')return false;
   const choice=value as ReviewUniversityChoice;

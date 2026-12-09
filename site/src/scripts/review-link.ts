@@ -1,7 +1,7 @@
 import { track } from './analytics';
 import { professorUniversity, PROFESSOR_UNIVERSITY_SLUGS } from '../lib/professor-universities.mjs';
 import {readReviewSearchEntry} from './review-search-entry';
-import {validReviewUniversityChoice,reviewUniversityMatches,reviewUniversityNameKey,type ReviewUniversityChoice} from './review-university-choice';
+import {validReviewUniversityChoice,reviewUniversityMatches,reviewUniversitySearchMatches,type ReviewUniversityChoice} from './review-university-choice';
 import {loadReviewRaffle,raffleConsent,raffleReviewComplete,type RaffleCampaign} from '../lib/review-raffle';
 
 // Enlace único de reseñas (/profes/resena/). El alumno elige profe y curso con autocompletado y escribe
@@ -169,13 +169,13 @@ function initReviewLink() {
   }
   let universityChoices:ReviewUniversityChoice[]|null=null;
   const universityCombo=combobox(otherUniInput,$<HTMLUListElement>('[data-university-list]'),async query=>{
-    const typed=query.replace(/\s+/g,' ').trim();const key=reviewUniversityNameKey(typed);
+    const typed=query.replace(/\s+/g,' ').trim();
     let failed=false;
     try{universityChoices??=(await getJSON('/api/app/universities/')).universities.filter(validReviewUniversityChoice);}catch{failed=true;}
-    const found=(universityChoices??[]).filter(u=>reviewUniversityNameKey(`${u.name} ${u.shortName??''}`).includes(key)).slice(0,8);
+    const found=(universityChoices??[]).filter(u=>reviewUniversitySearchMatches(u,typed)).slice(0,8);
     const options:Option[]=found.map(u=>({label:u.name,hint:u.shortName??undefined,pick:()=>setOtherUniversity(u)}));
     if(failed)options.push({label:'No pudimos cargar la lista. Puedes escribir el nombre completo.',kind:'note'});
-    if(validReviewUniversityChoice({name:typed})&&!found.some(u=>reviewUniversityNameKey(u.name)===key||reviewUniversityNameKey(u.shortName??'')===key))
+    if(validReviewUniversityChoice({name:typed})&&!found.some(u=>reviewUniversitySearchMatches(u,typed,true)))
       options.push({label:`Usar «${typed}»`,kind:'add',pick:()=>setOtherUniversity({name:typed})});
     return options;
   },2);
