@@ -56,7 +56,7 @@ test('sin resultados se puede agregar y reseñar al profesor conservando la cons
   assert.match(html,/Agregar profesor y escribir reseña/);
   const href=html.match(/class="button" href="([^\"]+)">Agregar profesor/)[1].replaceAll('&amp;','&');
   const url=new URL(href,'https://campuscli.com');
-  assert.equal(url.pathname,'/escribir-mi-resena/');assert.equal(url.searchParams.get('q'),"José O'Neill & Pérez");assert.equal(url.searchParams.get('university'),university);
+  assert.equal(url.pathname,'/profes/resena/');assert.equal(url.searchParams.get('q'),"José O'Neill & Pérez");assert.equal(url.searchParams.get('university'),university);
  }
  const unsafe=directoryBody({query:'\"><img src=x onerror=alert(1)>',page:1,pages:1,total:0,professors:[]});
  assert.doesNotMatch(unsafe,/<img src=x/);

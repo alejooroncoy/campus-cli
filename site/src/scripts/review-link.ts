@@ -41,8 +41,7 @@ function initReviewLink() {
   const showUniversityPanel = (visible: boolean) => { uniPanel.hidden = !visible; submit.hidden = visible; legal.hidden = visible; };
 
   const explicitRaffleEntry = new URLSearchParams(location.search).get('raffle')==='resenas-2026';
-  // The short shared link offers the active campaign without requiring a campaign query string.
-  const raffleEntry = explicitRaffleEntry || location.pathname === '/escribir-mi-resena/';
+  const raffleEntry = explicitRaffleEntry;
   const searchEntry = readReviewSearchEntry(location.search);
   const initialUniversity=professorUniversity(searchEntry?.university);
   const state: Draft = { professor: null, newProfessor: null, university: initialUniversity?'__other__':null, otherUniversity:initialUniversity, course: null, text: '', rating: '', courseQuery:'',term:'',raffleEntry,raffleRulesVersion:null,pendingSubmit: false, savedAt: 0 };
@@ -74,7 +73,7 @@ function initReviewLink() {
     $('[data-review-login-label]').textContent = 'Abriendo Google…';
     track('campus_cta_clicked', {location:'review_gate',target:'auth'});
     // Avoid an extra review-page entry: Close after Google goes back to the referring landing.
-    location.replace(`/api/app/auth/start?return=${encodeURIComponent('/escribir-mi-resena/')}`);
+    location.replace(`/api/app/auth/start?return=${encodeURIComponent('/profes/resena/')}`);
   });
 
   const showError = (message: string) => { error.textContent = message; error.hidden = false; error.scrollIntoView({ block: 'nearest' }); };
@@ -513,7 +512,7 @@ function initReviewLink() {
   const close = document.querySelector<HTMLAnchorElement>('#review-close');
   if (close) {
     // Keep a normal link for direct visits and opening in another tab.
-    close.href = explicitRaffleEntry ? '/sorteos/' : '/profes/';
+    close.href = explicitRaffleEntry ? '/escribir-mi-resena/' : '/profes/';
     close.addEventListener('click', event => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       // Some browsers count the initial about:blank tab as a history entry.

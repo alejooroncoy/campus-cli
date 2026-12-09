@@ -13,12 +13,12 @@ try{for(const engine of [chromium,webkit]){
   await page.route('**/*',route=>{if(new URL(route.request().url()).origin!==fixture.origin){outbound.push(route.request().url());return route.abort();}return route.continue();});
   await context.addInitScript(()=>localStorage.setItem('campus-university-choice-v1',JSON.stringify({version:1,university:{id:1,name:'UPC',shortName:'UPC'}})));
   try{
-   await page.goto(fixture.origin+'/sorteos/');await page.getByText('Participaciones abiertas',{exact:true}).waitFor();
+   await page.goto(fixture.origin+'/escribir-mi-resena/');await page.getByText('Participaciones abiertas',{exact:true}).waitFor();
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    await page.getByRole('link',{name:'Leer las bases',exact:true}).click();await page.getByRole('heading',{name:'Bases del sorteo de reseñas',exact:true}).waitFor();assert.equal(await page.getByText(/Solo reseñas nuevas enviadas/).isVisible(),true);
    await page.getByRole('link',{name:'Volver al sorteo',exact:true}).first().click();await page.getByText('Participaciones abiertas',{exact:true}).waitFor();
    // Keep coverage of the legacy chat modal. The landing's direct form is tested in review-link-raffle.e2e.mjs.
-   assert.equal(await page.locator('.raffle-hero [data-raffle-enter]').getAttribute('href'),'/escribir-mi-resena/');
+   assert.equal(await page.locator('.raffle-hero [data-raffle-enter]').getAttribute('href'),'/profes/resena/?raffle=resenas-2026');
    await page.goto(fixture.origin+'/app/asistente/?modal=review&raffle=resenas-2026');await page.getByRole('dialog').waitFor();
    await page.getByRole('textbox',{name:'Curso',exact:true}).fill('Curso');await page.getByRole('button',{name:/Curso ficticio de prueba/}).click();
    await page.getByRole('button',{name:/Docente ficticio de prueba/}).click();

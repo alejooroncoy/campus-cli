@@ -9,7 +9,7 @@ try{for(const engine of [chromium,webkit]){
   page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
   await page.route('**/*',route=>new URL(route.request().url()).origin===fixture.origin?route.continue():route.abort());
   try{
-   await page.goto(fixture.origin+'/sorteos/');await page.getByText('Participaciones abiertas',{exact:true}).waitFor();
+   await page.goto(fixture.origin+'/escribir-mi-resena/');await page.getByText('Participaciones abiertas',{exact:true}).waitFor();
    const video=page.locator('video'),stage=page.locator('[data-scene-replay]');
    await page.locator('[data-scene-ready]').waitFor();await page.waitForFunction(()=>document.querySelector('video').currentTime>.25);
    assert.equal(await page.locator('canvas').count(),0);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
@@ -34,9 +34,9 @@ try{for(const engine of [chromium,webkit]){
   }finally{await context.close();}
  }
  const reduced=await browser.newContext({reducedMotion:'reduce'}),page=await reduced.newPage(),media=[];
- page.on('request',r=>{if(/\.mp4(\?|$)/.test(r.url()))media.push(r.url());});await page.goto(fixture.origin+'/sorteos/');await page.getByRole('button',{name:'Leer mensaje de Campito',exact:true}).click();await page.getByText('Campito te dice: «Solo por mis reseñas».',{exact:true}).waitFor();assert.deepEqual(media,[]);assert.equal(await page.locator('.raffle-scene__poster img').evaluate(i=>i.complete&&i.naturalWidth>0),true);await reduced.close();
+ page.on('request',r=>{if(/\.mp4(\?|$)/.test(r.url()))media.push(r.url());});await page.goto(fixture.origin+'/escribir-mi-resena/');await page.getByRole('button',{name:'Leer mensaje de Campito',exact:true}).click();await page.getByText('Campito te dice: «Solo por mis reseñas».',{exact:true}).waitFor();assert.deepEqual(media,[]);assert.equal(await page.locator('.raffle-scene__poster img').evaluate(i=>i.complete&&i.naturalWidth>0),true);await reduced.close();
  const failed=await browser.newContext(),fallback=await failed.newPage();let deny=true;
- await fallback.route('**/*.mp4',route=>deny?route.abort():route.continue());await fallback.goto(fixture.origin+'/sorteos/');await fallback.getByText('Toca a Campito para volver a intentarlo',{exact:true}).waitFor();assert.equal(await fallback.locator('.raffle-scene__poster').evaluate(e=>getComputedStyle(e).visibility),'visible');assert.notEqual(await fallback.locator('[data-raffle-enter]').getAttribute('aria-disabled'),'true');deny=false;await fallback.getByRole('button',{name:'Repetir animación',exact:true}).click();await fallback.locator('[data-scene-ready]').waitFor();await failed.close();
- const noJS=await browser.newContext({javaScriptEnabled:false}),staticPage=await noJS.newPage();await staticPage.goto(fixture.origin+'/sorteos/');assert.equal(await staticPage.locator('.raffle-scene__poster img').evaluate(i=>i.complete&&i.naturalWidth>0),true);await noJS.close();
+ await fallback.route('**/*.mp4',route=>deny?route.abort():route.continue());await fallback.goto(fixture.origin+'/escribir-mi-resena/');await fallback.getByText('Toca a Campito para volver a intentarlo',{exact:true}).waitFor();assert.equal(await fallback.locator('.raffle-scene__poster').evaluate(e=>getComputedStyle(e).visibility),'visible');assert.notEqual(await fallback.locator('[data-raffle-enter]').getAttribute('aria-disabled'),'true');deny=false;await fallback.getByRole('button',{name:'Repetir animación',exact:true}).click();await fallback.locator('[data-scene-ready]').waitFor();await failed.close();
+ const noJS=await browser.newContext({javaScriptEnabled:false}),staticPage=await noJS.newPage();await staticPage.goto(fixture.origin+'/escribir-mi-resena/');assert.equal(await staticPage.locator('.raffle-scene__poster img').evaluate(i=>i.complete&&i.naturalWidth>0),true);await noJS.close();
  }finally{await browser.close();}
 }}finally{await fixture.close();}
