@@ -45,7 +45,7 @@ try{for(const [engine,device,label] of [[chromium,devices['Pixel 7'],'android'],
   const draft={professor:{id:7,slug:'docente-ficticio-de-prueba',name:'Docente ficticio de prueba',universitySlug:'upc',university:'UPC'},newProfessor:null,university:'upc',otherUniversity:null,
    course:null,courseQuery:'Curso guardado antes de Google',text:'Explicó los temas con ejemplos claros y evaluó lo practicado en las clases.',rating:'0',term:'2026-2',raffleEntry:true,raffleRulesVersion:'2026-12-07.3',pendingSubmit:true,savedAt:Date.now()};
   await page.evaluate(([key,value])=>sessionStorage.setItem(key,JSON.stringify(value)),[draftKey,draft]);
-  await page.goto(fixture.origin+'/profes/resena/');await page.locator('[data-review-login]:enabled').waitFor();await login();
+  await login();
   assert.equal(new URL(page.url()).pathname,'/profes/resena/');assert.equal(fixture.state.authStarts,1);assert.equal(fixture.state.submissions.length,0);
   assert.equal(await page.locator('[data-review-text]').inputValue(),draft.text);
   assert.equal(await page.locator('[data-review-rating]').inputValue(),'0');assert.equal(await page.locator('[data-course-input]').inputValue(),draft.courseQuery);assert.equal(await page.locator('[data-review-term]').inputValue(),'2026-2');
