@@ -10,7 +10,7 @@ try{for(const engine of [chromium,webkit]){
   fixture.state.scenario='guest';fixture.state.universitySlug='upc';fixture.state.noProfessor=false;fixture.state.submissions.length=0;fixture.state.entries.length=0;fixture.state.authStarts=0;
   const context=await browser.newContext({viewport:{width,height:812},serviceWorkers:'block'}),page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.route('**/*',r=>new URL(r.request().url()).origin===fixture.origin?r.continue():r.abort());
+  await context.route('**/*',r=>new URL(r.request().url()).origin===fixture.origin?r.continue():r.abort());
   const reset=async()=>{await page.goto(fixture.origin+'/profes/resena/');await page.evaluate(key=>sessionStorage.removeItem(key),draftKey);};
   const professor=async()=>{
    await page.locator('[data-professor-input]').fill('Docente');
@@ -18,8 +18,21 @@ try{for(const engine of [chromium,webkit]){
   };
   const experience=async()=>{await professor();await page.locator('[data-review-text]').fill('Explicó los temas con ejemplos claros y evaluó lo practicado durante las clases.');};
   try{
-   await page.goto(fixture.origin+'/sorteos/');await page.getByText('Participaciones abiertas',{exact:true}).waitFor();
+   const direct=await context.newPage();direct.on('pageerror',e=>errors.push(e.message));
+   await direct.goto(fixture.origin+'/profes/resena/');await direct.waitForFunction(()=>document.querySelector('[data-review-link]')?.dataset.bound==='true');
+   await direct.getByRole('link',{name:'Cerrar',exact:true}).click();await direct.waitForURL(fixture.origin+'/profes/');await direct.close();
+   // A direct visit has no previous page: Close uses the raffle landing as its fallback.
+   await page.goto(fixture.origin+'/profes/resena/?raffle=resenas-2026');await page.waitForFunction(()=>document.querySelector('[data-review-link]')?.dataset.bound==='true');
+   await page.getByRole('link',{name:'Cerrar',exact:true}).click();await page.waitForURL(fixture.origin+'/sorteos/');
+   // Close goes back exactly one entry (including its query) and preserves the unfinished review.
+   const landing=fixture.origin+'/sorteos/?source=back-check';
+   await page.goto(landing);await page.getByText('Participaciones abiertas',{exact:true}).waitFor();
+   await page.locator('[data-raffle-enter]').click();await page.waitForFunction(()=>document.querySelector('[data-review-link]')?.dataset.bound==='true');
+   const unfinished='Mi reseña sigue aquí al volver.';await page.locator('[data-review-text]').fill(unfinished);
+   await page.getByRole('link',{name:'Cerrar',exact:true}).click();await page.waitForURL(landing);
    await page.locator('[data-raffle-enter]').click();await page.locator('[data-review-link-form]').waitFor();
+   await page.waitForFunction(()=>document.querySelector('[data-review-link]')?.dataset.bound==='true');
+   assert.equal(await page.locator('[data-review-text]').inputValue(),unfinished);assert.equal(fixture.state.submissions.length,0);
    assert.equal(new URL(page.url()).pathname,'/profes/resena/');assert.equal(await page.getByText('Conectar IA',{exact:false}).count(),0);assert.equal(fixture.state.authStarts,0);
    const consent=page.locator('[data-raffle-consent]');await consent.waitFor();await page.waitForFunction(()=>!document.querySelector('[data-raffle-consent]').disabled);
    assert.equal(await consent.isChecked(),false);assert.equal(await page.locator('[data-raffle-fields]').isVisible(),false);

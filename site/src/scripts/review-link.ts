@@ -483,6 +483,21 @@ function initReviewLink() {
     // Keep matching profiles visible before the student explicitly chooses to add a new name.
     void professorCombo.refresh();
   }
+  const close = document.querySelector<HTMLAnchorElement>('#review-close');
+  if (close) {
+    // Keep a normal link for direct visits and opening in another tab.
+    close.href = state.raffleEntry ? '/sorteos/' : '/profes/';
+    close.addEventListener('click', event => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      // Some browsers count the initial about:blank tab as a history entry.
+      const navigation = (window as Window & { navigation?: { canGoBack: boolean } }).navigation;
+      const hasPreviousPage = navigation?.canGoBack ?? Boolean(document.referrer);
+      if (window.history.length > 1 && hasPreviousPage) {
+        event.preventDefault();
+        window.history.back();
+      }
+    });
+  }
   renderRaffle();
   $<HTMLButtonElement>('[data-professor-create]').disabled=false;
   $<HTMLButtonElement>('[data-university-create]').disabled=false;
