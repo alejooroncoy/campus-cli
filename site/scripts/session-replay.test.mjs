@@ -40,6 +40,9 @@ try {
     if (url.pathname.startsWith('/c-events/')) {
       assert.equal((await request.allHeaders()).cookie, undefined, 'Do not forward the Campus session cookie');
       if (url.pathname.endsWith('/config')) {
+        return route.fulfill({ status: 308, headers: { location: url.pathname + '/' } });
+      }
+      if (url.pathname.endsWith('/config/')) {
         configs.push(url.pathname);
         return route.fulfill({ json: { hasFeatureFlags: false, sessionRecording: { endpoint: '/s/', sampleRate: 1 } } });
       }
