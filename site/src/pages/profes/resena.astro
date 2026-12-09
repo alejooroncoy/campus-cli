@@ -1,20 +1,29 @@
 ---
 import Base from "../../layouts/Base.astro";
-// Enlace único de reseñas: universidad primero y todos los campos visibles. El alumno escribe
-// sin cuenta y «Enviar reseña» entra o crea la cuenta con Google.
+// Google antes del formulario. Volver del acceso nunca publica una reseña.
 ---
 <Base compact headerAction={{label:"Cerrar",href:"/profes/",id:"review-close"}} title="Escribe la reseña de tu profe | Campus"
-  description="Cuenta cómo te fue con tu profe en un solo paso. Busca a tu profe y tu curso, escribe tu experiencia y envíala. Tu nombre no se muestra."
+  description="Entra gratis y cuenta cómo te fue con tu profe. Busca tu universidad y profesor, escribe tu experiencia y envíala. Tu nombre no se muestra."
   canonical="https://campuscli.com/profes/resena/" robots="noindex,follow"
   ogImage="https://campuscli.com/assets/og-resena.jpg" ogImageType="image/jpeg"
   ogImageAlt="¿Cómo te fue con tu profe? Cuéntalo en un minuto, sin tu nombre. campuscli.com/resena">
   <main class="resena shell" data-review-link>
     <header class="resena__head">
-      <h1>Reseña de tu profe</h1>
-      <p class="resena__sub">De cualquier universidad.<br />Tu nombre no se publica.</p>
+      <h1 data-review-heading>Tu experiencia ayuda a elegir mejor.</h1>
+      <p class="resena__sub" data-review-subtitle>Entra gratis para escribir tu reseña.<br />Tu nombre no se publica.</p>
     </header>
 
-    <form class="resena__card" data-review-link-form novalidate>
+    <section class="resena__card resena__auth" data-review-auth aria-label="Acceso para escribir una reseña">
+      <p class="resena__sub" data-review-auth-raffle hidden>Si participas en el sorteo, usamos tu cuenta para registrar tus oportunidades y contactarte si ganas.</p>
+      <p class="resena__hint" role="status" data-review-auth-status>Comprobando tu sesión…</p>
+      <button type="button" class="resena__button resena__button--light resena__google" data-review-login disabled>
+        <svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#4285f4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.9h11a9.4 9.4 0 0 1-4.1 6.2v5h6.7c3.9-3.6 6-8.8 6-15z"/><path fill="#34a853" d="M24 44c5.5 0 10.2-1.8 13.6-4.5l-6.7-5c-1.8 1.2-4.1 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.5H5.7v5.2A20 20 0 0 0 24 44z"/><path fill="#fbbc05" d="M12.6 27.9a12 12 0 0 1 0-7.8v-5.2H5.7a20 20 0 0 0 0 18.2z"/><path fill="#ea4335" d="M24 11.6c3 0 5.7 1 7.8 3l5.8-5.8A19.4 19.4 0 0 0 24 4 20 20 0 0 0 5.7 14.9l6.9 5.2c1.6-4.9 6.1-8.5 11.4-8.5z"/></svg>
+        <span data-review-login-label>Continuar con Google</span>
+      </button>
+      <p class="resena__legal">Tu cuenta Campus es gratis. Al continuar, aceptas los <a href="/terminos/" target="_blank" rel="noopener noreferrer">términos</a> y la <a href="/privacidad/" target="_blank" rel="noopener noreferrer">política de privacidad</a>.</p>
+    </section>
+
+    <form class="resena__card" data-review-link-form novalidate hidden>
       <div class="resena__field" data-other-university>
         <div class="resena__field-head">
           <label for="resena-universidad" data-university-label>Universidad</label>
@@ -119,7 +128,7 @@ import Base from "../../layouts/Base.astro";
       <p class="resena__error" data-review-error role="alert" hidden></p>
       <div class="resena__submit-area">
         <button type="submit" class="resena__button" data-review-submit>Enviar reseña</button>
-        <p class="resena__legal" data-review-legal>Si no has entrado, continuarás con Google.<br />Tu cuenta Campus es gratis.</p>
+        <p class="resena__legal" data-review-legal>Tu nombre no se publica en la reseña.</p>
       </div>
     </form>
 
@@ -157,6 +166,11 @@ import Base from "../../layouts/Base.astro";
   .resena__head h1{font-size:clamp(1.75rem,5vw,2rem);line-height:1.15;letter-spacing:-.03em;margin:0 0 12px;text-wrap:balance}
   .resena__sub{color:var(--r-muted);margin:0;font-size:1rem;line-height:1.5}
   .resena__card{display:flex;flex-direction:column;gap:24px;min-width:0}
+  .resena__auth{gap:20px}
+  .resena__button.resena__google{display:flex;align-items:center;justify-content:center;gap:12px}
+  .resena__google svg{flex-shrink:0}
+  .resena__google:disabled{opacity:.65;cursor:progress}
+  .resena__auth .resena__legal a{text-decoration:underline;text-underline-offset:3px}
   .resena__field{display:flex;flex-direction:column;gap:8px;border:0;margin:0;padding:0;min-width:0}
   .resena__field>label,.resena__field-head>label{font-size:.875rem;font-weight:650}
   .resena__optional{color:var(--r-muted);font-weight:400;font-size:.8rem;margin-left:6px}
