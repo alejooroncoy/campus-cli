@@ -97,18 +97,24 @@ test('MCP FAQs, HTML and Markdown share the same answers and preserve the canoni
   const html=await built('blackboard-mcp/index.html'),$=checkFaqs(html),markdown=await built('blackboard-mcp/index.md');
   assert.equal($('link[rel=canonical]').attr('href'),'https://campuscli.com/blackboard-mcp/');
   assert.equal($('h1').length,1);
-  assert.doesNotMatch(html,/__CAMPUS_BLACKBOARD_MCP_FAQ__|CLI gratuito|propia máquina y es gratis/);
+  assert.doesNotMatch(html,/__CAMPUS_BLACKBOARD_MCP_FAQ__|mismo relay|no incluye un motor local/);
+  const configuration=JSON.parse($('#configuracion-local').nextAll('pre').eq(1).text());
+  assert.deepEqual(configuration.mcpServers.campus,{command:'campus',args:['mcp']});
+  assert.ok(markdown.includes('https://mcp.campuscli.com/mcp'));
+  const comparison=checkFaqs(await built('blackboard-mcp/alternativas/index.html'));
+  assert.match(comparison('#oficial').next('p').text(),/Viene desactivado por defecto/);
   for(const heading of $('main h3').toArray()){
     const answer=$(heading).next('p').text().trim();
     if(answer)assert.ok(markdown.includes(answer),$(heading).text());
   }
 });
-test('linked client guides retain their URLs and document the relay instead of the old local login',async()=>{
+test('linked client guides retain their URLs and document verified local queries',async()=>{
   for(const slug of ['cursor','claude-code','claude-desktop','codex','github-copilot','windsurf']){
     const html=await built(`blackboard-mcp/${slug}/index.html`),$=checkFaqs(html);
     assert.equal($('link[rel=canonical]').attr('href'),`https://campuscli.com/blackboard-mcp/${slug}/`);
     assert.doesNotMatch($('main').text(),/campus-cli@2\.0\.0|no pasa por ningún servidor/);
-    assert.match($('main').text(),/relay/);
+    assert.match($('main').text(),/copia local verificada y consulta Blackboard desde tu equipo/);
+    assert.doesNotMatch($('main').text(),/Ambas opciones consultan el servicio|las consultas utilizan el relay/);
     assert.match($('main').text(),/Node\.js 22\.13/);
   }
 });
@@ -121,4 +127,17 @@ test('UPC discovery and profile context do not leak to another university',()=>{
   const $=load(directoryBody(directory));
   assert.equal($('.prof-public__discovery').length,0);
   assert.equal($('form').attr('action'),'/profes/ulima/');
+});
+
+test('the public sitemap lists discovery pages and skips noindex forms',async()=>{
+  const sitemap=load(await built('sitemap-0.xml'),{xml:true});
+  const paths=sitemap('url > loc').toArray().map(node=>new URL(sitemap(node).text()).pathname);
+  for(const path of ['/profes/','/upc/verano-2027/','/blackboard-upc/','/blackboard-mcp/']){
+    assert.ok(paths.includes(path),path);
+  }
+  for(const path of ['/profes/resena/','/upc/verano-2027/matricula/']){
+    assert.ok(!paths.includes(path),path);
+    const $=load(await built(`${path.slice(1)}index.html`));
+    assert.match($('meta[name=robots]').attr('content'),/^noindex/);
+  }
 });
