@@ -527,7 +527,7 @@ function initReviewLink() {
   if(state.raffleEntry)void fetchCampaign().catch(()=>{});
   $('[data-review-auth-raffle]').hidden = !state.raffleEntry;
   void checkSession().then(()=>{if(authenticated&&profInput.value&&!state.professor&&!state.newProfessor)void professorCombo.refresh();});
-  window.addEventListener('pageshow',event=>{if(event.persisted)void checkSession();});
+  window.addEventListener('pageshow',event=>{if(event.persisted&&done.hidden)void checkSession();});
 }
 
 initReviewLink();
