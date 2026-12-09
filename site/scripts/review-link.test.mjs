@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { transform } from 'esbuild';
 import {readReviewSearchEntry} from '../src/scripts/review-search-entry.ts';
-import {validReviewUniversityChoice,reviewUniversityMatches,reviewUniversitySearchMatches} from '../src/scripts/review-university-choice.ts';
+import {validReviewUniversityChoice,reviewUniversityMatches,reviewUniversitySearchMatches,reviewProfessorMatchesUniversity} from '../src/scripts/review-university-choice.ts';
 
 const source = await readFile(new URL('../src/scripts/review-professor-name.ts', import.meta.url), 'utf8');
 const fn = source.slice(source.indexOf('export function validNewProfessorName'), source.indexOf('\n}\n', source.indexOf('export function validNewProfessorName')) + 2);
@@ -64,4 +64,12 @@ test('la reseña solo continúa si la universidad elegida coincide con la cuenta
  assert.equal(reviewUniversityMatches({name:'Université de Montréal'},{id:null,name:'UNIVERSITE DE MONTREAL'}),true);
  assert.equal(reviewUniversityMatches({name:'Universidad QA'},{id:1,name:'UPC'}),false);
  assert.equal(reviewUniversityMatches({name:'Universidad QA'},null),false);
+});
+
+test('los profesores ofrecidos pertenecen a la universidad elegida, sin inferir cobertura para universidades nuevas',()=>{
+ assert.equal(reviewProfessorMatchesUniversity({universitySlug:'upn'},{id:40,name:'Universidad Privada del Norte'}),true);
+ assert.equal(reviewProfessorMatchesUniversity({universitySlug:'ucv'},{id:11,name:'Universidad Cesar Vallejo'}),true);
+ assert.equal(reviewProfessorMatchesUniversity({universitySlug:'upc'},{id:40,name:'Universidad Privada del Norte'}),false);
+ assert.equal(reviewProfessorMatchesUniversity({universitySlug:'upc'},{name:'Universidad Nueva de Prueba'}),false);
+ assert.equal(reviewProfessorMatchesUniversity({universitySlug:'upc'},null),false);
 });

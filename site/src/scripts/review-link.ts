@@ -1,10 +1,10 @@
 import { track } from './analytics';
-import { professorUniversity, PROFESSOR_UNIVERSITY_SLUGS } from '../lib/professor-universities.mjs';
+import { professorUniversity, PROFESSOR_UNIVERSITY_SLUGS, PROFESSOR_UNIVERSITIES } from '../lib/professor-universities.mjs';
 import {readReviewSearchEntry} from './review-search-entry';
-import {validReviewUniversityChoice,reviewUniversityMatches,reviewUniversitySearchMatches,type ReviewUniversityChoice} from './review-university-choice';
+import {validReviewUniversityChoice,reviewUniversityMatches,reviewUniversitySearchMatches,reviewProfessorMatchesUniversity,type ReviewUniversityChoice} from './review-university-choice';
 import {loadReviewRaffle,raffleConsent,raffleReviewComplete,type RaffleCampaign} from '../lib/review-raffle';
 
-// Enlace único de reseñas (/profes/resena/). El alumno elige profe y curso con autocompletado y escribe
+// Enlace único de reseñas (/profes/resena/). El alumno elige universidad y profe con autocompletado y escribe
 // sin cuenta. «Enviar reseña» guarda el borrador; si no hay sesión, entra con Google y al volver la
 // reseña se envía sola. Si la cuenta no tiene la universidad del profe, se confirma con un toque.
 
@@ -29,11 +29,9 @@ function initReviewLink() {
   const submit = $<HTMLButtonElement>('[data-review-submit]');
   const text = $<HTMLTextAreaElement>('[data-review-text]');
   const rating = $<HTMLSelectElement>('[data-review-rating]');
-  const details = $<HTMLDetailsElement>('[data-review-details]');
   const term = $<HTMLInputElement>('[data-review-term]');
   const raffleBox = $<HTMLInputElement>('[data-raffle-consent]');
   const count = $('[data-review-count]');
-  const uniFieldset = $('[data-new-university]');
   const uniPanel = $('[data-university-panel]');
   const done = $('[data-review-done]');
   const legal = $('[data-review-legal]');
@@ -44,8 +42,9 @@ function initReviewLink() {
   const showUniversityPanel = (visible: boolean) => { uniPanel.hidden = !visible; submit.hidden = visible; legal.hidden = visible; };
 
   const raffleEntry = new URLSearchParams(location.search).get('raffle')==='resenas-2026';
-  const state: Draft = { professor: null, newProfessor: null, university: null, otherUniversity:null, course: null, text: '', rating: '', courseQuery:'',term:'',raffleEntry,raffleRulesVersion:null,pendingSubmit: false, savedAt: 0 };
   const searchEntry = readReviewSearchEntry(location.search);
+  const initialUniversity=professorUniversity(searchEntry?.university);
+  const state: Draft = { professor: null, newProfessor: null, university: initialUniversity?'__other__':null, otherUniversity:initialUniversity, course: null, text: '', rating: '', courseQuery:'',term:'',raffleEntry,raffleRulesVersion:null,pendingSubmit: false, savedAt: 0 };
   const freshEntry = Boolean(searchEntry||raffleEntry);
   let sending = false, started = false;
 
@@ -72,9 +71,7 @@ function initReviewLink() {
     $('[data-review-raffle]').hidden=!state.raffleEntry;
     raffleBox.checked=selected;raffleBox.disabled=!selected&&!available;
     $('[data-raffle-fields]').hidden=!selected;
-    const courseField=$('[data-review-course-field]');
-    $(selected?'[data-raffle-course-slot]':'[data-optional-course-slot]').append(courseField);
-    $('[data-review-details-label]').textContent=selected?'Añadir una nota':'Añadir curso y nota';
+    $('[data-course-optional]').hidden=selected;$('[data-term-optional]').hidden=selected;
     courseInput.required=selected;term.required=selected;text.minLength=selected?40:10;
     $('[data-raffle-status]').textContent=campaignFailed?'No pudimos comprobar el sorteo. Reintenta o desmarca la casilla para enviar solo tu reseña.':!campaign?'Comprobando el sorteo…':available?'Una reseña nueva, válida y distinta suma una oportunidad. Las críticas también cuentan.':'El sorteo no está abierto. Puedes enviar tu reseña sin participar.';
     $('[data-raffle-retry]').hidden=!campaignFailed;
@@ -87,7 +84,6 @@ function initReviewLink() {
   raffleBox.addEventListener('change',()=>{
     state.raffleRulesVersion=raffleBox.checked&&campaign?campaign.rulesVersion:null;
     clearError();renderRaffle();saveDraft();
-    if(state.raffleRulesVersion&&!selectedCourse())courseInput.focus();
   });
   $('[data-raffle-retry]').addEventListener('click',()=>{void fetchCampaign().then(clearError).catch(()=>{});});
   term.addEventListener('input',()=>saveDraft());
@@ -140,7 +136,7 @@ function initReviewLink() {
       } else if (event.key === 'Enter' && !list.hidden && active >= 0) { event.preventDefault(); choose(active); }
       else if (event.key === 'Escape') close();
     });
-    return { close, refresh };
+    return { close:()=>{seq++;window.clearTimeout(timer);close();}, refresh };
   }
 
   const getJSON = async (url: string) => {
@@ -152,9 +148,8 @@ function initReviewLink() {
   // ---- Profe
   const profInput = $<HTMLInputElement>('[data-professor-input]');
   const profCombo = $('[data-professor-combo]'), profChip = $('[data-professor-chip]');
-  const otherUniField=$('[data-other-university]'),otherUniInput=$<HTMLInputElement>('[data-university-input]');
+  const otherUniInput=$<HTMLInputElement>('[data-university-input]');
   function renderOtherUniversity(){
-    otherUniField.hidden=!state.newProfessor||state.university!=='__other__';
     $('[data-university-chip]').hidden=!state.otherUniversity;
     $('[data-university-combo]').hidden=Boolean(state.otherUniversity)||addingUniversity;
     $('[data-university-hint]').hidden=Boolean(state.otherUniversity)||addingUniversity;
@@ -164,8 +159,14 @@ function initReviewLink() {
   }
   function setOtherUniversity(choice:ReviewUniversityChoice|null){
     addingUniversity=false;
-    state.otherUniversity=choice;showUniversityPanel(false);clearError();renderOtherUniversity();setCourse(null);saveDraft();
-    if(choice)text.focus();else otherUniInput.focus();
+    const previous=state.otherUniversity;
+    const changed=!state.otherUniversity||!choice||!reviewUniversityMatches(state.otherUniversity,choice);
+    state.otherUniversity=choice;state.university=choice?'__other__':null;
+    // A legacy draft may already name a new professor before its first university choice.
+    // Only changing an existing university invalidates that professor selection.
+    if(changed&&previous){state.professor=null;state.newProfessor=null;addingProfessor=false;profInput.value='';professorCombo.close();if(state.course?.linked)setCourse(null);}
+    showUniversityPanel(false);clearError();renderProfessor();saveDraft();
+    if(choice){if(state.professor||state.newProfessor)text.focus();else(addingProfessor?professorDraft:profInput).focus();}else otherUniInput.focus();
   }
   let universityChoices:ReviewUniversityChoice[]|null=null;
   const universityCombo=combobox(otherUniInput,$<HTMLUListElement>('[data-university-list]'),async query=>{
@@ -187,27 +188,26 @@ function initReviewLink() {
     $('[data-professor-create-panel]').hidden=Boolean(chosen)||!addingProfessor;
     const label=$<HTMLLabelElement>('[data-professor-label]');label.htmlFor=addingProfessor?'resena-profe-nuevo':'resena-profe';label.textContent=addingProfessor?'Nombre completo del profe':'¿Quién fue tu profe?';
     $('[data-professor-chip-text]').textContent = chosen;
-    uniFieldset.hidden = !state.newProfessor;
+    profInput.disabled=!state.otherUniversity;
+    profInput.placeholder=state.otherUniversity?'Nombre o apellido':'Primero elige tu universidad';
+    $<HTMLButtonElement>('[data-professor-create]').disabled=!state.otherUniversity;
+    $('[data-professor-university-hint]').hidden=Boolean(state.otherUniversity);
     renderOtherUniversity();
   }
   function setProfessor(professor: Professor | null, newName: string | null = null) {
+    if(professor&&!reviewProfessorMatchesUniversity(professor,state.otherUniversity)){showError('Elige un profesor de tu universidad.');return;}
     addingProfessor=false;addingUniversity=false;
     const changed = professor?.id !== state.professor?.id || newName !== state.newProfessor;
     state.professor = professor; state.newProfessor = newName;
-    if (!newName) {state.university = null;state.otherUniversity=null;}
-    else {
-      // A single university search also accepts schools outside the five public catalogs.
-      state.university = '__other__';
-      state.otherUniversity ??= professorUniversity(searchEntry?.university);
-    }
-    if (changed) setCourse(null);
+    if (changed&&state.course?.linked) setCourse(null);
     showUniversityPanel(false); clearError(); renderProfessor(); saveDraft();
-    if (newName && !state.otherUniversity) otherUniInput.focus();
-    else if (professor || newName) text.focus();
+    if (professor || newName) text.focus();
   }
   const professorCombo = combobox(profInput, $<HTMLUListElement>('[data-professor-list]'), async query => {
-    const data = await getJSON(`/api/app/profes/review-search/?q=${encodeURIComponent(query)}`);
-    const found: Professor[] = Array.isArray(data.professors) ? data.professors : [];
+    if(!state.otherUniversity)return[{label:'Elige primero tu universidad.',kind:'note'}];
+    const university=PROFESSOR_UNIVERSITIES.find(item=>reviewProfessorMatchesUniversity({universitySlug:item.slug},state.otherUniversity));
+    const data=university?await getJSON(`/api/app/profes/review-search/?${new URLSearchParams({q:query,university:university.slug})}`):{professors:[]};
+    const found: Professor[] = Array.isArray(data.professors) ? data.professors.filter((p:Professor)=>reviewProfessorMatchesUniversity(p,state.otherUniversity)) : [];
     const typed = query.replace(/\s+/g, ' ').trim();
     const options: Option[] = found.map(p => ({ label: p.name, hint: p.university, pick: () => setProfessor(p) }));
     // Solo se ofrece agregar un nombre con apellido: el servidor exige dos palabras.
@@ -312,10 +312,12 @@ function initReviewLink() {
       text: text.value.trim(),
       ...(course?.linked && course.id && state.professor ? { courseId: course.id } : course ? { courseName: [course.code, course.name].filter(Boolean).join(' ').slice(0, 120) } : {}),
       ...(chosenRating ? { rating: Number(chosenRating) } : {}),
-      ...(state.raffleRulesVersion&&campaign?{term:term.value.trim(),raffle:raffleConsent(campaign)}:{}),
+      ...(term.value.trim()?{term:term.value.trim()}:{}),
+      ...(state.raffleRulesVersion&&campaign?{raffle:raffleConsent(campaign)}:{}),
     };
   }
   function validate(): string | null {
+    if(!validReviewUniversityChoice(state.otherUniversity)){otherUniInput.focus();return 'Elige tu universidad o agrégala.';}
     if (!state.professor && !state.newProfessor) return 'Elige a tu profe de la lista o agrégalo.';
     if (state.newProfessor && !validNewProfessorName(state.newProfessor)) return 'Escribe el nombre y el apellido del profe, solo con letras.';
     if (state.newProfessor && !state.university) return 'Elige la universidad de tu profe.';
@@ -324,7 +326,7 @@ function initReviewLink() {
     if (value.length < 10) return 'Cuenta un poco más: al menos 10 caracteres.';
     if (/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i.test(value) || /(?:\+?51)?\s*9(?:[\s-]*\d){8}\b/.test(value)) return 'Quita correos y teléfonos del texto antes de enviarlo.';
     if(state.raffleRulesVersion&&!selectedCourse()){courseInput.focus();return 'Escribe el curso que llevaste para participar.';}
-    if(state.raffleRulesVersion&&!/^20\d{2}-[0123]$/.test(term.value.trim())){term.focus();return 'Escribe el ciclo en este formato: 2026-2.';}
+    if((state.raffleRulesVersion||term.value.trim())&&!/^20\d{2}-[0123]$/.test(term.value.trim())){term.focus();return 'Escribe el ciclo en este formato: 2026-2.';}
     if(state.raffleRulesVersion&&!raffleReviewComplete(value,Boolean(selectedCourse()),term.value.trim())){text.focus();return 'Cuenta un poco más para participar: al menos 40 caracteres.';}
     return null;
   }
@@ -434,10 +436,10 @@ function initReviewLink() {
   }
   $('[data-review-another]').addEventListener('click', () => {
     addingProfessor=false;addingUniversity=false;professorDraft.value='';universityDraft.value='';
-    Object.assign(state, { professor: null, newProfessor: null, university: null, otherUniversity:null, course: null, text: '', rating: '',courseQuery:'',term:'',raffleRulesVersion:null });
-    text.value = ''; syncCount(); rating.value = ''; term.value='';details.open = false;
+    Object.assign(state, { professor: null, newProfessor: null, course: null, text: '', rating: '',courseQuery:'',term:'',raffleRulesVersion:null });
+    text.value = ''; syncCount(); rating.value = ''; term.value='';
     profInput.value = ''; renderProfessor(); setCourse(null);renderRaffle();forgetDraft();
-    done.hidden = true; form.hidden = false; profInput.focus();
+    done.hidden = true; form.hidden = false; (state.otherUniversity?profInput:otherUniInput).focus();
   });
 
   form.addEventListener('submit', event => { event.preventDefault(); void send(); });
@@ -448,10 +450,11 @@ function initReviewLink() {
     const validUni = (slug: string | null) => slug && (PROFESSOR_UNIVERSITY_SLUGS as readonly string[]).includes(slug) ? slug : null;
     state.professor = saved.professor && validUni(saved.professor.universitySlug) ? saved.professor : null;
     state.newProfessor = !state.professor && typeof saved.newProfessor === 'string' ? saved.newProfessor : null;
-    state.otherUniversity=state.newProfessor?(validReviewUniversityChoice(saved.otherUniversity)?saved.otherUniversity:professorUniversity(validUni(saved.university))):null;
-    state.university = state.newProfessor ? '__other__' : null;
+    state.otherUniversity=validReviewUniversityChoice(saved.otherUniversity)?saved.otherUniversity:professorUniversity(state.professor?.universitySlug??validUni(saved.university))??initialUniversity;
+    state.university = state.otherUniversity ? '__other__' : null;
+    if(state.professor&&!reviewProfessorMatchesUniversity(state.professor,state.otherUniversity))state.professor=null;
     addingProfessor=!state.professor&&!state.newProfessor&&typeof saved.professorDraft==='string';
-    addingUniversity=Boolean(state.newProfessor&&!state.otherUniversity&&typeof saved.universityDraft==='string');
+    addingUniversity=Boolean(!state.otherUniversity&&typeof saved.universityDraft==='string');
     professorDraft.value=typeof saved.professorDraft==='string'?saved.professorDraft.slice(0,80):'';
     universityDraft.value=typeof saved.universityDraft==='string'?saved.universityDraft.slice(0,160):'';
     text.value = typeof saved.text === 'string' ? saved.text : '';
@@ -459,7 +462,6 @@ function initReviewLink() {
     term.value=typeof saved.term==='string'?saved.term.slice(0,6):'';
     state.raffleRulesVersion=typeof saved.raffleRulesVersion==='string'?saved.raffleRulesVersion:null;
     state.raffleEntry=raffleEntry||saved.raffleEntry===true||Boolean(state.raffleRulesVersion);
-    details.open = Boolean((saved.course||saved.courseQuery)&&!state.raffleRulesVersion||rating.value);
     renderProfessor(); syncCount();
     state.course = null;
     if (saved.course && typeof saved.course.name === 'string') setCourse(saved.course);
@@ -498,8 +500,8 @@ function initReviewLink() {
       }
     });
   }
-  renderRaffle();
-  $<HTMLButtonElement>('[data-professor-create]').disabled=false;
+  renderProfessor();renderRaffle();
+  otherUniInput.disabled=false;
   $<HTMLButtonElement>('[data-university-create]').disabled=false;
   if(state.raffleEntry)void fetchCampaign().catch(()=>{});
 }
