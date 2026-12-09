@@ -4,18 +4,18 @@ import {CHARACTER_NAME} from '../../../lib/character.mjs';
 import Base from '../../../layouts/Base.astro';
 import Icon from '../../../components/LucideIcon.astro';
 ---
-<Base title="Mis aportes y trabajos | Biblioteca Campus" description="Comparte tus trabajos, añade el contexto de tu evaluación y gana consultas en Campus." canonical="https://campuscli.com/app/biblioteca/" robots="noindex,nofollow">
+<Base title="Mis aportes y trabajos | Biblioteca Campus" description="Comparte tus trabajos y gana consultas en Campus." canonical="https://campuscli.com/app/biblioteca/" robots="noindex,nofollow">
   <link slot="head" rel="stylesheet" href="/biblioteca.css" />
   <main class="lib-app lib-site shell" data-library>
     <a class="lib-skip" href="#lib-workspace">Saltar a tus aportes</a>
     <div class="lib-section-bar">
       <a class="lib-section-brand" href="/biblioteca/">Biblioteca <span>de Campus</span></a>
-      <nav class="lib-workspace-nav" aria-label="Biblioteca"><a href="/biblioteca/">Explorar</a><a href="/app/biblioteca/#aportes" data-lib-view="overview" aria-current="page">Mis aportes</a><a href="/app/biblioteca/#subir" data-lib-view="upload">Compartir trabajo <Icon name="upload" size={18} /></a><a href="/app/biblioteca/#revision" data-lib-view="admin" data-lib-admin-nav hidden>Revisión</a></nav>
+      <nav class="lib-workspace-nav" aria-label="Biblioteca"><a href="/biblioteca/">Explorar</a><a href="/app/biblioteca/#aportes" data-lib-view="overview" aria-current="page">Mis aportes</a><a href="/app/biblioteca/#subir" data-lib-view="upload">Subir trabajo <Icon name="upload" size={18} /></a><a href="/app/biblioteca/#revision" data-lib-view="admin" data-lib-admin-nav hidden>Revisión</a></nav>
     </div>
     <div class="lib-navigation-status lib-navigation-quiet" data-library-navigation-status role="status" aria-live="polite" aria-atomic="true"><span data-library-navigation-message></span><button class="lib-button lib-secondary" type="button" data-library-navigation-retry hidden>Reintentar</button></div>
     <div id="lib-workspace" tabindex="-1">
     <header class="lib-workspace-head">
-      <div><span class="lib-eyebrow">Tu conocimiento suma</span><h1 data-lib-page-title>Mis aportes</h1><p data-lib-page-description>Tus trabajos, con todo lo que aprendiste.</p></div>
+      <div><span class="lib-eyebrow" data-lib-page-eyebrow>Tu conocimiento suma</span><h1 data-lib-page-title>Mis aportes</h1><p data-lib-page-description>Tus trabajos, con todo lo que aprendiste.</p></div>
       <a class="lib-back-link" href="/biblioteca/"><Icon name="arrow-left" size={16} /> Volver a explorar</a>
     </header>
 
@@ -27,7 +27,7 @@ import Icon from '../../../components/LucideIcon.astro';
       <section class="lib-notice" data-lib-cloud-conflict hidden aria-label="Versiones del borrador"><strong>Tu borrador tiene dos versiones.</strong><p>Conserva las dos en tu cuenta, con sus archivos y evaluación, aunque estén incompletas. Después podrás retomar cualquiera desde Mis aportes. Las otras opciones reemplazan la copia de recuperación elegida.</p><div class="lib-actions"><button class="lib-button" type="button" data-lib-keep-both hidden>Conservar ambas</button><button class="lib-button lib-secondary" type="button" data-lib-cloud-use-remote>Cargar versión de Campus</button><button class="lib-button" type="button" data-lib-cloud-use-local>Usar mi versión de aquí</button></div></section>
       <div data-lib-overview>
       <div class="lib-resume-draft" data-lib-resume hidden><div><strong>Tu aporte sigue aquí.</strong><p data-lib-resume-description>Tienes cambios sin guardar.</p></div><a class="lib-button lib-secondary" href="/app/biblioteca/#subir">Continuar mi aporte <Icon name="arrow-right" size={16} /></a></div>
-      <section class="lib-contribute-banner"><div><span class="lib-eyebrow">De estudiantes, para estudiantes</span><h2>Lo que aprendiste<br/>puede ayudar a alguien más.</h2><p>Comparte tu trabajo y el contexto que lo hace útil: el curso, la evaluación y lo que mejorarías.</p><a class="lib-button" href="/app/biblioteca/#subir">Compartir mi trabajo <Icon name="arrow-right" size={18} /></a></div><div class="lib-contribute-note"><Icon name="sparkles" size={26} /><strong>Compartir también<br/>te devuelve algo.</strong><p>Gana consultas para {CHARACTER_NAME} cuando se apruebe tu aporte.</p></div></section>
+      <section class="lib-contribute-banner"><div><span class="lib-eyebrow">De estudiantes, para estudiantes</span><h2>Lo que aprendiste<br/>puede ayudar a alguien más.</h2><p>Sube tu documento e indica el profesor y el curso.</p><a class="lib-button" href="/app/biblioteca/#subir">Compartir mi trabajo <Icon name="arrow-right" size={18} /></a></div><div class="lib-contribute-note"><Icon name="sparkles" size={26} /><strong>Compartir también<br/>te devuelve algo.</strong><p>Gana consultas para {CHARACTER_NAME} cuando se apruebe tu aporte.</p></div></section>
       <section class="lib-rewards" aria-labelledby="lib-rewards-title"><div class="lib-reward-total"><span class="lib-reward-icon"><Icon name="sparkles" /></span><div><h2 id="lib-rewards-title"><span data-lib-credits>0</span> consultas ganadas</h2><p>Por compartir tus conocimientos</p></div></div><div class="lib-reward-progress"><span class="lib-muted" data-lib-week>0 de 3 aportes premiados esta semana</span><meter data-lib-meter min="0" max="3" value="0" aria-label="Aportes premiados esta semana">0 de 3</meter></div><details><summary>Cómo ganar consultas</summary><p><strong>+3</strong> por un aporte original aprobado.<br/><strong>+1</strong> si incluye feedback útil revisado por Campus.</p><p>Hasta tres aportes premiados por semana. La nota no influye. Se suman al cupo Free y se conservan mientras usas Plus; no amplían su límite diario.</p><a href="/app/asistente/">Hablar con {CHARACTER_NAME} →</a></details></section>
       <section aria-labelledby="lib-mine-title"><div class="lib-heading"><h2 id="lib-mine-title">Mis aportes</h2><button class="lib-button lib-secondary" type="button" data-lib-refresh>Actualizar</button></div><div class="lib-grid" data-lib-mine></div><nav class="lib-pagination" data-lib-mine-pages aria-label="Páginas de mis aportes"></nav></section>
       <section data-lib-versions hidden aria-labelledby="lib-versions-title"><div class="lib-heading"><div><h2 id="lib-versions-title">Versiones conservadas</h2><p class="lib-muted">Copias privadas con todos sus archivos y evaluación. Puedes retomarlas aunque estén incompletas.</p></div><button class="lib-button lib-secondary" type="button" data-lib-versions-refresh>Actualizar versiones</button></div><p class="lib-muted" data-lib-versions-sync role="status" aria-live="polite"></p><div class="lib-grid" data-lib-versions-list></div><nav class="lib-pagination" data-lib-versions-pages aria-label="Páginas de versiones conservadas"></nav></section>
@@ -36,40 +36,62 @@ import Icon from '../../../components/LucideIcon.astro';
       <dialog class="lib-version-dialog" data-lib-version-dialog aria-labelledby="lib-version-dialog-title"><h2 id="lib-version-dialog-title">¿Retomar otra versión?</h2><p>Cambiará lo que ves en el editor. Las versiones conservadas seguirán en tu cuenta; los cambios que hayas hecho después solo estarán en el guardado automático actual.</p><div class="lib-actions"><button class="lib-button lib-secondary" type="button" data-lib-version-cancel>Seguir editando</button><button class="lib-button" type="button" data-lib-version-confirm>Retomar versión</button></div></dialog>
       <dialog class="lib-version-dialog" data-lib-version-delete-dialog aria-labelledby="lib-version-delete-heading" aria-describedby="lib-version-delete-description"><h2 id="lib-version-delete-heading">¿Eliminar esta versión?</h2><p class="lib-version-delete-title" data-lib-version-delete-title></p><p id="lib-version-delete-description">Se eliminarán esta copia conservada y <span data-lib-version-delete-files>sus archivos</span>. Esta acción es permanente. Tu borrador original, tu avance actual y las demás versiones se conservarán.</p><div class="lib-actions"><button class="lib-button lib-secondary" type="button" data-lib-version-delete-cancel autofocus>Cancelar</button><button class="lib-button lib-danger" type="button" data-lib-version-delete-confirm>Eliminar versión</button></div></dialog>
       <div data-lib-upload hidden>
-      <div class="lib-upload-layout"><div class="lib-upload-main">
-      <section class="lib-panel lib-editor" id="subir" aria-labelledby="lib-editor-title">
-        <div class="lib-heading"><div><span class="lib-eyebrow">Un aporte, paso a paso</span><h2 id="lib-editor-title">Comparte lo que aprendiste.</h2></div><button type="button" class="lib-text-button" data-lib-new>Empezar de nuevo</button></div>
-        <p class="lib-private-note" data-lib-persistence-help><Icon name="lock-keyhole" size={16} /> Tu avance y tus archivos se guardan automáticamente en tu cuenta Campus. Cuando veas «Guardado en tu cuenta», podrás continuar desde otro navegador o dispositivo. Tu borrador sigue siendo privado.</p>
-        <p class="lib-muted" data-lib-offline-ready role="status">Preparando la apertura sin conexión en este dispositivo…</p>
-        <div class="lib-autosave" data-lib-autosave><span class="lib-autosave-dot" aria-hidden="true"></span><span data-lib-autosave-text role="status" aria-live="polite">Preparando el guardado automático…</span><button class="lib-text-button" type="button" data-lib-autosave-retry hidden>Reintentar guardado</button></div>
-        <p class="lib-notice" data-lib-recovered hidden></p>
-        <ol class="lib-stepper" aria-label="Progreso del aporte"><li><button type="button" data-lib-step="1" aria-current="step"><span>1</span> Archivo y curso</button></li><li><button type="button" data-lib-step="2"><span>2</span> Evaluación <small>Opcional</small></button></li><li><span data-lib-step-review><b>3</b> Revisar y enviar</span></li></ol>
-        <form data-lib-form novalidate autocomplete="off">
-          <fieldset data-lib-stage="1"><legend>Empecemos por tu trabajo</legend><p class="lib-muted">Añade el archivo y los datos que ayudarán a otros a encontrarlo.</p>
-            <label class="lib-drop"><span class="lib-upload-icon"><Icon name="file-text" size={24} /></span><strong>Tu trabajo empieza con un archivo.</strong><span id="lib-file-help">PDF, DOCX o Markdown · hasta 3 archivos<br/>5 MB por archivo · 12 MB en total</span><span class="lib-file-trigger">Elegir archivos</span><input class="lib-sr" type="file" name="files" accept=".pdf,.docx,.md" aria-describedby="lib-file-help" multiple required /></label><p class="lib-file-selection" data-lib-selected role="status"></p><p data-lib-existing class="lib-muted"></p>
-            <div class="lib-form-grid"><label>Título del trabajo<input name="title" minlength="5" maxlength="160" required placeholder="Proyecto de base de datos para un sistema de reservas" /></label><label>Tu nombre público o apodo<input name="author" minlength="2" maxlength="60" required autocomplete="nickname" placeholder="Así aparecerás en la biblioteca" /></label></div>
-            <label>¿Qué encontrará otro estudiante?<textarea name="summary" minlength="30" maxlength="4000" rows="3" required placeholder="Describe el tema, el objetivo y lo que incluye el trabajo. Evita datos personales."></textarea></label>
-            <div class="lib-form-grid"><div><label for="lib-course-search">Buscar curso por nombre o código</label><div class="lib-search"><input id="lib-course-search" name="courseQuery" type="search" maxlength="100" placeholder="Ej. Matemática discreta o MA265" /><button class="lib-button lib-secondary" type="button" data-lib-search>Buscar</button></div></div><label>Curso del catálogo<select name="courseId" required><option value="">Busca y selecciona tu curso</option></select></label></div>
-            <details class="lib-extra-fields"><summary>Más contexto del trabajo <span>Profesor, periodo y entrega · opcional</span></summary><div class="lib-form-grid"><label>Tipo de material<select name="kind"><option value="trabajo">Trabajo</option><option value="informe">Informe</option><option value="ensayo">Ensayo</option><option value="proyecto">Proyecto</option><option value="presentacion">Presentación en PDF</option><option value="apuntes">Apuntes</option><option value="resumen">Resumen</option><option value="practica">Práctica</option><option value="examen">Examen anterior autorizado</option></select></label><label>Entrega<select name="stage"><option value="final">Final</option><option value="parcial">Parcial</option><option value="material">Material de estudio</option></select></label><label>Periodo (opcional)<input name="period" maxlength="30" placeholder="2026-1" /></label><label>Autoría<select name="group"><option value="false">Individual</option><option value="true">Grupal</option></select></label><label>Profesor del curso (opcional)<input name="professor" maxlength="160" placeholder="Nombre del profesor" /></label><label>Evaluador (si lo conoces)<input name="evaluator" maxlength="160" placeholder="Puede ser distinto del profesor" /></label></div></details>
-          </fieldset>
-          <fieldset data-lib-stage="2" hidden><legend>¿Qué aprendiste de la evaluación?</legend><p class="lib-muted">Completa solo lo que quieras hacer público. Se mostrará como información declarada por ti, sin sello de verificación.</p>
-            <div class="lib-form-grid"><label>Nota obtenida<input name="score" type="number" min="0" max="10000" step="any" placeholder="17" /></label><label>Nota máxima<input name="maxScore" type="number" min="0.01" max="10000" step="any" placeholder="20" /></label></div>
-            <label>Feedback general del profesor<textarea name="feedback" maxlength="6000" rows="3" placeholder="Comentarios que tienes permiso para compartir. No mezcles tus propias conclusiones con el texto del profesor."></textarea></label>
-            <div class="lib-form-grid"><label>Estado de la rúbrica<select name="rubricStatus"><option value="unavailable">No disponible / no compartida</option><option value="available">Disponible: añadir criterios</option><option value="no_rubric">La evaluación no tuvo rúbrica</option><option value="not_graded">Todavía no calificada</option><option value="restricted">Acceso restringido</option></select></label><label>Nombre de la rúbrica (opcional)<input name="rubricTitle" maxlength="160" placeholder="Rúbrica del trabajo final" /></label></div>
-            <div data-lib-rubric hidden><div data-lib-criteria></div><button type="button" class="lib-button lib-secondary" data-lib-add-criterion>+ Añadir criterio</button><p class="lib-muted">Hasta 20 criterios. Conserva el puntaje tal como fue asignado; no tiene que sumar la nota final.</p></div>
-          </fieldset>
-          <p class="lib-notice" data-lib-form-status role="status" aria-live="polite" hidden></p>
-          <div class="lib-wizard-actions"><button class="lib-button lib-secondary" type="button" data-lib-back hidden>← Volver</button><span class="lib-muted">Evaluación opcional. Puedes dejarla vacía.</span><button class="lib-button" type="button" data-lib-next>Continuar <Icon name="arrow-right" size={16} /></button><button class="lib-button" type="submit" data-lib-save hidden>Guardar y revisar <Icon name="arrow-right" size={16} /></button></div>
-        </form>
-      </section>
-      <section class="lib-panel" data-lib-preview hidden aria-labelledby="lib-preview-title"><span class="lib-eyebrow">Último paso</span><h2 id="lib-preview-title">Así se verá tu ficha</h2><div data-lib-preview-content></div><form data-lib-submit><label class="lib-check"><input type="checkbox" name="rights" required />Soy autor o tengo permiso para publicar estos archivos y comentarios. Si es grupal, cuento con el permiso de los coautores.</label><label class="lib-check"><input type="checkbox" name="publish" required />Revisé los archivos y la ficha: autorizo que sean públicos después de la aprobación. Quité datos personales que no deben compartirse.</label><p>Todos los archivos guardados se publicarán junto con los campos mostrados. <a href="/privacidad/#biblioteca">Cómo se conservan y retiran los aportes</a>.</p><div class="lib-actions"><button class="lib-button lib-secondary" type="button" data-lib-edit-preview>Editar mi aporte</button><button class="lib-button" type="submit">Enviar a revisión <Icon name="arrow-right" size={16} /></button></div></form></section>
-      </div><aside class="lib-upload-help" aria-label="Ayuda para compartir">
-        <div class="lib-help-icon"><Icon name="book-open" size={24} /></div>
-        <h2>Un buen aporte<br/>tiene contexto.</h2>
-        <ol><li><strong>El trabajo</strong><span>Un archivo legible y una descripción que ayude a encontrarlo.</span></li><li><strong>Lo que evaluaron</strong><span>La nota, la rúbrica y el feedback que quieras compartir.</span></li><li><strong>Tu revisión final</strong><span>Comprueba tu ficha antes de enviarla a Campus.</span></li></ol>
-        <div class="lib-help-reward"><Icon name="sparkles" size={20} /><div><strong>+3 consultas por aporte aprobado</strong><p>+1 si incluye feedback útil revisado. Hasta 3 aportes premiados por semana. La nota no influye.</p></div></div>
-        <p class="lib-help-private"><Icon name="shield-check" size={17} /> Tu borrador es privado hasta que autorices enviarlo y sea aprobado.</p>
-      </aside></div>
+        <section class="lib-panel lib-editor" id="subir" aria-label="Subir un trabajo">
+          <p class="lib-notice" data-lib-recovered hidden></p>
+          <form data-lib-form novalidate autocomplete="off">
+            <div class="lib-upload-field">
+              <label class="lib-field-label" for="lib-document">Documento</label>
+              <label class="lib-drop" for="lib-document">
+                <span class="lib-upload-icon"><Icon name="upload" size={20} /></span>
+                <span class="lib-drop-copy">
+                  <strong data-lib-file-trigger>Elegir archivo</strong>
+                  <span id="lib-file-help">PDF, Word o Markdown · 5 MB por archivo</span>
+                </span>
+                <input id="lib-document" class="lib-sr" type="file" name="files" accept=".pdf,.docx,.md" aria-labelledby="lib-file-action" aria-describedby="lib-file-help lib-file-error" multiple />
+                <span id="lib-file-action" class="lib-sr" data-lib-file-action>Elegir archivo</span>
+              </label>
+              <p class="lib-field-error" id="lib-file-error" data-lib-file-error role="status" hidden></p>
+              <ul class="lib-document-list" data-lib-selected aria-label="Archivos del trabajo" hidden></ul>
+            </div>
+
+            <label class="lib-upload-field">Profesor
+              <input name="professor" maxlength="160" placeholder="Escribe su nombre" required />
+            </label>
+
+            <div class="lib-upload-field" data-lib-course>
+              <label for="lib-course-search">Curso</label>
+              <div class="lib-course-input">
+                <Icon name="search" size={18} />
+                <input id="lib-course-search" name="courseQuery" type="text" maxlength="100" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lib-course-options" aria-describedby="lib-course-note" placeholder="Busca por nombre o código" required />
+              </div>
+              <select name="courseId" hidden aria-label="Curso seleccionado"><option value=""></option></select>
+              <div id="lib-course-options" class="lib-course-options" role="listbox" aria-label="Cursos encontrados" hidden></div>
+              <p class="lib-course-note" id="lib-course-note" data-lib-course-note role="status" hidden></p>
+            </div>
+
+            <details class="lib-extra-fields" data-lib-extra hidden>
+              <summary>Detalles del borrador</summary>
+              <div class="lib-form-grid"><label>Título<input name="title" minlength="5" maxlength="160" /></label><label>Nombre público o apodo<input name="author" minlength="2" maxlength="60" /></label></div>
+              <label>Descripción<textarea name="summary" minlength="30" maxlength="4000" rows="3"></textarea></label>
+              <div class="lib-form-grid"><label>Tipo de material<select name="kind"><option value="trabajo">Trabajo</option><option value="informe">Informe</option><option value="ensayo">Ensayo</option><option value="proyecto">Proyecto</option><option value="presentacion">Presentación en PDF</option><option value="apuntes">Apuntes</option><option value="resumen">Resumen</option><option value="practica">Práctica</option><option value="examen">Examen anterior autorizado</option></select></label><label>Entrega<select name="stage"><option value="material">Material de estudio</option><option value="final">Final</option><option value="parcial">Parcial</option></select></label><label>Periodo<input name="period" maxlength="30" /></label><label>Autoría<select name="group"><option value="">Sin indicar</option><option value="false">Individual</option><option value="true">Grupal</option></select></label><label>Evaluador<input name="evaluator" maxlength="160" /></label></div>
+              <div class="lib-form-grid"><label>Nota obtenida<input name="score" type="number" min="0" max="10000" step="any" /></label><label>Nota máxima<input name="maxScore" type="number" min="0.01" max="10000" step="any" /></label></div>
+              <label>Feedback del profesor<textarea name="feedback" maxlength="6000" rows="3"></textarea></label>
+              <div class="lib-form-grid"><label>Estado de la rúbrica<select name="rubricStatus"><option value="unavailable">No compartida</option><option value="available">Disponible</option><option value="no_rubric">Sin rúbrica</option><option value="not_graded">Sin calificar</option><option value="restricted">Acceso restringido</option></select></label><label>Nombre de la rúbrica<input name="rubricTitle" maxlength="160" /></label></div>
+              <div data-lib-rubric hidden><div data-lib-criteria></div><button type="button" class="lib-button lib-secondary" data-lib-add-criterion>Añadir criterio</button></div>
+            </details>
+
+            <div class="lib-upload-confirm" data-lib-consent>
+              <label class="lib-check"><input type="checkbox" required aria-describedby="lib-privacy-note" />Tengo permiso para compartirlo y acepto que sea público si Campus lo aprueba.</label>
+              <p id="lib-privacy-note">Quita datos personales del documento y su nombre. <a href="/privacidad/#biblioteca">Privacidad</a></p>
+            </div>
+            <p class="lib-notice" data-lib-form-status role="status" hidden></p>
+            <button class="lib-button lib-upload-submit" type="submit" data-lib-save><span data-lib-save-label>Enviar a revisión</span><Icon name="arrow-right" size={17} /></button>
+          </form>
+        </section>
+        <div class="lib-upload-footer">
+          <div class="lib-autosave" data-lib-autosave><span data-lib-autosave-text role="status">Guardado automático en este navegador</span><button class="lib-text-button" type="button" data-lib-autosave-retry hidden>Reintentar guardado</button></div>
+          <button type="button" class="lib-text-button" data-lib-new hidden>Empezar de nuevo</button>
+        </div>
       </div>
       <section class="lib-panel" id="revision" data-lib-admin hidden><div class="lib-heading"><h2>Revisión de aportes</h2><button class="lib-button lib-secondary" type="button" data-lib-admin-refresh>Actualizar pendientes</button></div><div data-lib-queue></div><nav class="lib-pagination" data-lib-queue-pages aria-label="Páginas de revisión"></nav><div data-lib-review hidden></div></section>
     </div>
