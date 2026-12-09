@@ -50,14 +50,15 @@ async function scenario(width, query, extraConfig, extraState, {landing, method 
       university:{id:1, name:'Universidad Peruana de Ciencias Aplicadas', shortName:'UPC'}, profesAvailable:true, usage:{remaining:10, limit:10, period:'trial'}} : {authenticated:false});
     if (path === '/api/app/plus/config') { await guestConfig; return json({...config, ...extraConfig}); }
     if (path === '/api/app/plus/state') return json({orders:[], currentPlan:'free', subscription:null, subscriptionState:'none', renewableFrom:null, planByRole:false,
-      blocked:false, eligible:true, admin:false, enabled:true, flowAvailable:method==='flow', firstMonthCents:500, ...extraState});
+      blocked:false, eligible:true, admin:false, enabled:true, flowAvailable:method==='flow', cardAvailable:method==='card', firstMonthCents:500, ...extraState});
     if (path === '/api/app/plus/checkout') {
       const request = route.request().postDataJSON();
       sent.push(request);
       return json({order:{id:'11111111-1111-4111-8111-111111111111', accountId:1, kind:'activation', cohort:'founder', status:'quoted', amountCents:500, renewalCents:1000,
         expiresAt:new Date(now + 1800000).toISOString(), createdAt:new Date(now).toISOString(), activeUntil:null, note:'',
         ...(request.reserve ? {program:request.program, startsAt:starts[request.program]} : {}),
-        ...(method==='flow' ? {paymentMethod:'flow'} : {})}, checkoutUrl:flowUrl});
+        ...(method==='flow' ? {paymentMethod:'flow'} : {}),
+        ...(request.payment==='card' ? {paymentMethod:'flow', flowCard:true} : {})}, checkoutUrl:flowUrl});
     }
     return json({});
   });
@@ -67,6 +68,24 @@ async function scenario(width, query, extraConfig, extraState, {landing, method 
 const pay = async page => { await page.getByRole('button', {name:'Pagar con Yape o Plin', exact:true}).click(); await page.waitForURL(url => url.hostname === 'sandbox.flow.cl'); };
 try {
   for (const width of [390, 1280]) {
+    for (const program of ['pregrado', 'epe', null]) {
+      const query = program ? '?reservar='+program : '';
+      const {context, page, errors, sent} = await scenario(width, query, open, {}, {method:'card'});
+      const ready = page.locator('[data-plus-view=ready]:visible'); await ready.waitFor();
+      assert.ok(await ready.getByRole('button', {name:'Pagar con Yape o Plin'}).isVisible());
+      await ready.getByRole('button', {name:'Pagar con tarjeta'}).click();
+      const checkout = page.locator('[data-plus-view=flow]:visible'); await checkout.waitFor();
+      assert.equal(new URL(page.url()).origin, base);
+      assert.equal(await checkout.locator('[data-plus-flow-amount]').innerText(), 'S/5');
+      assert.match(await checkout.locator('[data-plus-flow-renewal]').innerText(), /S\/10/);
+      assert.match(await checkout.innerText(), /pago único, sin renovación automática/i);
+      if (program) assert.match(await checkout.locator('[data-plus-flow-reservation]').innerText(), program==='epe' ? /EPE el 18 de enero/ : /Pregrado el 11 de enero/);
+      else assert.equal(await checkout.locator('[data-plus-flow-reservation]').isVisible(), false);
+      assert.deepEqual(sent, [program ? {reserve:true, program, payment:'card'} : {payment:'card'}]);
+      assert.equal(await checkout.getByRole('link', {name:'Ir a pagar con tarjeta'}).getAttribute('href'), flowUrl);
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
     for (const [program, label, start, landing] of [
       ['pregrado', 'Pregrado', '11 de enero', '/upc/verano-2027/'],
       ['epe', 'EPE', '18 de enero', '/upc/verano-2027/epe/'],

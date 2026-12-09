@@ -19,13 +19,13 @@ import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
         <div><dt>Renovación</dt><dd data-plus-sub-renewal></dd></div>
       </dl>
       <p class="plus-muted" data-plus-sub-rule></p>
-      <div class="plus-actions" data-plus-sub-actions hidden><button class="app-button" type="button" data-plus-renew hidden>Renovar 30 días</button><a class="app-button" data-plus-sub-connect href="/app/copilot/">Conectar Campus a tu IA</a><a class="app-text-link" href="/app/asistente/">Hablar con {CHARACTER_NAME}</a></div>
+      <div class="plus-actions" data-plus-sub-actions hidden><button class="app-button" type="button" data-plus-renew hidden>Renovar 30 días</button><button class="app-button app-button--secondary" type="button" data-plus-renew-card hidden>Renovar con tarjeta</button><a class="app-button" data-plus-sub-connect href="/app/copilot/">Conectar Campus a tu IA</a><a class="app-text-link" href="/app/asistente/">Hablar con {CHARACTER_NAME}</a></div>
     </section>
     <section class="app-panel" data-plus-view="guest" hidden>
       <h2>Primero, entra a tu cuenta Campus.</h2>
       <p data-plus-guest-reservation hidden></p>
       <p data-plus-price data-regular="S/10 al mes" hidden></p>
-      <p>Paga con Yape o Plin, sin cobro automático.</p>
+      <p data-plus-guest-payment>Paga con Yape o Plin, sin cobro automático.</p>
       <a class="app-button" data-astro-reload data-plus-login href="/api/app/auth/start?return=%2Fapp%2Fplus%2F">Crear cuenta o entrar</a>
       <p class="plus-muted">Crear tu cuenta no realiza ningún cobro.</p>
     </section>
@@ -34,7 +34,10 @@ import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
       <p data-plus-ready-copy hidden>Te llevamos a Flow, donde verás el monto y el QR para pagar con Yape o Plin. Tu mes se activa cuando Flow confirma el pago. <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
       <p data-plus-ready-reservation hidden><span data-plus-reservation-copy></span> <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
       <ol class="plus-overview" data-plus-manual-overview><li><span>1</span><div><strong>Consulta tu precio</strong><p>Verás el monto y a quién pagar.</p></div></li><li><span>2</span><div><strong>Paga con Yape o Plin</strong><p>Haz el pago desde tu aplicación.</p></div></li><li><span>3</span><div><strong>Envía aquí tu comprobante</strong><p>Revisaremos el abono para activar Plus.</p></div></li></ol>
-      <button class="app-button" type="button" data-plus-checkout>Ver precio y cómo pagar</button>
+      <div class="plus-actions">
+        <button class="app-button" type="button" data-plus-checkout>Ver precio y cómo pagar</button>
+        <button class="app-button app-button--secondary" type="button" data-plus-checkout-card hidden>Pagar con tarjeta</button>
+      </div>
       <p class="plus-muted">Pulsar no cobra nada. Cada pago cubre 30 días, sin renovación automática.</p>
       <p class="plus-account" data-plus-account></p>
     </section>
