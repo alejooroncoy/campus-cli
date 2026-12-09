@@ -4,17 +4,13 @@ import {readReviewSearchEntry} from './review-search-entry';
 import {validReviewUniversityChoice,reviewUniversityMatches,reviewUniversitySearchMatches,reviewProfessorMatchesUniversity,type ReviewUniversityChoice} from './review-university-choice';
 import {loadReviewRaffle,raffleConsent,raffleReviewComplete,type RaffleCampaign} from '../lib/review-raffle';
 
-// Enlace único de reseñas (/profes/resena/). El alumno elige universidad y profe con autocompletado y escribe
-// sin cuenta. «Enviar reseña» guarda el borrador; si no hay sesión, entra con Google y al volver la
-// reseña se envía sola. Si la cuenta no tiene la universidad del profe, se confirma con un toque.
+// Google precede el formulario. Los borradores se recuperan, pero solo un envío explícito los publica.
 
 type Professor = { id: number; slug: string; name: string; universitySlug: string; university: string };
 type Course = { id?: number; name: string; code?: string | null; linked: boolean };
 type Draft = { professor: Professor | null; newProfessor: string | null; university: string | null; otherUniversity:ReviewUniversityChoice|null; course: Course | null;
-  text: string; rating: string; courseQuery:string; term:string; raffleEntry:boolean; raffleRulesVersion:string|null; professorDraft?:string|null;universityDraft?:string|null;pendingSubmit: boolean; savedAt: number };
+  text: string; rating: string; courseQuery:string; term:string; raffleEntry:boolean; raffleRulesVersion:string|null; professorQuery?:string;professorDraft?:string|null;universityDraft?:string|null;pendingSubmit: boolean; savedAt: number };
 const DRAFT_KEY = 'campus-review-link:v1';
-// Un borrador con envío pendiente solo se envía solo si vuelve del login en este rato.
-const PENDING_TTL = 30 * 60 * 1000;
 
 import {validNewProfessorName} from './review-professor-name';
 export {validNewProfessorName} from './review-professor-name';
@@ -35,6 +31,9 @@ function initReviewLink() {
   const uniPanel = $('[data-university-panel]');
   const done = $('[data-review-done]');
   const legal = $('[data-review-legal]');
+  const auth = $('[data-review-auth]');
+  const login = $<HTMLButtonElement>('[data-review-login]');
+  const authStatus = $('[data-review-auth-status]');
   const professorDraft=$<HTMLInputElement>('[data-professor-create-input]');
   const universityDraft=$<HTMLInputElement>('[data-university-create-input]');
   let addingProfessor=false,addingUniversity=false;
@@ -45,18 +44,47 @@ function initReviewLink() {
   const searchEntry = readReviewSearchEntry(location.search);
   const initialUniversity=professorUniversity(searchEntry?.university);
   const state: Draft = { professor: null, newProfessor: null, university: initialUniversity?'__other__':null, otherUniversity:initialUniversity, course: null, text: '', rating: '', courseQuery:'',term:'',raffleEntry,raffleRulesVersion:null,pendingSubmit: false, savedAt: 0 };
-  const freshEntry = Boolean(searchEntry||raffleEntry);
-  let sending = false, started = false;
+  let sending = false, started = false, authenticated = false;
+
+  function showAuth(message = '') {
+    authenticated = false;form.hidden = true;auth.hidden = false;
+    $('[data-review-heading]').textContent = 'Tu experiencia ayuda a elegir mejor.';
+    $('[data-review-subtitle]').innerText = 'Entra gratis para escribir tu reseña.\nTu nombre no se publica.';
+    $('[data-review-auth-raffle]').hidden = !state.raffleEntry;
+    authStatus.textContent = message;authStatus.hidden = !message;
+    login.disabled = false;login.setAttribute('aria-busy', 'false');
+    $('[data-review-login-label]').textContent = 'Continuar con Google';
+  }
+  async function checkSession() {
+    try {
+      const response = await fetch('/api/app/session/', {credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(8000)});
+      if(!response.ok)throw Error('session');
+      const session = await response.json();
+      if(session.authenticated !== true){showAuth();return;}
+      authenticated = true;auth.hidden = true;form.hidden = !done.hidden;
+      $('[data-review-heading]').textContent = 'Reseña de tu profe';
+      $('[data-review-subtitle]').innerText = 'De cualquier universidad.\nTu nombre no se publica.';
+    } catch { showAuth('No pudimos comprobar tu sesión. Continúa con Google para entrar.'); }
+  }
+  login.addEventListener('click', () => {
+    saveDraft();
+    login.disabled = true;login.setAttribute('aria-busy', 'true');
+    $('[data-review-login-label]').textContent = 'Abriendo Google…';
+    track('campus_cta_clicked', {location:'review_gate',target:'auth'});
+    // Avoid an extra review-page entry: Close after Google goes back to the referring landing.
+    location.replace(`/api/app/auth/start?return=${encodeURIComponent('/profes/resena/')}`);
+  });
 
   const showError = (message: string) => { error.textContent = message; error.hidden = false; error.scrollIntoView({ block: 'nearest' }); };
   const clearError = () => { error.hidden = true; };
   const universityOfState = () => state.professor?.universitySlug ?? (state.university==='__other__'?null:state.university);
   const startOnce = () => { if (!started) { started = true; track('campus_review_form_started'); } };
 
-  function saveDraft(pendingSubmit = false) {
+  function saveDraft() {
     state.text = text.value; state.rating = rating.value; state.term=term.value.trim();state.courseQuery=courseInput.value;
     state.professorDraft=addingProfessor?professorDraft.value:null;state.universityDraft=addingUniversity?universityDraft.value:null;
-    state.pendingSubmit = pendingSubmit; state.savedAt = Date.now();
+    state.professorQuery=profInput.value;
+    state.pendingSubmit = false; state.savedAt = Date.now();
     try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(state)); } catch { /* sin almacenamiento el formulario sigue funcionando */ }
   }
   function readDraft(): Draft | null {
@@ -337,9 +365,9 @@ function initReviewLink() {
     const response=await fetch('/api/app/session/',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(8000)});
     if(!response.ok)throw Error('No pudimos comprobar tu cuenta. Inténtalo de nuevo.');
     const profile=await response.json();
-    if(!profile.authenticated){track('campus_cta_clicked',{location:'review_gate',target:'auth'});location.assign(`/api/app/auth/start?return=${encodeURIComponent('/profes/resena/')}`);return false;}
+    if(!profile.authenticated){saveDraft();showAuth('Tu sesión terminó. Tu borrador está guardado. Vuelve a entrar para revisarlo y enviarlo.');return false;}
     if(profile.universityConfirmed&&reviewUniversityMatches(choice,profile.university))return true;
-    saveDraft(false);
+    saveDraft();
     const mismatch=profile.universityConfirmed&&profile.university?.name;
     $('[data-university-text]').textContent=mismatch?`Tu cuenta dice ${profile.university.shortName??profile.university.name}. Este profe es de ${choice.name}.`:`¿Estudias en ${choice.name}?`;
     $('[data-university-note]').hidden=!mismatch;
@@ -385,34 +413,34 @@ function initReviewLink() {
 
   async function send() {
     if (sending) return;
+    if (!authenticated) { showAuth();return; }
     if(addingProfessor&&!useProfessorDraft())return;
     if(addingUniversity&&!useUniversityDraft())return;
     const problem = validate();
     if (problem) { showError(problem); return; }
-    clearError(); showUniversityPanel(false); busy(true); saveDraft(true);
+    clearError(); showUniversityPanel(false); busy(true); saveDraft();
     try {
       if(state.raffleRulesVersion){
-        try{await fetchCampaign();}catch{saveDraft(false);showError('No pudimos comprobar el sorteo. Reintenta o desmarca la casilla para enviar solo tu reseña.');return;}
-        if(!campaign?.active||!campaign.rounds.some(r=>r.accepting)){saveDraft(false);showError('El sorteo no está abierto. Desmarca la casilla si quieres enviar solo tu reseña.');return;}
-        if(state.raffleRulesVersion!==campaign.rulesVersion){saveDraft(false);showError('Las bases cambiaron. Desmarca y vuelve a marcar la casilla después de leerlas.');return;}
+        try{await fetchCampaign();}catch{saveDraft();showError('No pudimos comprobar el sorteo. Reintenta o desmarca la casilla para enviar solo tu reseña.');return;}
+        if(!campaign?.active||!campaign.rounds.some(r=>r.accepting)){saveDraft();showError('El sorteo no está abierto. Desmarca la casilla si quieres enviar solo tu reseña.');return;}
+        if(state.raffleRulesVersion!==campaign.rulesVersion){saveDraft();showError('Las bases cambiaron. Desmarca y vuelve a marcar la casilla después de leerlas.');return;}
       }
       if(state.newProfessor&&state.university==='__other__'&&!await ensureOtherUniversity())return;
       const response = await fetch('/api/app/profes/reviews/', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
         body: JSON.stringify(payload()), signal: AbortSignal.timeout(15000) });
       const body = await response.json().catch(() => ({}));
       if (response.status === 401) {
-        // Sin sesión: Google decide si entra o crea la cuenta; al volver, el borrador se envía solo.
-        track('campus_cta_clicked', { location: 'review_gate', target: 'auth' });
-        location.assign(`/api/app/auth/start?return=${encodeURIComponent('/profes/resena/')}`);
+        saveDraft();showAuth('Tu sesión terminó. Tu borrador está guardado. Vuelve a entrar para revisarlo y enviarlo.');
+        auth.scrollIntoView({block:'start'});login.focus();
         return;
       }
-      saveDraft(false);
+      saveDraft();
       if (response.status === 409 && (body.code === 'UNIVERSITY_REQUIRED' || body.code === 'UNIVERSITY_MISMATCH')) { askUniversity(body); return; }
       if (!response.ok) { track('campus_review_failed'); showError(body.error ?? 'No pudimos enviar tu reseña. Inténtalo de nuevo.'); return; }
       track('campus_review_received');
       showDone(body);
     } catch (cause) {
-      saveDraft(false);
+      saveDraft();
       track('campus_review_failed');
       showError(cause instanceof Error && cause.name === 'TimeoutError' ? 'No pudimos confirmar el envío. Espera un momento antes de volver a enviar.' : 'No pudimos enviar tu reseña. Revisa tu conexión.');
     } finally { busy(false); }
@@ -466,16 +494,10 @@ function initReviewLink() {
     state.course = null;
     if (saved.course && typeof saved.course.name === 'string') setCourse(saved.course);
     else if(typeof saved.courseQuery==='string')courseInput.value=saved.courseQuery.slice(0,120);
-    if (saved.pendingSubmit && !freshEntry && Date.now() - saved.savedAt < PENDING_TTL) {
-      // Solo se envía sola si volvió del login con sesión. Si el alumno cerró Google sin entrar, el
-      // borrador se queda y espera su clic: recargar no debe mandarlo otra vez a Google.
-      saveDraft(false);
-      void fetch('/api/app/session/', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(8000) })
-        .then(response => response.ok ? response.json() : null)
-        .then(session => { if (session?.authenticated) { started = true; void send(); } })
-        .catch(() => { /* sin sesión confirmada, el borrador espera el clic */ });
-    } else saveDraft(false);
-    if (freshEntry) {
+    if(!state.professor&&!state.newProfessor)profInput.value=typeof saved.professorQuery==='string'?saved.professorQuery.slice(0,80):searchEntry?.query??'';
+    // Migration: old pending-submit drafts must also wait for a deliberate Send.
+    saveDraft();
+    if (saved.text || saved.professor || saved.newProfessor || saved.professorDraft || saved.universityDraft) {
       const note = document.createElement('p'); note.className = 'resena__hint'; note.setAttribute('role', 'status');
       note.textContent = 'Recuperamos la reseña que ya habías empezado. Puedes continuarla o cambiar de profe.';
       form.prepend(note);
@@ -483,7 +505,6 @@ function initReviewLink() {
   } else if (searchEntry?.query) {
     profInput.value = searchEntry.query;
     // Keep matching profiles visible before the student explicitly chooses to add a new name.
-    void professorCombo.refresh();
   }
   const close = document.querySelector<HTMLAnchorElement>('#review-close');
   if (close) {
@@ -504,6 +525,9 @@ function initReviewLink() {
   otherUniInput.disabled=false;
   $<HTMLButtonElement>('[data-university-create]').disabled=false;
   if(state.raffleEntry)void fetchCampaign().catch(()=>{});
+  $('[data-review-auth-raffle]').hidden = !state.raffleEntry;
+  void checkSession().then(()=>{if(authenticated&&profInput.value&&!state.professor&&!state.newProfessor)void professorCombo.refresh();});
+  window.addEventListener('pageshow',event=>{if(event.persisted)void checkSession();});
 }
 
 initReviewLink();

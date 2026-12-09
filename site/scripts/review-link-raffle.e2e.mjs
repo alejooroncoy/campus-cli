@@ -33,6 +33,11 @@ try{for(const engine of [chromium,webkit]){
    const landing=fixture.origin+'/sorteos/?source=back-check';
    await page.goto(landing);await page.getByText('Participaciones abiertas',{exact:true}).waitFor();
    await page.locator('[data-raffle-enter]').click();await page.waitForFunction(()=>document.querySelector('[data-review-link]')?.dataset.bound==='true');
+   await page.locator('[data-review-login]:enabled').waitFor();
+   assert.equal(await page.locator('[data-review-link-form]').isVisible(),false);
+   await page.getByText('Si participas en el sorteo, usamos tu cuenta para registrar tus oportunidades y contactarte si ganas.',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'Continuar con Google',exact:true}).click();await page.locator('[data-review-link-form]').waitFor();
+   assert.equal(fixture.state.submissions.length,0);
    const unfinished='Mi reseña sigue aquí al volver.';await page.locator('[data-review-text]').fill(unfinished);
    await page.getByRole('link',{name:'Cerrar',exact:true}).click();await page.waitForURL(landing);
    await page.locator('[data-raffle-enter]').click();await page.locator('[data-review-link-form]').waitFor();
@@ -41,7 +46,7 @@ try{for(const engine of [chromium,webkit]){
    const fields=['[data-other-university]','[data-professor-field]','[data-review-experience-field]','[data-review-course-field]','[data-review-rating-field]','[data-review-term-field]'];
    let previous=-1;for(const selector of fields){const field=page.locator(selector);assert.equal(await field.isVisible(),true);const box=await field.boundingBox();assert.ok(box.y>previous);previous=box.y;}
    assert.equal(await page.locator('[data-professor-input]').isDisabled(),true);
-   assert.equal(new URL(page.url()).pathname,'/profes/resena/');assert.equal(await page.getByText('Conectar IA',{exact:false}).count(),0);assert.equal(fixture.state.authStarts,0);
+   assert.equal(new URL(page.url()).pathname,'/profes/resena/');assert.equal(await page.getByText('Conectar IA',{exact:false}).count(),0);assert.equal(fixture.state.authStarts,1);
    const consent=page.locator('[data-raffle-consent]');await consent.waitFor();await page.waitForFunction(()=>!document.querySelector('[data-raffle-consent]').disabled);
    assert.equal(await consent.isChecked(),false);assert.equal(await page.locator('[data-raffle-fields]').isVisible(),false);
    await experience();const preserved=await page.locator('[data-review-text]').inputValue();
@@ -63,7 +68,7 @@ try{for(const engine of [chromium,webkit]){
 
    // Older drafts chose the professor first. Restore its university without losing zero rating or term.
    await page.evaluate(key=>sessionStorage.setItem(key,JSON.stringify({professor:{id:7,slug:'docente-ficticio-de-prueba',name:'Docente ficticio de prueba',universitySlug:'upc',university:'UPC'},newProfessor:null,university:null,otherUniversity:null,text:'Un borrador anterior con comentarios útiles sobre la clase.',rating:'0',term:'2026-2',courseQuery:'Curso del borrador anterior',pendingSubmit:false,savedAt:Date.now()})),draftKey);
-   await page.goto(fixture.origin+'/profes/resena/?raffle=resenas-2026');await page.waitForFunction(()=>document.querySelector('[data-review-link]')?.dataset.bound==='true');
+   await page.goto(fixture.origin+'/profes/resena/?raffle=resenas-2026');await page.locator('[data-review-link-form]').waitFor();
    assert.equal(await page.locator('[data-university-chip-text]').textContent(),'Universidad Peruana de Ciencias Aplicadas');assert.equal(await page.locator('[data-professor-chip]').isVisible(),true);
    assert.equal(await page.locator('[data-review-rating]').inputValue(),'0');assert.equal(await page.locator('[data-review-term]').inputValue(),'2026-2');assert.equal(await page.locator('[data-course-input]').inputValue(),'Curso del borrador anterior');
    await page.evaluate(key=>sessionStorage.setItem(key,JSON.stringify({professor:null,newProfessor:'María Del Solar',university:null,otherUniversity:null,text:'Un borrador anterior de un profesor que todavía no aparece.',rating:'0',term:'2026-2',pendingSubmit:false,savedAt:Date.now()})),draftKey);
@@ -119,6 +124,7 @@ try{for(const engine of [chromium,webkit]){
    await page.route(/\/api\/app\/session\/?$/,r=>r.fulfill({json:{authenticated:fixture.state.scenario!=='guest',universityConfirmed:Boolean(declaredUniversity),university:declaredUniversity}}));
    await page.route(/\/api\/app\/university\/?$/,r=>{const body=r.request().postDataJSON();declarations.push(body);declaredUniversity={id:null,name:body.universityName};return r.fulfill({json:{university:declaredUniversity}});});
    await page.goto(fixture.origin+'/profes/resena/?raffle=resenas-2026');
+   await page.getByRole('button',{name:'Continuar con Google',exact:true}).click();await page.locator('[data-review-link-form]').waitFor();
    const addUniversity=page.getByRole('button',{name:'Agregar universidad',exact:true});await addUniversity.waitFor();
    await page.locator('[data-university-input]').fill('Universidad Nueva');await page.locator('[data-university-list] .resena__note').waitFor();await addUniversity.click();
    const manualUniversity=page.getByRole('textbox',{name:'Nombre completo de tu universidad',exact:true});await manualUniversity.fill('');
