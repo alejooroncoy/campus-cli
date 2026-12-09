@@ -1,6 +1,6 @@
-import 'posthog-js/dist/posthog-recorder';
-import posthog from 'posthog-js/dist/module.no-external';
-import type { CaptureResult, PostHog } from 'posthog-js/dist/module.no-external';
+import 'posthog-js/dist/posthog-recorder.js';
+import posthog from 'posthog-js/dist/module.no-external.js';
+import type { CaptureResult, PostHog } from 'posthog-js/dist/module.no-external.js';
 
 interface ReplaySession {
   distinctId: string;
