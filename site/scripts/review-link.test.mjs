@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { transform } from 'esbuild';
 import {readReviewSearchEntry} from '../src/scripts/review-search-entry.ts';
-import {validReviewUniversityChoice,reviewUniversityMatches} from '../src/scripts/review-university-choice.ts';
+import {validReviewUniversityChoice,reviewUniversityMatches,reviewUniversitySearchMatches} from '../src/scripts/review-university-choice.ts';
 
 const source = await readFile(new URL('../src/scripts/review-professor-name.ts', import.meta.url), 'utf8');
 const fn = source.slice(source.indexOf('export function validNewProfessorName'), source.indexOf('\n}\n', source.indexOf('export function validNewProfessorName')) + 2);
@@ -37,6 +37,25 @@ test('se puede elegir una universidad fuera de los cinco catálogos o escribir u
  assert.equal(validReviewUniversityChoice({id:null,name:'Université de Montréal'}),true);
  assert.equal(validReviewUniversityChoice({name:'清华大学'}),true);
  for(const choice of [{id:0,name:'Universidad QA'},{id:Infinity,name:'Universidad QA'},{name:'<b>Universidad</b>'},{name:'a'.repeat(161)},null])assert.equal(validReviewUniversityChoice(choice),false);
+});
+
+test('encuentra universidades registradas por su sigla aunque el catálogo no tenga shortName',()=>{
+ for(const [query,name] of [['UPN','Universidad Privada del Norte'],['ULIMA','Universidad de Lima'],['ucv','Universidad Cesar Vallejo'],['UPC','Universidad Peruana de Ciencias Aplicadas'],['UTP','Universidad Tecnológica del Perú'],['PUCP','Pontificia Universidad Católica del Perú'],['UNALM','Universidad Nacional Agraria La Molina'],['UNAP','Universidad Nacional de la Amazonía Peruana']]){
+  const choice={id:99,name,shortName:null};
+  assert.equal(reviewUniversitySearchMatches(choice,query),true,query);
+  assert.equal(reviewUniversitySearchMatches(choice,query,true),true,query);
+ }
+});
+test('las siglas ambiguas ofrecen las universidades por separado sin alterar su identidad',()=>{
+ const choices=[{id:11,name:'Universidad de Palermo',shortName:null},{id:22,name:'Universidad del Pacífico',shortName:null}];
+ assert.deepEqual(choices.filter(choice=>reviewUniversitySearchMatches(choice,'UP',true)),choices);
+ assert.equal(reviewUniversityMatches(choices[0],choices[1]),false);
+});
+test('buscar siglas conserva la búsqueda por nombre y permite agregar universidades realmente nuevas',()=>{
+ const choice={id:99,name:'Universidad Tecnológica del Perú',shortName:null};
+ assert.equal(reviewUniversitySearchMatches(choice,'tecnologica del peru'),true);
+ assert.equal(reviewUniversitySearchMatches(choice,'tecnologica',true),false);
+ assert.equal(reviewUniversitySearchMatches(choice,'Universidad Nueva de Prueba'),false);
 });
 
 test('la reseña solo continúa si la universidad elegida coincide con la cuenta confirmada',()=>{
