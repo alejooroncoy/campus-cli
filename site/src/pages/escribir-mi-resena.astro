@@ -1,10 +1,10 @@
 ---
-import Base from "../../layouts/Base.astro";
+import Base from "../layouts/Base.astro";
 // Google antes del formulario. Volver del acceso nunca publica una reseña.
 ---
 <Base compact headerAction={{label:"Cerrar",href:"/profes/",id:"review-close"}} title="Escribe la reseña de tu profe | Campus"
   description="Entra gratis y cuenta cómo te fue con tu profe. Busca tu universidad y profesor, escribe tu experiencia y envíala. Tu nombre no se muestra."
-  canonical="https://campuscli.com/profes/resena/" robots="noindex,follow"
+  canonical="https://campuscli.com/escribir-mi-resena/" robots="noindex,follow"
   ogImage="https://campuscli.com/assets/og-resena.jpg" ogImageType="image/jpeg"
   ogImageAlt="¿Cómo te fue con tu profe? Cuéntalo en un minuto, sin tu nombre. campuscli.com/resena">
   <main class="resena shell" data-review-link>
@@ -145,7 +145,7 @@ import Base from "../../layouts/Base.astro";
     </section>
     <noscript><p>Activa JavaScript para escribir tu reseña. También puedes buscar a tu profe en <a href="/profes/">Profesores</a>.</p></noscript>
   </main>
-  <script src="../../scripts/review-link.ts"></script>
+  <script src="../scripts/review-link.ts"></script>
 </Base>
 
 <style is:global>

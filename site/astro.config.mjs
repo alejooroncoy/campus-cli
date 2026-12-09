@@ -102,7 +102,7 @@ for (const slug of ["terminos", "privacidad", "no-afiliacion"]) {
 }
 
 // Google should discover the public catalogue and guides in the sitemap.
-const noindexRoutes = new Set(["/profes/resena/", "/upc/verano-2027/matricula/"]);
+const noindexRoutes = new Set(["/profes/resena/", "/escribir-mi-resena/", "/upc/verano-2027/matricula/"]);
 const excludedPrefixes = [
   "/ucal/avisos/",
   "/clase/",

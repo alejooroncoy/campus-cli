@@ -41,3 +41,4 @@ for (const uni of ['upn','ulima','palermo','ucv']) {
 }
 assert.equal(universityReturnPath('/profes/pucp/maria-perez/escribir/'),null);
 assert.equal(universityReturnPath('/profes/resena/'),'/profes/resena/');
+assert.equal(universityReturnPath('/escribir-mi-resena/'),'/escribir-mi-resena/');
