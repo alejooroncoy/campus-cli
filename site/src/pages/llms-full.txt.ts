@@ -13,7 +13,7 @@ import profesBody from "../html/profes/index.html?raw";
 import turnitinBody from "../html/turnitin/index.html?raw";
 import blackboardUpcBody from "../html/blackboard-upc/index.html?raw";
 import chatgptBody from "../html/blackboard-chatgpt/index.html?raw";
-import mcpBody from "../html/blackboard-mcp/index.html?raw";
+import { blackboardMcpBody as mcpBody } from "../lib/blackboard-mcp-page";
 import cliBody from "../html/blackboard-cli/index.html?raw";
 
 /**
@@ -68,8 +68,8 @@ export const GET: APIRoute = async () => {
       body: profesBody,
     },
     {
-      title: "Blackboard UPC: tareas, notas y materiales con IA",
-      description: "Consulta tu Aula Virtual UPC desde ChatGPT o Claude con Campus.",
+      title: "Blackboard UPC: cómo iniciar sesión en el Aula Virtual",
+      description: "Acceso oficial, recuperación de clave y guía de cursos, tareas y notas.",
       url: "https://campuscli.com/blackboard-upc/",
       body: blackboardUpcBody,
     },
@@ -81,9 +81,9 @@ export const GET: APIRoute = async () => {
       body: chatgptBody,
     },
     {
-      title: "Blackboard MCP: el Aula Virtual UPC dentro de tu asistente de IA",
+      title: "Blackboard MCP para estudiantes",
       description:
-        "Qué puede consultar el conector, cómo trata la sesión de la universidad y qué límites tiene.",
+        "Cómo configurar el servidor MCP local o remoto para consultar Blackboard Learn.",
       url: "https://campuscli.com/blackboard-mcp/",
       body: mcpBody,
     },

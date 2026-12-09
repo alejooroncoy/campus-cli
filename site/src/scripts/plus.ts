@@ -3,18 +3,18 @@ import { analyticsHeaders, track } from './analytics';
 import { uploadError } from './turnitin-upload';
 import type { CampusSession } from './campus-session';
 import { mountPlusSurvey } from './plus-survey.ts';
-import { firstMonthOffer, showPlusPrice } from './plus-pricing.ts';
-import { asProgram, keepInUrl, offerCopy, openProgram, requestedProgram, reservedCopy, type ReservationProgram, type ReservationState } from './plus-reservation.ts';
+import { firstMonthOffer, formatSoles as money, showPlusPrice } from './plus-pricing.ts';
+import { asProgram, keepInUrl, offerCopy, openProgram, plusReturnPath, requestedProgram, reservationStartCopy, reservedCopy, type ReservationProgram, type ReservationState } from './plus-reservation.ts';
+import { universitySetupHref } from './university-onboarding';
 
 /** La encuesta «¿qué te frena?» espera a que la persona haya mirado la oferta sin decidir; nunca compite con el primer clic. */
 const PLUS_SURVEY_DELAY_MS=20000;
 /** Si Flow no abrió en este tiempo, se muestra la vista con el enlace para continuar. */
 const FLOW_FALLBACK_MS=8000;
 
-type Order = {program?:string;id:string;accountId:number;kind:string;cohort:string;status:string;amountCents:number;renewalCents:number;expiresAt:string;createdAt:string;activeUntil:string|null;note:string;isTest?:boolean;paymentMethod?:'flow'};
+type Order = {program?:string;startsAt?:string;id:string;accountId:number;kind:string;cohort:string;status:string;amountCents:number;renewalCents:number;expiresAt:string;createdAt:string;activeUntil:string|null;note:string;isTest?:boolean;paymentMethod?:'flow';flowCard?:true};
 type SubscriptionState='none'|'reserved'|'active'|'expiring'|'expired';
-type State = {orders:Order[];currentPlan:string;subscription:{activeUntil:string;renewalCents:number;isTest?:boolean}|null;subscriptionState?:SubscriptionState;renewableFrom?:string|null;planByRole?:boolean;admin:boolean;enabled:boolean;eligible:boolean;blocked:boolean;unavailable:boolean;flowAvailable?:boolean;reservation?:ReservationState};
-const money=(cents:number)=>`S/${cents/100}`;
+type State = {orders:Order[];currentPlan:string;subscription:{activeUntil:string;renewalCents:number;isTest?:boolean}|null;subscriptionState?:SubscriptionState;renewableFrom?:string|null;planByRole?:boolean;admin:boolean;enabled:boolean;eligible:boolean;blocked:boolean;unavailable:boolean;flowAvailable?:boolean;cardAvailable?:boolean;reservation?:ReservationState};
 const date=(value:string)=>new Date(value).toLocaleDateString('es-PE',{day:'numeric',month:'long',year:'numeric'});
 /** Same rule as the server, used only while an older server does not send subscriptionState. */
 const phaseFromDate=(until:string):SubscriptionState=>{const left=new Date(until).getTime()-Date.now();return left<=0?'expired':left<=7*86400000?'expiring':'active';};
@@ -30,6 +30,14 @@ function mount(){
   let surveySession:CampusSession|undefined;
   const find=<T extends HTMLElement>(key:string)=>root.querySelector<T>(`[data-plus-${key}]`)!;
   const text=(key:string,value:string)=>{find(key).textContent=value;};
+  const back = plusReturnPath(wanted);
+  find<HTMLAnchorElement>('login').href = `/api/app/auth/start?return=${encodeURIComponent(back)}`;
+  find<HTMLAnchorElement>('university-link').href = universitySetupHref(back);
+  function renderStart(key:string,program:ReservationProgram|null,startsAt?:string|null){
+    const node=find(key);
+    node.hidden=!(program&&startsAt);
+    node.textContent=program&&startsAt?reservationStartCopy(program,startsAt):'';
+  }
   const status=find('message'),form=find<HTMLFormElement>('form'),input=form.elements.namedItem('receipt') as HTMLInputElement;
   let disposed=false,quote:Order|null=null,timer:ReturnType<typeof setInterval>|undefined,busy=false,pendingPayment=false,poll=0,currentOwner:string|undefined;
   const message=(value='',error=false,loading=false)=>{
@@ -40,13 +48,18 @@ function mount(){
   const flowLink=find<HTMLAnchorElement>('flow-link'),flowResume=find<HTMLButtonElement>('flow-resume');
   const flowPrice=(order:Order)=>{
     text('flow-amount',money(order.amountCents));
-    text('flow-renewal',`Luego ${money(1000)} por mes, solo si renuevas.`);
+    text('flow-renewal',`Luego ${money(order.renewalCents)} por mes, solo si renuevas.`);
+    renderStart('flow-reservation',asProgram(order.program),order.startsAt);
   };
-  /** A started QR payment reads as unfinished; a new one reads as the next step. */
-  const flowCopy=(resuming:boolean)=>{
-    text('flow-kicker',resuming?'PAGO SIN TERMINAR':'PAGO CON QR');
-    text('flow-title',resuming?'Termina tu pago.':'Paga con Yape o Plin.');
-    text('flow-copy',resuming?'Flow todavía no confirma este pago. Si ya pagaste, actualiza el estado; si no, termínalo aquí. No se cobra dos veces.':'En Flow verás el QR para pagar con Yape o Plin. Plus se activa cuando Flow confirma el pago.');
+  /** A started Flow payment reads as unfinished; a new one reads as the next step. */
+  const flowCopy=(resuming:boolean,order:Order)=>{
+    text('flow-kicker',resuming?'PAGO SIN TERMINAR':order.flowCard?'PAGO ÚNICO':'PAGO CON QR');
+    text('flow-title',resuming?'Termina tu pago.':order.flowCard?'Paga con tarjeta.':'Paga con Yape o Plin.');
+    text('flow-link',order.flowCard?'Ir a pagar con tarjeta':'Ir a pagar por QR');
+    const instructions=order.flowCard
+      ? 'Ingresa tu tarjeta en Flow. Es un pago único, sin renovación automática.'
+      : 'En Flow verás el QR para pagar con Yape o Plin.';
+    text('flow-copy',resuming?'Flow todavía no confirma este pago. Si ya pagaste, actualiza el estado; si no, termínalo aquí. No se cobra dos veces.':order.startsAt?instructions:instructions+' Plus se activa cuando Flow confirma el pago.');
   };
   /** Medir la salida a Flow: sin esto no se distingue quien abandonó en Campus de quien abandonó en Flow. */
   let navigating=false,readyQr=false,flowOrder:Order|undefined,fallbackTimer:ReturnType<typeof setTimeout>|undefined;
@@ -74,14 +87,15 @@ function mount(){
   }
   function failure(error:unknown){if(disposed)return;message(error instanceof Error?error.message:'No pudimos conectar con Campus. Vuelve a intentarlo sin volver a pagar.',true);track('campus_flow_failed',{step:'plus',plus_step:lastView,error_kind:error instanceof TypeError?'network':'rejected'});}
   function expired(){const ended=quote!==null&&Date.now()>=new Date(quote.expiresAt).getTime();find<HTMLButtonElement>('submit').disabled=busy||ended;find('requote').hidden=!ended;if(ended&&!expiryTracked){expiryTracked=true;track('campus_plus_quote_expired',{plus_step:'payment'});}if(ended)message('Tu reserva de precio venció. Vuelve a comprobarlo antes de pagar. Si ya pagaste, contacta a soporte.',true);return ended;}
-  /** `offer`: el botón de la oferta con QR, el único que lleva directo a Flow. Reintentos y renovaciones muestran antes el monto. */
-  async function checkout(origin:'offer'|'other'|'resume'='other'){
-    const resume=origin==='resume',direct=resume||(origin==='offer'&&lastView==='ready'&&readyQr);
-    if(busy)return;busy=true;root.querySelectorAll<HTMLButtonElement>('[data-plus-checkout],[data-plus-renew],[data-plus-retry],[data-plus-flow-resume]').forEach(b=>b.disabled=true);message(resume?'Abriendo tu pago…':'Comprobando tu precio…',false,true);
+  const checkoutButtons=root.querySelectorAll<HTMLButtonElement>('[data-plus-checkout],[data-plus-checkout-card],[data-plus-renew],[data-plus-renew-card],[data-plus-retry],[data-plus-flow-resume]');
+  /** Las reservas y el pago con tarjeta muestran el monto antes de abrir Flow. */
+  async function checkout(origin:'offer'|'other'|'resume'='other',card=false){
+    const resume=origin==='resume',direct=origin==='offer'&&lastView==='ready'&&readyQr&&!reserve&&!card;
+    if(busy)return;busy=true;checkoutButtons.forEach(b=>b.disabled=true);message(resume?'Abriendo tu pago…':'Comprobando tu precio…',false,true);
     surveyFor('payment');
     track('campus_plus_checkout_started',{plus_step:lastView});
     try{
-      const value=await api('checkout',reserve?{reserve:true,program:reserve}:{});expiryTracked=false;if(disposed)return;
+      const value=await api('checkout',{...(reserve?{reserve:true,program:reserve}:{}),...(card?{payment:'card'}:{})});expiryTracked=false;if(disposed)return;
       quote=value.order;
       find('qa').hidden=!quote!.isTest;
       if(quote!.status==='payment_review'||quote!.status==='active'){quote=null;await load();return;}
@@ -89,27 +103,27 @@ function mount(){
         const url=new URL(value.checkoutUrl);
         if(url.protocol!=='https:'||!(url.hostname==='flow.cl'||url.hostname.endsWith('.flow.cl')))throw Error('No pudimos abrir el pago de Flow.');
         find('qa').hidden=true;
-        // El QR vive en Flow: desde la oferta se va directo allí, sin una pantalla intermedia que pida otro clic.
-        // Los demás caminos (pago observado, precio vencido, renovación) muestran primero el monto y el enlace.
-        flowPrice(quote!);flowCopy(resume);flowLink.href=url.href;flowLink.hidden=false;flowResume.hidden=true;
+        flowPrice(quote!);flowCopy(resume,quote!);flowLink.href=url.href;flowLink.hidden=false;flowResume.hidden=true;
         track('campus_plus_checkout_viewed',{offer:value.order.cohort,amount_cents:value.order.amountCents});
         const order=quote!;flowOrder=order;quote=null;pendingPayment=true;
-        if(direct){message('Abriendo Flow…');openFlow(url.href,resume?'resume':'checkout',order);}
-        else{show('flow');message();}
+        if(resume||(direct&&!order.startsAt&&!order.flowCard)){message('Abriendo Flow…');openFlow(url.href,resume?'resume':'checkout',order);}
+        else{show('flow');message();find('flow-title').focus();}
         return;
       }
       form.reset();
       text('filename','Seleccionar comprobante');
       find('file-feedback').hidden=true;input.removeAttribute('aria-invalid');
       text('copy','Copiar número');
-      text('offer',quote!.kind==='activation'&&quote!.amountCents<quote!.renewalCents?'PRECIO DE FINALES · TU PRIMER MES':'CAMPUS PLUS');
-      text('amount',money(quote!.amountCents));text('pay-amount',money(quote!.amountCents));text('renewal',`Después, ${money(1000)} al mes. Solo si decides renovar; sin cobros automáticos.`);
+      text('offer',quote!.startsAt?'RESERVA DE VERANO':quote!.kind==='activation'&&quote!.amountCents<quote!.renewalCents?'PRECIO DE FINALES · TU PRIMER MES':'CAMPUS PLUS');
+      text('payment-title',quote!.startsAt?'Tu pago de la reserva':'Tu pago de este mes');
+      renderStart('payment-reservation',asProgram(quote!.program),quote!.startsAt);
+      text('amount',money(quote!.amountCents));text('pay-amount',money(quote!.amountCents));text('renewal',`Después, ${money(quote!.renewalCents)} al mes. Solo si decides renovar; sin cobros automáticos.`);
       text('expiry',`Precio reservado hasta las ${new Date(quote!.expiresAt).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'})}. Si vence antes de pagar, vuelve a comprobar tu precio.`);
       text('phone',value.phone);text('holder',value.holder);show('payment');message();
       track('campus_plus_checkout_viewed',{offer:quote!.cohort,amount_cents:quote!.amountCents});
       find('view="payment"')?.scrollIntoView?.({block:'start',behavior:'smooth'});
-      root.querySelector<HTMLElement>('#plus-pay-title')?.focus({preventScroll:true});
-    }catch(error){failure(error);surveyFor(lastView);}finally{busy=false;root.querySelectorAll<HTMLButtonElement>('[data-plus-checkout],[data-plus-renew],[data-plus-retry],[data-plus-flow-resume]').forEach(b=>b.disabled=false);expired();}
+      find('payment-title').focus({preventScroll:true});
+    }catch(error){failure(error);surveyFor(lastView);}finally{busy=false;checkoutButtons.forEach(b=>b.disabled=false);expired();}
   }
   flowLink.onclick=()=>{if(!flowLink.href||navigating)return;track('campus_plus_flow_opened',{flow_source:'link',...(flowOrder?{offer:flowOrder.cohort,amount_cents:flowOrder.amountCents}:{})});};
   /** One panel for the paid month: where it stands, when renewal opens and what was paid. */
@@ -163,7 +177,12 @@ function mount(){
       find('qa').hidden=true;
       currentOwner=session.authenticated?session.analyticsId??session.email??'account':'guest';
       readyQr=false;
-      if(!session.authenticated){showPlusPrice(root,config,true);pendingPayment=false;show('guest');message();return;}
+      if(!session.authenticated){
+        showPlusPrice(root,config,true);
+        text('guest-payment',config.cardAvailable?'Paga con tarjeta, Yape o Plin. El pago es único.':'Paga con Yape o Plin, sin cobro automático.');
+        renderStart('guest-reservation',reserve,reserve?config.reservation?.programs?.[reserve]?.startsAt:null);
+        pendingPayment=false;show('guest');message();return;
+      }
       if(!config.ordersAvailable){show('unavailable');message('No pudimos comprobar los pagos de Plus. No realices un pago nuevo.',true);return;}
       if(wanted)try{history.replaceState(history.state,'',keepInUrl(wanted,location.href,sessionStorage));}catch{/* Sin almacenamiento sigue en memoria. */}
       const state:State=await api('state');if(disposed)return;
@@ -180,11 +199,11 @@ function mount(){
       const quoted=state.orders.find(order=>order.status==='quoted');
       if(quoted)reserve=asProgram(quoted.program);
       // Renewing is offered only from the active branch below; any other state starts without it.
-      find('renew').hidden=true;
+      find('renew').hidden=true;find('renew-card').hidden=true;
       if(!pendingFlow){flowLink.removeAttribute('href');flowLink.hidden=true;}
       if(pending){show('pending');message();track('campus_plus_status_viewed',{plus_status:'payment_review',is_test:pending.isTest===true});}
       else if(pendingFlow){
-        flowPrice(pendingFlow);flowCopy(true);flowResume.hidden=!flowLink.hidden;show('flow');message();
+        flowPrice(pendingFlow);flowCopy(true,pendingFlow);flowResume.hidden=!flowLink.hidden;show('flow');message();
       }
       else if(state.reservation?.reserved&&state.reservation.startsAt){
         show('active');message();text('active-until',reservedCopy(state.reservation));
@@ -197,6 +216,7 @@ function mount(){
         const testActive=state.subscription?.isTest===true&&phaseFromDate(state.subscription.activeUntil)!=='expired';
         show('active');message();text('active-until',testActive?`Acceso de prueba hasta el ${date(state.subscription!.activeUntil)}. No se registró ningún pago.`:state.subscription&&!state.subscription.isTest&&paidPhase!=='expired'?`Tu mes está activo hasta el ${date(state.subscription.activeUntil)}.`:'Tu cuenta tiene acceso a Campus Plus.');
         find('renew').hidden=state.planByRole===true||!state.enabled||!state.eligible||!state.subscription||paidPhase!=='expiring';
+        find('renew-card').hidden=find('renew').hidden||!state.cardAvailable;
         track('campus_plus_status_viewed',{plus_status:'active'});
       }else if(!state.enabled){show('unavailable');message('La activación de Plus está pausada. No realices un pago nuevo.',true);}
       else if(!state.eligible){show('university');message();}
@@ -205,13 +225,16 @@ function mount(){
       }else{
         const manualQuote=state.orders.some(order=>order.status==='quoted'&&!order.paymentMethod);
         const qr = Boolean(state.flowAvailable && !manualQuote);readyQr=qr;
-        find('ready-copy').hidden = !qr;
-        text('ready-title',state.subscription&&!state.subscription.isTest?'Renueva tu mes.':'Así activas tu mes.');
+        find('ready-copy').hidden = !qr || Boolean(reserve);
+        find('ready-reservation').hidden = !reserve;
+        text('ready-title',reserve?'Reserva tu Campito de verano.':state.subscription&&!state.subscription.isTest?'Renueva tu mes.':'Así activas tu mes.');
+        if(reserve)text('reservation-copy',offerCopy(reserve,config));
         // The three steps are for a first payment; someone renewing already knows them.
-        find('manual-overview').hidden = qr || Boolean(state.subscription&&!state.subscription.isTest);
-        show('ready');message();find('checkout').textContent=state.orders.some(o=>o.status==='quoted')?'Retomar instrucciones de pago':state.subscription&&!reserve?'Renovar mi mes':qr?'Pagar con Yape o Plin':'Ver precio y cómo pagar';
-        if(reserve){text('ready-title','Reserva tu Campito de verano.');find('manual-overview').hidden=true;find('ready-copy').hidden=false;find('ready-copy').textContent=`${offerCopy(reserve,config)} `;
-          const terms=document.createElement('a');terms.className='app-text-link';terms.href='/cancelaciones-y-devoluciones/';terms.textContent='Cancelaciones y devoluciones';find('ready-copy').append(terms);}}
+        const offerCard=state.cardAvailable===true&&!quoted;
+        find('manual-overview').hidden = Boolean(reserve) || qr || offerCard || Boolean(state.subscription&&!state.subscription.isTest);
+        find('checkout-card').hidden=!offerCard;
+        show('ready');message();find('checkout').textContent=quoted?'Retomar instrucciones de pago':offerCard?'Pagar con Yape o Plin':reserve?'Revisar mi reserva':state.subscription?'Renovar mi mes':qr?'Pagar con Yape o Plin':'Ver precio y cómo pagar';
+      }
       // The test notice describes the panel on screen, never a past test the student is not looking at.
       find('qa').hidden=!(lastView==='pending'&&pending?.isTest||lastView==='active'&&state.subscription?.isTest&&phaseFromDate(state.subscription.activeUntil)!=='expired'&&!state.orders.some(order=>order.status==='active'&&order.paymentMethod==='flow'));
       renderSubscription(state,session.email);
@@ -221,6 +244,8 @@ function mount(){
     }catch(error){if(!disposed){show('unavailable');failure(error);}}
   }
   find<HTMLButtonElement>('checkout').onclick=()=>void checkout('offer');find<HTMLButtonElement>('renew').onclick=()=>void checkout();find<HTMLButtonElement>('retry').onclick=()=>void checkout();
+  find<HTMLButtonElement>('checkout-card').onclick=()=>void checkout('offer',true);
+  find<HTMLButtonElement>('renew-card').onclick=()=>void checkout('other',true);
   flowResume.onclick=()=>void checkout('resume');
   find<HTMLButtonElement>('requote').onclick=()=>void checkout();
   root.querySelectorAll<HTMLButtonElement>('[data-plus-refresh]').forEach(button=>button.onclick=()=>void load());

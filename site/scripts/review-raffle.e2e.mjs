@@ -17,7 +17,9 @@ try{for(const engine of [chromium,webkit]){
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    await page.getByRole('link',{name:'Leer las bases',exact:true}).click();await page.getByRole('heading',{name:'Bases del sorteo de reseñas',exact:true}).waitFor();assert.equal(await page.getByText(/Solo reseñas nuevas enviadas/).isVisible(),true);
    await page.getByRole('link',{name:'Volver al sorteo',exact:true}).first().click();await page.getByText('Participaciones abiertas',{exact:true}).waitFor();
-   await page.locator('.raffle-hero [data-raffle-enter]').click();await page.getByRole('dialog').waitFor();
+   // Keep coverage of the legacy chat modal. The landing's direct form is tested in review-link-raffle.e2e.mjs.
+   assert.equal(await page.locator('.raffle-hero [data-raffle-enter]').getAttribute('href'),'/profes/resena/?raffle=resenas-2026');
+   await page.goto(fixture.origin+'/app/asistente/?modal=review&raffle=resenas-2026');await page.getByRole('dialog').waitFor();
    await page.getByRole('textbox',{name:'Curso',exact:true}).fill('Curso');await page.getByRole('button',{name:/Curso ficticio de prueba/}).click();
    await page.getByRole('button',{name:/Docente ficticio de prueba/}).click();
    await page.getByRole('textbox',{name:'Tu experiencia',exact:true}).fill('Explicó con ejemplos claros y las evaluaciones incluyeron lo practicado.');
@@ -28,7 +30,7 @@ try{for(const engine of [chromium,webkit]){
    await page.getByRole('button',{name:'Confirmar y enviar',exact:true}).click();await page.getByRole('heading',{name:'Reseña recibida',exact:true}).waitFor();
    assert.equal(await page.getByText(/Tu código de participación: CP-000001/).isVisible(),true);assert.equal(fixture.state.submissions.length,1);assert.deepEqual(fixture.state.submissions[0].raffle,{rulesVersion:'2026-12-07.3',experienceConfirmed:true,eligibilityConfirmed:true});
    await page.getByRole('link',{name:'Consultar mis participaciones y los sorteos'}).click();await page.getByText('Válida: suma una participación',{exact:true}).waitFor();assert.equal(await page.locator('.raffle-mine__entry').count(),1);assert.equal(await page.getByText('Tu código: CP-000001',{exact:true}).isVisible(),true);assert.ok(!(await page.locator('.raffle-mine__entry').innerText()).includes(fixture.state.entries[0].ticket));
-   fixture.state.scenario='offline';await page.reload();await page.getByText('No pudimos comprobar el sorteo',{exact:true}).waitFor();assert.equal(await page.locator('.raffle-hero [data-raffle-enter]').getAttribute('aria-disabled'),'true');
+   fixture.state.scenario='offline';await page.reload();await page.getByText('No pudimos comprobar el sorteo',{exact:true}).waitFor();assert.notEqual(await page.locator('.raffle-hero [data-raffle-enter]').getAttribute('aria-disabled'),'true');
    fixture.state.scenario='guest';await page.getByRole('button',{name:'Volver a comprobar',exact:true}).click();await page.getByRole('button',{name:'Volver a cargar mis participaciones',exact:true}).click();await page.getByRole('link',{name:'Iniciar sesión para consultar',exact:true}).waitFor();
    fixture.state.scenario='drawn';await page.reload();await page.getByText('Fechas y resultados',{exact:true}).click();await page.getByRole('link',{name:'Ver acta del sorteo',exact:true}).waitFor();assert.ok((await page.locator('[data-round-status]').first().textContent()).includes('Premio pendiente de entrega'));
    fixture.state.scenario='held';await page.goto(fixture.origin+'/profes/upc/docente-ficticio-de-prueba/escribir/');

@@ -66,6 +66,9 @@ jobs:
       - name: Install site browsers (Chromium and WebKit)
         run: npm --prefix site exec -- playwright install chromium webkit
         timeout-minutes: 5
+      - name: Direct review from raffle landing, login draft and optional consent
+        run: node site/scripts/review-link-raffle.e2e.mjs
+        timeout-minutes: 3
       - name: Review raffle consent, receipt and silent Campito replay
         run: |
           node site/scripts/review-raffle.e2e.mjs
@@ -78,7 +81,9 @@ jobs:
         run: npm --prefix site run test:home-header
         timeout-minutes: 2
       - name: Summer catalogue, lazy controls and instructor opinions
-        run: npm --prefix site run test:verano-epe
+        run: |
+          npm --prefix site run test:verano-epe
+          npm --prefix site run test:verano-banner
         timeout-minutes: 2
       - name: Imported README viewer
         run: npm --prefix site run test:library-readme
@@ -96,6 +101,9 @@ jobs:
         timeout-minutes: 2
       - name: Precio de finales antes y después del 19 de diciembre
         run: npm --prefix site run test:plus-finales
+        timeout-minutes: 2
+      - name: Reservas de verano de Pregrado y EPE
+        run: npm --prefix site run test:plus-reserve
         timeout-minutes: 2
       - name: Sidebar guest note only after the session confirms a guest
         run: npm --prefix site run test:sidebar-guest-note
