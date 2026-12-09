@@ -15,7 +15,34 @@ import Base from "../../layouts/Base.astro";
     </header>
 
     <form class="resena__card" data-review-link-form novalidate>
-      <div class="resena__field">
+      <div class="resena__field" data-other-university>
+        <div class="resena__field-head">
+          <label for="resena-universidad" data-university-label>Universidad</label>
+          <div class="resena__add-entry" data-university-hint>
+          <button type="button" class="resena__add-button" data-university-create disabled><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Agregar universidad</button>
+          </div>
+        </div>
+        <div class="resena__chip" data-university-chip hidden>
+          <span data-university-chip-text></span>
+          <button type="button" class="resena__chip-x" data-university-clear aria-label="Cambiar de universidad"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
+        </div>
+        <div class="resena__combo" data-university-combo>
+          <input id="resena-universidad" type="text" autocomplete="off" maxlength="160" placeholder="Busca por nombre o siglas" disabled
+            role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="resena-universidad-list" data-university-input />
+          <ul id="resena-universidad-list" class="resena__list" role="listbox" hidden data-university-list></ul>
+        </div>
+
+        <div class="resena__manual" data-university-create-panel hidden>
+          <input id="resena-universidad-nueva" type="text" maxlength="160" autocomplete="off" placeholder="Nombre completo de tu universidad" aria-describedby="resena-universidad-nueva-hint" data-university-create-input />
+          <p id="resena-universidad-nueva-hint" class="resena__hint">Puedes agregarla aunque todavía no esté en Campus.</p>
+          <p class="resena__hint resena__manual-error" data-university-create-error role="alert" hidden></p>
+          <div class="resena__manual-actions">
+            <button type="button" class="resena__button resena__button--light" data-university-create-confirm>Usar esta universidad</button>
+            <button type="button" class="resena__text-button" data-university-create-cancel>Volver a buscar</button>
+          </div>
+        </div>
+      </div>
+      <div class="resena__field" data-professor-field>
         <div class="resena__field-head">
           <label for="resena-profe" data-professor-label>¿Quién fue tu profe?</label>
           <div class="resena__add-entry" data-professor-create-entry>
@@ -27,11 +54,12 @@ import Base from "../../layouts/Base.astro";
           <button type="button" class="resena__chip-x" data-professor-clear aria-label="Cambiar de profe"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
         </div>
         <div class="resena__combo" data-professor-combo>
-          <input id="resena-profe" type="text" autocomplete="off" maxlength="80" placeholder="Nombre o apellido"
+          <input id="resena-profe" type="text" autocomplete="off" maxlength="80" placeholder="Primero elige tu universidad" disabled
             role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="resena-profe-list" data-professor-input />
           <ul id="resena-profe-list" class="resena__list" role="listbox" hidden data-professor-list></ul>
         </div>
 
+        <p class="resena__hint" data-professor-university-hint>Elige primero tu universidad.</p>
         <div class="resena__manual" data-professor-create-panel hidden>
           <input id="resena-profe-nuevo" type="text" maxlength="80" autocomplete="off" placeholder="Ej. Rosa Quispe" aria-describedby="resena-profe-nuevo-hint" data-professor-create-input />
           <p id="resena-profe-nuevo-hint" class="resena__hint">Escribe su nombre y apellido. Podrás dejar tu reseña aquí mismo.</p>
@@ -42,41 +70,36 @@ import Base from "../../layouts/Base.astro";
           </div>
         </div>
       </div>
-      <div data-new-university hidden>
-        <div class="resena__field" data-other-university hidden>
-          <div class="resena__field-head">
-            <label for="resena-universidad" data-university-label>Universidad</label>
-            <div class="resena__add-entry" data-university-hint>
-            <button type="button" class="resena__add-button" data-university-create disabled><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Agregar universidad</button>
-            </div>
-          </div>
-          <div class="resena__chip" data-university-chip hidden>
-            <span data-university-chip-text></span>
-            <button type="button" class="resena__chip-x" data-university-clear aria-label="Cambiar de universidad"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
-          </div>
-          <div class="resena__combo" data-university-combo>
-            <input id="resena-universidad" type="text" autocomplete="off" maxlength="160" placeholder="Busca por nombre o siglas"
-              role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="resena-universidad-list" data-university-input />
-            <ul id="resena-universidad-list" class="resena__list" role="listbox" hidden data-university-list></ul>
-          </div>
 
-          <div class="resena__manual" data-university-create-panel hidden>
-            <input id="resena-universidad-nueva" type="text" maxlength="160" autocomplete="off" placeholder="Nombre completo de tu universidad" aria-describedby="resena-universidad-nueva-hint" data-university-create-input />
-            <p id="resena-universidad-nueva-hint" class="resena__hint">Puedes agregarla aunque todavía no esté en Campus.</p>
-            <p class="resena__hint resena__manual-error" data-university-create-error role="alert" hidden></p>
-            <div class="resena__manual-actions">
-              <button type="button" class="resena__button resena__button--light" data-university-create-confirm>Usar esta universidad</button>
-              <button type="button" class="resena__text-button" data-university-create-cancel>Volver a buscar</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="resena__field">
+      <div class="resena__field" data-review-experience-field>
         <label for="resena-texto">¿Cómo te fue?</label>
         <textarea id="resena-texto" name="text" rows="5" minlength="10" maxlength="1500" aria-describedby="resena-texto-hint" data-review-text
           placeholder="¿Cómo enseña y evalúa? ¿Qué te habría servido saber antes de llevarlo?"></textarea>
         <p id="resena-texto-hint" class="resena__hint resena__text-hint"><span>Sin insultos ni datos personales.</span><span><span data-review-count>0</span>/1500</span></p>
+      </div>
+
+      <div class="resena__field" data-review-course-field>
+        <label for="resena-curso">Curso <span class="resena__optional" data-course-optional>Opcional</span></label>
+        <div class="resena__chip" data-course-chip hidden>
+          <span data-course-chip-text></span>
+          <button type="button" class="resena__chip-x" data-course-clear aria-label="Cambiar de curso"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
+        </div>
+        <div class="resena__combo" data-course-combo>
+          <input id="resena-curso" type="text" autocomplete="off" maxlength="120" placeholder="Nombre o código del curso"
+            role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="resena-curso-list" data-course-input />
+          <ul id="resena-curso-list" class="resena__list" role="listbox" hidden data-course-list></ul>
+        </div>
+      </div>
+      <div class="resena__field" data-review-rating-field>
+        <label for="resena-nota">Nota al profesor <span class="resena__optional">Opcional · De 0 a 10</span></label>
+        <select id="resena-nota" name="rating" data-review-rating>
+          <option value="">Sin nota</option>
+          {Array.from({length:11},(_,n)=><option value={n}>{n}</option>)}
+        </select>
+      </div>
+      <div class="resena__field" data-review-term-field>
+        <label for="resena-ciclo">Ciclo <span class="resena__optional" data-term-optional>Opcional</span></label>
+        <input id="resena-ciclo" type="text" maxlength="6" placeholder="Ej. 2026-2" autocomplete="off" data-review-term />
       </div>
 
       <section class="resena__raffle" data-review-raffle hidden aria-labelledby="resena-sorteo-title">
@@ -84,42 +107,8 @@ import Base from "../../layouts/Base.astro";
         <p class="resena__hint" data-raffle-status role="status">Comprobando el sorteo…</p>
         <label class="resena__raffle-choice"><input type="checkbox" data-raffle-consent disabled /><span>Quiero participar.<small>Declaro que llevé este curso, tengo 18 años o más, resido en Perú y acepto las <a href="/sorteos/bases/" target="_blank" rel="noopener noreferrer">bases del sorteo</a>.</small></span></label>
         <button class="resena__text-button" type="button" data-raffle-retry hidden>Volver a comprobar</button>
-        <div class="resena__raffle-fields" data-raffle-fields hidden>
-          <div data-raffle-course-slot></div>
-          <div class="resena__field">
-            <label for="resena-ciclo">¿En qué ciclo lo llevaste?</label>
-            <input id="resena-ciclo" type="text" maxlength="6" placeholder="Ej. 2026-2" autocomplete="off" data-review-term />
-          </div>
-          <p class="resena__hint">Para participar, completa el curso, el ciclo y al menos 40 caracteres. Tu reseña indicará que se recogió en una campaña con sorteo.</p>
-        </div>
+        <p class="resena__hint" data-raffle-fields hidden>Para participar, completa el curso, el ciclo y al menos 40 caracteres. Tu reseña indicará que se recogió en una campaña con sorteo.</p>
       </section>
-
-      <details class="resena__details" data-review-details>
-        <summary><span><span data-review-details-label>Añadir curso y nota</span> <span class="resena__optional">Opcional</span></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
-        <div class="resena__details-body">
-          <div data-optional-course-slot>
-          <div class="resena__field" data-review-course-field>
-            <label for="resena-curso">Curso</label>
-            <div class="resena__chip" data-course-chip hidden>
-              <span data-course-chip-text></span>
-              <button type="button" class="resena__chip-x" data-course-clear aria-label="Cambiar de curso"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
-            </div>
-            <div class="resena__combo" data-course-combo>
-              <input id="resena-curso" type="text" autocomplete="off" maxlength="120" placeholder="Nombre o código del curso"
-                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="resena-curso-list" data-course-input />
-              <ul id="resena-curso-list" class="resena__list" role="listbox" hidden data-course-list></ul>
-            </div>
-          </div>
-          </div>
-          <div class="resena__field">
-            <label for="resena-nota">Nota al profe <span class="resena__optional">De 0 a 10</span></label>
-            <select id="resena-nota" name="rating" data-review-rating>
-              <option value="">Sin nota</option>
-              {Array.from({length:11},(_,n)=><option value={n}>{n}</option>)}
-            </select>
-          </div>
-        </div>
-      </details>
 
       <div class="resena__confirm" data-university-panel hidden role="group" aria-labelledby="resena-uni-title">
         <p id="resena-uni-title" data-university-text></p>
@@ -173,6 +162,7 @@ import Base from "../../layouts/Base.astro";
   .resena__optional{color:var(--r-muted);font-weight:400;font-size:.8rem;margin-left:6px}
   .resena input[type=text],.resena textarea,.resena select{width:100%;min-height:50px;box-sizing:border-box;border:1px solid var(--r-line);border-radius:12px;padding:13px 14px;font:inherit;font-size:1rem;line-height:1.4;color:var(--r-ink);background:#fff}
   .resena input::placeholder,.resena textarea::placeholder{color:#59727e;opacity:1}
+  .resena input:disabled{background:#edf3f5;color:var(--r-muted)}
   .resena input[type=text]:focus,.resena textarea:focus,.resena select:focus{outline:2px solid var(--r-accent);outline-offset:2px}
   .resena textarea{resize:vertical;min-height:156px}
   .resena__combo{position:relative}
@@ -199,19 +189,12 @@ import Base from "../../layouts/Base.astro";
   .resena__hint{color:var(--r-muted);font-size:.78rem;line-height:1.5;margin:0}
   .resena__text-hint{display:flex;justify-content:space-between;gap:12px}
   .resena__text-hint>span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
-  .resena__details{border:0;border-block:1px solid #d8e6eb;border-radius:0;background:transparent;padding:0}
-  .resena__details summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;list-style:none;cursor:pointer;font-size:.875rem;font-weight:600}
-  .resena__details summary::-webkit-details-marker{display:none}
-  .resena__details summary svg{flex-shrink:0}
-  .resena__details[open] summary svg{transform:rotate(180deg)}
-  .resena__details-body{display:flex;flex-direction:column;gap:20px;padding:4px 0 24px}
   .resena__raffle{display:flex;flex-direction:column;gap:12px;border-top:1px solid #d8e6eb;padding-top:22px}
   .resena__raffle h2{font-size:1rem;line-height:1.4;letter-spacing:0;margin:0}
   .resena__raffle-choice{display:flex;align-items:flex-start;gap:12px;cursor:pointer;min-height:44px;font-size:.9rem;font-weight:600;line-height:1.5}
   .resena__raffle-choice input{width:21px;height:21px;margin:2px 0;flex-shrink:0;accent-color:var(--r-dark)}
   .resena__raffle-choice small{display:block;color:var(--r-muted);font-size:.78rem;font-weight:400;line-height:1.5;margin-top:4px}
   .resena__raffle-choice a{text-decoration:underline;text-underline-offset:3px}
-  .resena__raffle-fields{display:flex;flex-direction:column;gap:20px;padding-top:4px}
   .resena__text-button{align-self:flex-start;min-height:44px;padding:0;border:0;background:transparent;color:var(--r-accent);font:inherit;font-size:.85rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
   .resena__done .resena__receipt{background:#e8f3f7;border-radius:12px;padding:16px;box-sizing:border-box;width:100%;color:var(--r-ink);overflow-wrap:anywhere}
   .resena__submit-area{display:flex;flex-direction:column;gap:12px}

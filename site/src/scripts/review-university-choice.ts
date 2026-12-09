@@ -25,3 +25,7 @@ export function reviewUniversityMatches(choice:ReviewUniversityChoice,profile:{i
   if(choice.id!=null)return choice.id===profile.id;
   return typeof profile.name==='string'&&reviewUniversityNameKey(choice.name)===reviewUniversityNameKey(profile.name);
 }
+export function reviewProfessorMatchesUniversity(professor:{universitySlug:string},choice:ReviewUniversityChoice|null):boolean{
+  const university=PROFESSOR_UNIVERSITIES.find(item=>item.slug===professor.universitySlug);
+  return Boolean(choice&&university&&reviewUniversityMatches({name:university.name},choice));
+}

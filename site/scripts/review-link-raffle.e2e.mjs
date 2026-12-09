@@ -12,7 +12,12 @@ try{for(const engine of [chromium,webkit]){
   page.on('pageerror',e=>errors.push(e.message));
   await context.route('**/*',r=>new URL(r.request().url()).origin===fixture.origin?r.continue():r.abort());
   const reset=async()=>{await page.goto(fixture.origin+'/profes/resena/');await page.evaluate(key=>sessionStorage.removeItem(key),draftKey);};
+  const chooseUniversity=async(query=fixture.state.universitySlug==='upn'?'UPN':'UPC')=>{
+   await page.locator('[data-university-input]').fill(query);
+   await page.locator('[data-university-list] li:not(.resena__add)').first().click();
+  };
   const professor=async()=>{
+   if(!await page.locator('[data-university-chip]').isVisible())await chooseUniversity();
    await page.locator('[data-professor-input]').fill('Docente');
    await page.locator('[data-professor-list] li:not(.resena__add)').filter({hasText:'Docente ficticio de prueba'}).click();
   };
@@ -33,10 +38,17 @@ try{for(const engine of [chromium,webkit]){
    await page.locator('[data-raffle-enter]').click();await page.locator('[data-review-link-form]').waitFor();
    await page.waitForFunction(()=>document.querySelector('[data-review-link]')?.dataset.bound==='true');
    assert.equal(await page.locator('[data-review-text]').inputValue(),unfinished);assert.equal(fixture.state.submissions.length,0);
+   const fields=['[data-other-university]','[data-professor-field]','[data-review-experience-field]','[data-review-course-field]','[data-review-rating-field]','[data-review-term-field]'];
+   let previous=-1;for(const selector of fields){const field=page.locator(selector);assert.equal(await field.isVisible(),true);const box=await field.boundingBox();assert.ok(box.y>previous);previous=box.y;}
+   assert.equal(await page.locator('[data-professor-input]').isDisabled(),true);
    assert.equal(new URL(page.url()).pathname,'/profes/resena/');assert.equal(await page.getByText('Conectar IA',{exact:false}).count(),0);assert.equal(fixture.state.authStarts,0);
    const consent=page.locator('[data-raffle-consent]');await consent.waitFor();await page.waitForFunction(()=>!document.querySelector('[data-raffle-consent]').disabled);
    assert.equal(await consent.isChecked(),false);assert.equal(await page.locator('[data-raffle-fields]').isVisible(),false);
-   await experience();await consent.check();assert.equal(await page.locator('[data-course-input]').isVisible(),true);
+   await experience();const preserved=await page.locator('[data-review-text]').inputValue();
+   await page.locator('[data-university-clear]').click();assert.equal(await page.locator('[data-professor-chip]').isVisible(),false);
+   await chooseUniversity('UPN');assert.equal(await page.locator('[data-review-text]').inputValue(),preserved);
+   await page.locator('[data-university-clear]').click();await chooseUniversity('UPC');await professor();
+   await consent.check();assert.equal(await page.locator('[data-course-input]').isVisible(),true);
    await page.locator('[data-review-submit]').click();await page.getByRole('alert').filter({hasText:'Escribe el curso'}).waitFor();assert.equal(fixture.state.submissions.length,0);
    // Typing is sufficient; no selection from autocomplete is required.
    await page.locator('[data-course-input]').fill('Curso escrito sin seleccionar una sugerencia');
@@ -49,6 +61,13 @@ try{for(const engine of [chromium,webkit]){
    await page.getByText('Tu código: CP-000001.',{exact:false}).waitFor();
    await page.getByRole('link',{name:'Ver mis participaciones',exact:true}).click();await page.getByText('Tu código: CP-000001',{exact:true}).waitFor();
 
+   // Older drafts chose the professor first. Restore its university without losing zero rating or term.
+   await page.evaluate(key=>sessionStorage.setItem(key,JSON.stringify({professor:{id:7,slug:'docente-ficticio-de-prueba',name:'Docente ficticio de prueba',universitySlug:'upc',university:'UPC'},newProfessor:null,university:null,otherUniversity:null,text:'Un borrador anterior con comentarios útiles sobre la clase.',rating:'0',term:'2026-2',courseQuery:'Curso del borrador anterior',pendingSubmit:false,savedAt:Date.now()})),draftKey);
+   await page.goto(fixture.origin+'/profes/resena/?raffle=resenas-2026');await page.waitForFunction(()=>document.querySelector('[data-review-link]')?.dataset.bound==='true');
+   assert.equal(await page.locator('[data-university-chip-text]').textContent(),'Universidad Peruana de Ciencias Aplicadas');assert.equal(await page.locator('[data-professor-chip]').isVisible(),true);
+   assert.equal(await page.locator('[data-review-rating]').inputValue(),'0');assert.equal(await page.locator('[data-review-term]').inputValue(),'2026-2');assert.equal(await page.locator('[data-course-input]').inputValue(),'Curso del borrador anterior');
+   await reset();
+
    // A second review needs a new explicit opt-in; visiting the landing never silently submits an old draft.
    await page.goto(fixture.origin+'/profes/resena/?raffle=resenas-2026');await experience();await page.waitForFunction(()=>!document.querySelector('[data-raffle-consent]').disabled);
    await consent.check();await page.locator('[data-course-input]').fill('Curso pendiente');await page.locator('[data-review-term]').fill('2026-2');
@@ -57,8 +76,8 @@ try{for(const engine of [chromium,webkit]){
    assert.equal(await consent.isChecked(),true);assert.equal(await page.locator('[data-course-input]').inputValue(),'Curso pendiente');
    fixture.state.scenario='closed';await page.locator('[data-review-submit]').click();await page.getByRole('alert').filter({hasText:'El sorteo no está abierto'}).waitFor();
    assert.equal(fixture.state.submissions.length,1);assert.equal(await consent.isChecked(),true);
-   await consent.uncheck();await page.locator('[data-review-submit]').click();await page.locator('[data-review-done]').waitFor();
-   assert.equal(fixture.state.submissions.length,2);assert.equal(Object.hasOwn(fixture.state.submissions[1],'raffle'),false);assert.equal(await page.locator('[data-done-raffle]').isVisible(),false);
+   await consent.uncheck();await page.locator('[data-review-rating]').selectOption('0');await page.locator('[data-review-submit]').click();await page.locator('[data-review-done]').waitFor();
+   assert.equal(fixture.state.submissions.length,2);assert.equal(Object.hasOwn(fixture.state.submissions[1],'raffle'),false);assert.equal(fixture.state.submissions[1].rating,0);assert.equal(fixture.state.submissions[1].term,'2026-2');assert.equal(await page.locator('[data-done-raffle]').isVisible(),false);
    await page.locator('[data-review-another]').click();assert.equal(await consent.isChecked(),false);assert.equal(await page.locator('[data-raffle-fields]').isVisible(),false);
 
    // A failed campaign check blocks prize enrollment, not ordinary reviews or navigation.
@@ -82,9 +101,9 @@ try{for(const engine of [chromium,webkit]){
    // The production catalog may omit shortName: a known acronym must select its real ID, not create a school.
    await reset();await page.route(/\/api\/app\/universities\/?$/,r=>r.fulfill({json:{universities:[{id:99,name:'Universidad Privada del Norte',shortName:null}]}}));
    await page.goto(fixture.origin+'/sorteos/');await page.getByRole('link',{name:'Escribir mi reseña',exact:true}).click();
-   await page.waitForFunction(()=>!document.querySelector('[data-professor-create]').disabled);await page.getByRole('button',{name:'Agregar profesor',exact:true}).click();
-   await page.locator('[data-professor-create-input]').fill('María Del Solar');await page.getByRole('button',{name:'Usar este profesor',exact:true}).click();
    await page.locator('[data-university-input]').fill('UPN');await page.locator('[data-university-list] li').filter({hasText:'Universidad Privada del Norte'}).click();
+   await page.getByRole('button',{name:'Agregar profesor',exact:true}).click();
+   await page.locator('[data-professor-create-input]').fill('María Del Solar');await page.getByRole('button',{name:'Usar este profesor',exact:true}).click();
    assert.equal(await page.locator('[data-university-list] .resena__add').count(),0);
    assert.equal(await page.locator('[data-university-chip-text]').textContent(),'Universidad Privada del Norte');
    assert.equal(await page.evaluate(key=>JSON.parse(sessionStorage.getItem(key)).otherUniversity.id,draftKey),99);
@@ -96,13 +115,6 @@ try{for(const engine of [chromium,webkit]){
    await page.route(/\/api\/app\/session\/?$/,r=>r.fulfill({json:{authenticated:fixture.state.scenario!=='guest',universityConfirmed:Boolean(declaredUniversity),university:declaredUniversity}}));
    await page.route(/\/api\/app\/university\/?$/,r=>{const body=r.request().postDataJSON();declarations.push(body);declaredUniversity={id:null,name:body.universityName};return r.fulfill({json:{university:declaredUniversity}});});
    await page.goto(fixture.origin+'/profes/resena/?raffle=resenas-2026');
-   const addProfessor=page.getByRole('button',{name:'Agregar profesor',exact:true});await addProfessor.waitFor();await page.waitForFunction(()=>!document.querySelector('[data-professor-create]').disabled);assert.equal(await addProfessor.isVisible(),true);
-   await page.locator('[data-professor-input]').fill('No figura');await page.locator('[data-professor-list] .resena__note').waitFor();await addProfessor.click();
-   const manualProfessor=page.getByRole('textbox',{name:'Nombre completo del profe',exact:true});await manualProfessor.fill('Ana');
-   await page.getByRole('button',{name:'Usar este profesor',exact:true}).click();await page.locator('[data-professor-create-error]').waitFor();assert.equal(fixture.state.submissions.length,5);
-   await manualProfessor.fill('María Del Solar');await page.reload();assert.equal(await manualProfessor.inputValue(),'María Del Solar');
-   await manualProfessor.press('Escape');assert.equal(await page.locator('[data-professor-input]').inputValue(),'María Del Solar');
-   await addProfessor.click();await manualProfessor.press('Enter');assert.equal(await page.locator('[data-professor-chip-text]').textContent(),'María Del Solar');
    const addUniversity=page.getByRole('button',{name:'Agregar universidad',exact:true});await addUniversity.waitFor();
    await page.locator('[data-university-input]').fill('Universidad Nueva');await page.locator('[data-university-list] .resena__note').waitFor();await addUniversity.click();
    const manualUniversity=page.getByRole('textbox',{name:'Nombre completo de tu universidad',exact:true});await manualUniversity.fill('');
@@ -110,6 +122,13 @@ try{for(const engine of [chromium,webkit]){
    await manualUniversity.fill('Universidad Nueva de Prueba');await page.reload();assert.equal(await manualUniversity.inputValue(),'Universidad Nueva de Prueba');
    for(const checkWidth of [320,width]){await page.setViewportSize({width:checkWidth,height:812});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}
    await page.getByRole('button',{name:'Usar esta universidad',exact:true}).click();
+   const addProfessor=page.getByRole('button',{name:'Agregar profesor',exact:true});assert.equal(await addProfessor.isVisible(),true);
+   await page.locator('[data-professor-input]').fill('No figura');await page.locator('[data-professor-list] .resena__add').waitFor();await addProfessor.click();
+   const manualProfessor=page.getByRole('textbox',{name:'Nombre completo del profe',exact:true});await manualProfessor.fill('Ana');
+   await page.getByRole('button',{name:'Usar este profesor',exact:true}).click();await page.locator('[data-professor-create-error]').waitFor();assert.equal(fixture.state.submissions.length,5);
+   await manualProfessor.fill('María Del Solar');await page.reload();assert.equal(await manualProfessor.inputValue(),'María Del Solar');
+   await manualProfessor.press('Escape');assert.equal(await page.locator('[data-professor-input]').inputValue(),'María Del Solar');
+   await addProfessor.click();await manualProfessor.press('Enter');assert.equal(await page.locator('[data-professor-chip-text]').textContent(),'María Del Solar');
    await page.locator('[data-review-text]').fill('La docente explicó los temas con ejemplos y devolvió comentarios útiles sobre los trabajos.');
    await page.waitForFunction(()=>!document.querySelector('[data-raffle-consent]').disabled);await consent.check();await page.locator('[data-course-input]').fill('Curso de la universidad nueva');await page.locator('[data-review-term]').fill('2026-2');
    await page.locator('[data-review-submit]').click();await page.locator('[data-university-panel]').waitFor();assert.deepEqual(declarations,[]);
