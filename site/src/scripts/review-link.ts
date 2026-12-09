@@ -159,11 +159,14 @@ function initReviewLink() {
   }
   function setOtherUniversity(choice:ReviewUniversityChoice|null){
     addingUniversity=false;
+    const previous=state.otherUniversity;
     const changed=!state.otherUniversity||!choice||!reviewUniversityMatches(state.otherUniversity,choice);
     state.otherUniversity=choice;state.university=choice?'__other__':null;
-    if(changed){state.professor=null;state.newProfessor=null;addingProfessor=false;profInput.value='';professorCombo.close();if(state.course?.linked)setCourse(null);}
+    // A legacy draft may already name a new professor before its first university choice.
+    // Only changing an existing university invalidates that professor selection.
+    if(changed&&previous){state.professor=null;state.newProfessor=null;addingProfessor=false;profInput.value='';professorCombo.close();if(state.course?.linked)setCourse(null);}
     showUniversityPanel(false);clearError();renderProfessor();saveDraft();
-    if(choice)profInput.focus();else otherUniInput.focus();
+    if(choice){if(state.professor||state.newProfessor)text.focus();else(addingProfessor?professorDraft:profInput).focus();}else otherUniInput.focus();
   }
   let universityChoices:ReviewUniversityChoice[]|null=null;
   const universityCombo=combobox(otherUniInput,$<HTMLUListElement>('[data-university-list]'),async query=>{

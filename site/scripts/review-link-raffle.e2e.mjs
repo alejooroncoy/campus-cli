@@ -66,6 +66,10 @@ try{for(const engine of [chromium,webkit]){
    await page.goto(fixture.origin+'/profes/resena/?raffle=resenas-2026');await page.waitForFunction(()=>document.querySelector('[data-review-link]')?.dataset.bound==='true');
    assert.equal(await page.locator('[data-university-chip-text]').textContent(),'Universidad Peruana de Ciencias Aplicadas');assert.equal(await page.locator('[data-professor-chip]').isVisible(),true);
    assert.equal(await page.locator('[data-review-rating]').inputValue(),'0');assert.equal(await page.locator('[data-review-term]').inputValue(),'2026-2');assert.equal(await page.locator('[data-course-input]').inputValue(),'Curso del borrador anterior');
+   await page.evaluate(key=>sessionStorage.setItem(key,JSON.stringify({professor:null,newProfessor:'María Del Solar',university:null,otherUniversity:null,text:'Un borrador anterior de un profesor que todavía no aparece.',rating:'0',term:'2026-2',pendingSubmit:false,savedAt:Date.now()})),draftKey);
+   await page.goto(fixture.origin+'/profes/resena/?raffle=resenas-2026');await page.waitForFunction(()=>!document.querySelector('[data-university-input]').disabled);
+   await chooseUniversity('UPN');assert.equal(await page.locator('[data-professor-chip-text]').textContent(),'María Del Solar');
+   assert.equal(await page.locator('[data-review-text]').inputValue(),'Un borrador anterior de un profesor que todavía no aparece.');
    await reset();
 
    // A second review needs a new explicit opt-in; visiting the landing never silently submits an old draft.
