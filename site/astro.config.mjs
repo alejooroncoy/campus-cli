@@ -69,7 +69,7 @@ fromFile("/", "./src/html/index.html");
 fromFile("/upc-compra-ucal/", "./src/data/ucal.ts");
 fromFile("/campus-cli/", "./src/html/campus-cli/index.html");
 fromFile("/profes/", "./src/html/profes/index.html");
-fromFile("/sorteos/", "./src/pages/sorteos/index.astro");
+fromFile("/escribir-mi-resena/", "./src/pages/escribir-mi-resena.astro");
 fromFile("/campito/", "./src/html/campito/index.html");
 // The service page's content revision, preserved across unrelated deploys.
 lastmod.set("/turnitin/", "2026-10-15");
@@ -102,7 +102,7 @@ for (const slug of ["terminos", "privacidad", "no-afiliacion"]) {
 }
 
 // Google should discover the public catalogue and guides in the sitemap.
-const noindexRoutes = new Set(["/profes/resena/", "/escribir-mi-resena/", "/upc/verano-2027/matricula/"]);
+const noindexRoutes = new Set(["/profes/resena/", "/upc/verano-2027/matricula/"]);
 const excludedPrefixes = [
   "/ucal/avisos/",
   "/clase/",

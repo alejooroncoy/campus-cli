@@ -132,10 +132,10 @@ test('UPC discovery and profile context do not leak to another university',()=>{
 test('the public sitemap lists discovery pages and skips noindex forms',async()=>{
   const sitemap=load(await built('sitemap-0.xml'),{xml:true});
   const paths=sitemap('url > loc').toArray().map(node=>new URL(sitemap(node).text()).pathname);
-  for(const path of ['/profes/','/upc/verano-2027/','/blackboard-upc/','/blackboard-mcp/']){
+  for(const path of ['/profes/','/escribir-mi-resena/','/upc/verano-2027/','/blackboard-upc/','/blackboard-mcp/']){
     assert.ok(paths.includes(path),path);
   }
-  for(const path of ['/escribir-mi-resena/','/upc/verano-2027/matricula/']){
+  for(const path of ['/profes/resena/','/upc/verano-2027/matricula/']){
     assert.ok(!paths.includes(path),path);
     const $=load(await built(`${path.slice(1)}index.html`));
     assert.match($('meta[name=robots]').attr('content'),/^noindex/);

@@ -1,8 +1,52 @@
 import {loadReviewRaffle,type RaffleCampaign} from '../lib/review-raffle';
+import {track} from './analytics';
 const root=document.querySelector<HTMLElement>('[data-raffle-root]');
 if(root){
  const find=<T extends HTMLElement>(selector:string)=>root.querySelector<T>(selector)!;
  const notice=find('[data-raffle-notice]'),status=find('[data-raffle-status]'),next=find('[data-raffle-next]');
+ const enter=find<HTMLAnchorElement>('[data-raffle-enter]');
+ const dialog=document.querySelector<HTMLDialogElement>('[data-raffle-auth-dialog]');
+ if(dialog){
+  const google=dialog.querySelector<HTMLButtonElement>('[data-raffle-auth-continue]')!;
+  const googleLabel=dialog.querySelector<HTMLElement>('[data-raffle-auth-label]')!;
+  const authStatus=dialog.querySelector<HTMLElement>('[data-raffle-auth-status]')!;
+  let checking=false;
+  const rememberReviewEntry=()=>{
+   try{
+    let saved:Record<string,unknown>={};
+    try{const value=JSON.parse(sessionStorage.getItem('campus-review-link:v1')??'null');if(value&&typeof value==='object'&&!Array.isArray(value))saved=value;}catch{/* recover a corrupt draft without blocking access */}
+    sessionStorage.setItem('campus-review-link:v1',JSON.stringify({...saved,raffleEntry:true,pendingSubmit:false,savedAt:Date.now()}));
+   }catch{/* the form remains usable when browser storage is unavailable */}
+  };
+  enter.addEventListener('click',async event=>{
+   if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+   event.preventDefault();if(checking)return;checking=true;
+   enter.setAttribute('aria-busy','true');find('[data-raffle-enter-label]').textContent='Comprobando sesión…';
+   let authenticated=false,failed=false;
+   try{
+    const response=await fetch('/api/app/session/',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(5000)});
+    if(!response.ok&&response.status!==401)throw Error('session');
+    authenticated=response.ok&&(await response.json()).authenticated===true;
+   }catch{failed=true;}
+   finally{checking=false;enter.setAttribute('aria-busy','false');find('[data-raffle-enter-label]').textContent='Escribir mi reseña';}
+   if(!root!.isConnected)return;
+   if(authenticated){rememberReviewEntry();location.assign(enter.href);return;}
+   authStatus.hidden=!failed;authStatus.textContent=failed?'No pudimos comprobar tu sesión. Puedes continuar con Google.':'';
+   dialog.showModal();google.focus();
+  });
+  dialog.querySelector('[data-raffle-auth-close]')!.addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('click',event=>{
+   if(event.target!==dialog)return;const bounds=dialog.getBoundingClientRect();
+   if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)dialog.close();
+  });
+  google.addEventListener('click',()=>{
+   if(google.disabled)return;rememberReviewEntry();google.disabled=true;google.setAttribute('aria-busy','true');googleLabel.textContent='Abriendo Google…';
+   track('campus_cta_clicked',{location:'review_gate',target:'auth'});
+   // The landing stays in history so Close from the authenticated form returns here.
+   location.assign(`/api/app/auth/start?return=${encodeURIComponent('/profes/resena/')}`);
+  });
+  window.addEventListener('pageshow',event=>{if(event.persisted){google.disabled=false;google.setAttribute('aria-busy','false');googleLabel.textContent='Continuar con Google';if(dialog.open)dialog.close();}});
+ }
  const retry=find<HTMLButtonElement>('[data-raffle-retry]');
  const date=(value:string)=>new Intl.DateTimeFormat('es-PE',{day:'numeric',month:'long',timeZone:'America/Lima'}).format(new Date(value));
  let campaign:RaffleCampaign|null=null,loading=false;
