@@ -30,13 +30,13 @@
         </tr>
         <tr>
           <td><strong>Tu sesión</strong></td>
-          <td>Se mantiene sola, cifrada</td>
-          <td>Se autoriza desde tu equipo y se guarda cifrada en Campus; puede requerir reconexión</td>
+          <td>Se guarda cifrada en Campus y puedes tener que renovarla</td>
+          <td>Se verifica en Campus y tu equipo conserva una copia para las consultas locales</td>
         </tr>
         <tr>
           <td><strong>Precio</strong></td>
-          <td>Campus Plus: CLI gratis en tu PC. Campus Plus: S/10 al mes, sin cobro automático.</td>
-          <td>Instalar el cliente no elimina el plan ni el cupo de Campus</td>
+          <td>Campus Plus cuesta S/10 al mes, sin cobro automático.</td>
+          <td>Consultas locales gratuitas con una cuenta Campus</td>
         </tr>
         <tr>
           <td><strong>Para quién</strong></td>
@@ -50,12 +50,12 @@
 
   <h2 id="por-que-no-basta-el-gratis">Qué conexión elegir en ChatGPT</h2>
   <p>El cliente de terminal usa un puente stdio para aplicaciones compatibles. Para ChatGPT en el navegador o el móvil, utiliza la conexión remota que muestra la app de Campus.</p>
-  <p>La conexión remota y el puente de terminal consultan el mismo servicio de Campus. Revisa por separado la compatibilidad y el plan de tu proveedor de IA y el plan de tu cuenta Campus.</p>
+  <p>La conexión remota usa el servicio hospedado de Campus. Verifica que tu plan del asistente admita la conexión MCP por internet.</p>
 
   <h2 id="seguridad">Qué pasa con tu contraseña</h2>
   <p>No la tocamos. El inicio de sesión ocurre en la página de la propia universidad, con el mismo formulario de Microsoft de siempre, y tu contraseña nunca pasa por Campus ni por ChatGPT.</p>
   <p>Lo que viaja después son consultas concretas y ya autorizadas: tus cursos, tus tareas, tus notas. ChatGPT recibe permiso para preguntar, nunca tus credenciales. Puedes desconectar cuando quieras y Campus deja de poder consultar tu campus.</p>
-  <p>El <a class="prose-link" href="https://github.com/alejooroncoy/campus-cli" target="_blank" rel="noreferrer">repositorio de Campus CLI</a> documenta el cliente de terminal. Su distribución 3.x consulta el servicio de Campus y no incluye un motor local de consultas.</p>
+  <p>El <a class="prose-link" href="https://github.com/alejooroncoy/campus-cli" target="_blank" rel="noreferrer">repositorio de Campus CLI</a> explica cómo se autoriza y usa la sesión para las consultas locales.</p>
 
   <h2 id="que-puedes-preguntar">Qué puedes preguntar</h2>
   <ul>
@@ -70,7 +70,7 @@
   <h2 id="como-empezar">Cómo empezar</h2>
   <p>Empieza desde la app web con tu cuenta Campus. Free incluye reseñas, panel y 25 consultas de bienvenida en la web y 10 de prueba en el conector MCP; Plus suma 100 consultas diarias en la web y consultas ilimitadas por MCP.</p>
   <ol><li>Entra a Campus e inicia sesión o crea tu cuenta.</li><li>Abre “Conectar Campus con mi IA” y sigue los pasos de tu asistente.</li><li>Autoriza tu cuenta y pregunta por tus cursos, tareas o materiales.</li></ol>
-  <p>Campus Plus: CLI gratis en tu PC. Campus Plus: S/10 al mes, sin cobro automático. <a class="prose-link" href="/#planes">Ver los planes y sus condiciones</a>.</p>
+  <p>Campus Plus cuesta S/10 al mes, sin cobro automático. <a class="prose-link" href="/#planes">Ver los planes y sus condiciones</a>.</p>
   <p><a class="button" href="/app/copilot/">Conectar Campus a tu IA</a></p>
 
   <section data-campus-product-reviews id="resenas" class="product-reviews" aria-labelledby="product-reviews-title">
@@ -83,8 +83,8 @@
   <h3>¿Necesito pagar ChatGPT Plus?</h3>
   <p>Campus Plus incluye el conector alojado. La disponibilidad de conectores en tu asistente de IA depende de su cuenta y plan; una suscripción externa, si se requiere, se paga por separado.</p>
   <p>Revisa los pasos de tu asistente en <a class="prose-link" href="/app/copilot/">Conectar Campus a tu IA</a>. Si necesitas ayuda con la compatibilidad, escríbenos por WhatsApp desde el bloque de soporte de esta página.</p>
-  <h3>¿Por qué pago si el código es abierto?</h3>
-  <p>Campus CLI 3.x es un cliente del servicio de Campus. Las consultas, tanto desde la terminal como desde una IA, usan el plan y el cupo de tu cuenta. Instalar el cliente no incluye un motor local ni habilita consultas sin límite. <a class="prose-link" href="/#planes">Revisa los planes vigentes</a>.</p>
+  <h3>¿Qué incluye Campus Plus si Campus CLI es gratuito?</h3>
+  <p>El código de Campus CLI es abierto y puedes hacer consultas gratuitas desde tu equipo. Campus Plus da acceso al servicio hospedado para asistentes compatibles en el navegador o el celular. <a class="prose-link" href="/#planes">Revisa los planes vigentes</a>.</p>
   <h3>¿Campus puede entregar tareas por mí?</h3>
   <p>La conexión actual lee Blackboard. Revisa y envía tu trabajo desde el Aula Virtual oficial; Campus no hace la entrega por ti.</p>
   <h3>¿Y si no me sirve?</h3>
