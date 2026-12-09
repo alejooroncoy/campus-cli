@@ -1,7 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
-// Enlace único de reseñas (campuscli.com/resena): profe y curso con autocompletado, el alumno escribe
-// sin cuenta y «Enviar reseña» entra o crea la cuenta con Google. La universidad sale del profe elegido.
+// Enlace único de reseñas: universidad primero y todos los campos visibles. El alumno escribe
+// sin cuenta y «Enviar reseña» entra o crea la cuenta con Google.
 ---
 <Base compact headerAction={{label:"Cerrar",href:"/profes/",id:"review-close"}} title="Escribe la reseña de tu profe | Campus"
   description="Cuenta cómo te fue con tu profe en un solo paso. Busca a tu profe y tu curso, escribe tu experiencia y envíala. Tu nombre no se muestra."
@@ -163,6 +163,7 @@ import Base from "../../layouts/Base.astro";
   .resena input[type=text],.resena textarea,.resena select{width:100%;min-height:50px;box-sizing:border-box;border:1px solid var(--r-line);border-radius:12px;padding:13px 14px;font:inherit;font-size:1rem;line-height:1.4;color:var(--r-ink);background:#fff}
   .resena input::placeholder,.resena textarea::placeholder{color:#59727e;opacity:1}
   .resena input:disabled{background:#edf3f5;color:var(--r-muted)}
+  .resena select{appearance:none;-webkit-appearance:none;height:50px;padding-right:42px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23526e7b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;background-size:18px}
   .resena input[type=text]:focus,.resena textarea:focus,.resena select:focus{outline:2px solid var(--r-accent);outline-offset:2px}
   .resena textarea{resize:vertical;min-height:156px}
   .resena__combo{position:relative}

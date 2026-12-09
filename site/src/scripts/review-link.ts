@@ -4,7 +4,7 @@ import {readReviewSearchEntry} from './review-search-entry';
 import {validReviewUniversityChoice,reviewUniversityMatches,reviewUniversitySearchMatches,reviewProfessorMatchesUniversity,type ReviewUniversityChoice} from './review-university-choice';
 import {loadReviewRaffle,raffleConsent,raffleReviewComplete,type RaffleCampaign} from '../lib/review-raffle';
 
-// Enlace único de reseñas (/profes/resena/). El alumno elige profe y curso con autocompletado y escribe
+// Enlace único de reseñas (/profes/resena/). El alumno elige universidad y profe con autocompletado y escribe
 // sin cuenta. «Enviar reseña» guarda el borrador; si no hay sesión, entra con Google y al volver la
 // reseña se envía sola. Si la cuenta no tiene la universidad del profe, se confirma con un toque.
 
