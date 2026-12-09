@@ -81,7 +81,9 @@ jobs:
         run: npm --prefix site run test:home-header
         timeout-minutes: 2
       - name: Summer catalogue, lazy controls and instructor opinions
-        run: npm --prefix site run test:verano-epe
+        run: |
+          npm --prefix site run test:verano-epe
+          npm --prefix site run test:verano-banner
         timeout-minutes: 2
       - name: Imported README viewer
         run: npm --prefix site run test:library-readme

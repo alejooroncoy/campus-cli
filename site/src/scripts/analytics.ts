@@ -86,12 +86,22 @@ const visibleHeadings = new Set<HTMLElement>();
 function clearSectionTimers(): void {
   sectionTimers.forEach(timer => clearTimeout(timer)); sectionTimers.clear();
 }
+function trackVeranoCtaView(programa: string): void {
+  const key = 'section:verano_banner';
+  if (seen.has(key)) return;
+  seen.add(key);
+  track('campus_cta_viewed', { location: 'verano_banner', target: 'plus', verano_program: programa });
+}
 function scheduleSectionView(element: HTMLElement): void {
   const section = element.dataset.analyticsSection;
   if (!section || document.visibilityState === 'hidden' || seen.has(`section:${section}`) || sectionTimers.has(element)) return;
   sectionTimers.set(element, setTimeout(() => {
     sectionTimers.delete(element);
     if (!visibleHeadings.has(element) || document.visibilityState === 'hidden' || seen.has(`section:${section}`)) return;
+    if (element.dataset.veranoPrograma) {
+      trackVeranoCtaView(element.dataset.veranoPrograma);
+      return;
+    }
     seen.add(`section:${section}`);
     if(section==='plus_offer')track('campus_plus_offer_viewed',{location:'plus'});else track('campus_section_viewed', { section });
   }, 800));
@@ -364,10 +374,14 @@ function trackPage(): void {
   observer = new IntersectionObserver(entries => {
     for (const entry of entries) {
       const element = entry.target as HTMLElement;
-      if (entry.isIntersecting) { visibleHeadings.add(element); scheduleSectionView(element); }
+      if (entry.isIntersecting && (!element.dataset.veranoPrograma || entry.intersectionRatio >= 0.5)) {
+        visibleHeadings.add(element); scheduleSectionView(element);
+      }
       else { visibleHeadings.delete(element); clearTimeout(sectionTimers.get(element)); sectionTimers.delete(element); }
     }
   }, { threshold: 0.5 });
+  const veranoCta = document.querySelector<HTMLElement>('a[data-verano-programa]');
+  if (veranoCta) observer.observe(veranoCta);
   const sections: Record<string, string> = { '#planes': 'plans', '#incluye': 'features', '#trabajos': 'assignments', '#en-clase': 'in_class', '#examen': 'exam_review', '#investigacion': 'research', '#como-empezar': 'onboarding', '.cp-faq': 'faq', '.cp-final': 'closing' };
   const plusOffer=document.querySelector<HTMLElement>('.cp-plan--plus, .home-v2 .plan--plus');
   if(plusOffer){plusOffer.dataset.analyticsSection='plus_offer';observer.observe(plusOffer);}
@@ -429,7 +443,10 @@ export function setupAnalytics(): void {
       if (!local && key && !identity) rememberEntry(key, true);
       if (currentPlan === 'guest') beginAccountHandoff(url.searchParams.get('return') ?? location.pathname);
     }
-    track('campus_cta_clicked', { location: loc, target, intent, provider });
+    const veranoPrograma = loc === 'verano_banner' ? anchor.dataset.veranoPrograma : undefined;
+    // Un toque también confirma la vista si ocurre antes de los 800 ms.
+    if (veranoPrograma && event.isTrusted) trackVeranoCtaView(veranoPrograma);
+    track('campus_cta_clicked', { location: loc, target, intent, provider, verano_program: veranoPrograma });
   });
   document.addEventListener('toggle', event => {
     if (!(event.target instanceof HTMLDetailsElement) || !event.target.open) return;
