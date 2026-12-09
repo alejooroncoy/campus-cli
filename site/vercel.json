@@ -88,6 +88,10 @@
       "destination": "https://us-assets.i.posthog.com/static/:path"
     },
     {
+      "source": "/c-events/array/:token/config/",
+      "destination": "https://us-assets.i.posthog.com/array/:token/config"
+    },
+    {
       "source": "/c-events/array/:path(.*)",
       "destination": "https://us-assets.i.posthog.com/array/:path"
     },
