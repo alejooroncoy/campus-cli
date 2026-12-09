@@ -40,7 +40,9 @@ function initReviewLink() {
   // Mientras se pide la universidad, el único botón es el del panel.
   const showUniversityPanel = (visible: boolean) => { uniPanel.hidden = !visible; submit.hidden = visible; legal.hidden = visible; };
 
-  const raffleEntry = new URLSearchParams(location.search).get('raffle')==='resenas-2026';
+  const explicitRaffleEntry = new URLSearchParams(location.search).get('raffle')==='resenas-2026';
+  // The short shared link offers the active campaign without requiring a campaign query string.
+  const raffleEntry = explicitRaffleEntry || location.pathname === '/escribir-mi-resena/';
   const searchEntry = readReviewSearchEntry(location.search);
   const initialUniversity=professorUniversity(searchEntry?.university);
   const state: Draft = { professor: null, newProfessor: null, university: initialUniversity?'__other__':null, otherUniversity:initialUniversity, course: null, text: '', rating: '', courseQuery:'',term:'',raffleEntry,raffleRulesVersion:null,pendingSubmit: false, savedAt: 0 };
@@ -50,7 +52,7 @@ function initReviewLink() {
     authenticated = false;form.hidden = true;auth.hidden = false;
     $('[data-review-heading]').textContent = 'Tu experiencia ayuda a elegir mejor.';
     $('[data-review-subtitle]').innerText = 'Entra gratis para escribir tu reseña.\nTu nombre no se publica.';
-    $('[data-review-auth-raffle]').hidden = !state.raffleEntry;
+    renderRaffle();
     authStatus.textContent = message;authStatus.hidden = !message;
     login.disabled = false;login.setAttribute('aria-busy', 'false');
     $('[data-review-login-label]').textContent = 'Continuar con Google';
@@ -72,7 +74,7 @@ function initReviewLink() {
     $('[data-review-login-label]').textContent = 'Abriendo Google…';
     track('campus_cta_clicked', {location:'review_gate',target:'auth'});
     // Avoid an extra review-page entry: Close after Google goes back to the referring landing.
-    location.replace(`/api/app/auth/start?return=${encodeURIComponent('/profes/resena/')}`);
+    location.replace(`/api/app/auth/start?return=${encodeURIComponent('/escribir-mi-resena/')}`);
   });
 
   const showError = (message: string) => { error.textContent = message; error.hidden = false; error.scrollIntoView({ block: 'nearest' }); };
@@ -96,7 +98,9 @@ function initReviewLink() {
   let campaign:RaffleCampaign|null=null,campaignRequest:Promise<RaffleCampaign>|null=null,campaignFailed=false;
   function renderRaffle(){
     const selected=Boolean(state.raffleRulesVersion),available=Boolean(campaign?.active&&campaign.rounds.some(r=>r.accepting));
-    $('[data-review-raffle]').hidden=!state.raffleEntry;
+    const showCampaign=state.raffleEntry&&(!campaign||available||selected);
+    $('[data-review-raffle]').hidden=!showCampaign;
+    $('[data-review-auth-raffle]').hidden=!showCampaign;
     raffleBox.checked=selected;raffleBox.disabled=!selected&&!available;
     $('[data-raffle-fields]').hidden=!selected;
     $('[data-course-optional]').hidden=selected;$('[data-term-optional]').hidden=selected;
@@ -509,7 +513,7 @@ function initReviewLink() {
   const close = document.querySelector<HTMLAnchorElement>('#review-close');
   if (close) {
     // Keep a normal link for direct visits and opening in another tab.
-    close.href = state.raffleEntry ? '/sorteos/' : '/profes/';
+    close.href = explicitRaffleEntry ? '/sorteos/' : '/profes/';
     close.addEventListener('click', event => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       // Some browsers count the initial about:blank tab as a history entry.
@@ -525,7 +529,6 @@ function initReviewLink() {
   otherUniInput.disabled=false;
   $<HTMLButtonElement>('[data-university-create]').disabled=false;
   if(state.raffleEntry)void fetchCampaign().catch(()=>{});
-  $('[data-review-auth-raffle]').hidden = !state.raffleEntry;
   void checkSession().then(()=>{if(authenticated&&profInput.value&&!state.professor&&!state.newProfessor)void professorCombo.refresh();});
   window.addEventListener('pageshow',event=>{if(event.persisted&&done.hidden)void checkSession();});
 }

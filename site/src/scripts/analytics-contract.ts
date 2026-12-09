@@ -72,6 +72,7 @@ const routePages = new Map<string, string>(Object.entries({
   '/turnitin/': 'turnitin',
   '/profes/': 'professors',
   '/profes/resena/': 'professor_review_link',
+  '/escribir-mi-resena/': 'professor_review_link',
   '/profes/resenas/': 'professor_reviews',
   '/biblioteca/': 'library',
   '/biblioteca/:item/': 'library_item',

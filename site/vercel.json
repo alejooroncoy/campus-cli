@@ -2,8 +2,10 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "redirects": [
-    { "source": "/resena", "destination": "/profes/resena/", "permanent": false },
-    { "source": "/resena/", "destination": "/profes/resena/", "permanent": false },
+    { "source": "/resena", "destination": "/escribir-mi-resena/", "permanent": false },
+    { "source": "/resena/", "destination": "/escribir-mi-resena/", "permanent": false },
+    { "source": "/profes/resena", "destination": "/escribir-mi-resena/", "permanent": false },
+    { "source": "/profes/resena/", "destination": "/escribir-mi-resena/", "permanent": false },
     {
       "source": "/app/",
       "has": [

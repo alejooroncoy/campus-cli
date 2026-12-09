@@ -135,7 +135,7 @@ test('the public sitemap lists discovery pages and skips noindex forms',async()=
   for(const path of ['/profes/','/upc/verano-2027/','/blackboard-upc/','/blackboard-mcp/']){
     assert.ok(paths.includes(path),path);
   }
-  for(const path of ['/profes/resena/','/upc/verano-2027/matricula/']){
+  for(const path of ['/escribir-mi-resena/','/upc/verano-2027/matricula/']){
     assert.ok(!paths.includes(path),path);
     const $=load(await built(`${path.slice(1)}index.html`));
     assert.match($('meta[name=robots]').attr('content'),/^noindex/);

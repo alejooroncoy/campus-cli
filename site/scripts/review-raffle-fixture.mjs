@@ -8,11 +8,14 @@ import {raffleCampaign} from '../src/data/review-raffle.mjs';
 import {formBody,renderPublicPage} from '../src/lib/professor-pages.mjs';
 export async function startRaffleFixture(port=0){
  const root=resolve(import.meta.dirname,'../dist'),state={scenario:'active',universitySlug:'upc',submissions:[],entries:[],noProfessor:false,authStarts:0};
+ const legacyRedirects=JSON.parse(await readFile(resolve(import.meta.dirname,'../vercel.json'),'utf8')).redirects.filter(r=>['/resena','/resena/','/profes/resena','/profes/resena/'].includes(r.source));
  const universities=[...PROFESSOR_UNIVERSITIES.map((u,i)=>({...u,id:i+1})),{id:6,slug:'other',name:'Universidad adicional registrada',shortName:'OTRA'}];
  const university=()=>universities.find(u=>u.slug===state.universitySlug)??universities[0];
  const campaign=()=>({slug:raffleCampaign.slug,rulesVersion:raffleCampaign.rulesVersion,active:state.scenario!=='inactive',timeZone:'America/Lima',universityScope:'all_registered',universities:universities.filter(u=>u.slug!=='other'),rounds:raffleCampaign.rounds.map((r,i)=>({...r,opensAt:i?'2026-12-13T20:00:00-05:00':'2026-12-07T00:00:00-05:00',prizeCents:1500,validEntries:i?0:state.entries.filter(e=>e.state==='valid').length,accepting:i===0&&!['closed','inactive','drawn'].includes(state.scenario),result:i===0&&state.scenario==='drawn'?{drawnAt:r.drawsAt,participantCount:1,manifestSha256:'fixture-manifest-not-real',winnerTicket:'00000000-0000-4000-8000-000000000001',winnerCode:'CP-000001',paymentStatus:'pending',paidAt:null}:null}))});
  const server=createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost'),path=url.pathname.replace(/\/$/,'');
+  const legacy=legacyRedirects.find(r=>r.source===url.pathname);
+  if(legacy){res.writeHead(302,{location:legacy.destination+url.search});res.end();return;}
   const json=(value,status=200)=>{res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(value));};
   const native=/^\/profes\/(upc|upn|ulima|palermo|ucv)\/docente-ficticio-de-prueba\/escribir$/.exec(path);
   if(native){
@@ -23,7 +26,7 @@ export async function startRaffleFixture(port=0){
   if(path==='/__e2e/state')return json(state);
   if(path==='/__e2e/scenario'){state.scenario=url.searchParams.get('value')??'active';return json({ok:true});}
   if(path==='/api/app/auth/start'){
-   state.authStarts++;state.scenario='active';res.writeHead(302,{location:'/profes/resena/'});res.end();return;
+   state.authStarts++;state.scenario='active';res.writeHead(302,{location:'/escribir-mi-resena/'});res.end();return;
   }
   if(path==='/api/app/review-raffle')return state.scenario==='offline'?json({error:'Fallo sintético de conexión'},503):json(campaign());
   if(path==='/api/app/review-raffle/mine')return state.scenario==='guest'?json({},401):state.scenario==='offline'?json({},503):json({entries:state.entries});
