@@ -25,7 +25,7 @@
     "pdf-assets": "node scripts/copy-pdf-reader-assets.mjs",
     "test:plus:e2e": "node scripts/plus-e2e.mjs",
     "test:analytics": "node scripts/verify-analytics.mjs && node scripts/verify-account-onboarding.mjs && node scripts/plus-survey.test.mjs && node scripts/review-feedback-intent.test.mjs && node scripts/campaign-attribution.test.mjs && node scripts/entry-attribution.test.mjs",
-    "test:analytics:transport": "node scripts/analytics-transport.test.mjs && node scripts/analytics-client.test.mjs && node scripts/plus-survey-qa-transport.test.mjs && node scripts/review-feedback-popup.test.mjs && node scripts/marketing-consent.test.mjs && node scripts/analytics-unload.test.mjs && node scripts/error-tracking.test.mjs && node scripts/session-replay.test.mjs",
+    "test:analytics:transport": "node scripts/analytics-transport.test.mjs && node scripts/analytics-client.test.mjs && node scripts/analytics-safari.test.mjs && node scripts/plus-survey-qa-transport.test.mjs && node scripts/review-feedback-popup.test.mjs && node scripts/marketing-consent.test.mjs && node scripts/analytics-unload.test.mjs && node scripts/error-tracking.test.mjs && node scripts/session-replay.test.mjs",
     "test:student-tools": "node scripts/student-tools-e2e.mjs",
     "test:review-replies": "node scripts/review-replies.e2e.mjs",
     "test:first-question": "node scripts/first-question-e2e.mjs",
