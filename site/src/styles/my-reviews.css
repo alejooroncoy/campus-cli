@@ -1,0 +1,47 @@
+.my-reviews{width:100%;max-width:760px;margin:0 auto;color:var(--app-ink);font-size:15px;--reviews-rule:#d1dfe5;--reviews-muted:#496573}
+.my-reviews [hidden]{display:none!important}
+.my-reviews ::selection{background:#ccecf5;color:#102e3d}
+.my-reviews :focus-visible{outline:2px solid #087797;outline-offset:4px}
+.my-reviews__back{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--reviews-muted);font-weight:600;font-size:14px}
+.my-reviews__back:hover{color:#075f79}
+.my-reviews__heading{display:flex;align-items:center;justify-content:space-between;gap:24px;margin:12px 0 24px}
+.my-reviews__heading h1{font-size:30px;line-height:1.15;letter-spacing:-.03em;margin:0}
+.my-reviews__heading p{margin:10px 0 0;color:var(--reviews-muted);line-height:1.5;max-width:42ch}
+.my-reviews .app-button{min-height:46px;gap:8px;flex-shrink:0}
+.my-reviews__loading{display:grid;gap:1px;background:var(--reviews-rule)}
+.my-reviews__loading>div{display:grid;gap:14px;padding:24px 0;background:var(--app-bg,#f4f8f8)}
+.my-reviews__list{border-top:1px solid var(--reviews-rule)}
+.my-reviews__list:empty{display:none}
+.my-review{padding:22px 0;border-bottom:1px solid var(--reviews-rule);min-width:0;overflow-wrap:anywhere}
+.my-review__heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.my-review h2{margin:0;font-size:18px;line-height:1.35;letter-spacing:-.015em}
+.my-review__state{font-size:12px;font-weight:650;line-height:1.5;padding:3px 9px;border-radius:100px;white-space:nowrap;flex:none}
+.my-review__state--published{color:#145a40;background:#def2e6}
+.my-review__state--pending{color:#775219;background:#f7edcf}
+.my-review__state--not_published{color:#52616b;background:#e5ebee}
+.my-review__university,.my-review__context{font-size:13px;color:var(--reviews-muted);line-height:1.5;margin:5px 0 0}
+.my-review__details{margin-top:12px}
+.my-review__details summary{list-style:none;cursor:pointer;min-height:44px}
+.my-review__details summary::-webkit-details-marker{display:none}
+.my-review__preview{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.55}
+.my-review__prompt{display:inline-flex;align-items:center;min-height:44px;gap:8px;color:#096b88;font-size:13px;font-weight:650}
+.my-review__prompt:after{content:'';width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+.my-review__details[open] .my-review__preview{display:none}
+.my-review__details[open] .my-review__prompt:after{transform:translateY(2px) rotate(225deg)}
+.my-review__details summary:hover .my-review__prompt{text-decoration:underline;text-underline-offset:3px}
+.my-review__text{white-space:pre-wrap;line-height:1.65;margin:4px 0 14px;max-width:70ch}
+.my-review__explanation{font-size:13px;color:var(--reviews-muted);line-height:1.5;margin:0 0 10px}
+.my-review__profile{display:inline-flex;align-items:center;min-height:44px;font-size:13px;font-weight:600;color:#096b88;text-decoration:underline;text-underline-offset:3px}
+.my-review__date{display:block;color:var(--reviews-muted);font-size:12px;margin-top:8px}
+.my-reviews__empty{padding:34px 0;border-top:1px solid var(--reviews-rule)}
+.my-reviews__empty h2{font-size:21px;line-height:1.3;letter-spacing:-.02em;margin:0 0 12px}
+.my-reviews__empty p{max-width:50ch;color:var(--reviews-muted);line-height:1.6;margin:0 0 20px}
+.my-reviews__status{color:var(--reviews-muted);line-height:1.5;font-size:14px;margin:20px 0 10px}
+.my-reviews__status:empty{display:none}
+.my-reviews__actions{display:flex;justify-content:center;padding-top:12px}
+.profile-reviews-link{color:inherit;text-decoration:none;border-top:1px solid var(--profile-rule);margin-top:18px;padding-top:18px!important;min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.profile-reviews-link strong{display:block;font-size:16px}
+.profile-reviews-link small{display:block;font-size:13px;line-height:1.5;color:#496573;margin-top:4px}
+.profile-reviews-link svg{flex:none;color:#096b88}
+.profile-reviews-link:hover strong{color:#096b88;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:600px){.my-reviews__heading{display:block;margin-bottom:24px}.my-reviews__heading .app-button{margin-top:20px;width:100%;justify-content:center}.my-review__heading{align-items:flex-start}.my-review h2{font-size:17px}.my-review{padding:20px 0}.my-review__state{font-size:11px;padding:3px 8px}.my-reviews__actions .app-button{width:100%;justify-content:center}}

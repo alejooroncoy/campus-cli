@@ -138,7 +138,8 @@ import Base from "../../layouts/Base.astro";
       <p data-done-message></p>
       <p class="resena__receipt" data-raffle-receipt hidden></p>
       <div class="resena__done-actions">
-        <button type="button" class="resena__button" data-review-another>Escribir otra reseña</button>
+        <a class="resena__button" href="/app/mis-resenas/" data-done-reviews>Ver mis reseñas</a>
+        <button type="button" class="resena__button resena__button--light" data-review-another>Escribir otra reseña</button>
         <a class="resena__button resena__button--light" href="/escribir-mi-resena/#participaciones" data-done-raffle hidden>Ver mis participaciones</a>
         <a class="resena__button resena__button--light" data-done-profile hidden>Ver su ficha</a>
       </div>
