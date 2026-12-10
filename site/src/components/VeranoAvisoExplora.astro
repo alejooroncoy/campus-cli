@@ -4,7 +4,8 @@
 import { EXPLORA_URL, fechaExplora, sinExplora, type Curso } from '../lib/verano';
 interface Props { cursos: Curso[] }
 const { cursos } = Astro.props;
-const n = sinExplora(cursos).length;
+// Un mismo curso puede venir de dos ciclos de la malla: se cuenta una vez.
+const n = new Set(sinExplora(cursos).map((c) => c.code)).size;
 ---
 {n > 0 && (
   <aside class="v-franja-aviso v-franja-explora" aria-label="Cursos que Explora aún no lista">
