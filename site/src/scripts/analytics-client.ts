@@ -141,6 +141,10 @@ export function createAnalyticsClient(key: string, options: Options): AnalyticsC
   migrateBrowserState(key, `ph_${persistenceName}`);
   const windowKey = `${persistenceName}_window`;
   const bot = isLikelyBot(typeof navigator === 'undefined' ? undefined : navigator, []);
+  // WebKit can report access-control errors while reading native gzip Blobs,
+  // even when the SDK falls back to JSON. This also covers other iOS browsers.
+  const webkit = typeof navigator !== 'undefined' && /AppleWebKit/i.test(navigator.userAgent)
+    && !/(?:Chrome|Chromium|Edg|OPR)\//i.test(navigator.userAgent);
   let windowSession = '', windowId = '';
   let sdk: NavigationSafePostHog;
   const getWindowId = () => {
@@ -167,6 +171,7 @@ export function createAnalyticsClient(key: string, options: Options): AnalyticsC
     host: options.host, persistence: 'localStorage', persistence_name: persistenceName,
     preloadFeatureFlags: false, disableRemoteFeatureFlags: true, disableSurveys: false,
     captureHistoryEvents: false, disableGeoip: true, personProfiles: 'identified_only',
+    disableCompression: webkit,
     flushAt: 1, flushInterval: 1000, maxBatchSize: 20, maxQueueSize: 100,
     // The browser SDK also preserves identity for bots while dropping events.
     before_send: event => bot ? null : options.before_send({ ...event, properties: {
