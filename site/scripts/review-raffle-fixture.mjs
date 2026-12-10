@@ -7,7 +7,7 @@ import {PROFESSOR_UNIVERSITIES} from '../src/lib/professor-universities.mjs';
 import {raffleCampaign} from '../src/data/review-raffle.mjs';
 import {formBody,renderPublicPage} from '../src/lib/professor-pages.mjs';
 export async function startRaffleFixture(port=0){
- const root=resolve(import.meta.dirname,'../dist'),state={scenario:'active',universitySlug:'upc',submissions:[],entries:[],noProfessor:false,authStarts:0};
+ const root=resolve(import.meta.dirname,'../dist'),state={scenario:'active',universitySlug:'upc',submissions:[],entries:[],noProfessor:false,authStarts:0,authNoReferrer:false};
  const legacyRedirects=JSON.parse(await readFile(resolve(import.meta.dirname,'../vercel.json'),'utf8')).redirects.filter(r=>['/resena','/resena/','/sorteos','/sorteos/','/sorteo','/sorteo/'].includes(r.source));
  const universities=[...PROFESSOR_UNIVERSITIES.map((u,i)=>({...u,id:i+1})),{id:6,slug:'other',name:'Universidad adicional registrada',shortName:'OTRA'}];
  const university=()=>universities.find(u=>u.slug===state.universitySlug)??universities[0];
@@ -26,7 +26,7 @@ export async function startRaffleFixture(port=0){
   if(path==='/__e2e/state')return json(state);
   if(path==='/__e2e/scenario'){state.scenario=url.searchParams.get('value')??'active';return json({ok:true});}
   if(path==='/api/app/auth/start'){
-   state.authStarts++;state.scenario='active';res.writeHead(302,{location:'/profes/resena/'});res.end();return;
+   state.authStarts++;state.scenario='active';res.writeHead(302,{location:'/profes/resena/',...(state.authNoReferrer?{'referrer-policy':'no-referrer'}:{})});res.end();return;
   }
   if(path==='/api/app/review-raffle')return state.scenario==='offline'?json({error:'Fallo sintético de conexión'},503):json(campaign());
   if(path==='/api/app/review-raffle/mine')return state.scenario==='guest'?json({},401):state.scenario==='offline'?json({},503):json({entries:state.entries});

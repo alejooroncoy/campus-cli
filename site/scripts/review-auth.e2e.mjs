@@ -11,7 +11,7 @@ try{for(const [engine,device,label] of [[chromium,devices['Pixel 7'],'android'],
  const browser=await engine.launch({headless:true});
  const context=await browser.newContext({...device,serviceWorkers:'block'}),page=await context.newPage(),errors=[];
  fixture.state.scenario='guest';fixture.state.universitySlug='upc';fixture.state.noProfessor=false;
- fixture.state.authStarts=0;fixture.state.submissions.length=0;fixture.state.entries.length=0;
+ fixture.state.authStarts=0;fixture.state.submissions.length=0;fixture.state.entries.length=0;fixture.state.authNoReferrer=false;
  page.on('pageerror',e=>errors.push(e.message));
  await context.route('**/*',r=>new URL(r.request().url()).origin===fixture.origin?r.continue():r.abort());
  const capture=async(name)=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);if(output){await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:`${output}/${label}-${name}.png`,fullPage:!(await page.locator('[data-raffle-auth-dialog][open]').count()),scale:'css'});}};
@@ -40,13 +40,21 @@ try{for(const [engine,device,label] of [[chromium,devices['Pixel 7'],'android'],
   await page.getByRole('link',{name:'Escribir mi reseña',exact:true}).tap();await dialog.waitFor();
   assert.equal(fixture.state.submissions.length,0);assert.equal(fixture.state.authStarts,0);
   await page.unroute(/\/api\/app\/auth\/start\?/);
+  // A real OAuth provider can suppress the referrer when returning to the plain form URL.
+  fixture.state.authNoReferrer=true;
 
   // Migrate an old pending-submit draft: auth restores every field, but never sends it.
   const draft={professor:{id:7,slug:'docente-ficticio-de-prueba',name:'Docente ficticio de prueba',universitySlug:'upc',university:'UPC'},newProfessor:null,university:'upc',otherUniversity:null,
    course:null,courseQuery:'Curso guardado antes de Google',text:'Explicó los temas con ejemplos claros y evaluó lo practicado en las clases.',rating:'0',term:'2026-2',raffleEntry:true,raffleRulesVersion:'2026-12-07.3',pendingSubmit:true,savedAt:Date.now()};
   await page.evaluate(([key,value])=>sessionStorage.setItem(key,JSON.stringify(value)),[draftKey,draft]);
   await login();
+  fixture.state.authNoReferrer=false;
   assert.equal(new URL(page.url()).pathname,'/profes/resena/');assert.equal(fixture.state.authStarts,1);assert.equal(fixture.state.submissions.length,0);
+  assert.equal(await page.evaluate(()=>document.referrer),'');
+  assert.equal(await page.getByRole('link',{name:'Cerrar',exact:true}).getAttribute('href'),'/escribir-mi-resena/');
+  await page.getByRole('link',{name:'Cerrar',exact:true}).tap();await page.waitForURL(fixture.origin+'/escribir-mi-resena/');
+  assert.equal(await page.locator('[data-campito-scene]').count(),1);
+  await page.getByRole('link',{name:'Escribir mi reseña',exact:true}).tap();await page.locator('[data-review-link-form]').waitFor();
   assert.equal(await page.locator('[data-review-text]').inputValue(),draft.text);
   assert.equal(await page.locator('[data-review-rating]').inputValue(),'0');assert.equal(await page.locator('[data-course-input]').inputValue(),draft.courseQuery);assert.equal(await page.locator('[data-review-term]').inputValue(),'2026-2');
   assert.equal(await page.locator('[data-raffle-consent]').isChecked(),true);
