@@ -57,7 +57,7 @@ async function scenario(width, query, extraConfig, extraState, {landing, method 
       return json({order:{id:'11111111-1111-4111-8111-111111111111', accountId:1, kind:'activation', cohort:'founder', status:'quoted', amountCents:500, renewalCents:1000,
         expiresAt:new Date(now + 1800000).toISOString(), createdAt:new Date(now).toISOString(), activeUntil:null, note:'',
         ...(request.reserve ? {program:request.program, startsAt:starts[request.program]} : {}),
-        ...(method==='flow' ? {paymentMethod:'flow'} : {}),
+        ...(method==='flow' || request.payment==='qr' ? {paymentMethod:'flow'} : {}),
         ...(request.payment==='card' ? {paymentMethod:'flow', flowCard:true} : {})}, checkoutUrl:flowUrl});
     }
     return json({});
@@ -68,11 +68,34 @@ async function scenario(width, query, extraConfig, extraState, {landing, method 
 const pay = async page => { await page.getByRole('button', {name:'Pagar con Yape o Plin', exact:true}).click(); await page.waitForURL(url => url.hostname === 'sandbox.flow.cl'); };
 try {
   for (const width of [390, 1280]) {
+    for (const [program, start] of [['pregrado','11 de enero'],['epe','18 de enero']]) {
+      const {context,page,sent} = await scenario(width,'?reservar='+program,open,{reservationQrAvailable:true},{method:'card'});
+      const ready=page.locator('[data-plus-view=ready]:visible');
+      await ready.waitFor();
+      assert.ok(await ready.getByRole('button',{name:'Transferir y subir comprobante'}).isVisible());
+      assert.ok(await ready.getByRole('button',{name:'Pagar con tarjeta'}).isVisible());
+      await ready.getByRole('button',{name:'Pagar con QR de Yape o Plin'}).click();
+      const review=page.locator('[data-plus-view=flow]:visible');
+      await review.waitFor();
+      assert.equal(await review.locator('[data-plus-flow-amount]').innerText(),'S/5');
+      assert.match(await review.locator('[data-plus-flow-reservation]').innerText(),new RegExp(start));
+      assert.deepEqual(sent,[{reserve:true,program,payment:'qr'}]);
+      assert.equal(await review.getByRole('link',{name:'Ir a pagar por QR'}).getAttribute('href'),flowUrl);
+      await context.close();
+    }
+    {
+      const {context,page,sent}=await scenario(width,'?reservar=epe',open,{reservationQrAvailable:true},{method:'card'});
+      await page.getByRole('button',{name:'Transferir y subir comprobante'}).click();
+      await page.locator('[data-plus-view=payment]:visible').waitFor();
+      assert.deepEqual(sent,[{reserve:true,program:'epe',payment:'transfer'}]);
+      await context.close();
+    }
     for (const program of ['pregrado', 'epe', null]) {
       const query = program ? '?reservar='+program : '';
       const {context, page, errors, sent} = await scenario(width, query, open, {}, {method:'card'});
       const ready = page.locator('[data-plus-view=ready]:visible'); await ready.waitFor();
       assert.ok(await ready.getByRole('button', {name:'Pagar con Yape o Plin'}).isVisible());
+      assert.equal(await ready.getByRole('button', {name:'Pagar con QR de Yape o Plin'}).count(),0);
       await ready.getByRole('button', {name:'Pagar con tarjeta'}).click();
       const checkout = page.locator('[data-plus-view=flow]:visible'); await checkout.waitFor();
       assert.equal(new URL(page.url()).origin, base);

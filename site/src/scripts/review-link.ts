@@ -1,4 +1,5 @@
 import { track } from './analytics';
+import { rememberReviewFeedback } from './review-feedback-intent';
 import { professorUniversity, PROFESSOR_UNIVERSITY_SLUGS, PROFESSOR_UNIVERSITIES } from '../lib/professor-universities.mjs';
 import {readReviewSearchEntry} from './review-search-entry';
 import {validReviewUniversityChoice,reviewUniversityMatches,reviewUniversitySearchMatches,reviewProfessorMatchesUniversity,type ReviewUniversityChoice} from './review-university-choice';
@@ -46,8 +47,10 @@ function initReviewLink() {
   const initialUniversity=professorUniversity(searchEntry?.university);
   const state: Draft = { professor: null, newProfessor: null, university: initialUniversity?'__other__':null, otherUniversity:initialUniversity, course: null, text: '', rating: '', courseQuery:'',term:'',raffleEntry,raffleRulesVersion:null,pendingSubmit: false, savedAt: 0 };
   let sending = false, started = false, authenticated = false;
+  let reviewOwner: string | undefined;
 
   function showAuth(message = '') {
+    reviewOwner = undefined;
     authenticated = false;form.hidden = true;auth.hidden = false;
     $('[data-review-heading]').textContent = 'Tu experiencia ayuda a elegir mejor.';
     $('[data-review-subtitle]').innerText = 'Entra gratis para escribir tu reseña.\nTu nombre no se publica.';
@@ -62,6 +65,7 @@ function initReviewLink() {
       if(!response.ok)throw Error('session');
       const session = await response.json();
       if(session.authenticated !== true){showAuth();return;}
+      reviewOwner = session.analyticsId;
       authenticated = true;auth.hidden = true;form.hidden = !done.hidden;
       $('[data-review-heading]').textContent = 'Reseña de tu profe';
       $('[data-review-subtitle]').innerText = 'De cualquier universidad.\nTu nombre no se publica.';
@@ -467,10 +471,14 @@ function initReviewLink() {
   }
   $('[data-review-another]').addEventListener('click', () => {
     addingProfessor=false;addingUniversity=false;professorDraft.value='';universityDraft.value='';
-    Object.assign(state, { professor: null, newProfessor: null, course: null, text: '', rating: '',courseQuery:'',term:'',raffleRulesVersion:null });
-    text.value = ''; syncCount(); rating.value = ''; term.value='';
-    profInput.value = ''; renderProfessor(); setCourse(null);renderRaffle();forgetDraft();
+    Object.assign(state, { professor: null, newProfessor: null, course: null, text: '', rating: '',courseQuery:'',raffleRulesVersion:null });
+    text.value = ''; syncCount(); rating.value = '';
+    profInput.value = ''; renderProfessor(); setCourse(null);renderRaffle();saveDraft();
     done.hidden = true; form.hidden = false; (state.otherUniversity?profInput:otherUniInput).focus();
+  });
+  $('[data-done-reviews]').addEventListener('click', event => {
+    const click = event as MouseEvent;
+    if (click.button === 0 && !click.metaKey && !click.ctrlKey && !click.shiftKey && !click.altKey && authenticated) rememberReviewFeedback(reviewOwner);
   });
 
   form.addEventListener('submit', event => { event.preventDefault(); void send(); });
@@ -512,13 +520,17 @@ function initReviewLink() {
   const close = document.querySelector<HTMLAnchorElement>('#review-close');
   if (close) {
     // Keep a normal link for direct visits and opening in another tab.
-    close.href = explicitRaffleEntry ? '/escribir-mi-resena/' : '/profes/';
+    // Google returns without the original query string; the restored draft retains the entry context.
+    close.href = state.raffleEntry ? '/escribir-mi-resena/' : '/profes/';
     close.addEventListener('click', event => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       // Some browsers count the initial about:blank tab as a history entry.
       const navigation = (window as Window & { navigation?: { canGoBack: boolean } }).navigation;
       const hasPreviousPage = navigation?.canGoBack ?? Boolean(document.referrer);
-      if (window.history.length > 1 && hasPreviousPage) {
+      let previousIsCampusPage=false;
+      try{const previous=new URL(document.referrer);previousIsCampusPage=previous.origin===location.origin&&!previous.pathname.startsWith('/api/');}catch{/* OAuth can omit the referrer. Use the entry page instead. */}
+      // Back may lead to Google or its callback after OAuth. Only reuse local page history for this entry.
+      if (window.history.length > 1 && hasPreviousPage && (!state.raffleEntry || previousIsCampusPage)) {
         event.preventDefault();
         window.history.back();
       }

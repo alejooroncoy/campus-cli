@@ -138,7 +138,9 @@ import Base from "../../layouts/Base.astro";
       <p data-done-message></p>
       <p class="resena__receipt" data-raffle-receipt hidden></p>
       <div class="resena__done-actions">
+        <h3 class="resena__next-title">¿Tienes otra reseña?</h3>
         <button type="button" class="resena__button" data-review-another>Escribir otra reseña</button>
+        <a class="resena__button resena__button--light" href="/app/mis-resenas/" data-done-reviews>Terminé</a>
         <a class="resena__button resena__button--light" href="/escribir-mi-resena/#participaciones" data-done-raffle hidden>Ver mis participaciones</a>
         <a class="resena__button resena__button--light" data-done-profile hidden>Ver su ficha</a>
       </div>
@@ -227,5 +229,6 @@ import Base from "../../layouts/Base.astro";
   .resena__done p{margin:0;color:var(--r-muted);line-height:1.5}
   .resena__check{width:54px;height:54px;border-radius:50%;background:#e3f5ec;color:#1e7a4d;display:flex;align-items:center;justify-content:center}
   .resena__done-actions{display:flex;flex-direction:column;gap:10px;width:100%}
+  .resena__next-title{margin:4px 0 2px;font-size:1rem;line-height:1.4;letter-spacing:0}
   @media(min-width:720px){.resena{padding-top:42px;padding-bottom:48px}.resena__head{margin-bottom:36px}}
 </style>

@@ -72,6 +72,9 @@ jobs:
       - name: Google before review form and mobile draft recovery
         run: node site/scripts/review-auth.e2e.mjs
         timeout-minutes: 2
+      - name: Private review history and four consecutive mobile reviews
+        run: node site/scripts/my-reviews.e2e.mjs
+        timeout-minutes: 3
       - name: Review raffle consent, receipt and silent Campito replay
         run: |
           node site/scripts/review-raffle.e2e.mjs

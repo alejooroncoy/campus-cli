@@ -3,7 +3,7 @@ import {CHARACTER_NAME} from '../lib/character.mjs';
 
 import { turnitinServiceEnabled, libraryServiceEnabled, classRecordingsEnabled } from "../../feature-flags.mjs";
 interface Props {
-  active: "profes" | "asistente" | "copilot" | "perfil" | "suscripcion" | "turnitin" | "biblioteca" | "clases" | "calendario";
+  active: "profes" | "asistente" | "copilot" | "perfil" | "resenas" | "suscripcion" | "turnitin" | "biblioteca" | "clases" | "calendario";
 }
 
 const { active } = Astro.props;
@@ -21,6 +21,7 @@ const nav = [
 // La cuenta va aparte del producto: quién eres y qué plan pagas.
 const account = [
   { id: "perfil", label: "Mi perfil", href: "/app/perfil/" },
+  { id: "resenas", label: "Mis reseñas", href: "/app/mis-resenas/" },
   { id: "suscripcion", label: "Mi suscripción", href: "/app/plus/" },
 ];
 ---
@@ -74,7 +75,7 @@ const account = [
         {account.map((item) => (
           <a href={item.href} class:list={["sidebar-menu-btn", { "is-active": active === item.id }]} aria-current={active === item.id ? "page" : undefined}>
             <svg viewBox="0 0 24 24" class="sidebar-menu-icon" aria-hidden="true">
-              {item.id === "perfil"
+              {item.id === "resenas" ? <use href="/assets/lucide.svg#message-circle" /> : item.id === "perfil"
                 ? <><circle cx="12" cy="8" r="4" /><path d="M20 21a8 8 0 0 0-16 0" /></>
                 : <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></>}
             </svg>
