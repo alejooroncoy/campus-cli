@@ -4,6 +4,7 @@ import { matchInstructors } from '../src/lib/instructor-name.mjs';
 import { summerOpinions } from '../src/lib/verano-opinions.mjs';
 import { pendingSummerContact, SUMMER_CONTACT_VERSION } from '../src/lib/summer-contact.mjs';
 import verano from '../src/data/upc-verano-2027.json' with { type: 'json' };
+import explora from '../src/data/upc-verano-explora.json' with { type: 'json' };
 
 test('profesores: nombre completo, homónimos, colisiones y nombres parciales', () => {
   const p = { id: 1, first_name: 'Ana María', last_name: 'Pérez Ruiz', full_name: 'Ana María Pérez Ruiz', slug: 'ana-perez-ruiz' };
@@ -48,4 +49,19 @@ test('créditos: cada curso de verano trae los suyos, entero y mayor que cero', 
   const malos = Object.values(verano.cursos).filter((c) => !Number.isInteger(c.creditos) || c.creditos <= 0).map((c) => c.code);
   assert.deepEqual(malos, []);
   assert.equal(verano.cursos['1AMA0465'].creditos, 4, 'Química: crédito variable 0 o 4');
+});
+
+test('lista de Explora: códigos únicos, fecha real y equivalencias que apuntan a cursos listados', () => {
+  const codigos = new Set(explora.codigos);
+  assert.equal(codigos.size, explora.codigos.length, 'sin códigos repetidos');
+  assert.ok(explora.codigos.every((c) => /^1[A-Z]{3}\d{4}$/.test(c)), 'códigos con el formato de la UPC');
+  assert.match(explora.actualizado, /^\d{4}-\d{2}-\d{2}$/);
+  assert.match(explora.fuente, /^https:\/\/explora\.upc\.edu\.pe\//);
+  for (const [propio, oficial] of Object.entries(explora.equivalencias)) {
+    assert.ok(codigos.has(oficial), `${propio} apunta a ${oficial}, que Explora debe listar`);
+    assert.ok(!codigos.has(propio), `${propio} ya está en Explora: no necesita equivalencia`);
+  }
+  const todos = { ...verano.cursos, ...(verano.epe?.cursos ?? {}) };
+  const fuera = Object.keys(todos).filter((c) => !codigos.has(c) && !codigos.has(explora.equivalencias[c]));
+  assert.ok(fuera.length < Object.keys(todos).length / 4, 'la mayor parte de la oferta coincide con Explora');
 });
