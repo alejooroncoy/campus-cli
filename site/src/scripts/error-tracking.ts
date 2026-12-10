@@ -100,7 +100,7 @@ export function safeExceptionProperties(input: Record<string, unknown>): Record<
       && coordinate(frame.lineno) && coordinate(frame.colno)
       ? [{ filename: frame.filename, lineno: frame.lineno, colno: frame.colno, in_app: true as const }] : []) : [];
   // Callers supply only the already-filtered page/step/error_kind contract.
-  const signature = [source, safe.page, safe.step, safe.error_kind, safe.error_code, name, ...(missing ? [missing] : []),
+  const signature = [source, safe.page, safe.step, safe.error_kind, ...(safe.error_code ? [safe.error_code] : []), name, ...(missing ? [missing] : []),
     ...frames.map(frame => `${frame.filename}:${frame.lineno}:${frame.colno}`),
     ...(!frames.length && (sourceOrigin !== 'unavailable' || ['opaque_script', 'resize_observer_loop'].includes(code))
       ? [sourceOrigin, code] : [])].join(':');
