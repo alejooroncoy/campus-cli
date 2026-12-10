@@ -1,0 +1,69 @@
+---
+import { DIAS_FILTRO, MODALIDADES_FILTRO, sedesFiltro, type Curso } from '../lib/verano';
+interface Props { carreras?: { slug: string; nombre: string; n?: number }[]; buscar?: boolean; cursos?: Record<string, Curso> }
+const { carreras, buscar = true, cursos } = Astro.props;
+const sedes = sedesFiltro(cursos);
+---
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="vi-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="vi-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="vi-seat" viewBox="0 0 24 24"><path d="M6 11V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5M4 11h16v4H4zM6 15v5M18 15v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="vi-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="vi-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+</svg>
+<form class="vf" data-filtros role="search">
+  {buscar && (
+    <label class="vf-buscar">
+      <span class="sr-only">Buscar curso, código, NRC o profesor</span>
+      <svg class="vs-i" aria-hidden="true"><use href="/assets/lucide.svg#search" /></svg>
+      <input type="search" name="q" placeholder="Curso, código, NRC o profesor" autocomplete="off" />
+    </label>
+  )}
+  <details class="vf-panel" open>
+    <summary><svg class="vs-i" aria-hidden="true"><use href="#vi-filter" /></svg>Filtros <span class="vf-cuenta" data-cuenta-filtros hidden></span></summary>
+    <div class="vf-grupos">
+      {carreras && (
+        <div class="vf-grupo">
+          <span class="vf-titulo" id="vf-carrera-titulo">Tu carrera</span>
+          <div class="vf-combo" data-combo>
+            <input type="hidden" name="carrera" value="" />
+            <button type="button" class="vf-combo-btn" data-combo-btn aria-haspopup="listbox" aria-expanded="false" aria-labelledby="vf-carrera-titulo vf-carrera-valor">
+              <span id="vf-carrera-valor" data-combo-label>Todas las carreras</span>
+              <span class="vf-combo-chev" aria-hidden="true"></span>
+            </button>
+            <div class="vf-combo-pop" data-combo-pop hidden>
+              <label class="vf-combo-buscar">
+                <svg class="vs-i" aria-hidden="true"><use href="/assets/lucide.svg#search" /></svg>
+                <span class="sr-only">Buscar carrera</span>
+                <input type="text" data-combo-q placeholder="Busca tu carrera" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="vf-carreras" aria-autocomplete="list" />
+              </label>
+              <ul class="vf-combo-lista" id="vf-carreras" role="listbox" aria-label="Carreras" data-combo-list>
+                <li role="option" data-value="" aria-selected="true" id="vf-op-todas"><span>Todas las carreras</span></li>
+                {carreras.map((c) => (
+                  <li role="option" data-value={c.slug} aria-selected="false" id={`vf-op-${c.slug}`}>
+                    <span>{c.nombre}</span>{c.n != null && <b>{c.n}</b>}
+                  </li>
+                ))}
+              </ul>
+              <p class="vf-combo-vacio" data-combo-vacio hidden>No encontramos esa carrera.</p>
+            </div>
+          </div>
+        </div>
+      )}
+      <fieldset class="vf-grupo">
+        <legend class="vf-titulo">Modalidad</legend>
+        <div class="vf-chips">{MODALIDADES_FILTRO.map((m) => <label class="vf-chip"><input type="checkbox" name="mod" value={m.key} /><span>{m.label}</span></label>)}</div>
+      </fieldset>
+      <fieldset class="vf-grupo">
+        <legend class="vf-titulo">Sede</legend>
+        <div class="vf-chips">{sedes.map((s) => <label class="vf-chip"><input type="checkbox" name="sede" value={s.key} /><span>{s.label}</span></label>)}</div>
+      </fieldset>
+      <fieldset class="vf-grupo">
+        <legend class="vf-titulo">Días que puedes</legend>
+        <div class="vf-chips vf-dias">{DIAS_FILTRO.map((d) => <label class="vf-chip"><input type="checkbox" name="dia" value={d.key} /><span>{d.label}</span></label>)}</div>
+        <p class="vf-ayuda">Muestra solo secciones que caen en esos días.</p>
+      </fieldset>
+      <div class="vf-acciones"><button type="button" class="vf-limpiar" data-limpiar>Limpiar filtros</button><button type="button" class="vf-ver" data-ver>Ver resultados</button></div>
+    </div>
+  </details>
+</form>

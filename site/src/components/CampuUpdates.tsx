@@ -1,5 +1,6 @@
 import { track } from "../scripts/analytics";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { cachedReportOwner, forgetReport, readReport, writeReport } from "../lib/campu-report-cache";
 import {
   getCampusSession,
@@ -9,7 +10,42 @@ import {
   enablePushDevice,
   removePushDevice,
 } from "../scripts/proactive-device";
+import CalendarSubscribe, { CalendarStrip } from "./CalendarSubscribe";
+import OutlookImportant, { type OutlookLocal } from "./OutlookImportant";
 import "./campu-updates.css";
+
+/** Dónde va "Tus entregas en Google Calendar": justo debajo de WhatsApp, que vive fuera
+ * de este componente (novedades/index.astro). En celular, su propia franja debajo de esa; en
+ * escritorio, debajo de la tarjeta en la columna derecha. Sin WhatsApp a la vista,
+ * null: se queda en su lugar, debajo de las entregas. */
+function useCalendarSlot(active: boolean, attribute = "cal-slot") {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!active) return setSlot(null);
+    const strip = document.querySelector<HTMLElement>("[data-wa-strip]");
+    const card = document.querySelector<HTMLElement>("[data-whatsapp-reminders]");
+    const aside = card?.closest<HTMLElement>(".novedades-extra");
+    const shown = (el?: HTMLElement | null) => Boolean(el && el.getClientRects().length);
+    const pick = () => {
+      const name = shown(strip) ? "main" : card && !card.hidden && shown(aside) ? "side" : null;
+      setSlot(name ? document.querySelector<HTMLElement>(`[data-${attribute}="${name}"]`) : null);
+    };
+    pick();
+    // La franja y la columna aparecen o se ocultan por CSS (ancho, #avisos) y por atributo.
+    const resized = new ResizeObserver(pick);
+    const changed = new MutationObserver(pick);
+    for (const el of [strip, card, aside]) {
+      if (!el) continue;
+      resized.observe(el);
+      changed.observe(el, { attributes: true, attributeFilter: ["hidden"] });
+    }
+    return () => {
+      resized.disconnect();
+      changed.disconnect();
+    };
+  }, [active, attribute]);
+  return slot;
+}
 
 type Preferences = {
   enabled: boolean;
@@ -33,6 +69,9 @@ type Fact = {
   submitted?: boolean;
   status?: string;
   text?: string;
+  /** Correo: fecha límite explícita (AAAA-MM-DD) y enlace al mensaje en Outlook. */
+  deadline?: string;
+  locator?: string;
   source: string;
 };
 type Source = {
@@ -49,6 +88,7 @@ const sourceNames: Record<string, string> = {
   "miupc:grades": "Notas oficiales de Mi UPC",
   "miupc:procedureRequests": "Trámites de Mi UPC",
   "miupc:legacyRequests": "Mis Trámites (Mi UPC)",
+  "outlook:important": "Correos importantes de la UPC",
 };
 const gradeStatus: Record<string, string> = {
   not_published: "Sin nota publicada",
@@ -175,6 +215,10 @@ const message = (code: string) =>
       "Conecta o renueva tu Aula Virtual para activar el seguimiento.",
     CONTEXT_NOT_READY:
       "Campito todavía está preparando este resumen. Vuelve después de la próxima revisión.",
+    OUTLOOK_POLICY_CHANGED:
+      "El texto del permiso cambió. Recarga la página para leerlo antes de activarlo.",
+    OUTLOOK_UNAVAILABLE: "Los correos importantes no están disponibles en este momento.",
+    UNIVERSITY_UNSUPPORTED: "Por ahora esto funciona solo con cuentas de la UPC.",
     DELETION_PENDING:
       "La eliminación de la memoria está en curso. Podrás activar de nuevo cuando termine.",
   })[code] ??
@@ -255,14 +299,42 @@ const cellLabel = (u: Upcoming, n: number) =>
 /** Títulos y nombres que vienen de Blackboard, del sílabo o de un aviso se muestran
  * como texto limpio: sin etiquetas HTML ni entidades. React ya impide que se
  * ejecuten; esto evita que se vean "<b>" o "&amp;" en pantalla. */
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'", nbsp: " " };
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const decodeEntities = (value: string) =>
+  value.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(amp|lt|gt|quot|apos|nbsp));/gi, (whole, dec, hex, name) => {
+    if (name) return ENTITIES[name.toLowerCase()];
+    const code = dec ? Number(dec) : parseInt(hex, 16);
+    return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : whole;
+  });
+/** Una etiqueta de verdad: "<" seguido de un nombre, un cierre o un comentario. Una
+ * comparación escrita por el profesor ("0 < x < 10 y x > 2") no lo es y se conserva. */
+const TAG = /<!--[\s\S]*?-->|<\/?[a-z][^<>]*>/gi;
+/** Títulos y nombres en una línea: sin etiquetas y con las entidades convertidas. Las
+ * etiquetas se quitan antes de convertir, así un "&lt;section&gt;" escrito como
+ * ejemplo queda como texto. */
 function plain(value: unknown): string {
-  return String(value ?? "")
-    .replace(/&(amp|lt|gt|quot|#39|apos|nbsp);/g, (_, e) => ENTITIES[e])
-    .replace(/<[^>]*>/g, " ")
+  return decodeEntities(String(value ?? "").replace(TAG, " "))
     .replace(/\s+/g, " ")
     .trim();
 }
+/** El texto largo de un registro. El relay ya le quitó las etiquetas: aquí solo se
+ * convierten las entidades que los avisos antiguos guardaron sin convertir (&nbsp;),
+ * sin tocar comparaciones ni ejemplos, y se conservan los saltos de línea. */
+function plainText(value: unknown): string {
+  return decodeEntities(String(value ?? ""))
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/ ?\n ?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+/** Nombre interno de Blackboard Ultra para el texto de una página: no es un título. */
+const factTitle = (value: unknown) => {
+  const title = plain(value);
+  return title === "ultraDocumentBody" ? "Página del curso" : title;
+};
+/** Que el profesor retire o reorganice una página no pide nada al estudiante: se
+ * resume en una línea en vez de listar cada página. */
+const tidied = (e: any) => e?.fact?.kind === "material" && e?.meaning === "removed";
 
 /** Campito cuenta en una frase lo que viene; los títulos salen del cronograma y
  * se muestran como texto. */
@@ -316,6 +388,19 @@ function UncoveredNote({ list }: { list: NonNullable<Upcoming["uncovered"]> }) {
       </ul>
     </div>
   );
+}
+
+/** Las entregas de un mismo curso juntas; los cursos van por la entrega más próxima de cada uno.
+ * Varios cursos traen una evaluación con el mismo nombre (cada sílabo tiene su "Evaluación de Desempeño 1"):
+ * sin el curso al frente parecen repetidas. */
+function byCourse(items: UpcomingItem[]) {
+  const groups = new Map<string, { courseId: string; course: string; items: UpcomingItem[] }>();
+  for (const i of items) {
+    const g = groups.get(i.courseId) ?? { courseId: i.courseId, course: i.course, items: [] };
+    g.items.push(i);
+    groups.set(i.courseId, g);
+  }
+  return [...groups.values()];
 }
 
 /** Lo que el cronograma de tus cursos programa, aunque Blackboard todavía no lo
@@ -389,7 +474,15 @@ function UpcomingView({
           </div>
           {renderItem ? (
             <ul className="campu-week-list" role="tabpanel">
-              {items.filter((i) => cellOf(u, i) === active).map(renderItem)}
+              {byCourse(items.filter((i) => cellOf(u, i) === active)).map((group) => (
+                <Fragment key={group.courseId}>
+                  {/* Oculto a lectores de pantalla: cada tarjeta ya dice su curso. */}
+                  <li className="campu-course-head" aria-hidden="true">
+                    {plain(group.course)}
+                  </li>
+                  {group.items.map(renderItem)}
+                </Fragment>
+              ))}
             </ul>
           ) : (
           <ul className="campu-upcoming-list" role="tabpanel">
@@ -421,6 +514,20 @@ function UpcomingView({
   );
 }
 
+/** Solo enlaces de Outlook: el relay ya los filtró, pero la página no confía a ciegas. */
+const outlookLink = (v?: string) => {
+  try {
+    const u = new URL(v ?? "");
+    return u.protocol === "https:" && ["outlook.office.com", "outlook.office365.com", "outlook.cloud.microsoft"].includes(u.hostname) ? u.href : null;
+  } catch {
+    return null;
+  }
+};
+/** "viernes 27 de noviembre": la fecha explícita del correo, sin hora inventada. */
+const mailDay = (day: string) =>
+  new Intl.DateTimeFormat("es-PE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(
+    new Date(day + "T12:00:00Z"),
+  );
 function FactView({ fact: f, removed }: { fact: Fact; removed?: boolean }) {
   const miupc = f.source === "miupc:grades";
   return (
@@ -431,6 +538,10 @@ function FactView({ fact: f, removed }: { fact: Fact; removed?: boolean }) {
           ? "Ya no aparece en la fuente"
           : f.kind === "assignment"
             ? "Publicado en Blackboard"
+            : f.kind === "mail"
+              ? f.status === "action"
+                ? "Te pide hacer algo"
+                : "Invitación opcional"
             : f.kind === "procedure"
               ? "Estado publicado en Mi UPC"
               : f.kind === "grade"
@@ -443,7 +554,7 @@ function FactView({ fact: f, removed }: { fact: Fact; removed?: boolean }) {
                     ? "Anuncio"
                     : "Material"}
       </p>
-      <h3>{plain(f.title) || "Sin título publicado"}</h3>
+      <h3>{factTitle(f.title) || "Sin título publicado"}</h3>
       {f.dueAt && (
         <p>
           Vence: {timestamp(f.dueAt)}{" "}
@@ -459,12 +570,21 @@ function FactView({ fact: f, removed }: { fact: Fact; removed?: boolean }) {
         </p>
       )}
       {typeof f.weight === "number" && <p>Peso: {f.weight}%</p>}
-      {f.status && (
+      {/* En un material no hay estado: los avisos antiguos guardaban ahí una fecha técnica. */}
+      {f.kind === "mail" && f.deadline && <p>Hasta el {mailDay(f.deadline)}</p>}
+      {f.kind === "mail" && (
+        <p>
+          <a href={outlookLink(f.locator) ?? "https://outlook.cloud.microsoft/mail/"} target="_blank" rel="noopener noreferrer">
+            {outlookLink(f.locator) ? "Abrir el correo en Outlook" : "Abrir Outlook"}
+          </a>
+        </p>
+      )}
+      {f.status && f.kind !== "material" && f.kind !== "mail" && (
         <p>
           Estado: {miupc ? (gradeStatus[f.status] ?? f.status) : f.status}
         </p>
       )}
-      {f.text && <p className="campu-preserve">{f.text}</p>}
+      {f.text && f.kind !== "mail" && <p className="campu-preserve">{plainText(f.text)}</p>}
       {removed && (
         <small>
           Lo vi en dos revisiones completas seguidas sin este registro. Se
@@ -520,6 +640,10 @@ function DeliveryCard({
       ? timeInText(i.when.text)
       : "";
   const day = i.from ? new Date(i.from + "T00:00:00Z") : null;
+  // Fin del rango cuando la fuente solo da la semana; null si es un día exacto.
+  const last = i.from && i.to && i.to !== i.from ? new Date(i.to + "T00:00:00Z") : null;
+  const month = (d: Date) =>
+    new Intl.DateTimeFormat("es-PE", { month: "short", timeZone: "UTC" }).format(d).replace(".", "");
   const proof = (i.evidenceIds ?? [])
     .map((id) => evidence.find((e) => e.id === id))
     .find(Boolean);
@@ -539,14 +663,14 @@ function DeliveryCard({
         aria-controls={panel}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className="campu-chip" aria-hidden="true">
-          <b>{day ? day.getUTCDate() : "?"}</b>
+        {/* Una semana no es un día: con solo el lunes parece vencido desde el lunes. */}
+        <span
+          className={"campu-chip" + (last ? " range" : "") + (last && day && month(last) !== month(day) ? " two-months" : "")}
+          aria-hidden="true"
+        >
+          <b>{day ? (last ? `${day.getUTCDate()}–${last.getUTCDate()}` : day.getUTCDate()) : "?"}</b>
           <small>
-            {day
-              ? new Intl.DateTimeFormat("es-PE", { month: "short", timeZone: "UTC" })
-                  .format(day)
-                  .replace(".", "")
-              : ""}
+            {day ? (last && month(last) !== month(day) ? `${month(day)}–${month(last)}` : month(day)) : ""}
           </small>
         </span>
         <span className="campu-item-main">
@@ -589,7 +713,9 @@ function DeliveryCard({
           {!i.inBlackboard && (
             <p className="campu-muted">
               Todavía no está como tarea en Blackboard. Lo sé por el cronograma,
-              confírmalo con tu profe antes de depender de esta fecha.
+              confírmalo con tu profe antes de depender de esta fecha. Si en este
+              curso ya hay una tarea publicada esta semana con otro nombre, puede
+              ser la misma entrega.
             </p>
           )}
         </div>
@@ -600,11 +726,21 @@ function DeliveryCard({
 
 /** Lo que cambió en este aviso, con su valor anterior cuando lo hay. Va primero: es lo que
  * la persona vino a ver al tocar el correo. */
-function ChangesCard({ events }: { events: any[] }) {
-  if (!events.length) return null;
+function ChangesCard({ events: all }: { events: any[] }) {
+  const events = all.filter((e) => !tidied(e));
+  const reorganized = all.length - events.length;
+  if (!all.length) return null;
   return (
     <section className="campu-card campu-changes">
       <h2>Cambios de este aviso</h2>
+      {!!reorganized && (
+        <p className="campu-muted campu-tidied">
+          {reorganized === 1
+            ? "Tu profe retiró o reorganizó una página de material."
+            : `Tu profe retiró o reorganizó ${reorganized} páginas de material.`}{" "}
+          No necesitas hacer nada.
+        </p>
+      )}
       {events.map((e) => (
         <div key={e.id}>
           <FactView fact={e.fact} removed={e.meaning === "removed"} />
@@ -629,10 +765,27 @@ function ChangesCard({ events }: { events: any[] }) {
     </section>
   );
 }
+/** Correos de la UPC: su propio hueco debajo del calendario (franja en celular,
+ * tarjeta en la columna). No depende de que la semana esté preparada ni del modo de
+ * la página: activar o desactivar siempre está a mano. */
+function OutlookSlot({ available, render }: { available: boolean; render: (mode: "card" | "strip") => ReactNode }) {
+  const slot = useCalendarSlot(available, "mail-slot");
+  if (!available) return null;
+  return slot
+    ? createPortal(
+        <div className="campu-updates campu-cal-slot">{render(slot.dataset.mailSlot === "main" ? "strip" : "card")}</div>,
+        slot,
+      )
+    : <>{render("card")}</>;
+}
 /** El cambio en una frase, sin jerga: qué cambió y dónde. */
 function changeSentence(events: any[]) {
   if (events.length !== 1) return `Encontré ${events.length} cambios en tus cursos.`;
   const f = events[0].fact;
+  if (f.kind === "mail" && events[0].meaning !== "removed") {
+    const what = factTitle(f.title) || "Revisa tu correo.";
+    return `${f.course === "Correo de un profesor" ? "Un profesor te escribió" : "La UPC te escribió"}: ${what.charAt(0).toLowerCase()}${what.slice(1)}`;
+  }
   const what =
     events[0].meaning === "removed"
       ? "Ya no aparece"
@@ -649,7 +802,7 @@ function changeSentence(events: any[]) {
                 : f.kind === "procedure"
                   ? "Cambió el trámite"
                   : "Cambió";
-  return `${what} ${plain(f.title) || "algo"} en ${plain(f.course)}.`;
+  return `${what} ${factTitle(f.title) || "algo"} en ${plain(f.course)}.`;
 }
 
 /** Lo primero que se ve: una frase, lo próximo y lo nuevo. Todo lo demás está en
@@ -663,7 +816,11 @@ function Home({
   incomplete,
   more,
   onMore,
+  calendarSync,
+  calendarConnected = false,
 }: {
+  calendarSync?: ReactNode;
+  calendarConnected?: boolean;
   context: Context | null;
   events: any[];
   notices: Notice[];
@@ -674,7 +831,9 @@ function Home({
   onMore: () => void;
 }) {
   const today = limaDay(Date.now());
+  const changed = events.filter((e) => !tidied(e));
   const u = context?.upcoming ?? null;
+  const slot = useCalendarSlot(Boolean(u && calendarSync));
   const pending = u ? u.items.filter((i) => i.studentAction && !i.done) : [];
   // Cuándo es, en palabras: hoy, mañana, en N días o esta semana.
   const whenOf = (i: UpcomingItem) =>
@@ -710,13 +869,28 @@ function Home({
           aria-hidden="true"
         />
         <div>
-          <h1>{events.length ? changeSentence(events) : u ? sentence(pending, u) : "Reviso tus cursos por ti."}</h1>
+          <h1>{changed.length ? changeSentence(changed) : u ? sentence(pending, u) : "Reviso tus cursos por ti."}</h1>
           <p>Última revisión: {timestamp(checkedAt)}</p>
         </div>
       </div>
       <ChangesCard events={events} />
       {/* Con cambios, el titular habla de ellos: la frase de lo que viene va en el calendario. */}
-      {u && <UpcomingView upcoming={u} bare quiet={!events.length} renderItem={item} />}
+      {u && <UpcomingView upcoming={u} bare quiet={!changed.length} renderItem={item} />}
+      {u &&
+        calendarSync &&
+        (slot
+          ? createPortal(
+              <div className="campu-updates campu-cal-slot">
+                {/* En celular, franja con hoja como la de WhatsApp; en escritorio, la tarjeta. */}
+                {slot.dataset.calSlot === "main" ? (
+                  <CalendarStrip connected={calendarConnected}>{calendarSync}</CalendarStrip>
+                ) : (
+                  calendarSync
+                )}
+              </div>,
+              slot,
+            )
+          : calendarSync)}
       <h2 className="campu-home-label">Avisos que te mandé</h2>
       {shown.length ? (
         GROUPS.map((name, g) => {
@@ -770,6 +944,8 @@ function Home({
 export default function CampuUpdates() {
   const [session, setSession] = useState<CampusSession | null>(null),
     [status, setStatus] = useState<any>(null),
+    // Enlace de Microsoft y plazo de "va sola": aparte del estado del servidor.
+    [outlookLocal, setOutlookLocal] = useState<OutlookLocal>({}),
     [prefs, setPrefs] = useState<Preferences>(initial),
     [notices, setNotices] = useState<Notice[]>([]),
     [next, setNext] = useState<string | null>(null),
@@ -884,6 +1060,8 @@ export default function CampuUpdates() {
       const keepSaved =
         (identity !== null && owner.current === identity) ||
         Boolean(saved && savedOwner && savedOwner === identity && owner.current === null);
+      // Otra cuenta: el enlace de Microsoft y el plazo eran de la anterior.
+      if (owner.current !== identity) setOutlookLocal({});
       owner.current = identity;
       loaded.current = false;
       weekPending.current = false;
@@ -938,7 +1116,7 @@ export default function CampuUpdates() {
         setNext(n.nextCursor);
         const keep = (events: any[], context: any, opened: boolean) =>
           !noCache.current &&
-          writeReport(identity, page, { status: s, notices: n.notices, next: n.nextCursor, events, context, opened });
+          writeReport(identity, page, { status: { ...s, calendarUrl: null }, notices: n.notices, next: n.nextCursor, events, context, opened });
         if (id) {
           if (result.failed) throw result.failed;
           setEvents(result.events ?? []);
@@ -1028,6 +1206,21 @@ export default function CampuUpdates() {
       target.scrollIntoView({ block: "start" });
     } else setMore(true);
   }, [Boolean(status), more]);
+  // El enlace del calendario es una credencial: no se guarda en el reporte local.
+  const calendarSync = status?.available ? (
+    <CalendarSubscribe
+      url={status.calendarUrl ?? null}
+      connect={async (reset) => {
+        const result = await api("/calendar", "POST", reset ? { reset: true } : {});
+        setStatus((s: any) => ({ ...s, calendarUrl: result.calendarUrl }));
+        return result.calendarUrl as string;
+      }}
+      remove={async () => {
+        await api("/calendar", "DELETE");
+        setStatus((s: any) => ({ ...s, calendarUrl: null }));
+      }}
+    />
+  ) : null;
   async function saveNickname(value: string) {
     const clean = value.trim();
     if (clean && !/^[\p{L}][\p{L}'’ -]{0,29}$/u.test(clean))
@@ -1179,6 +1372,19 @@ export default function CampuUpdates() {
           )}
           {status && !loadingReport && (
             <>
+              <OutlookSlot
+                available={Boolean(status.outlook?.available)}
+                render={(mode) => (
+                  <OutlookImportant
+                    api={api}
+                    mode={mode}
+                    status={status.outlook}
+                    onStatus={(next) => setStatus((st: any) => ({ ...st, outlook: next }))}
+                    local={outlookLocal}
+                    onLocal={setOutlookLocal}
+                  />
+                )}
+              />
               {simple && (
                 <Home
                   context={context}
@@ -1191,6 +1397,8 @@ export default function CampuUpdates() {
                   )}
                   more={more}
                   onMore={() => setMore((v) => !v)}
+                  calendarSync={calendarSync}
+                  calendarConnected={Boolean(status.calendarUrl)}
                 />
               )}
               {showDetail && (
@@ -1204,6 +1412,7 @@ export default function CampuUpdates() {
               {!simple && context?.upcoming && (
                 <UpcomingView upcoming={context.upcoming} />
               )}
+              {!simple && context?.upcoming && calendarSync}
               {!simple && <ChangesCard events={events} />}
                 <section className="campu-card">
                   {/* Arriba ya están los últimos: aquí va el historial completo. */}

@@ -1,6 +1,82 @@
 # Changelog
 
+## [3.6.1] — 2026-12-07
+
+### Fixed
+- Se aceptan subdominios oficiales como `blackboard.universidad.edu`, manteniendo las cookies en el host exacto y las comprobaciones de DNS público.
+- El login y su renovación reconocen Blackboard Classic además de Ultra y comprueban la identidad dentro del navegador antes de aceptar la sesión.
+- La captura conserva el User-Agent para las consultas y renovaciones. Si el relay no puede verificar la sesión, el CLI explica que puede haber vencido o estar ligada a una red, navegador o dispositivo.
+- Los bloqueos explícitos de acceso de Microsoft por dispositivo o aplicación muestran el motivo institucional durante el login.
+- La página de inicio describe la compatibilidad por universidad y evita prometer funciones adicionales antes de comprobarlas.
+
+---
+
+## [3.6.0] — 2026-12-07
+
+### Added
+- Una universidad del catálogo puede usar su propio dominio público (por ejemplo `learn.universidad.edu`), no solo un tenant `*.blackboard.com`. Sus cookies se aceptan solo del host exacto, y antes de abrir su login local `campus login` pide al alumno confirmar el host que abrirá (sin terminal interactiva, no lo abre) y solo entonces comprueba que `/learn/api/public/v1/system/version` responda como Blackboard Learn, sin seguir redirecciones. No se aceptan IP, dominios de primer nivel reservados de red local ni nombres que imiten un tenant de Blackboard o una universidad incluida (`upn.blackboard.com.pe`), y las cinco universidades incluidas siguen fijadas a su conexión.
+
+- El login local también resuelve dominios propios agregados por alumnos desde `/v1/universities/<código>`, con la misma confirmación del host y comprobación de Blackboard.
+- Las conexiones admiten `browser` para completar el acceso oficial de la universidad, incluido OAuth/OIDC, sin un `apId` SAML.
+- Las consultas a dominios propios validan y fijan las direcciones DNS públicas antes de enviar la sesión.
+
+## [3.5.0] — 2026-12-05
+
+### Added
+- `campus login` funciona también en modo local con una universidad que agregó un alumno («agrega tu universidad»). Esa universidad no está en la lista pública del relay. Si el relay anuncia `universityLookup`, el CLI la busca por su código en `/v1/universities/<código>` y la valida con las mismas reglas que las del catálogo: origen `*.blackboard.com` y cookies solo del host exacto del tenant. Con un relay anterior no cambia nada.
+
+## [3.4.0] — 2026-12-04
+
+### Added
+- Mi UPC suma cinco consultas de solo lectura: otros trámites, accesos rápidos de trámites y de otros trámites, el catálogo clásico de trámites y el rol de exámenes (`miupc_get_exam_schedule`). Si la fuente del rol falla, la respuesta dice `unavailable` con `exams: null`; nunca equivale a "sin exámenes".
+- `MiupcPortal` acepta lecturas adicionales registradas por quien integra el paquete (`extensions`) y `registerMiupcTools` acepta sus tools (`extraTools`). Sin registrarlas, una consulta `extension` responde `MIUPC_UNAVAILABLE`.
+- `authenticateUpcApp` pide un token para otra aplicación del tenant UPC con la misma sesión SSO, sin contraseña ni consentimiento interactivo.
+- En modo local, las universidades sin SSO (login propio de Blackboard, como Ulima y UCV) se renuevan solas desde el llavero de la PC. Solo con consentimiento explícito (pregunta o `--save-credentials`), por 30 días y verificando que sea el mismo alumno. La contraseña se envía una sola vez por renovación y se borra ante cualquier rechazo; `campus logout` borra todo lo guardado. Sin llavero (`@napi-rs/keyring` es opcional) no se ofrece.
+- El índice de PDF extensos puede exportar y restaurar una instantánea de un documento terminado (`snapshot`, `restoreSnapshot`), reutilizar un documento ya indexado (`documentForUrl`) y esperar a que termine (`whenPrepared`). Una instantánea malformada, de otra cuenta o con páginas imposibles se rechaza.
+
+### Fixed
+- Mi UPC y Mis Trámites aceptan códigos de alumno alfanuméricos (`U` seguida de 9 letras o dígitos). Antes solo se aceptaban 9 dígitos y esas cuentas tenían que reconectarse sin éxito.
+- La lectura con navegador remoto también se ofrece cuando IEEE Xplore responde HTTP 418, como ya ocurría con el 403.
+- `campus login` explica en español por qué el relay rechazó la sesión cuando la cuenta ya está conectada con otro alumno u otra universidad, con el paso a seguir.
+
+---
+
+## [3.3.0] — 2026-12-03
+
+### Added
+- Free university queries on your PC with `campus` and `campus mcp`; Campus identity and a verified vault connection remain required.
+- Explicit `campus hosted` commands share the same account and university connection with Campus Plus. No automatic mode fallback.
+
+### Changed
+- Campus Plus costs S/10 per month, with 10 hosted trial queries. Local renewal keeps the vault and account-bound local session in sync.
+
+
 All notable changes to `campus-cli` (formerly `blackboard-upc`) will be documented here.
+
+---
+
+## [3.2.2] — 2026-12-03
+
+### Fixed
+- El puente MCP reenvía correctamente las solicitudes modernas que no usan `initialize`. Cada solicitud conserva su cuerpo y credenciales e incluye las cabeceras de versión, método y nombre requeridas por el relay, evitando el rechazo HTTP 400 `version-header-missing`. Los nombres y URI Unicode se codifican sin perder contenido. Las solicitudes MCP anteriores y los intercambios OAuth conservan su comportamiento.
+
+---
+
+## [3.2.1] — 2026-11-22
+
+### Fixed
+- El aviso de `campus login --university ulima-pe` decía que la sesión de la Ulima no se renueva sola. Tu equipo no la renueva, pero el relay consulta tu Blackboard cada hora para intentar mantenerla activa mientras uses Campus al menos una vez cada 30 días. Si aun así vence, vuelve a ejecutar `campus login`. El aviso y el README ahora dicen también que `campus logout` no detiene esa renovación y que se corta con `campus tools call campus_revoke_persistent_access`.
+
+---
+
+## [3.2.0] — 2026-11-22
+
+### Added
+- Universidad de Lima: `campus login --university ulima-pe`. Inicias sesión con tu usuario y contraseña de Blackboard en la página de la Ulima, sin Microsoft. Campus no ve ni guarda tu contraseña; solo envía al relay las cookies de `ulima.blackboard.com` y nunca las de otros sitios de `blackboard.com`.
+- `courses grades` acepta `--columns-done` y `--grades-done` para continuar solo la lista que quedó pendiente.
+
+### Changed
+- La sesión de la Ulima no se renueva en segundo plano desde tu equipo, porque no hay un inicio de sesión de Microsoft que reutilizar. Si vence, vuelve a ejecutar `campus login --university ulima-pe`.
 
 ---
 
@@ -34,7 +110,7 @@ All notable changes to `campus-cli` (formerly `blackboard-upc`) will be document
 - `campus login` (alias `campus account login`) autoriza la identidad Campus con PKCE y abre Playwright local para el login universitario y MFA. Con consentimiento, envía únicamente cookies del campus; el relay verifica la identidad y almacena la sesión cifrada antes de emitir acceso MCP.
 - El cliente distribuye Playwright para login, pero excluye proveedores de consultas, sesiones universitarias heredadas y los exports de biblioteca 2.x. El backend mantiene su artefacto privado de núcleo fijado por versión.
 - El catálogo MCP, recursos, instrucciones y confirmaciones provienen del relay. `tools list` y `tools call` exponen ese catálogo; las descargas usan tickets autorizados del relay.
-- El relay actual ofrece lecturas de Blackboard; envíos, borradores y escrituras directas deben hacerse en Aula Virtual. Véase la [compatibilidad 3.x](docs/relay-client.md).
+- El relay actual ofrece lecturas de Blackboard; envíos, borradores y escrituras directas deben hacerse en Aula Virtual.
 
 ### Fixed
 - Las pruebas de ritmo de solicitudes retargetean únicamente el transporte interno y mantienen la protección de origen activa.

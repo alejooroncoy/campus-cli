@@ -12,7 +12,7 @@ import { ResearchBrowserReading, type BrowserReadingOpen, MAX_BROWSER_PDF_BYTES 
 import { registerBrowserResearchTools } from '../src/providers/academic/research-browser-mcp-tools.js';
 import { registerResearchTools } from '../src/providers/academic/research-mcp-tools.js';
 import { localResearchBrowser } from '../src/providers/academic/research-browser.js';
-import { automaticResearchBrowser } from '../src/providers/academic/research-browserbase.js';
+import { automaticResearchBrowser, browserRecoveryEligible } from '../src/providers/academic/research-browserbase.js';
 import { ResearchHttpError } from '../src/providers/academic/research-http.js';
 import { readResearchDocument } from '../src/providers/academic/research-document.js';
 
@@ -344,3 +344,10 @@ test('a publisher rotating signed query strings does not cause repeated automati
       await new Promise<void>(resolve => server.close(() => resolve()));
     }
   });
+
+test('IEEE Xplore HTTP 418 ofrece el navegador remoto; otro host con 418 o un límite de consultas no', () => {
+  assert.equal(browserRecoveryEligible(new ResearchHttpError(418, false, false, null, null, 'ieeexplore.ieee.org')), true);
+  assert.equal(browserRecoveryEligible(new ResearchHttpError(418, false, false, null, null, 'example.org')), false);
+  assert.equal(browserRecoveryEligible(new ResearchHttpError(418, false, true, null, null, 'ieeexplore.ieee.org')), false);
+  assert.equal(browserRecoveryEligible(new ResearchHttpError(403, false, false, null, null, 'example.org')), true);
+});

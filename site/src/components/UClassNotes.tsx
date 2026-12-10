@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { clock, duration, highlight, limaDate, sessionStateLabel, turns, type LiveEntry } from '../lib/campu-live-notes';
+import { clock, duration, groupByDay, highlight, limaDate, limaTime, scrollBehavior, sessionStateLabel, turns, type LiveEntry } from '../lib/campu-live-notes';
+import { track } from '../scripts/analytics';
+import TranscriptDownload from './TranscriptDownload';
 
 // Clases de UClass que escuchó la extensión Campito, leídas con la cookie de Campus.
 // Mismo diseño que los apuntes de la extensión: Resumen, Transcripción y Pregúntale a Campito.
@@ -12,6 +14,12 @@ type Summary = { highlights: string[]; tasks: { title: string; detail?: string; 
 type SummaryState = { status: 'loading' } | { status: 'too_short' } | { status: 'error'; message: string } | { status: 'ready'; summary: Summary; stale: boolean };
 type Message = { n: number; question: string; answer?: string; error?: boolean };
 type Tab = 'summary' | 'transcript' | 'ask';
+// Enlace para compartir la clase: null mientras no se sabe; open muestra el recuadro.
+// known: el servidor ya respondió; sin eso (o sin la función) no hay botón.
+type ShareState = { known: boolean; url: string | null; open: boolean; busy: boolean; copied: boolean; agreed: boolean; error: string };
+const NO_SHARE: ShareState = { known: false, url: null, open: false, busy: false, copied: false, agreed: false, error: '' };
+// Versión del aviso que acepta quien comparte; el servidor la guarda con el enlace.
+const SHARE_TERMS = 'compartir-clase-2026-11-30';
 
 class RequestError extends Error { constructor(message: string, readonly status: number) { super(message); } }
 async function post<T = any>(path: string, body: unknown): Promise<T> {
@@ -25,12 +33,26 @@ async function post<T = any>(path: string, body: unknown): Promise<T> {
 }
 const SUGGESTIONS = ['¿Qué tengo que entregar y para cuándo?', '¿Qué fue lo más importante de la clase?', '¿Hubo fechas, notas o avisos?', 'Explícame lo que no entendí del tema principal'];
 
+// Lo que acompaña al enlace en WhatsApp o en el menú de compartir.
+const shareText = (course?: string) => `Te paso los apuntes de ${course ? `la clase de ${course}` : 'la clase'}: resumen y transcripción, tomados por Campito.`;
+
 function Highlighted({ text, query }: { text: string; query: string }) {
   return <>{highlight(text, query).map((part, i) => part.match ? <mark key={i}>{part.text}</mark> : part.text)}</>;
 }
 
-export default function UClassNotes() {
-  const [sessions, setSessions] = useState<LiveSession[] | null>(null);
+/** Lo que Mis clases necesita saber de esta lista para decidir qué pestaña mostrar primero. */
+export type UClassSummary = { loaded: boolean; count: number; latest?: string; failed?: boolean };
+/** Clases que se muestran antes de «Ver más»: con un ciclo completo la lista pasa de 20. */
+const PAGE = 8;
+/** Si la lista no responde en este tiempo, Mis clases sigue sin ella en vez de quedarse esperando. */
+const LIST_TIMEOUT_MS = 15_000;
+const when = (s: LiveSession) => s.recordedAt ?? s.createdAt;
+
+export default function UClassNotes({ hidden = false, onSummary }: { hidden?: boolean; onSummary?: (summary: UClassSummary) => void }) {
+  const [sessions, setSessions] = useState<LiveSession[] | null>(null), [listFailed, setListFailed] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const report = useRef(onSummary), focusFrom = useRef<number | null>(null);
+  report.current = onSummary;
   const [openId, setOpenId] = useState('');
   const [data, setData] = useState<ClassRead | null>(null), [status, setStatus] = useState('');
   const [tab, setTab] = useState<Tab>('summary');
@@ -38,15 +60,36 @@ export default function UClassNotes() {
   const [summary, setSummary] = useState<SummaryState>({ status: 'loading' });
   const [done, setDone] = useState<Set<number>>(new Set()), [rated, setRated] = useState(false);
   const [thread, setThread] = useState<Message[]>([]), [question, setQuestion] = useState(''), [follow, setFollow] = useState(true);
-  const transcript = useRef<HTMLDivElement>(null), detail = useRef<HTMLElement>(null);
+  const [share, setShare] = useState<ShareState>(NO_SHARE);
+  const transcript = useRef<HTMLDivElement>(null);
   const pendingJump = useRef<number | null>(null), loading = useRef(false), current = useRef(''), asked = useRef(0), generation = useRef(0);
+  const full = useRef<ClassRead | null>(null);
 
   useEffect(() => {
     // Sin beta, sin extensión o sin clases: la sección no aparece.
+    // Un error o una espera larga no es lo mismo que «no tienes clases de UClass»: Mis clases lo distingue.
+    let settled = false;
+    const timer = setTimeout(() => { if (!settled) { settled = true; setListFailed(true); setSessions([]); } }, LIST_TIMEOUT_MS);
     post<{ sessions?: LiveSession[] }>('/context', { operation: 'list' })
-      .then((r) => setSessions(r.sessions ?? []))
-      .catch(() => setSessions([]));
+      .then((r) => { if (!settled) setSessions(r.sessions ?? []); })
+      .catch(() => { if (!settled) { setListFailed(true); setSessions([]); } })
+      .finally(() => { settled = true; clearTimeout(timer); });
+    return () => clearTimeout(timer);
   }, []);
+  useEffect(() => {
+    if (!sessions) return;
+    const latest = sessions.map(when).filter((at): at is string => Boolean(at)).sort().pop();
+    report.current?.({ loaded: true, count: sessions.length, latest, failed: listFailed });
+  }, [sessions, listFailed]);
+  useEffect(() => {
+    if (!showAll || focusFrom.current === null) return;
+    document.querySelectorAll<HTMLElement>('.campu-library .classes-row__open')[focusFrom.current]?.focus();
+    focusFrom.current = null;
+  }, [showAll]);
+  // Los apuntes se abren dentro de su fila: se lleva a la vista la fila, no el medio de los apuntes.
+  useEffect(() => {
+    if (openId) document.getElementById(`campu-row-${openId}`)?.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
+  }, [openId]);
 
   // Trae la clase completa por páginas (o todos los resultados de la búsqueda).
   async function load(id: string, search: string, quiet = false) {
@@ -68,6 +111,8 @@ export default function UClassNotes() {
         after = r.nextCursor;
       }
       if (run !== generation.current || current.current !== id) return;
+      // La descarga usa siempre la clase completa, no el resultado de una búsqueda.
+      if (!search) full.current = { ...first, entries };
       setData({ ...first, entries });
       if (!quiet) setStatus('');
     } catch (e) {
@@ -91,13 +136,23 @@ export default function UClassNotes() {
 
   function open(id: string) {
     current.current = id;
-    setOpenId(id); setData(null); setTab('summary'); setQuery(''); setDraftQuery(''); setThread([]); setRated(false); setFollow(true);
+    full.current = null;
+    setOpenId(id); setData(null); setTab('summary'); setQuery(''); setDraftQuery(''); setThread([]); setRated(false); setFollow(true); setShare(NO_SHARE);
+    // Si ya la compartió, el botón lo dice y el enlace está a mano.
+    post<{ url: string | null }>(`/${id}/link`, {}).then((r) => { if (current.current === id) setShare((s) => ({ ...s, known: true, url: r.url })); }).catch(() => {});
     try { setDone(new Set(JSON.parse(localStorage.getItem(`campu-done-${id}`) ?? '[]'))); } catch { setDone(new Set()); }
     void load(id, '');
     void loadSummary(id);
-    requestAnimationFrame(() => detail.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
   }
   function close() { current.current = ''; setOpenId(''); setData(null); setStatus(''); }
+  /** Ocultar desde dentro de los apuntes: el foco vuelve a la fila, no al inicio de la página. */
+  function hide() {
+    const id = openId;
+    close();
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`#campu-row-${CSS.escape(id)} .classes-row__open`)?.focus());
+  }
+  /** «Ver más»: el foco pasa a la primera clase que aparece. */
+  function showMore(from: number) { focusFrom.current = from; setShowAll(true); }
 
   const live = data?.session.state === 'listening' || data?.session.state === 'paused';
   // Mientras escucha, o mientras quedan fragmentos por escribir aunque la clase ya terminó, la transcripción se actualiza sola.
@@ -108,10 +163,11 @@ export default function UClassNotes() {
     if (openId && summary.status === 'too_short' && entryCount >= 6) void loadSummary(openId);
   }, [openId, entryCount]);
   useEffect(() => {
-    if (!openId || !writing || query) return;
+    // Con la pestaña de grabadas a la vista, una clase en vivo no se sigue leyendo en segundo plano.
+    if (!openId || !writing || query || hidden) return;
     const timer = setInterval(() => void load(openId, '', true), 8000);
     return () => clearInterval(timer);
-  }, [openId, writing, query]);
+  }, [openId, writing, query, hidden]);
 
   useEffect(() => {
     if (tab !== 'transcript' || !transcript.current) return;
@@ -150,6 +206,57 @@ export default function UClassNotes() {
   async function rate(rating: 'up' | 'down') {
     try { await post('/feedback', { sessionId: openId, kind: 'summary', rating }); setRated(true); } catch {}
   }
+  // Compartir: crea (o reutiliza) el enlace; en el celular abre el menú de
+  // compartir del sistema y en la compu muestra el enlace para copiarlo o mandarlo.
+  function nativeShare(url: string) {
+    const text = shareText(data?.session.course);
+    navigator.share({ title: text, text, url }).then(() => track('campus_class_share_sent', { share_method: 'native' })).catch(() => {});
+  }
+  const phone = () => typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches;
+  function startShare() {
+    // Con el enlace ya creado, el menú del celular se abre en el mismo toque
+    // (iPhone lo rechaza si antes se espera a la red). Sin enlace, primero se
+    // muestra el aviso que quien comparte tiene que aceptar.
+    if (share.url && phone()) nativeShare(share.url);
+    setShare((s) => ({ ...s, open: true, error: '', copied: false }));
+  }
+  async function createShare() {
+    const id = openId;
+    if (!share.agreed) return;
+    setShare((s) => ({ ...s, busy: true, error: '' }));
+    try {
+      const r = await post<{ url: string; created: boolean }>(`/${id}/link`, { enabled: true, accepted: SHARE_TERMS });
+      if (current.current !== id) return;
+      if (r.created) track('campus_class_share_created');
+      setShare((s) => ({ ...s, url: r.url, busy: false }));
+      if (r.created && phone()) nativeShare(r.url);
+    } catch (e) {
+      if (current.current === id) setShare((s) => ({ ...s, busy: false, error: e instanceof Error ? e.message : 'No se pudo crear el enlace.' }));
+    }
+  }
+  async function copyShare() {
+    if (!share.url) return;
+    try { await navigator.clipboard.writeText(share.url); } catch {
+      // Sin permiso de portapapeles: el enlace queda seleccionado para copiarlo a mano.
+      const input = document.querySelector<HTMLInputElement>('.campu-share-link input');
+      input?.focus(); input?.select();
+      setShare((s) => ({ ...s, error: 'No pude copiarlo. Ya está seleccionado: cópialo con el teclado o mantén presionado.' }));
+      return;
+    }
+    setShare((s) => ({ ...s, copied: true }));
+    track('campus_class_share_sent', { share_method: 'copy' });
+  }
+  async function stopShare() {
+    const id = openId;
+    setShare((s) => ({ ...s, busy: true, error: '' }));
+    try {
+      await post(`/${id}/link`, { enabled: false });
+      track('campus_class_share_disabled');
+      if (current.current === id) setShare({ ...NO_SHARE, known: true });
+    } catch (e) {
+      if (current.current === id) setShare((s) => ({ ...s, busy: false, error: e instanceof Error ? e.message : 'No se pudo desactivar el enlace.' }));
+    }
+  }
   async function ask(text: string) {
     const q = text.trim();
     if (q.length < 2) return;
@@ -166,32 +273,52 @@ export default function UClassNotes() {
     setThread((t) => t.map((m) => m.n === n ? answer : m));
   }
 
-  if (!sessions?.length) return null;
+  if (!sessions?.length || hidden) return null;
   const list = data ? turns(data.entries) : [];
   const stamp = (ms: number) => <button type="button" className="campu-ts" title="Ver en la transcripción" onClick={() => jumpTo(ms)}>{clock(ms)}</button>;
   const coverage = data?.coverage;
+  // Las primeras clases a la vista; la que está abierta nunca se esconde tras «Ver más».
+  const openIndex = sessions.findIndex((s) => s.id === openId);
+  const visible = showAll ? sessions : sessions.slice(0, Math.max(PAGE, openIndex + 1));
 
-  return <>
-    <section className="classes-library campu-library" aria-labelledby="uclass-title">
-      <div className="classes-library-heading">
-        <div><span className="classes-eyebrow">Con la extensión Campito</span><h2 id="uclass-title">Clases de UClass</h2></div>
-      </div>
-      <ul className="classes-list">{sessions.map((s) => <li key={s.id}>
-        <div><h3>{s.course}</h3><p>{limaDate(s.recordedAt ?? s.createdAt)}</p><span className="campu-state" data-live={String(s.state === 'listening')}>{sessionStateLabel(s.state)}</span></div>
-        <div className="classes-item-actions"><button className="app-button app-button--secondary" aria-pressed={openId === s.id} onClick={() => openId === s.id ? close() : open(s.id)}>{openId === s.id ? 'Cerrar apuntes' : 'Ver apuntes'}</button></div>
-      </li>)}</ul>
-    </section>
-
-    {openId && <section ref={detail} className="classes-card classes-detail campu-notes" aria-labelledby="campu-notes-title">
+  const notes = <section id={`campu-detail-${openId}`} className="classes-detail campu-notes" aria-labelledby="campu-notes-title">
       <div className="campu-head">
-        <p className="campu-when">{limaDate(data?.session.recordedAt ?? data?.session.createdAt)}</p>
-        <div className="classes-library-heading"><h2 id="campu-notes-title">{data?.session.course ?? 'Cargando tu clase…'}</h2><button className="classes-delete" onClick={close}>Cerrar</button></div>
-        {data && <div className="campu-meta">
-          <span className="campu-state" data-live={String(data.session.state === 'listening')}>{sessionStateLabel(data.session.state)}</span>
-          {coverage?.lastReceivedMs ? <span>{duration(coverage.lastReceivedMs)}</span> : null}
-          <span>{coverage?.pending ? `Escribiendo… faltan ${coverage.pending} fragmentos` : 'Texto al día'}</span>
-        </div>}
+        <h4 id="campu-notes-title" className="app-sr-only">Apuntes de {data?.session.course ?? 'la clase'}</h4>
+        <div className="campu-meta">
+          {data ? <>
+            {coverage?.lastReceivedMs ? <span>{duration(coverage.lastReceivedMs)} de clase</span> : null}
+            <span>{coverage?.pending ? `Escribiendo… faltan ${coverage.pending} fragmentos` : 'Texto al día'}</span>
+          </> : <span>{sessions[openIndex] ? limaDate(when(sessions[openIndex])) : ''}</span>}
+          <div className="campu-head-actions">
+            {data && share.known && <button type="button" className="app-button app-button--secondary campu-share-button" aria-expanded={share.open} onClick={() => share.open ? setShare((s) => ({ ...s, open: false })) : startShare()}>{share.url ? 'Compartida' : 'Compartir'}</button>}
+            <button type="button" className="classes-delete campu-close" onClick={hide}>Ocultar <span aria-hidden="true">▲</span></button>
+          </div>
+        </div>
       </div>
+
+      {share.open && <div className="campu-share" role="region" aria-label="Compartir esta clase">
+        {share.url
+          ? <p><strong>Comparte esta clase con tus amigos.</strong> Quien tenga el enlace verá el resumen y la transcripción al entrar con su cuenta Campus, que puede crear gratis. Puedes desactivarlo cuando quieras.</p>
+          : <>
+            <p><strong>Antes de compartir.</strong> Quien tenga el enlace y entre con su cuenta Campus verá el resumen y la transcripción con el nombre del profe, de quienes hablaron y de quienes escribieron en el chat. Tú decides a quién se lo mandas y respondes por ese uso. Puedes desactivarlo cuando quieras.</p>
+            <label className="campu-share-agree">
+              <input type="checkbox" checked={share.agreed} disabled={share.busy} onChange={(e) => { const agreed = e.currentTarget.checked; setShare((s) => ({ ...s, agreed })); }} />
+              <span>Me hago responsable de con quién comparto esta clase.</span>
+            </label>
+            <div><button type="button" className="app-button" disabled={!share.agreed || share.busy} onClick={() => void createShare()}>{share.busy ? 'Creando el enlace…' : 'Crear enlace'}</button></div>
+          </>}
+        {share.error && <p className="campu-muted" role="alert">{share.error}</p>}
+        {share.url && <>
+          <div className="campu-share-link">
+            <input readOnly value={share.url} aria-label="Enlace para compartir" onFocus={(e) => e.currentTarget.select()} />
+            <button type="button" className="app-button" onClick={() => void copyShare()}>{share.copied ? 'Copiado' : 'Copiar enlace'}</button>
+          </div>
+          <div className="campu-share-actions">
+            <a className="campu-link" href={`https://wa.me/?text=${encodeURIComponent(shareText(data?.session.course) + ' ' + share.url)}`} target="_blank" rel="noopener" onClick={() => track('campus_class_share_sent', { share_method: 'whatsapp' })}>Mandar por WhatsApp</a>
+            <button type="button" className="campu-link campu-share-stop" disabled={share.busy} onClick={() => void stopShare()}>Dejar de compartir</button>
+          </div>
+        </>}
+      </div>}
 
       <div className="campu-tabs" role="tablist" aria-label="Vistas de la clase">
         {([['summary', 'Resumen'], ['transcript', 'Transcripción'], ['ask', 'Pregúntale a Campito']] as const).map(([key, label]) =>
@@ -204,15 +331,15 @@ export default function UClassNotes() {
         {summary.status === 'too_short' && <><p className="campu-empty">Todavía hay poco texto para resumir. Vuelve cuando la clase avance.</p><button type="button" className="campu-link" onClick={() => openId && void loadSummary(openId)}>Volver a intentar</button></>}
         {summary.status === 'error' && <p className="campu-muted">{summary.message} Mientras tanto, revisa la transcripción.</p>}
         {summary.status === 'ready' && <>
-          <h3>Lo importante</h3>
+          <h5>Lo importante</h5>
           <ul className="campu-highlights">{summary.summary.highlights.map((h, i) => <li key={i}>{h}</li>)}</ul>
-          <h3>Tareas y fechas que mencionó</h3>
+          <h5>Tareas y fechas que mencionó</h5>
           {summary.summary.tasks.length ? summary.summary.tasks.map((t, i) => <div key={i} className="campu-task">
             <input type="checkbox" id={`campu-task-${i}`} checked={done.has(i)} onChange={() => toggleTask(i)} />
             <label htmlFor={`campu-task-${i}`}><strong>{t.title}</strong>{(t.detail || t.due) && <small>{[t.detail, t.due && `Para: ${t.due}`].filter(Boolean).join(' · ')}</small>}</label>
             {stamp(t.atMs)}
           </div>) : <p className="campu-muted">No escuché tareas ni fechas en esta clase.</p>}
-          <h3>Temas</h3>
+          <h5>Temas</h5>
           {summary.summary.topics.map((t, i) => <div key={i} className="campu-topic"><span>{t.title}</span>{stamp(t.atMs)}</div>)}
           <div className="campu-rate">
             {rated ? <span>Gracias, lo tomamos en cuenta.</span> : <>
@@ -233,6 +360,10 @@ export default function UClassNotes() {
               onChange={(e) => { setDraftQuery(e.target.value); if (!e.target.value.trim() && query) search(''); }} />
           </form>
           <button type="button" className="app-button app-button--secondary" onClick={() => void load(openId, query)}>Actualizar</button>
+          {full.current && <TranscriptDownload source="owner" read={() => full.current && {
+            course: full.current.session.course, recordedAt: full.current.session.recordedAt ?? full.current.session.createdAt,
+            durationMs: full.current.coverage?.lastReceivedMs, list: turns(full.current.entries),
+          }} />}
         </div>
         {live && !query && <label className="campu-follow"><input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> Seguir lo último</label>}
         {query && data && <p className="campu-muted">{list.length ? `Resultados para «${query}».` : `No encontré «${query}» en esta clase. Que no aparezca no prueba que no se dijo.`}</p>}
@@ -272,6 +403,33 @@ export default function UClassNotes() {
         {coverage && <p>Audio recibido hasta {clock(coverage.lastReceivedMs)} · texto hasta {clock(coverage.lastTranscribedMs)} · {coverage.pending} pendientes · {coverage.failed} sin transcribir · {coverage.gaps.length} cortes.</p>}
         <p className="campu-muted">Texto y resumen automáticos, pendientes de revisión. Los nombres salen del indicador visible de UClass: son probables, no una verificación de quién habló. Para eliminar esta clase, usa los apuntes de la extensión.</p>
       </details>
-    </section>}
-  </>;
+    </section>;
+
+  // Misma fila que las clases grabadas (patrón de Otter, Grain y Granola en Mobbin): toda la fila abre los apuntes,
+  // agrupadas por día, y los apuntes se abren dentro de la fila en vez de al final de la lista.
+  return <div className="campu-library">
+    {groupByDay(visible, when).map((day) => <div key={day.label} className="classes-day">
+      <h3 className="classes-day__label">{day.label}</h3>
+      <ul className="classes-list">{day.items.map((s) => {
+        const isOpen = openId === s.id, live = s.state === 'listening' || s.state === 'paused';
+        return <li key={s.id} id={`campu-row-${s.id}`} className="classes-row campu-row" data-status={live ? 'live' : 'ready'} data-open={isOpen}>
+          <button type="button" className="classes-row__open" aria-expanded={isOpen} aria-controls={isOpen ? `campu-detail-${s.id}` : undefined}
+            onClick={() => isOpen ? close() : open(s.id)}>
+            <span className="classes-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="13" height="14" rx="2.5" /><path d="M16 10.5l5-3v9l-5-3" /></svg></span>
+            <span className="classes-row__body">
+              <span className="classes-row__title">{s.course}</span>
+              <span className="classes-row__meta">
+                <span className="classes-row__fact"><svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>{limaTime(when(s))}</span>
+                <span className="classes-row__fact">UClass</span>
+                {live && <span className="campu-state" data-live={String(s.state === 'listening')}>{sessionStateLabel(s.state)}</span>}
+              </span>
+            </span>
+          </button>
+          <span className="classes-row__chevron" aria-hidden="true" />
+          {isOpen && notes}
+        </li>;
+      })}</ul>
+    </div>)}
+    {visible.length < sessions.length && <button type="button" className="classes-more" onClick={() => showMore(visible.length)}>Ver {sessions.length - visible.length} clases más</button>}
+  </div>;
 }

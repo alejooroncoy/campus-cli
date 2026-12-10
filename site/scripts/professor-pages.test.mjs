@@ -50,6 +50,25 @@ test('directory shows one public score instead of source-specific rating blocks'
  assert.match(body,/9.2\/10 · 1 fuente/);assert.doesNotMatch(body,/ProfeMatch|MisProfesores|reseña de Campus/);
 });
 
+test('sin resultados se puede agregar y reseñar al profesor conservando la consulta y su universidad',()=>{
+ for(const university of ['upc','upn','ulima','palermo','ucv']){
+  const html=directoryBody({universitySlug:university,query:"José O'Neill & Pérez",page:1,pages:1,total:0,professors:[]});
+  assert.match(html,/Agregar profesor y escribir reseña/);
+  const href=html.match(/class="button" href="([^\"]+)">Agregar profesor/)[1].replaceAll('&amp;','&');
+  const url=new URL(href,'https://campuscli.com');
+  assert.equal(url.pathname,'/profes/resena/');assert.equal(url.searchParams.get('q'),"José O'Neill & Pérez");assert.equal(url.searchParams.get('university'),university);
+ }
+ const unsafe=directoryBody({query:'\"><img src=x onerror=alert(1)>',page:1,pages:1,total:0,professors:[]});
+ assert.doesNotMatch(unsafe,/<img src=x/);
+});
+
+test('una coincidencia parcial también deja agregar al profesor que falta sin presentar el catálogo como vacío',()=>{
+ const html=directoryBody({universitySlug:'upn',query:'Morales',page:1,pages:1,total:1,professors:[{...data.professor,courses:[]}]});
+ assert.match(html,/¿Tu profe no está en esta lista\?/);assert.match(html,/Agrégalo y escribe tu reseña\./);
+ assert.doesNotMatch(html,/No encontramos profesores con esta búsqueda/);
+ assert.doesNotMatch(directoryBody({query:'',page:1,pages:1,total:1,professors:[{...data.professor,courses:[]}]}),/prof-public__add-professor/);
+});
+
 test('rewritten canonical URLs resolve without a slash redirect before the renderer',async()=>{
  const response=await run('/api/professors/?route=/profes/upc/juan-carlos-morales-arevalo/');
  assert.equal(response.status,200);assert.match(await response.text(),/<h1>Juan Carlos Morales Arevalo<\/h1>/);
@@ -348,15 +367,303 @@ test('la ficha indexable lleva ProfilePage y la que no, solo migas de pan',async
  assert.match(con,/<title>Ana Prueba \(UPC\): 7\/10 · 3 opiniones \| Campus<\/title>/);
 });
 
-test('profile invites visitors to ask Campus (primary) and to connect their AI (secondary), only on the profile page',()=>{
+test('profile closes its reviews with a Blackboard CTA where Campus reads Blackboard, and only on the profile page',()=>{
  const body=profileBody(data);
- assert.equal(body.match(/href="\/app\/asistente\/"/g)?.length,1);assert.match(body,/Pregúntale a Campus por Juan Carlos Morales Arevalo/);assert.match(body,/class="button"[^>]*href="\/app\/asistente\/"|href="\/app\/asistente\/"[^>]*class="button"/);
- assert.equal(body.match(/href="\/app\/copilot\/"/g)?.length,1);assert.match(body,/Conectar mi IA/);
- assert.match(body,/class="button prof-public__button-secondary" href="\/app\/copilot\/"|href="\/app\/copilot\/"[^>]*prof-public__button-secondary/,'connect becomes secondary so ask is the only primary action');
+ assert.match(body,/data-pass-cta/);assert.match(body,/¿No quieres jalar este curso\?/);
+ assert.equal(body.match(/href="\/blackboard-upc\/"/g)?.length,1);assert.match(body,/Conectar mi Blackboard/);
+ assert.ok(body.indexOf('data-pass-cta')>body.indexOf('id="resenas"'),'CTA must come after the reviews');
+ assert.doesNotMatch(body.match(/data-pass-cta[\s\S]*?<\/aside>/)[0],/ - |—/,'no dash separators in copy');
+ for(const slug of ['upn','ulima','palermo','ucv']){const other=profileBody({...data,universitySlug:slug});assert.match(other,/data-pass-cta/);assert.match(other.match(/data-pass-cta[\s\S]*?<\/aside>/)[0],/href="\/app\/"/);assert.doesNotMatch(other,/\/blackboard-upc\//);}
+ for(const other of [formBody(data),directoryBody({professors:[],query:'',total:0,page:1,pages:1})]){assert.doesNotMatch(other,/data-pass-cta|\/blackboard-upc\//);}
+});
+test('profile invites visitors to ask Campus with ready questions and to connect their AI, only on the profile page',()=>{
+ const body=profileBody(data);
+ assert.equal(body.match(/href="\/app\/asistente\/\?pregunta=/g)?.length,3);assert.match(body,/¿Vas a llevar un curso con Juan Carlos Morales Arevalo\?/);
+ assert.equal(body.match(/href="\/app\/copilot\/"/g)?.length,1);assert.match(body,/Conecta Campus a tu IA/);
  assert.match(body,/class="button prof-public__button-secondary"[^>]*>[^<]*<svg[\s\S]*?Escribir una reseña/,'review button stays secondary');
  assert.ok(body.indexOf('prof-public__ask')<body.indexOf('prof-public__columns'),'CTA must appear above the reviews');
- assert.ok(body.indexOf('prof-public__ask')<body.indexOf('Conectar mi IA'),'ask comes before connect');
  assert.doesNotMatch(body.match(/prof-public__ask[\s\S]*?<\/aside>/)[0],/ - |—/,'no dash separators in copy');
  for(const other of [formBody(data),directoryBody({professors:[],query:'',total:0,page:1,pages:1})]){assert.doesNotMatch(other,/\/app\/copilot\/|\/app\/asistente\/|prof-public__ask/);}
 });
 
+
+test('fichas de otras universidades: ruta, canonical, títulos, migas y worksFor con la universidad de la ruta',async()=>{
+ const urls=[];
+ const upn={...structuredClone(data),university:'UPN',universitySlug:'upn'};
+ const fetchData=async url=>{urls.push(new URL(url));return Response.json(upn);};
+ const response=await run('/profes/upn/juan-carlos-morales-arevalo/',{fetchData});const html=await response.text();
+ assert.equal(response.status,200);
+ assert.equal(urls[0].searchParams.get('university'),'upn');assert.equal(urls[0].searchParams.get('slug'),'juan-carlos-morales-arevalo');
+ assert.ok(html.includes('href="https://campuscli.com/profes/upn/juan-carlos-morales-arevalo/"'));
+ assert.match(html,/<title>Juan Carlos Morales Arevalo \(UPN\)/);
+ assert.match(html,/"name":"Profesores UPN","item":"https:\/\/campuscli.com\/profes\/upn\/"/);
+ assert.match(html,/Profesor · UPN/);assert.match(html,/data-university="upn"/);
+ assert.match(html,/href="\/profes\/upn\/juan-carlos-morales-arevalo\/escribir\/"/);
+ assert.doesNotMatch(html,/\/profes\/upc\//);
+ const form=await (await run('/profes/upn/juan-carlos-morales-arevalo/escribir/',{fetchData})).text();
+ assert.match(form,/data-university="upn"/);assert.match(form,/Profesor elegido · UPN/);assert.match(form,/href="\/profes\/upn\/">Cambiar/);
+ // La UPC no envía el parámetro: su URL al backend no cambia.
+ urls.length=0;await run('/profes/upc/juan-carlos-morales-arevalo/',{fetchData:async url=>{urls.push(new URL(url));return Response.json(data);}});
+ assert.equal(urls[0].searchParams.has('university'),false);
+});
+
+test('worksFor usa el nombre oficial de cada universidad',async()=>{
+ const texto='Explica con ejemplos claros y responde todas las dudas.';
+ const profile=slug=>({university:'x',universitySlug:slug,professor:{id:7,slug:'ana-prueba',name:'Ana Prueba'},courses:[],reviews:[],stats:{reviewCount:0,ratingCount:0,averageRating:null},externalRatings:[],teachingCourses:[],bannerCourses:[],catalogReviews:{stats:{reviewCount:3,commentCount:3,ratingCount:3,averageRating:7},sourceUrls:[],reviews:Array.from({length:3},(_,i)=>({id:i+1,rating:7,text:texto,date:'2024-05-01'}))}});
+ for(const [slug,name] of [['upc','Universidad Peruana de Ciencias Aplicadas (UPC)'],['ulima','Universidad de Lima'],['palermo','Universidad de Palermo'],['ucv','Universidad César Vallejo (UCV)']]){
+  const html=await (await run(`/profes/${slug}/ana-prueba/`,{fetchData:async()=>Response.json(profile(slug))})).text();
+  assert.ok(html.includes(`"worksFor":{"@type":"CollegeOrUniversity","name":"${name}"}`),slug);
+ }
+});
+
+test('una universidad fuera de la lista es 404 y una respuesta de otra universidad nunca se publica',async()=>{
+ let calls=0;
+ assert.equal((await run('/profes/pucp/ana-prueba/',{fetchData:async()=>{calls++;return Response.json(data);}})).status,404);
+ assert.equal((await run('/profes/pucp/',{fetchData:async()=>{calls++;return Response.json(data);}})).status,404);
+ assert.equal(calls,0);
+ // Un backend anterior ignora `university` y responde la UPC sin universitySlug: no se muestra bajo /profes/ulima/.
+ const old=await run('/profes/ulima/juan-carlos-morales-arevalo/');assert.equal(old.status,503);assert.equal(old.headers.get('x-robots-tag'),'noindex');
+ const mismatch=await run('/profes/ulima/juan-carlos-morales-arevalo/',{fetchData:async()=>Response.json({...data,universitySlug:'upc'})});assert.equal(mismatch.status,503);
+ const legacy=await run('/profes/resenas/?professorId=468',{fetchData:async()=>Response.json({...data,universitySlug:'upn'})});assert.equal(legacy.status,503,'el enlace antiguo de la UPC no redirige a otra universidad');
+});
+
+test('ProfeMatch, Recomienda Profe y Banner solo se aplican a fichas de la UPC, aunque el slug coincida',async()=>{
+ const {profileSEO}=await import('../src/lib/professor-pages.mjs');
+ // Este id y slug tienen reseñas en el snapshot de Recomienda Profe (UPC).
+ const base={professor:{id:40472,slug:'abraham-sopla-maslucan',name:'Abraham Sopla Maslucan'},courses:[],reviews:[],stats:{reviewCount:0,ratingCount:0,averageRating:null},catalogReviews:null,
+  externalRatings:[{source:'profematch',sourceId:'1',sourceUrl:'https://profematchperu.com/u/upc/profesor/1-abraham-sopla',score:4,scale:5,ratingCount:3,observedAt:'2026-10-01T00:00:00Z',courseLabel:'Curso',commentsStatus:'available',comments:[{id:'profematch-1-review-1',text:'Comentario de ProfeMatch con suficiente detalle.',rating:4}]}],
+  teachingCourses:[{source:'banner',term:'202620',code:'1ASI0771',name:'Diseño y Patrones'}]};
+ const upc=profileBody(base),ulima=profileBody({...base,universitySlug:'ulima'});
+ assert.match(upc,/Recomienda Profe/);assert.match(upc,/ProfeMatch/);assert.match(upc,/Ciclo 2026-2/);
+ assert.doesNotMatch(ulima,/Recomienda Profe|ProfeMatch|profematchperu|Ciclo 2026-2|1ASI0771/);
+ assert.match(ulima,/Reunimos comentarios de Campus y MisProfesores/);
+ const seo=profileSEO({...base,universitySlug:'ulima'});assert.match(seo.title,/\(Ulima\): reseñas y cursos/);assert.doesNotMatch(seo.description,/con código y ciclo/);
+});
+
+test('MisProfesores se valida con el sitio de cada universidad: Palermo en Argentina',()=>{
+ const review={id:1,rating:8,text:'Explica con ejemplos claros y responde todas las dudas.',date:'2024-05-01'};
+ const catalog=url=>({stats:{reviewCount:1,commentCount:1,ratingCount:1,averageRating:8},sourceUrls:[url],reviews:[review]});
+ const ar='https://argentina.misprofesores.com/profesores/Ana-Prueba_123',pe='https://peru.misprofesores.com/profesores/Ana-Prueba_123';
+ const body=(slug,url)=>profileBody({...data,universitySlug:slug,reviews:[],catalogReviews:catalog(url)});
+ assert.ok(body('palermo',ar).includes(`href="${ar}"`));assert.ok(!body('palermo',pe).includes(`href="${pe}"`));
+ assert.ok(body('upc',pe).includes(`href="${pe}"`));assert.ok(!body('upc',ar).includes(`href="${ar}"`));
+});
+
+test('el directorio de cada universidad tiene su búsqueda, sus enlaces y el selector de universidades',async()=>{
+ const urls=[];
+ const directory={university:'Ulima',universitySlug:'ulima',query:'',page:2,pages:3,total:41,professors:[{...data.professor,courses:[],publicRatingSourceCount:0}]};
+ const response=await run('/profes/ulima/?page=2',{fetchData:async url=>{urls.push(new URL(url));return Response.json(directory);}});const html=await response.text();
+ assert.equal(response.status,200);assert.equal(urls[0].searchParams.get('university'),'ulima');
+ assert.match(html,/<title>Profesores Ulima: cursos y reseñas de estudiantes \| Campus<\/title>/);
+ assert.ok(html.includes('href="https://campuscli.com/profes/ulima/?page=2"'));
+ assert.match(html,/<h1>Encuentra a tu profesor Ulima<\/h1>/);assert.match(html,/action="\/profes\/ulima\/"/);
+ assert.match(html,/href="\/profes\/ulima\/juan-carlos-morales-arevalo\/"/);assert.match(html,/href="\/profes\/ulima\/\?page=3"/);
+ assert.match(html,/<span aria-current="page">Ulima<\/span>/);
+ for(const slug of ['upc','upn','palermo','ucv'])assert.match(html,new RegExp(`href="/profes/${slug}/"`));
+ const upc=await (await run('/profes/upc/',{fetchData:async()=>Response.json({query:'',page:1,pages:1,total:1,professors:[]})})).text();
+ assert.match(upc,/<title>Profesores UPC: cursos y reseñas de estudiantes \| Campus<\/title>/);assert.ok(upc.includes('href="https://campuscli.com/profes/upc/"'));assert.match(upc,/<h1>Profesores UPC: opiniones y cursos<\/h1>/);
+});
+
+test('el sitemap junta las cinco universidades; la UPC es obligatoria y las demás se omiten si fallan',async()=>{
+ const texto={comments:3,profematch:false,modified:'2026-10-01'};
+ const responses={upc:{professors:[{slug:'ana-prueba',...texto}]},upn:{university:'UPN',universitySlug:'upn',professors:[{slug:'luis-norte',...texto}]},
+  ulima:{university:'Ulima',universitySlug:'ulima',professors:[]},palermo:null,
+  // Backend anterior: sin universitySlug devuelve la UPC; no se publica bajo /profes/ucv/.
+  ucv:{professors:[{slug:'ana-prueba',...texto}]}};
+ const seen=[];
+ const fetchData=async url=>{const u=new URL(url);assert.equal(u.searchParams.get('view'),'sitemap');const slug=u.searchParams.get('university')??'upc';seen.push(slug);const body=responses[slug];return body?Response.json(body):Response.json({error:'x'},{status:503});};
+ const xml=await (await professorsPage(new Request('https://campuscli.com/profes/sitemap.xml'),{fetchData})).text();
+ assert.deepEqual(seen.sort(),['palermo','ucv','ulima','upc','upn']);
+ assert.ok(xml.includes('<loc>https://campuscli.com/profes/upc/</loc>'));assert.ok(xml.includes('/profes/upc/ana-prueba/'));
+ assert.ok(xml.includes('<loc>https://campuscli.com/profes/upn/</loc>'));assert.ok(xml.includes('/profes/upn/luis-norte/'));
+ assert.ok(!xml.includes('/profes/ulima/'),'un directorio sin fichas indexables no entra');
+ assert.ok(!xml.includes('/profes/palermo/'));assert.ok(!xml.includes('/profes/ucv/'));
+ // Un profe de otra universidad con el slug de un snapshot de la UPC no hereda sus comentarios.
+ const snap=await (await professorsPage(new Request('https://campuscli.com/profes/sitemap.xml'),{fetchData:async url=>{const slug=new URL(url).searchParams.get('university')??'upc';return Response.json(slug==='upc'?{professors:[]}:{universitySlug:slug,professors:[{slug:'abraham-sopla-maslucan',comments:0,profematch:false}]});}})).text();
+ assert.ok(!snap.includes('abraham-sopla-maslucan'));
+ const down=await professorsPage(new Request('https://campuscli.com/profes/sitemap.xml'),{fetchData:async url=>new URL(url).searchParams.has('university')?Response.json({universitySlug:new URL(url).searchParams.get('university'),professors:[]}):Response.json({},{status:503})});
+ assert.equal(down.status,503);
+});
+
+test('las reseñas enlazan a la ficha de su universidad',async()=>{
+ const {reviewCard,professorPath,directoryPath}=await import('../src/lib/professor-pages.mjs');
+ {
+  assert.match(reviewCard({...data.reviews[0],universitySlug:'ucv'}),/href="\/profes\/ucv\/juan-carlos-morales-arevalo\/"/);
+  assert.match(reviewCard(data.reviews[0]),/href="\/profes\/upc\/juan-carlos-morales-arevalo\/"/);
+  assert.equal(professorPath('ana','palermo'),'/profes/palermo/ana/');assert.equal(directoryPath('otra'),'/profes/upc/');
+ }
+});
+
+test('la universidad del alumno se compara con la de la ficha, sin depender de tildes ni mayúsculas',async()=>{
+ const {sessionMatchesUniversity}=await import('../src/lib/professor-universities.mjs');
+ assert.ok(sessionMatchesUniversity({shortName:'UPC'},'upc'));
+ assert.ok(sessionMatchesUniversity({name:'Universidad Cesar Vallejo',shortName:'U. César Vallejo'},'ucv'));
+ assert.ok(sessionMatchesUniversity({name:'Universidad de Lima',shortName:'ULIMA'},'ulima'));
+ assert.ok(!sessionMatchesUniversity({shortName:'UPC'},'upn'));assert.ok(!sessionMatchesUniversity(null,'upc'));assert.ok(!sessionMatchesUniversity({shortName:'UPC'},'pucp'));
+});
+
+test('Ulima: cursos de Transparencia Ulima por ciclo y grado, con la carrera legible y solo enlaces oficiales',async()=>{
+ const {profileSEO,teachingPrograms,academicProgramLabel}=await import('../src/lib/professor-pages.mjs');
+ const portal='https://www.ulima.edu.pe/la-universidad/transparencia-universitaria';
+ const ulima=(label,program,academicProgram,name,sourceUrl=portal)=>({source:'ulima_transparencia',term:`${label.replace('-','')}0`,label,program,academicProgram,code:null,name,sourceLabel:'Transparencia Ulima',sourceUrl,observedAt:'2026-11-30T15:00:00Z'});
+ const base={universitySlug:'ulima',professor:{id:9001,slug:'rosa-prueba',name:'Rosa Prueba'},courses:[],reviews:[],stats:{reviewCount:0,ratingCount:0,averageRating:null},externalRatings:[],catalogReviews:null,
+  teachingCourses:[
+   ulima('2026-1','Pregrado','CARRERA DE INGENIERÍA CIVIL','Estática'),
+   ulima('2026-2','Pregrado','CARRERA DE INGENIERÍA CIVIL','Resistencia de Materiales'),
+   ulima('2026-2','Pregrado','CARRERA DE INGENIERÍA INDUSTRIAL','Resistencia de Materiales'),
+   ulima('2026-0','Pregrado','CARRERA DE ARQUITECTURA','Taller de Verano'),
+   ulima('2026-2','Posgrado','MAESTRÍA EN GESTIÓN DE LA CONSTRUCCIÓN','Gestión de Proyectos'),
+   // Una URL ajena nunca se enlaza aunque la fuente diga ser la Ulima; tampoco un http ni un dominio parecido.
+   ulima('2026-1','Pregrado','CARRERA DE INGENIERÍA CIVIL','Topografía','https://evil.example/la-universidad/transparencia-universitaria'),
+   ulima('2026-1','Pregrado','CARRERA DE INGENIERÍA CIVIL','Hidráulica','https://www.ulima.edu.pe.evil.example/la-universidad/transparencia-universitaria'),
+   ulima('2026-1','Pregrado','CARRERA DE INGENIERÍA CIVIL','Geotecnia','http://www.ulima.edu.pe/la-universidad/transparencia-universitaria'),
+   ulima('2026-1','Pregrado','CARRERA DE INGENIERÍA CIVIL','Concreto Armado','https://creatorapp.zohopublic.com/otrauniversidad/app/report-embed/DOCENTES'),
+   ulima('2026-1','Pregrado','CARRERA DE INGENIERÍA CIVIL','Dibujo','https://creatorapp.zohopublic.com/universidaddelima/docentes/report-embed/DOCENTES'),
+   // Datos de la UPC que llegaran por error a una ficha Ulima no se muestran.
+   {source:'banner',term:'202620',code:'1ASI0771',name:'Diseño y Patrones'},
+  ]};
+ const html=profileBody(base);
+ assert.match(html,/Profesor · Ulima/);assert.doesNotMatch(html,/Profesor · UPC|1ASI0771|Diseño y Patrones|Banner/);
+ // Pregrado tiene más cursos: va primero; Posgrado es su propia pestaña.
+ assert.deepEqual(teachingPrograms(base.teachingCourses.slice(0,-1)),['Pregrado','Posgrado']);
+ assert.match(html,/<label for="program-tab-0">Pregrado <span>\d+<\/span><\/label><label for="program-tab-1">Posgrado <span>1<\/span><\/label>/);
+ const pregrado=html.slice(html.indexOf('data-program="Pregrado"'),html.indexOf('data-program="Posgrado"'));
+ // Ciclos del más reciente al más antiguo: 2026-2 > 2026-1 > 2026-0 (el más antiguo, bajo «Ciclos anteriores»).
+ const order=['Ciclo 2026-2</h3>','Ciclo 2026-1</h3>','Ciclos anteriores','Ciclo 2026-0</h3>'].map(text=>pregrado.indexOf(text));
+ assert.ok(order.every(i=>i>=0),order);assert.deepEqual([...order].sort((a,b)=>a-b),order);
+ // Mismo curso y ciclo en dos carreras: un solo elemento con ambas carreras legibles.
+ assert.equal((pregrado.match(/<strong>Resistencia de Materiales<\/strong>/g)||[]).length,1);
+ assert.match(pregrado,/<strong>Resistencia de Materiales<\/strong><small class="prof-public__course-careers">Ingeniería Civil · Ingeniería Industrial<\/small><small>Ciclo 2026-2 · Pregrado<\/small>/);
+ assert.match(html,/<small class="prof-public__course-careers">Maestría en Gestión de la Construcción<\/small><small>Ciclo 2026-2 · Posgrado<\/small>/);
+ assert.doesNotMatch(html,/CARRERA DE|Código no publicado/);
+ // Solo el portal oficial y el reporte público de la Ulima en Zoho se enlazan.
+ const hrefs=[...html.matchAll(/<a href="([^"]+)"[^>]*>Transparencia Ulima/g)].map(m=>m[1].replaceAll('&amp;','&'));
+ assert.ok(hrefs.length>=5);assert.ok(hrefs.every(url=>url===portal||url==='https://creatorapp.zohopublic.com/universidaddelima/docentes/report-embed/DOCENTES'),hrefs);
+ assert.doesNotMatch(html,/evil\.example|otrauniversidad|http:\/\/www\.ulima/);
+ for(const name of ['Topografía','Hidráulica','Geotecnia','Concreto Armado'])assert.match(html,new RegExp(`<strong>${name}</strong>.*?Fuente: Transparencia Ulima</small>`));
+ const seo=profileSEO(base);assert.match(seo.description,/docente de Ulima en Pregrado y Posgrado/);assert.match(seo.description,/\d+ cursos asociados/);
+ assert.equal(academicProgramLabel('CARRERA DE INGENIERÍA CIVIL'),'Ingeniería Civil');
+ assert.equal(academicProgramLabel('CARRERA DE PSICOLOGÍA'),'Psicología');
+ assert.equal(academicProgramLabel('CARRERA DE COMUNICACIÓN Y MARKETING'),'Comunicación y Marketing');
+ assert.equal(academicProgramLabel('Carrera de Psicología'),'Psicología');
+ assert.equal(academicProgramLabel(''),'');
+ assert.match(html,/Ciclo y carrera según el portal de transparencia de la Universidad de Lima\./);assert.doesNotMatch(html,/Mostramos el código/);
+ // Un grado desconocido («MAESTRÍA») cae en Posgrado, y el enlace sale normalizado aunque llegue con barras invertidas.
+ const odd=profileBody({...base,teachingCourses:[ulima('2026-2','MAESTRÍA','MAESTRÍA EN FINANZAS','Riesgos','https:\\www.ulima.edu.pe\\la-universidad\\transparencia-universitaria')]});
+ assert.match(odd,/<small>Ciclo 2026-2 · Posgrado<\/small>/);assert.doesNotMatch(odd,/MAESTRÍA</);
+ assert.match(odd,new RegExp(`<a href="${portal}"`));assert.doesNotMatch(odd,/href="https:\\/);
+});
+
+test('Ulima: los cursos en mayúsculas del portal se muestran con mayúscula inicial',async()=>{
+ const {courseNameLabel,academicProgramLabel}=await import('../src/lib/professor-pages.mjs');
+ for(const [raw,label] of [
+  ['PROCESOS INDUSTRIALES','Procesos Industriales'],
+  ['INTRODUCCIÓN A LA INGENIERÍA','Introducción a la Ingeniería'],
+  ['DERECHO CIVIL XI (RESPONSABILIDAD CIVIL)','Derecho Civil XI (Responsabilidad Civil)'],
+  ['IMPUESTO A LA RENTA II: RENTA EMPRESARIAL','Impuesto a la Renta II: Renta Empresarial'],
+  ['LOGÍSTICA Y COMERCIO INTERNACIONAL / LOGISTICS AND INTERNATIONAL TRADE','Logística y Comercio Internacional / Logistics and International Trade'],
+  ['DESARROLLO DE PRODUCTOS INTERNACIONALES/INTERNATIONAL PRODUCT DEVELOPMENT','Desarrollo de Productos Internacionales/ International Product Development'],
+  ['TECNOLOGÍAS DE LA INFORMACIÓN PARA LA GESTIÓN / I.T. FOR MANAGEMENT','Tecnologías de la Información para la Gestión / I.T. for Management'],
+  ['MARKETING B2B','Marketing B2B'],['MODELADO Y ANIMACIÓN 3D','Modelado y Animación 3D'],['SISTEMAS ERP','Sistemas ERP'],
+  ['GERENCIA DE PERSONAS/ HR MANAGEMENT','Gerencia de Personas/ HR Management'],['DEVOPS','DevOps'],['CAD AVANZADO','CAD Avanzado'],
+  ['Estática','Estática'],['',''],
+  ['DERECHO XV','Derecho XV'],['DERECHO CIVIL XIV','Derecho Civil XIV'],['VI CONGRESO','VI Congreso'],['MATEMÁTICA II.','Matemática II.'],['SISTEMAS ERP.','Sistemas ERP.'],
+  ['UI/UX','UI/UX'],['ATENCIÓN 24/7','Atención 24/7'],['PLANEAMIENTO ESTRATÉGICO I /STRATEGIC PLANNING I','Planeamiento Estratégico I / Strategic Planning I'],['TEORÍA DE, Y PARA','Teoría de, y para'],
+ ])assert.equal(courseNameLabel(raw),label,raw);
+ assert.equal(academicProgramLabel('CARRERA DE INGENIERIA INDUSTRIAL'),'Ingeniería Industrial');
+ assert.equal(academicProgramLabel('MAESTRIA EN TRIBUTACION Y POLITICA FISCAL'),'Maestría en Tributación y Política Fiscal');
+ assert.equal(academicProgramLabel('Gestión y Administracion'),'Gestión y Administración');
+ const html=profileBody({universitySlug:'ulima',professor:{id:9002,slug:'p',name:'P'},courses:[],reviews:[],stats:{reviewCount:0,ratingCount:0,averageRating:null},externalRatings:[],catalogReviews:null,
+  teachingCourses:[{source:'ulima_transparencia',term:'202610',label:'2026-1',program:'Pregrado',academicProgram:'CARRERA DE INGENIERIA INDUSTRIAL',code:null,name:'PROCESOS INDUSTRIALES',sourceUrl:'https://www.ulima.edu.pe/la-universidad/transparencia-universitaria'}]});
+ assert.match(html,/<strong>Procesos Industriales<\/strong><small class="prof-public__course-careers">Ingeniería Industrial<\/small>/);assert.doesNotMatch(html,/PROCESOS INDUSTRIALES/);
+ // El catálogo de la Ulima («Otros cursos asociados» y el selector de la reseña) también.
+ const catalog={universitySlug:'ulima',professor:{id:9004,slug:'r',name:'R'},courses:[{id:7,name:'GERENCIA B2B',code:null}],reviews:[],stats:{reviewCount:0,ratingCount:0,averageRating:null},externalRatings:[],catalogReviews:null,teachingCourses:[]};
+ assert.match(profileBody(catalog),/<strong>Gerencia B2B<\/strong>/);
+ const {formBody}=await import('../src/lib/professor-pages.mjs');
+ assert.match(formBody(catalog),/<option value="7">Gerencia B2B<\/option>/);
+ // Los nombres de la UPC no se tocan.
+ const upc=profileBody({professor:{id:9003,slug:'q',name:'Q'},courses:[],reviews:[],stats:{reviewCount:0,ratingCount:0,averageRating:null},externalRatings:[],catalogReviews:null,teachingCourses:[{source:'banner',term:'202620',code:'1ASI0771',name:'DISEÑO Y PATRONES'}]});
+ assert.match(upc,/DISEÑO Y PATRONES/);
+});
+
+test('UPC: los cursos de la Ulima nunca aparecen y la ficha queda idéntica',()=>{
+ const upcCourses=[{source:'banner',term:'202620',code:'1ASI0771',name:'Diseño y Patrones'},{source:'upc_syllabus',term:'202601',code:'1ASI0772',name:'Arquitectura de Software',sourceUrl:'https://repositorioacademico.upc.edu.pe/handle/10757/1'}];
+ const base={professor:{id:468,slug:'juan-carlos-morales-arevalo',name:'Juan Carlos Morales Arevalo'},courses:[],reviews:[],stats:{reviewCount:0,ratingCount:0,averageRating:null},externalRatings:[],catalogReviews:null,teachingCourses:upcCourses};
+ const intruder={source:'ulima_transparencia',term:'202620',label:'2026-2',program:'Posgrado',academicProgram:'CARRERA DE INGENIERÍA CIVIL',code:null,name:'Estática',sourceLabel:'Transparencia Ulima',sourceUrl:'https://www.ulima.edu.pe/la-universidad/transparencia-universitaria'};
+ const clean=profileBody(base),mixed=profileBody({...base,teachingCourses:[...upcCourses,intruder]});
+ assert.equal(mixed,clean);assert.match(clean,/Profesor · UPC/);
+ assert.doesNotMatch(mixed,/Estática|Transparencia Ulima|ulima\.edu\.pe|Ingeniería Civil|Posgrado/);
+ // Sin teachingCourses, la UPC conserva su aviso de datos no disponibles y el fallback a bannerCourses.
+ assert.match(profileBody({...base,teachingCourses:undefined}),/No pudimos cargar los cursos/);
+ assert.match(profileBody({...base,teachingCourses:undefined,bannerCourses:[upcCourses[0]]}),/Diseño y Patrones/);
+ // Otra universidad sin fuente propia (UPN) no muestra ni los de la UPC ni los de la Ulima.
+ const upn=profileBody({...base,universitySlug:'upn',teachingCourses:[...upcCourses,intruder]});
+ assert.doesNotMatch(upn,/Estática|Diseño y Patrones|Transparencia Ulima/);assert.match(upn,/Aún no hay cursos asociados/);
+});
+
+test('una ficha fusionada redirige con 301 a la que la absorbió',async()=>{
+ const moved=(movedTo,status=404)=>async(url)=>{
+  const u=new URL(url);assert.equal(u.hostname,'profes.campuscli.com');
+  return Response.json({error:'Profesor no encontrado.',movedTo},{status});
+ };
+ const go=(path,fetchData)=>professorsPage(new Request('https://campuscli.com'+path),{fetchData,loadTemplate:async()=>''});
+ let r=await go('/profes/ulima/jesus-cossa-cabanillas/',moved('jesus-alberto-cossa'));
+ assert.equal(r.status,301);assert.equal(r.headers.get('location'),'/profes/ulima/jesus-alberto-cossa/');
+ r=await go('/profes/ulima/jesus-cossa-cabanillas/escribir/',moved('jesus-alberto-cossa'));
+ assert.equal(r.status,301);assert.equal(r.headers.get('location'),'/profes/ulima/jesus-alberto-cossa/escribir/');
+ r=await go('/profes/upc/ana-vieja/',moved('ana-prueba'));
+ assert.equal(r.headers.get('location'),'/profes/upc/ana-prueba/');
+ // Un destino inválido, el mismo slug o un 404 sin destino siguen siendo 404.
+ for(const target of ['../../evil','https://evil.example/x','jesus-cossa-cabanillas',undefined,42]){
+  r=await go('/profes/ulima/jesus-cossa-cabanillas/',moved(target));assert.equal(r.status,404,String(target));assert.equal(r.headers.get('location'),null);
+ }
+ r=await go('/profes/ulima/jesus-cossa-cabanillas/',async()=>new Response('no json',{status:404}));assert.equal(r.status,404);
+ // Solo un 404 del backend redirige; un 503 no.
+ r=await go('/profes/ulima/jesus-cossa-cabanillas/',moved('jesus-alberto-cossa',503));assert.equal(r.status,503);
+});
+test('la ficha ofrece preguntas listas con el profesor y su curso más reciente, que abren el asistente con la pregunta escrita',()=>{
+ const withTerms={...data,bannerCourses:[{name:'Taller de Proyecto I',code:'SI100',term:'202520',source:'banner'},{name:'Base de Datos',code:'SI400',term:'202620',source:'banner'}]};
+ const html=profileBody(withTerms);
+ const urls=[...html.matchAll(/href="(\/app\/asistente\/\?pregunta=[^"]+)"/g)].map(([,url])=>decodeURIComponent(new URL(url.replaceAll('&amp;','&'),'https://campuscli.com').searchParams.get('pregunta')));
+ assert.deepEqual(urls,['¿Cómo evalúa Juan Carlos Morales Arevalo en Base de Datos?','¿Quién más dicta Base de Datos y cómo lo califican?','¿Qué dicen los estudiantes de Juan Carlos Morales Arevalo?']);
+ assert.equal(html.match(/href="\/app\/asistente\/\?pregunta=[^"]+" rel="nofollow"/g).length,3,'No crawl budget on noindex app URLs'); assert.match(html,/¿Vas a llevar un curso con Juan Carlos Morales Arevalo\?/);assert.match(html,/href="\/app\/copilot\/"/);
+ // Un solo bloque: ya no están los dos recuadros genéricos.
+ assert.equal(html.replace(/<aside[^>]*data-pass-cta[\s\S]*?<\/aside>/,'').match(/prof-public__connect/g).length,2,'Solo el bloque nuevo (y su ícono) usan la clase, sin contar el CTA de Blackboard');assert.doesNotMatch(html,/Que tu IA te cuente/);
+ // Sin cursos, las preguntas usan solo el nombre; el nombre del estudiante no cuenta.
+ const bare=profileBody({...data,courses:[],bannerCourses:[]});
+ assert.match(bare,/pregunta=%C2%BFC%C3%B3mo%20eval%C3%BAa%20Juan%20Carlos%20Morales%20Arevalo%3F/);assert.doesNotMatch(bare,/Quién más dicta/);
+ // Un nombre con HTML no rompe el enlace.
+ const hostile=profileBody({...data,professor:{...data.professor,name:'Ana "<b>'}});assert.doesNotMatch(hostile,/<b>/);assert.match(hostile,/pregunta=[^"]*%22%3Cb%3E/);
+});
+
+test('el directorio se divide por cursos: casillas combinables, resultados que se pueden reemplazar y paginación que las conserva',async()=>{
+ const professors=[{id:1,slug:'ana-perez',name:'Ana Pérez',courses:['Cálculo 1 · 1ACC0001'],publicRatingSourceCount:0,publicAverageRating:null}];
+ const chips=directoryBody({query:'calculo',page:1,pages:1,total:3,professors,courseMatches:[{code:'1ACC0001',name:'Cálculo <1>',professors:3},{code:'1ACC0002',name:'Cálculo 2',professors:1},{code:'javascript:x',name:'Malo',professors:9}]});
+ assert.match(chips,/Filtra por curso/);assert.match(chips,/<input type="checkbox" name="course" value="1ACC0001">/);assert.match(chips,/Cálculo &lt;1&gt;/);assert.match(chips,/3 profesores/);assert.match(chips,/1 profesor</);assert.doesNotMatch(chips,/javascript:x|Malo/);
+ assert.match(chips,/<input type="hidden" name="q" value="calculo">/);assert.match(chips,/data-course-filter/);assert.match(chips,/data-course-clear hidden/);assert.match(chips,/data-directory-results/);
+ const facts=directoryBody({query:'calculo',page:1,pages:1,total:2,professors,courseMatches:[{code:'1ACC0001',name:'Cálculo 1',professors:3,credits:7,inCurriculum:true,term:'202620',sections:70},{code:'1ACC0002',name:'Cálculo 1',professors:2,credits:6,inCurriculum:false,term:'202701',sections:1},{code:'1ACC0003',name:'Cálculo 3',professors:1,credits:null,inCurriculum:null,term:null,sections:null}]});
+ assert.match(facts,/7 créditos · En las mallas cargadas · 2026-2: 70 secciones/);assert.match(facts,/6 créditos · No figura en las mallas cargadas · Verano 2027: 1 sección</);
+ assert.equal((facts.match(/<small>[^<]*(créditos|malla)/g)||[]).length,2);
+ const filtered=directoryBody({query:'calculo',courses:[{code:'1ACC0001',name:'Cálculo 1'},{code:'1ACC0002',name:'Cálculo 2'}],courseMatches:[{code:'1ACC0001',name:'Cálculo 1',professors:3},{code:'1ACC0003',name:'Cálculo 3',professors:2}],page:1,pages:3,total:41,professors});
+ assert.equal((filtered.match(/name="course" value="[A-Z0-9]+" checked/g)||[]).length,2);assert.match(filtered,/value="1ACC0003"/);assert.equal((filtered.match(/value="1ACC0001"/g)||[]).length,1);
+ assert.doesNotMatch(filtered,/data-course-clear hidden/);assert.match(filtered,/que dictan alguno de estos cursos/);assert.match(filtered,/course=1ACC0001&(amp;)?course=1ACC0002&(amp;)?page=2/);assert.doesNotMatch(filtered,/Explora fichas/);
+ assert.match(directoryBody({query:'',course:{code:'1ACC0001',name:'Cálculo 1'},page:1,pages:1,total:1,professors}),/que dicta este curso/);
+ assert.doesNotMatch(directoryBody({query:'',page:1,pages:1,total:1,professors}),/Filtra por curso|data-course-filter/);
+ let asked;const response=await run('/profes/upc/?course=1acc0001&course=1ACC0002,1acc0001&course=../x',{fetchData:async url=>{asked=new URL(url).searchParams.get('course');return Response.json({query:'',courses:[{code:'1ACC0001',name:'Cálculo 1'}],courseMatches:[],page:1,pages:1,total:1,professors});}});
+ assert.equal(asked,'1ACC0001,1ACC0002');assert.match(await response.text(),/noindex/);
+ let none;await run('/profes/upc/?course=../x',{fetchData:async url=>{none=new URL(url).searchParams.has('course');return Response.json({query:'',page:1,pages:1,total:0,professors:[]});}});assert.equal(none,false);
+});
+
+test('el directorio de la UPC se puede filtrar por carrera y la conserva al paginar y al filtrar cursos',async()=>{
+ const professors=[{id:1,slug:'ana-perez',name:'Ana Pérez',courses:[],publicRatingSourceCount:0,publicAverageRating:null}];
+ const careerOptions=[{slug:'ingenieria-civil',name:'Ingeniería Civil'},{slug:'medicina',name:'Medicina'},{slug:'javascript:x ',name:'Malo'}];
+ const none=directoryBody({query:'',page:1,pages:1,total:3,professors,careerOptions,career:null});
+ assert.match(none,/<select id="catalog-career" name="career" data-career-select><option value="">Todas las carreras<\/option>/);assert.match(none,/value="medicina">Medicina</);assert.doesNotMatch(none,/Malo|selected/);
+ const chosen=directoryBody({query:'',page:1,pages:3,total:41,professors,careerOptions,career:{slug:'ingenieria-civil',name:'Ingeniería <Civil>'},courseMatches:[{code:'1ACC0001',name:'Cálculo 1',professors:3}]});
+ assert.match(chosen,/<option value="ingenieria-civil" selected>Ingeniería Civil<\/option>/);assert.match(chosen,/41 profesores que dictan cursos de Ingeniería &lt;Civil&gt;/);
+ assert.match(chosen,/<input type="hidden" name="career" value="ingenieria-civil">/);assert.match(chosen,/career=ingenieria-civil&(amp;)?page=2/);assert.match(chosen,/data-course-clear hidden[^>]*>|data-course-clear[^>]*href|href="[^"]*career=ingenieria-civil"[^>]*data-course-clear/);assert.doesNotMatch(chosen,/Explora fichas/);
+ assert.doesNotMatch(directoryBody({query:'',page:1,pages:1,total:1,professors}),/data-career-select/);
+ let asked;const response=await run('/profes/upc/?career=ingenieria-civil',{fetchData:async url=>{asked=new URL(url).searchParams.get('career');return Response.json({query:'',career:{slug:'ingenieria-civil',name:'Ingeniería Civil'},careerOptions,page:1,pages:1,total:1,professors});}});
+ assert.equal(asked,'ingenieria-civil');assert.match(await response.text(),/noindex/);
+ let bad;await run('/profes/upc/?career=Ingenieria%20Civil',{fetchData:async url=>{bad=new URL(url).searchParams.has('career');return Response.json({query:'',page:1,pages:1,total:0,professors:[]});}});assert.equal(bad,false);
+});

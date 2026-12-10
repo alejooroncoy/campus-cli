@@ -1,3 +1,4 @@
+import { deleteAllNativeCredentials } from './native-credentials.js';
 import { Command } from 'commander';
 import { Readable } from 'node:stream';
 import { callRelayTool, withRelayClient } from './client.js';
@@ -63,12 +64,13 @@ export function relayCommands(program: Command, run: RelayRunner = callRelayTool
     }
     console.error('Sesión del relay guardada. Las consultas usan el plan y cupo de tu cuenta Campus.');
   };
-  const logout = () => {
+  const logout = async () => {
     new RelayCredentialStore(relayUrl()).clear();
+    if (!await deleteAllNativeCredentials()) console.error('No se pudo borrar lo guardado en el llavero de esta PC. Revisa las entradas «campus-cli-native-login».');
     clearLoginProfiles(); // sin esto el siguiente login reutilizaría en silencio la cuenta anterior
     console.error('Sesión local del relay eliminada.');
   };
-  const configureLogin = (command: Command) => command.option('--university <id>', 'Universidad: upc-pe, upn-pe o palermo-ar')
+  const configureLogin = (command: Command) => command.option('--university <id>', 'Código de tu universidad (por ejemplo upc-pe, upn-pe, palermo-ar, ulima-pe o ucv-pe; también las del catálogo de Campus)')
     .option('--hosted', 'Completar el acceso universitario en el relay (SSO MyUP de Palermo)')
     .option('--consent-session-upload', 'Autorizar el envío de la sesión al relay y su renovación automática durante 30 días').action(login);
   configureLogin(program.command('login').description('Autorizar Campus y conectar tu universidad con Playwright local'));

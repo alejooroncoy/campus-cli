@@ -5,10 +5,13 @@ import Base from "../layouts/Base.astro";
 // Shared with the Markdown route so public plan details stay consistent.
 import rawBody from "../html/index.html?raw";
 import { publicHomeHtml } from "../../feature-flags.mjs";
-import { includeCampusFeedback } from "../lib/campus-feedback";
-const body = includeCampusFeedback(publicHomeHtml(rawBody));
-const title = "Campus UPC: profesores, notas y Blackboard con IA";
-const description = "Compara reseñas de profesores UPC y conecta Blackboard con tu IA para consultar tareas, notas y materiales. Prueba Campus gratis.";
+// El titular sale ya partido en palabras: si lo partiera el script, se vería, desaparecería y volvería a entrar.
+let word = 0;
+const body = publicHomeHtml(rawBody).replace(/(<h1[^>]*data-words[^>]*>)([\s\S]*?)(<\/h1>)/, (_m, open: string, inner: string, close: string) =>
+  open + inner.replace(/(<span[^>]*>)([^<]*)(<\/span>)/g, (_s, a: string, text: string, b: string) =>
+    a + text.split(' ').filter(Boolean).map((w) => `<span class="w" style="--i:${word++}">${w}</span>`).join(' ') + b) + close);
+const title = "Campus Plus: el Blackboard de tu universidad con IA";
+const description = `Conecta el Blackboard de tu universidad con tu IA. Consulta cursos, tareas y materiales; la compatibilidad y las funciones adicionales se comprueban al conectar tu cuenta.`;
 
 const schemas = [
   {
@@ -23,7 +26,7 @@ const schemas = [
     ],
     "url": "https://campuscli.com/",
     "logo": "https://campuscli.com/assets/campus-logo.webp",
-    "description": "Campus ayuda a estudiantes UPC a consultar profesores, cursos, tareas y notas. Ofrece Campus Free y Campus Plus, con asistente web y conexión con IA para consultar Blackboard, analizar transcripciones de clases virtuales, guardar referencias en Mendeley y usar la lectura experimental de fuentes accesibles.",
+    "description": "Campus ayuda a estudiantes universitarios a consultar cursos, tareas y notas de Blackboard. Ofrece Campus Free y Campus Plus, con asistente web y conexión con IA para consultar Blackboard, analizar transcripciones de clases virtuales, guardar referencias en Mendeley y usar la lectura experimental de fuentes accesibles.",
     "disambiguatingDescription": "No confundir con el paquete `campus-cli` de PyPI (Python, gestión de notebooks Jupyter) ni con otras plataformas de IA para estudiantes con nombres similares (CampusCode, Campus AI).",
     "sameAs": [
       "https://github.com/alejooroncoy/campus-cli"
@@ -68,7 +71,7 @@ const schemas = [
         "@type": "ListItem",
         "position": 2,
         "name": "Blackboard conectado",
-        "description": "Consulta cursos, tareas, notas y anuncios de Blackboard UPC desde asistentes compatibles.",
+        "description": "Consulta cursos, tareas, notas y anuncios de tu Blackboard desde asistentes compatibles; cada función depende del acceso de tu institución.",
         "url": "https://campuscli.com/blackboard-upc/"
       }
     ]
@@ -79,58 +82,74 @@ const schemas = [
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "¿Necesito crear una cuenta?",
+      "name": `¿Qué es Campus Plus y cuánto cuesta?`,
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": `Sí. Crea tu cuenta Campus o inicia sesión para hablar con ${CHARACTER_NAME}. Campus Free incluye 25 consultas de bienvenida.`
+        "text": `Campus Plus es el plan de pago de Campus: ${CHARACTER_NAME} en todas tus clases de UClass, consultas ilimitadas desde tu IA con tu Blackboard, 100 consultas diarias en la web y tus clases grabadas para repasar. Cuesta S/10 al mes. El CLI en tu PC es gratis con tu cuenta Campus. Las suscripciones de otras IA se pagan por separado.`
       }
     },
     {
       "@type": "Question",
-      "name": "¿Qué necesito para analizar mis clases?",
+      "name": `¿Dónde funciona?`,
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Campus usa las transcripciones de las grabaciones publicadas en UPC Class. Necesitas acceso al curso y que la grabación tenga transcripción disponible."
+        "text": `Puedes agregar tu institución si usa Blackboard Learn, con dominio propio o *.blackboard.com. Al conectar se comprueban tu identidad y acceso; los contenidos, archivos, tareas y notas se verifican al consultarlos. Las funciones adicionales tienen cobertura específica: ${CHARACTER_NAME} en clase, por ahora en UClass de la UPC; grabaciones UClass de la UPC y Zoom de la Universidad de Lima y Palermo.`
       }
     },
     {
       "@type": "Question",
-      "name": "¿Cómo activo Campus Plus?",
+      "name": `¿${CHARACTER_NAME} entra a clase por mí?`,
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Entra desde “Activar Campus Plus”, inicia sesión y confirma tu universidad. La app muestra tu precio y los datos de Yape o Plin. Adjunta el comprobante y consulta ahí la confirmación del pago. Tu mes empieza al aprobarlo; no hay cobros automáticos."
+        "text": `No. ${CHARACTER_NAME} solo escucha la pestaña de UClass que tú abriste con tu cuenta, en tu compu. Nunca entra solo a una clase, no responde por ti ni marca tu asistencia.`
       }
     },
     {
       "@type": "Question",
-      "name": "¿Necesito otra suscripción para usar mi IA?",
+      "name": `¿${CHARACTER_NAME} graba mi micrófono?`,
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Depende del asistente compatible y de las funciones que uses. Cualquier suscripción externa se contrata por separado de Campus."
+        "text": `Escucha el audio de la pestaña de UClass. Tu micrófono, solo cuando estás desmuteado en UClass. Lo transcrito queda cifrado en tu cuenta y puedes borrar cada clase.`
       }
     },
     {
       "@type": "Question",
-      "name": "¿Puede leer cualquier fuente?",
+      "name": `¿Necesito crear una cuenta?`,
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "La lectura es experimental y depende del acceso al documento. Si solo se lee el resumen o algunas páginas, se indica ese alcance. Guardar una referencia en Mendeley no da acceso al texto completo."
+        "text": `Sí. Crea tu cuenta Campus o inicia sesión para hablar con ${CHARACTER_NAME}. Campus Free incluye 25 consultas de bienvenida en la web y 10 de prueba desde tu IA.`
       }
     },
     {
       "@type": "Question",
-      "name": "¿Puedo cambiar mi universidad?",
+      "name": `¿Cómo activo Campus Plus?`,
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Sí. Con tu cuenta, puedes cambiarla desde Mi perfil. Por ahora, el asistente y Blackboard están disponibles para UPC."
+        "text": `Entra desde el botón de Campus Plus, inicia sesión y confirma tu universidad. La app muestra tu precio y los datos de Yape o Plin. Adjunta el comprobante y consulta ahí la confirmación del pago. Tu mes empieza al aprobarlo; no hay cobros automáticos.`
       }
     },
     {
       "@type": "Question",
-      "name": "¿Campus es parte de la UPC?",
+      "name": `¿Necesito otra suscripción para usar mi IA?`,
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Campus es un proyecto independiente, hecho por estudiantes. No está afiliado a UPC, Blackboard, OpenAI ni Anthropic."
+        "text": `Depende del asistente compatible y de las funciones que uses. Cualquier suscripción externa se contrata por separado de Campus.`
+      }
+    },
+    {
+      "@type": "Question",
+      "name": `¿Puede leer cualquier fuente?`,
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": `La lectura es experimental y depende del acceso al documento. Si solo se lee el resumen o algunas páginas, se indica ese alcance. Guardar una referencia en Mendeley no da acceso al texto completo.`
+      }
+    },
+    {
+      "@type": "Question",
+      "name": `¿Campus es parte de la UPC?`,
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": `Campus es un proyecto independiente, hecho por estudiantes. No está afiliado a la UPC ni a otras universidades, ni a Blackboard, OpenAI, Anthropic o Google.`
       }
     }
   ]
@@ -148,10 +167,9 @@ const schemas = [
   ogImageAlt={"Campus: matrícula, horarios y Blackboard UPC"}
   schemas={schemas}
 >
+  <link slot="head" rel="stylesheet" href="/campus-pricing.css?v=3" />
   <Fragment set:html={body} />
-  <link slot="head" rel="stylesheet" href="/campus-research.css" />
-  <script src="../scripts/landing-demo.ts"></script>
-  <script src="../scripts/campus-feedback.ts"></script>
-  <link slot="head" rel="stylesheet" href="/campus-feedback.css" />
+  <script src="../scripts/home.ts"></script>
   <link slot="head" rel="stylesheet" href="/campus-landing.css" />
+  <link slot="head" rel="stylesheet" href="/campus-home.css" />
 </Base>

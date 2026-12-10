@@ -4,8 +4,9 @@ import { readFile } from 'node:fs/promises';
 const deployConfig = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
 const csp = deployConfig.headers.flatMap(rule => rule.headers).find(header => header.key === 'Content-Security-Policy').value;
 assert.match(csp, /connect-src[^;]*https:\/\/us\.i\.posthog\.com/);
-assert.deepEqual(deployConfig.rewrites.slice(0, 3), [
+assert.deepEqual(deployConfig.rewrites.slice(0, 4), [
   { source: '/c-events/static/:path(.*)', destination: 'https://us-assets.i.posthog.com/static/:path' },
+  { source: '/c-events/array/:token/config/', destination: 'https://us-assets.i.posthog.com/array/:token/config' },
   { source: '/c-events/array/:path(.*)', destination: 'https://us-assets.i.posthog.com/array/:path' },
   { source: '/c-events/:path(.*)', destination: 'https://us.i.posthog.com/:path' },
 ]);
@@ -33,7 +34,50 @@ assert.equal(clientShell({ CampusNative: { platform: 'windows' }, ReactNativeWeb
 assert.deepEqual(safeAnalyticsProperties({ client_shell: 'android_app' }), { client_shell: 'android_app' });
 assert.deepEqual(safeAnalyticsProperties({ client_shell: 'Samsung SM-A515F' }), {});
 const webBundle = await build({ entryPoints: ['src/scripts/web-analytics.ts'], bundle: true, format: 'esm', write: false });
-const { metaCampaign, engageCampaign, safeWebProperties, webPageProperties, ScrollDepth } = await import(`data:text/javascript;base64,${Buffer.from(webBundle.outputFiles[0].text).toString('base64')}`);
+const { metaCampaign, engageCampaign, partnerCampaign, partnerUniversity, safeWebProperties, webPageProperties, ScrollDepth } = await import(`data:text/javascript;base64,${Buffer.from(webBundle.outputFiles[0].text).toString('base64')}`);
+for (const [slug, family] of [['promedio-ponderado','tool_average'],['citar-tesis-apa-7','tool_thesis'],['citar-figura-apa-7','tool_figure'],['estudiar-pdf','tool_study'],['cursos-verano-electivos','tool_courses'],['formato-apa-7','tool_apa_format'],['normas-apa-7ma-edicion','tool_apa_rules']]) {
+  const path = `/herramientas/${slug}/`;
+  assert.equal(analyticsPage(path + '?email=private@example.test#private'), family);
+  const view = webPageProperties(path, 'https://campuscli.com', '', 390);
+  assert.equal(view.$pathname, path);
+  assert.equal(view.$current_url, 'https://campuscli.com' + path);
+  assert.deepEqual(safeAnalyticsProperties({ tool: family === 'tool_average' ? 'average' : 'private', page: family, grade: 18, credits: 4, course: 'Private course', result: 16 }), { ...(family === 'tool_average' ? {tool:'average'} : {}), page: family });
+}
+for (const [input, path, page] of [
+  ['/herramientas/private-slug/', '/herramientas/:tool/', 'tool_other'],
+  ['/sorteos/?utm_source=private', '/sorteos/', 'review_raffle'],
+  ['/sorteos/bases/', '/sorteos/bases/', 'review_raffle'],
+  ['/upc/verano-2027/', '/upc/verano-2027/', 'verano'],
+  ['/upc/verano-2027/epe/', '/upc/verano-2027/epe/', 'verano'],
+  ['/upc/verano-2027/matricula/', '/upc/verano-2027/matricula/', 'verano'],
+  ['/upc/verano-2027/private-slug/?code=private', '/upc/verano-2027/:carrera/', 'verano'],
+  ['/ucal/', '/upc-compra-ucal/', 'ucal'],
+  ['/ucal/avisos/', '/ucal/avisos/', 'ucal_announcements'],
+  ['/reclamos/', '/reclamos/', 'complaints'],
+  ['/cancelaciones-y-devoluciones/', '/cancelaciones-y-devoluciones/', 'refunds'],
+  ['/app/clases/private-id/?code=private', '/app/clases/', 'classes_app'],
+  ['/app/novedades/', '/app/novedades/', 'updates_app'],
+  ['/app/review/', '/app/asistente/', 'assistant'],
+  ['/app/resenas/', '/app/resenas/', 'campus_reviews'],
+  ['/app/private-route/private-id/', '/app/:other/', 'app_other'],
+  ['/application/private-id/', '/:other/', 'other'],
+]) {
+  const properties = webPageProperties(input, 'https://campuscli.com', '', 390);
+  assert.equal(properties.$pathname, path, input);
+  assert.equal(properties.$current_url, 'https://campuscli.com' + path, input);
+  assert.equal(analyticsPage(input), page, input);
+  assert.deepEqual(safeAnalyticsProperties({ page, target: page }), { page, target: page });
+  assert.deepEqual(safeWebProperties({ ...properties, $prev_pageview_pathname: path }), {
+    ...properties, $prev_pageview_pathname: path,
+  });
+}
+assert.deepEqual(safeWebProperties({
+  $current_url: 'https://campuscli.com/app/clases/private-id/',
+  $pathname: '/app/clases/private-id/',
+  $prev_pageview_pathname: '/upc/verano-2027/private-slug/',
+}), {});
+assert.deepEqual(safeAnalyticsProperties({ tool: 'average', calculation_mode: 'percentages', invalid_reason: 'percent_sum', grade: 18 }), { tool: 'average', calculation_mode: 'percentages', invalid_reason: 'percent_sum' });
+assert.deepEqual(safeAnalyticsProperties({ invalid_reason: 'Curso privado 17.5' }), {}, 'a free-text reason never leaves the browser');
 assert.deepEqual(safeWebProperties({
   $web_vitals_LCP_value: 1234, $web_vitals_CLS_value: 0.05, $web_vitals_INP_value: Infinity,
   $web_vitals_FCP_value: -1, $web_vitals_LCP_event: { entries: [{ name: 'private' }], attribution: { url: 'private' } },
@@ -66,6 +110,20 @@ for (const query of [
   '?utm_source=viva_engage&utm_medium=social&utm_campaign=other&utm_content=remontada_upecinos',
 ]) assert.deepEqual(engageCampaign(query), {});
 assert.deepEqual(safeWebProperties({utm_source:'viva_engage',utm_medium:'social',utm_campaign:'grupo_de_la_u',utm_content:'private@example.org'}), {});
+// Cuentas aliadas: solo fuentes de la lista cerrada; nunca otros parámetros.
+const partnerLabels = { utm_source: 'ulimenito', utm_medium: 'partner', utm_campaign: 'partner' };
+assert.deepEqual(partnerCampaign('?utm_source=ulimenito&email=private@example.org'), partnerLabels);
+for (const [key, value] of Object.entries(partnerLabels)) {
+  assert.equal(webPageProperties('/', 'https://campuscli.com', '', 400, '?utm_source=ulimenito')[key], value);
+}
+for (const search of ['?utm_source=otra_cuenta', '?utm_source=ulimenito&utm_source=jateoupc', '?utm_source=toString', '?utm_source=__proto__', ''])
+  assert.deepEqual(partnerCampaign(search), {});
+assert.deepEqual(safeWebProperties({ ...partnerLabels, utm_content: 'x' }), partnerLabels);
+assert.equal(safeWebProperties({ utm_source: 'otra_cuenta', utm_medium: 'partner', utm_campaign: 'partner' }).utm_source, undefined);
+assert.equal(partnerUniversity('?utm_source=ulimenito'), 'ulima');
+assert.equal(partnerUniversity('?utm_source=jateoupc'), 'upc');
+assert.equal(partnerUniversity('?utm_source=jateousil'), undefined);
+assert.equal(partnerUniversity('?utm_source=meta&utm_campaign=123456'), undefined);
 const whatsappSearch = '?utm_source=whatsapp&utm_medium=social&utm_campaign=mismo_prompt';
 const whatsappLabels = { utm_source: 'whatsapp', utm_medium: 'social', utm_campaign: 'mismo_prompt' };
 for (const [key, value] of Object.entries(whatsappLabels)) {
@@ -88,6 +146,18 @@ for (const search of ['?utm_source=meta&utm_campaign=private-name', '?utm_source
 assert.deepEqual(safeWebProperties({utm_source:'meta',utm_campaign:'private@example.org'}), {});
 const landing = webPageProperties('/', 'https://campuscli.com', '', 1000, '?utm_source=meta&utm_campaign=123456789&code=private');
 assert.equal(landing.utm_campaign, '123456789'); assert.equal(JSON.stringify(landing).includes('private'), false);
+// Professor pages keep their university (closed family) but never the professor slug; UPC paths are unchanged.
+for (const [path, expected] of [
+  ['/profes/upc/', '/profes/upc/'], ['/profes/upc/luis-vives/', '/profes/upc/:professor/'],
+  ['/profes/upn/luis-vives/escribir/', '/profes/upn/:professor/escribir/'], ['/profes/palermo/', '/profes/palermo/'],
+  ['/profes/ucv/luis-vives/?code=private', '/profes/ucv/:professor/'], ['/profes/pucp/luis-vives/', '/:other/'],
+]) {
+  const props = webPageProperties(path, 'https://campuscli.com', '', 1000);
+  assert.equal(props.$pathname, expected, path); assert.equal(props.$current_url, 'https://campuscli.com' + expected);
+  assert.equal(JSON.stringify(props).includes('luis-vives'), false);
+}
+assert.equal(safeWebProperties({ $current_url: 'https://campuscli.com', $pathname: '/profes/ulima/:professor/' }).$pathname, '/profes/ulima/:professor/');
+assert.equal(safeWebProperties({ $current_url: 'https://campuscli.com', $pathname: '/profes/ulima/luis-vives/' }).$pathname, undefined);
 assert.deepEqual(safeAnalyticsProperties({ current_plan: 'plus', selected_plan: 'free', remaining: 100, authenticated: true,
   email: 'private@example.org', message: 'private question', receipt: 'base64', $current_url: '/?code=private',
   page: 'private-course', toString: 'private', duration_ms: Infinity, limit: -1 }), {
@@ -96,10 +166,14 @@ assert.deepEqual(safeAnalyticsProperties({ current_plan: 'plus', selected_plan: 
 assert.deepEqual(safeAnalyticsProperties({failure_reason:'not_found',callback_requested:true,whatsappPhone:'+51999999999',phone:'+51999999999',details:'private complaint',whatsappConsent:true}),{failure_reason:'not_found',callback_requested:true});
 assert.deepEqual(safeAnalyticsProperties({failure_reason:'private complaint'}),{});
 assert.deepEqual(safeAnalyticsProperties({location:'professor_profile',target:'assistant',intent:'ask',slug:'ana-prueba'}),{location:'professor_profile',target:'assistant',intent:'ask'});
+assert.deepEqual(safeAnalyticsProperties({location:'review_gate',target:'auth',intent:'signup'}),{location:'review_gate',target:'auth',intent:'signup'},'The review gate sign-up keeps its own location');
 assert.equal(analyticsPage('/app/asistente/'), 'assistant');
 assert.equal(analyticsPage('/app/asistente/c/private-id/'), 'assistant');
 assert.equal(analyticsPage('/app/profes/c/private-id/'), 'assistant');
 assert.equal(analyticsPage('/private-unrecognized-route'), 'other');
+// Clase compartida: el enlace abre la clase; nunca viaja en la página ni en la URL del evento.
+assert.equal(analyticsPage('/clase/AbCdEfGhIjKlMnOpQrStUv/'), 'shared_class');
+assert.ok(!JSON.stringify(webPageProperties('/clase/AbCdEfGhIjKlMnOpQrStUv/', 'https://campuscli.com', 'https://campuscli.com/clase/AbCdEfGhIjKlMnOpQrStUv/', 400)).includes('AbCdEfGhIjKlMnOpQrStUv'));
 assert.equal(analyticsPage('/app/perfil/'), 'profile');
 // Public acquisition pages must be distinguishable without exporting raw URLs.
 for (const [path, page] of [
@@ -115,6 +189,10 @@ for (const [path, page] of [
   ['/profes/upc/', 'professor_directory'],
   ['/profes/upc/luis-vives', 'professor_profile'],
   ['/profes/upc/luis-vives/escribir/?code=private#private', 'professor_review_form'],
+  ['/profes/upn/', 'professor_directory'],
+  ['/profes/ulima/luis-vives/', 'professor_profile'],
+  ['/profes/palermo/luis-vives/escribir/', 'professor_review_form'],
+  ['/profes/ucv/luis-vives', 'professor_profile'],
   ['/profes/resenas/', 'professor_reviews'],
   ['/biblioteca/', 'library'], ['/biblioteca/trabajo-privado/', 'library_item'],
   ['/app/biblioteca/', 'library_app'], ['/opiniones-campus/', 'campus_reviews'],
@@ -127,6 +205,8 @@ for (const [path, page] of [
 assert.deepEqual(safeAnalyticsProperties({ example: 'professor_reviews', selection_method: 'quick', prompt: 'private' }), { example: 'professor_reviews', selection_method: 'quick' });
 assert.deepEqual(safeAnalyticsProperties({ example: 'private question', selection_method: 'private' }), {});
 assert.equal(analyticsPage('/profes/upc/private/private/?code=secret'), 'other');
+assert.equal(analyticsPage('/profes/pucp/luis-vives/'), 'other', 'Only the closed list of universities is a professor family');
+assert.equal(analyticsPage('/profes/ulima/private/private/'), 'other');
 const storage = new Map(); const remote = [];
 globalThis.window = {}; globalThis.location = { hostname: '127.0.0.1', pathname: '/', origin: 'http://127.0.0.1:4336' };
 globalThis.sessionStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) };
@@ -161,6 +241,7 @@ let config, distinct = 'campus:previous_account', resets = 0;
 const captured = [], identified = [];
 const sdk = {
   get_distinct_id: () => distinct, get_session_id: () => 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+  anonymous_id: () => distinct.startsWith('campus:') ? undefined : distinct,
   reset: () => { resets++; distinct = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'; },
   identify: id => { identified.push(id); distinct = id; },
   capture: (event, properties) => captured.push(config.before_send({ event, properties: {
@@ -211,6 +292,17 @@ live.analyticsSession({authenticated:true,analyticsAudience:'test',plan:'free',a
 live.track('campus_plus_checkout_started',{is_test:false,plus_step:'ready',message:'private'});
 assert.equal(captured.at(-1).properties.is_test,true,'An event cannot reclassify a QA identity as a customer');
 assert.equal(captured.at(-1).properties.analytics_audience,'test');
+live.track('campus_plus_flow_opened',{flow_source:'checkout',offer:'standard',amount_cents:1000,url:'https://www.flow.cl/private'});
+assert.equal(captured.at(-1).event,'campus_plus_flow_opened','Leaving for Flow must be measurable to separate abandonment in Campus from abandonment in Flow');
+assert.equal(captured.at(-1).properties.flow_source,'checkout');assert.equal(captured.at(-1).properties.amount_cents,1000);
+assert.equal(JSON.stringify(captured.at(-1)).includes('flow.cl/private'),false,'The Flow checkout URL carries a payment token and never leaves the browser');
+live.track('campus_plus_step_viewed',{plus_step:'flow'});
+assert.equal(captured.at(-1).properties.plus_step,'flow','The unfinished QR payment step must keep its name');
+live.track('campus_plus_promo_viewed',{location:'plus_promo',copy:'S/5 tu primer mes'});
+assert.deepEqual([captured.at(-1).event,captured.at(-1).properties.location,captured.at(-1).properties.copy],['campus_plus_promo_viewed','plus_promo',undefined],'The in-app Plus offer is measured by placement, never by its text');
+live.track('campus_plus_promo_dismissed',{location:'plus_promo'});
+assert.equal(captured.at(-1).event,'campus_plus_promo_dismissed','Hiding the in-app offer must be measurable');
+assert.deepEqual(safeAnalyticsProperties({location:'sidebar_plan',target:'plus',intent:'plus'}),{location:'sidebar_plan',target:'plus',intent:'plus'},'The sidebar plan card keeps its own location');
 assert.deepEqual(captured.at(-1).$set,{analytics_audience:'test',is_test:true,is_internal:false});
 assert.deepEqual(safeAnalyticsProperties({trace_id:'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',conversation_id:'private',reason:'private',feedback_kind:'agent'}),{trace_id:'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',feedback_kind:'agent'});
 
@@ -312,3 +404,33 @@ mcpHandoff('https://campuscli.com/app/turnitin/?source=mcp&ai_client=gemini',han
 assert.equal(handoffMap.size,0);
 assert.deepEqual(safeAnalyticsProperties({aiClient:'gemini',aiClientSource:'handoff_url',download_url:'https://private',aiClientName:'private'}),{aiClient:'gemini',aiClientSource:'handoff_url'});
 console.log('MCP handoff: closed ChatGPT/Gemini origin, OAuth return, expiry, logout and redaction passed.');
+
+// Quien se conecta desde su IA inicia sesión en el relay: la cookie le lleva el ID anónimo para unirlo con su cuenta.
+const visitorBundle=await build({entryPoints:['src/scripts/web-visitor-link.ts'],bundle:true,format:'esm',write:false});
+const {webVisitorCookie}=await import(`data:text/javascript;base64,${Buffer.from(visitorBundle.outputFiles[0].text).toString('base64')}`);
+const anonymousVisitor='0192f3a4-5b6c-7d8e-9f01-23456789abcd';
+assert.equal(webVisitorCookie(anonymousVisitor,'campuscli.com'),`campus_web_aid=${anonymousVisitor}; Domain=campuscli.com; Path=/v1/auth/google/callback; Max-Age=1800; Secure; SameSite=Lax`);
+assert.equal(webVisitorCookie(anonymousVisitor,'www.campuscli.com')?.startsWith('campus_web_aid='),true);
+assert.equal(webVisitorCookie('campus:google:123456789','campuscli.com'),undefined,'Una cuenta identificada ya se une al entrar a la app');
+assert.equal(webVisitorCookie('alumno@upc.edu.pe','campuscli.com'),undefined,'Solo viaja un UUID anónimo');
+assert.equal(webVisitorCookie(anonymousVisitor,'campus-preview.vercel.app'),undefined,'Fuera de campuscli.com el relay no la recibiría');
+assert.equal(webVisitorCookie(undefined,'campuscli.com'),undefined);
+globalThis.location={hostname:'campuscli.com',pathname:'/',origin:'https://campuscli.com'};
+document.cookie=undefined;
+const connecting=await import(`data:text/javascript;base64,${Buffer.from(production.outputFiles[0].text + '\n// connect fixture').toString('base64')}`);
+await (await import('node:timers/promises')).setImmediate();
+connecting.setupAnalytics();
+class ProviderLink{constructor(href){this.href=href;}closest(selector){return selector==='a[href]'?this:null;}hasAttribute(){return false;}}
+globalThis.Element=ProviderLink;
+distinct='campus:account_uuid1234';
+listeners.get('click')({target:new ProviderLink('https://chatgpt.com/g/campus')});
+assert.equal(document.cookie,undefined,'Con la cuenta ya identificada no hace falta la cookie');
+distinct=anonymousVisitor;
+listeners.get('click')({target:new ProviderLink('https://campuscli.com/profes/')});
+assert.equal(document.cookie,undefined,'Un enlace interno no va a iniciar sesión desde la IA');
+listeners.get('click')({target:new ProviderLink('https://claude.ai/settings/connectors')});
+assert.equal(document.cookie,webVisitorCookie(anonymousVisitor,'campuscli.com'));
+document.cookie=undefined;
+listeners.get('click')({target:new ProviderLink('https://campuscli.com/app/copilot/')});
+assert.equal(document.cookie,webVisitorCookie(anonymousVisitor,'campuscli.com'),'Desde /app/copilot/ copia la URL del conector para su IA');
+console.log('Conexión desde la IA: la cookie del visitante anónimo solo sale en un clic hacia ChatGPT/Claude/Gemini o /app/copilot/ y nunca con una cuenta identificada.');

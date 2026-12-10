@@ -262,8 +262,44 @@ const events = [
       id: "material:x",
       kind: "material",
       course: "Curso de prueba",
-      title: "Guía retirada",
+      // Así lo guardaban los avisos antiguos: nombre interno, fecha como estado y entidades.
+      title: "ultraDocumentBody",
+      status: "2026-08-16T17:55:38.570Z",
+      text: "Tópicos: · &nbsp;&nbsp;&nbsp; Planificar la gestión de los Riesgos.",
       source: "blackboard_list_contents",
+    },
+  },
+  {
+    id: "ev3",
+    kind: "material_changed",
+    meaning: "record_changed",
+    detectedAt: "2026-11-09T13:00:00Z",
+    fact: {
+      id: "material:y",
+      kind: "material",
+      course: "Curso de prueba",
+      title: "ultraDocumentBody",
+      status: "2026-11-16T21:33:37.230Z",
+      text: "Control &amp; Monitoreo:\n&nbsp;&nbsp;Validar el alcance. Usa 0 < x < 10 y x > 2, y escribe &lt;section&gt; como ejemplo.",
+      source: "blackboard_list_contents",
+    },
+  },
+  {
+    id: "ev4",
+    kind: "mail_published",
+    meaning: "record_added",
+    detectedAt: "2026-11-09T13:00:00Z",
+    fact: {
+      id: "mail:" + "a".repeat(64),
+      kind: "mail",
+      course: "Correo de la UPC",
+      title: "Revisa la constancia solicitada y el canal oficial para entregarla.",
+      status: "action",
+      text: "documents",
+      deadline: "2026-11-27",
+      // Un enlace que no es de Outlook nunca se muestra.
+      locator: "https://evil.test/mail",
+      source: "outlook:important",
     },
   },
 ];
@@ -304,6 +340,14 @@ try {
       deleted = 0,
       nickname = null,
       nicknameCalls = 0,
+      calendarUrl = null,
+      calendarCalls = [],
+      outlook = { available: true, enabled: false, policy: "upc-important-mail-v3", permission: "Autorizo a Campus a revisar vistas previas de mis correos de prueba.", connection: "not_connected" },
+      outlookCalls = [],
+      outlookPolls = 0,
+      outlookSlowGet = 0,
+      outlookSilent = true,
+      outlookFailGet = false,
       statusCalls = 0,
       failNotices = false,
       noticesFailed = 0,
@@ -336,6 +380,9 @@ try {
         lastSuccessAt: "2026-11-09T13:00:00Z",
         coverage: { complete: false },
         pushPublicKey: "fake-public-key",
+        calendarUrl,
+        // Los correos importantes llegan con el estado: Novedades no los pide aparte.
+        outlook,
       });
       if (path === "/api/app/proactive/status") {
         statusCalls++;
@@ -417,6 +464,43 @@ try {
         nicknameCalls++;
         nickname = JSON.parse(route.request().postData()).nickname || null;
         return json({ nickname, suggestedNickname: "Alejo" });
+      }
+      if (path === "/api/app/proactive/calendar") {
+        const body = method === "POST" ? JSON.parse(route.request().postData() || "{}") : {};
+        calendarCalls.push(method + (body.reset ? " reset" : ""));
+        if (method === "DELETE") calendarUrl = null;
+        else if (!calendarUrl || body.reset)
+          calendarUrl = "https://campuscli.com/cal/" + "T".repeat(40) + calendarCalls.length + ".ics";
+        return json({ calendarUrl });
+      }
+      // Correos importantes de la UPC: permiso con su texto, conexión con Microsoft y quitar.
+      if (path === "/api/app/proactive/outlook") {
+        const body = method === "POST" ? JSON.parse(route.request().postData() || "{}") : {};
+        outlookCalls.push(method === "POST" ? "POST " + JSON.stringify(body) : method);
+        if (method === "POST") {
+          if (body.consent !== true || body.policy !== outlook.policy)
+            return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "OUTLOOK_POLICY_CHANGED" }) });
+          outlook = { ...outlook, enabled: true };
+        }
+        if (method === "DELETE") outlook = { ...outlook, enabled: false, connection: "not_connected" };
+        if (method === "GET" && outlookFailGet)
+          return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "PROACTIVE_UNAVAILABLE" }) });
+        // Respuesta atrasada: el estado de cuando se pidió, ya conectado, llega tarde.
+        if (method === "GET" && outlookSlowGet) {
+          const stale = { ...outlook, connection: "connected" };
+          await new Promise((r) => setTimeout(r, outlookSlowGet));
+          return json(stale);
+        }
+        // Microsoft termina después de la primera consulta de espera.
+        if (method === "GET" && outlook.connection === "pending_login" && ++outlookPolls > 1) outlook = { ...outlook, connection: "connected" };
+        return json(outlook);
+      }
+      if (path === "/api/app/proactive/outlook/connect" && method === "POST") {
+        outlookCalls.push("CONNECT");
+        outlook = { ...outlook, connection: "pending_login" };
+        outlookPolls = 0;
+        // Con la sesión de Microsoft de Campus va sola (silent); sin ella, hay que entrar.
+        return json({ status: "pending_login", loginUrl: "https://www.browserbase.com/devtools-internal/fixture", ...(outlookSilent ? { silent: true } : {}) });
       }
       if (path === "/api/app/proactive/data" && method === "DELETE") {
         deleted++;
@@ -606,7 +690,26 @@ try {
       assert.match(sinCronograma, /solo te aviso lo que publiquen en Blackboard/, sinCronograma);
       assert.match(sinCronograma, /Matemática Computacional no encontré su sílabo ni un cronograma/, sinCronograma);
       assert.equal(await page.evaluate(() => !!window.injected), false);
-      assert.ok(await page.getByText("Ya no aparece en la fuente", { exact: false }).count());
+      // Un material retirado se resume en una línea; no se lista página por página.
+      const cambiosTexto = (await page.locator(".campu-changes").first().innerText()).replace(/[^\S\n]+/g, " ");
+      assert.match(cambiosTexto, /Tu profe retiró o reorganizó una página de material\. No necesitas hacer nada\./, cambiosTexto);
+      assert.equal(await page.getByText("Ya no aparece en la fuente", { exact: false }).count(), 0);
+      assert.ok(!cambiosTexto.includes("Planificar la gestión de los Riesgos"), cambiosTexto);
+      // Un material cambiado de un aviso antiguo: sin nombre interno, sin fecha como estado y sin entidades.
+      assert.match(cambiosTexto, /Página del curso/, cambiosTexto);
+      assert.match(cambiosTexto, /Control & Monitoreo:\nValidar el alcance\./, cambiosTexto);
+      // Comparaciones y ejemplos escritos por el profesor no se borran al limpiar.
+      assert.ok(cambiosTexto.includes("Usa 0 < x < 10 y x > 2, y escribe <section> como ejemplo."), cambiosTexto);
+      // Un correo de la UPC: qué hacer y hasta cuándo, sin estado ni categoría internos,
+      // y el enlace solo va a Outlook.
+      assert.match(cambiosTexto, /Correo de la UPC · Te pide hacer algo\s+Revisa la constancia solicitada/i, cambiosTexto);
+      assert.match(cambiosTexto, /Hasta el viernes, 27 de noviembre|Hasta el viernes 27 de noviembre/, cambiosTexto);
+      assert.ok(!/Estado: action|documents/.test(cambiosTexto), cambiosTexto);
+      const enlaceCorreo = page.locator(".campu-changes").first().getByRole("link", { name: "Abrir Outlook" });
+      assert.equal(await enlaceCorreo.getAttribute("href"), "https://outlook.cloud.microsoft/mail/");
+      assert.equal(await page.locator('a[href^="https://evil.test"]').count(), 0);
+      const pagina = await page.locator("body").innerText();
+      for (const raro of ["ultraDocumentBody", "&nbsp;", "&amp;", "Estado: 2026-"]) assert.ok(!pagina.includes(raro), raro);
       assert.ok(
         await page
           .getByText("Notas oficiales de Mi UPC: necesita que renueves la conexión")
@@ -778,6 +881,8 @@ try {
       for (let i = 0; i < 50 && !weekFailed; i++)
         await page.waitForTimeout(100);
       assert.ok(weekFailed >= 1);
+      // Sin semana preparada, los correos de la UPC siguen a mano para activarlos o quitarlos.
+      await page.locator('.campu-cal-strip[data-strip="mail"], .campu-mail').first().waitFor();
       await openDetail();
       if ((await page.locator("details#avisos").getAttribute("open")) === null)
         await page.locator("details#avisos > summary").click();
@@ -841,6 +946,14 @@ try {
       assert.match(semana, /En 3 días · 25 set · (11:59|23:59)/);
       assert.equal(await cal.locator("[role=tabpanel] .campu-item").count(), 2);
       // Una entrega publicada en Blackboard no dice que falte publicarla.
+      // Con día exacto el recuadro trae ese día; con solo la semana, el rango y no el lunes.
+      const chip = async (title) =>
+        (await cal.locator(".campu-item", { hasText: title }).locator(".campu-chip").innerText())
+          .replace(/\s+/g, " ")
+          .trim()
+          .toLowerCase();
+      assert.match(await chip("Avance 4"), /^25 se[pt]/);
+      assert.match(await chip("TB2"), /^21–27 se[pt]/);
       const avance = cal.locator(".campu-item", { hasText: "Avance 4" });
       await avance.locator(".campu-item-head").click();
       assert.equal(await avance.locator(".campu-item-more").getByText("Todavía no está como tarea").count(), 0);
@@ -850,6 +963,29 @@ try {
       const proximaSemana = (await cal.locator("[role=tabpanel]").innerText()).replace(/\s+/g, " ");
       assert.ok(/TP1.*Aún sin publicar/.test(proximaSemana), proximaSemana);
       assert.match(proximaSemana, /Entrega del domingo.*4 oct · 23:30/, proximaSemana);
+      // Un rango que cruza de mes no se sale del recuadro.
+      const cruce = cal.locator(".campu-item", { hasText: "TP1" }).locator(".campu-chip");
+      assert.match((await cruce.innerText()).replace(/\s+/g, " ").trim().toLowerCase(), /^28–4 se[pt]–oct/);
+      assert.ok(
+        await cruce.evaluate((el) => [...el.children].every((c) => c.getBoundingClientRect().width <= el.clientWidth - 4)),
+        "el mes no desborda",
+      );
+      // Por debajo de la columna lateral, WhatsApp va en una franja arriba del calendario
+      // (sin Plus en esta prueba) que abre la misma tarjeta en una hoja y la devuelve al cerrar.
+      const franja = page.locator("[data-wa-strip]");
+      await franja.waitFor();
+      assert.match(await franja.innerText(), /Tu semana en WhatsApp\s*Con Plus/);
+      assert.ok((await franja.boundingBox()).y < (await home.boundingBox()).y, "la franja va antes del calendario");
+      assert.ok((await franja.boundingBox()).height <= 48, "la franja ocupa una línea");
+      // Con la franja, la tarjeta no se repite al final de la página.
+      assert.equal(await page.locator(".novedades-extra [data-whatsapp-reminders]").isVisible(), false);
+      await franja.click();
+      const hoja = page.locator("[data-wa-sheet]");
+      await hoja.locator("[data-whatsapp-reminders] [data-wa-upsell] a").waitFor();
+      assert.equal(await hoja.evaluate((d) => d.open), true);
+      await page.keyboard.press("Escape");
+      await page.locator(".novedades-extra [data-whatsapp-reminders]").waitFor({ state: "attached" });
+      assert.equal(await hoja.evaluate((d) => d.open), false);
       // Una entrega se abre para ver de dónde sale, con ratón y con teclado.
       const tp1 = cal.locator(".campu-item", { hasText: "TP1" });
       const cabeza = tp1.locator(".campu-item-head");
@@ -870,6 +1006,188 @@ try {
       assert.equal(await cabeza.getAttribute("aria-expanded"), "false");
       await tabs.first().click();
       // Los avisos van debajo del calendario, con su título.
+      // Tus entregas en Google Calendar u Outlook: debajo de WhatsApp, con un enlace privado.
+      // Con la franja (celular y pantallas medianas): su propia franja debajo de la de
+      // WhatsApp, antes del calendario, que abre la tarjeta en una hoja inferior.
+      const calFranja = page.locator('.novedades-main > .novedades-cal .campu-cal-strip[data-strip="calendar"]');
+      await calFranja.waitFor();
+      assert.equal(await page.locator(".campu-cal-sync:not(.campu-mail)").count(), 1, "una sola vez");
+      const bajoFranja = await franja.boundingBox();
+      const cajaCal = await calFranja.boundingBox();
+      assert.ok(cajaCal.y >= bajoFranja.y + bajoFranja.height, "va debajo de la franja de WhatsApp");
+      assert.ok(cajaCal.y < (await home.boundingBox()).y, "y antes del calendario");
+      assert.ok(Math.abs(cajaCal.x - bajoFranja.x) < 2 && Math.abs(cajaCal.width - bajoFranja.width) < 2, "mismo ancho");
+      assert.match(await calFranja.innerText(), /Tus entregas en tu calendario\s*Agregar/);
+      if (process.env.CAL_SHOT_DIR && width === 390) await page.screenshot({ path: process.env.CAL_SHOT_DIR + "/celular-franjas.png" });
+      const calHoja = page.locator('.campu-cal-sheet[data-sheet="calendar"]');
+      assert.equal(await calHoja.isVisible(), false);
+      await calFranja.click();
+      await calHoja.waitFor();
+      const sync = calHoja.locator(".campu-cal-sync");
+      // Sin paso previo: cada calendario es un botón con su logo. El primer toque crea el
+      // enlace y abre Google en una pestaña que se pidió antes de esperar al servidor.
+      assert.deepEqual(
+        await sync.locator(".campu-cal-sync-target").allInnerTexts(),
+        ["Google Calendar", "Outlook", "iPhone o Mac", "Copiar enlace"],
+      );
+      await page.context().route("https://calendar.google.com/**", (r) =>
+        r.fulfill({ status: 200, contentType: "text/html", body: "ok" }),
+      );
+      const [pestana] = await Promise.all([
+        page.waitForEvent("popup"),
+        sync.getByRole("button", { name: "Google Calendar" }).click(),
+      ]);
+      await pestana.waitForURL(/^https:\/\/calendar\.google\.com\//);
+      const first = calendarUrl;
+      assert.equal(pestana.url(), "https://calendar.google.com/calendar/render?cid=" + encodeURIComponent(first));
+      assert.equal(await pestana.evaluate(() => window.opener), null, "sin acceso a Campus");
+      await pestana.close();
+      const google = sync.getByRole("link", { name: "Google Calendar" });
+      await google.waitFor();
+      assert.equal(
+        await google.getAttribute("href"),
+        "https://calendar.google.com/calendar/render?cid=" + encodeURIComponent(first),
+      );
+      assert.match(await sync.getByRole("link", { name: "Outlook", exact: true }).getAttribute("href"), /^https:\/\/outlook\.office\.com\/calendar\/0\/addfromweb\?url=https%3A%2F%2Fcampuscli\.com%2Fcal%2F/);
+      assert.equal(await sync.getByRole("link", { name: "iPhone o Mac" }).getAttribute("href"), first.replace("https:", "webcal:"));
+      await sync.getByRole("button", { name: "Copiar enlace" }).click();
+      await sync.getByRole("status").waitFor();
+      assert.equal(await page.evaluate(() => window.copies.at(-1)), first);
+      // El enlace es una credencial: no queda en el reporte guardado del navegador.
+      assert.ok(!(await page.evaluate(() => localStorage.getItem("campu_report_v1") ?? "")).includes("/cal/"), "sin enlace en caché");
+      await sync.locator("summary", { hasText: "Tu enlace es privado" }).click();
+      await sync.getByRole("button", { name: "Cambiar enlace" }).click();
+      await sync.getByText(/tu enlace es nuevo/).waitFor();
+      assert.notEqual(calendarUrl, first);
+      assert.equal(await sync.getByRole("link", { name: "iPhone o Mac" }).getAttribute("href"), calendarUrl.replace("https:", "webcal:"));
+      await sync.getByRole("button", { name: "Quitar" }).click();
+      await sync.getByRole("button", { name: "Google Calendar" }).waitFor();
+      assert.deepEqual(calendarCalls, ["POST", "POST reset", "DELETE"]);
+      if (process.env.CAL_SHOT_DIR && width === 390) await page.screenshot({ path: process.env.CAL_SHOT_DIR + "/celular-hoja.png" });
+      await calHoja.getByRole("button", { name: "Cerrar" }).click();
+      await calHoja.waitFor({ state: "hidden" });
+      // Correos importantes de la UPC: su franja va debajo de la del calendario. Un solo
+      // toque acepta el permiso (con su texto a la vista) y conecta. Con la sesión de
+      // Microsoft de Campus no se abre ninguna pestaña: la tarjeta pasa sola a «Activo».
+      const correoFranja = page.locator('.novedades-main > .novedades-cal .campu-cal-strip[data-strip="mail"]');
+      await correoFranja.waitFor();
+      const cajaCorreo = await correoFranja.boundingBox();
+      assert.ok(cajaCorreo.y >= cajaCal.y + cajaCal.height, "debajo de la franja del calendario");
+      assert.ok(Math.abs(cajaCorreo.width - cajaCal.width) < 2, "mismo ancho");
+      assert.match(await correoFranja.innerText(), /Correos de la UPC\s*Activar/);
+      assert.ok(cajaCorreo.height <= cajaCal.height + 1, "una sola línea, como la del calendario");
+      await correoFranja.click();
+      const correoHoja = page.locator('.campu-cal-sheet[data-sheet="mail"]');
+      await correoHoja.waitFor();
+      const activar = correoHoja.getByRole("button", { name: "Aceptar y activar" });
+      assert.equal(await correoHoja.getByRole("checkbox").count(), 0, "un solo toque, sin casilla");
+      assert.match(await correoHoja.innerText(), /Al aceptar autorizas lo que explica «Qué reviso y qué no»/);
+      await correoHoja.locator("summary", { hasText: "Qué reviso y qué no" }).click();
+      await correoHoja.getByText(outlook.permission).waitFor();
+      if (process.env.CAL_SHOT_DIR && width === 390) await page.screenshot({ path: process.env.CAL_SHOT_DIR + "/celular-correos.png" });
+      await page.context().route("https://www.browserbase.com/**", (r) =>
+        r.fulfill({ status: 200, contentType: "text/html", body: "Microsoft" }),
+      );
+      outlookCalls.length = 0;
+      let pestanas = 0;
+      const contar = () => pestanas++;
+      page.on("popup", contar);
+      await activar.click();
+      await correoHoja.getByText(/Conectando tu Outlook de la UPC con tu cuenta de Campus/).waitFor();
+      if (process.env.CAL_SHOT_DIR && width === 390) await page.screenshot({ path: process.env.CAL_SHOT_DIR + "/celular-correos-conectando.png" });
+      await correoHoja.getByText(/^Activo\./).waitFor({ timeout: 15000 });
+      page.off("popup", contar);
+      assert.equal(pestanas, 0, "sin abrir ninguna pestaña");
+      assert.match(await correoFranja.innerText(), /Tus correos de la UPC\s*Ajustes/);
+      assert.deepEqual(outlookCalls.slice(0, 2), ['POST {"consent":true,"policy":"upc-important-mail-v3"}', "CONNECT"]);
+      if (process.env.CAL_SHOT_DIR && width === 390) await page.screenshot({ path: process.env.CAL_SHOT_DIR + "/celular-correos-activo.png" });
+      await correoHoja.getByRole("button", { name: "Desactivar y borrar avisos" }).click();
+      await correoHoja.getByRole("button", { name: "Aceptar y activar" }).waitFor();
+      assert.equal(outlookCalls.at(-1), "DELETE");
+      if (width === 390) {
+        // Sin la sesión de Microsoft de Campus: aparece «Entrar con Microsoft», que abre
+        // la página de inicio de sesión con el toque del alumno y sin acceso a Campus.
+        outlookSilent = false;
+        await correoHoja.getByRole("button", { name: "Aceptar y activar" }).click();
+        const entrar = correoHoja.getByRole("link", { name: "Entrar con Microsoft" });
+        await entrar.waitFor();
+        assert.equal(await entrar.getAttribute("href"), "https://www.browserbase.com/devtools-internal/fixture");
+        assert.match(await entrar.getAttribute("rel"), /noopener/);
+        const [microsoft] = await Promise.all([page.waitForEvent("popup"), entrar.click()]);
+        await microsoft.waitForURL(/^https:\/\/www\.browserbase\.com\//);
+        assert.equal(await microsoft.evaluate(() => window.opener), null, "sin acceso a Campus");
+        await microsoft.close();
+        await correoHoja.getByText(/^Activo\./).waitFor({ timeout: 20000 });
+        await correoHoja.getByRole("button", { name: "Desactivar y borrar avisos" }).click();
+        await correoHoja.getByRole("button", { name: "Aceptar y activar" }).waitFor();
+        // Desactivar mientras una consulta de espera sigue en curso: su respuesta atrasada
+        // no vuelve a mostrar Outlook como activo ni sigue preguntando.
+        await correoHoja.getByRole("button", { name: "Aceptar y activar" }).click();
+        await correoHoja.getByRole("link", { name: "Entrar con Microsoft" }).waitFor();
+        outlookSlowGet = 3000;
+        await page.waitForRequest((r) => r.method() === "GET" && new URL(r.url()).pathname === "/api/app/proactive/outlook/", { timeout: 10000 });
+        await correoHoja.getByRole("button", { name: "Desactivar" }).click();
+        await correoHoja.getByRole("button", { name: "Aceptar y activar" }).waitFor();
+        const antes = outlookCalls.length;
+        await page.waitForTimeout(outlookSlowGet + 5000);
+        assert.equal(await correoHoja.getByText(/^Activo\./).count(), 0, "la respuesta atrasada no reactiva la tarjeta");
+        assert.equal(await correoHoja.getByRole("button", { name: "Aceptar y activar" }).count(), 1);
+        assert.equal(outlookCalls.slice(antes).filter((c) => c === "GET").length, 0, "no sigue preguntando");
+        outlookSlowGet = 0;
+        outlookSilent = true;
+        // Va sola pero las consultas fallan: a los 45 s vuelven «Entrar con Microsoft» y
+        // «Desactivar»; la tarjeta no se queda en «Conectando» sin salida.
+        outlookFailGet = true;
+        await correoHoja.getByRole("button", { name: "Aceptar y activar" }).click();
+        await correoHoja.getByText(/Conectando tu Outlook de la UPC con tu cuenta de Campus/).waitFor();
+        await correoHoja.getByRole("link", { name: "Entrar con Microsoft" }).waitFor({ timeout: 60000 });
+        assert.equal(await correoHoja.getByRole("button", { name: "Desactivar" }).count(), 1);
+        outlookFailGet = false;
+        await correoHoja.getByRole("button", { name: "Desactivar" }).click();
+        await correoHoja.getByRole("button", { name: "Aceptar y activar" }).waitFor();
+        // Cambia la cuenta con la página abierta: el enlace de Microsoft de la anterior
+        // no queda a la vista para la nueva.
+        outlookSilent = false;
+        await correoHoja.getByRole("button", { name: "Aceptar y activar" }).click();
+        await correoHoja.getByRole("link", { name: "Entrar con Microsoft" }).waitFor();
+        await correoHoja.getByRole("button", { name: "Cerrar" }).click();
+        const cambiarA = (detail) => page.evaluate((d) => window.dispatchEvent(new CustomEvent("campus:session-updated", { detail: d })), detail);
+        await cambiarA({ ...session, analyticsId: "campus:otra-cuenta", email: "otra@example.test" });
+        await correoFranja.waitFor();
+        await correoFranja.click();
+        await correoHoja.getByText(/Conectando tu Outlook de la UPC|Falta conectar|Falta un paso/).waitFor();
+        assert.equal(await correoHoja.getByRole("link", { name: "Entrar con Microsoft" }).count(), 0, "sin el enlace de la otra cuenta");
+        await correoHoja.getByRole("button", { name: "Desactivar" }).click();
+        await correoHoja.getByRole("button", { name: "Aceptar y activar" }).waitFor();
+        await correoHoja.getByRole("button", { name: "Cerrar" }).click();
+        await cambiarA(session);
+        await correoFranja.waitFor();
+        await correoFranja.click();
+        await correoHoja.getByRole("button", { name: "Aceptar y activar" }).waitFor();
+        outlookSilent = true;
+      }
+      await correoHoja.getByRole("button", { name: "Cerrar" }).click();
+      await correoHoja.waitFor({ state: "hidden" });
+      // En escritorio, con la columna de WhatsApp, pasa debajo de la tarjeta.
+      if (width === 1100) {
+        await page.setViewportSize({ width: 1280, height: 844 });
+        const lateral = page.locator(".novedades-extra .campu-cal-sync:not(.campu-mail)");
+        await lateral.waitFor();
+        assert.equal(await page.locator(".campu-cal-sync:not(.campu-mail)").count(), 1, "una sola vez en escritorio");
+        // Correos importantes: su tarjeta, debajo de la del calendario, sin franja.
+        const correoLateral = page.locator(".novedades-extra .campu-mail");
+        await correoLateral.waitFor();
+        assert.equal(await page.locator(".campu-mail").count(), 1, "una sola tarjeta de correos");
+        const cajaLateral = await lateral.boundingBox(), cajaCorreoLateral = await correoLateral.boundingBox();
+        assert.ok(cajaCorreoLateral.y >= cajaLateral.y + cajaLateral.height + 8, "debajo del calendario, separada");
+        const tarjeta = await page.locator(".novedades-extra [data-whatsapp-reminders]").boundingBox();
+        const caja = await lateral.boundingBox();
+        assert.ok(caja.y >= tarjeta.y + tarjeta.height, "debajo de la tarjeta de WhatsApp");
+        assert.ok(Math.abs(caja.x - tarjeta.x) < 2 && caja.width <= tarjeta.width + 1, "en la misma columna");
+        if (process.env.CAL_SHOT_DIR) await page.locator(".novedades-extra").screenshot({ path: process.env.CAL_SHOT_DIR + "/escritorio.png" });
+        await page.setViewportSize({ width, height: 844 });
+        await calFranja.waitFor();
+      }
       assert.equal(await home.getByRole("heading", { name: "Avisos que te mandé" }).count(), 1);
       assert.equal(await home.locator(".campu-day h2").first().innerText(), "Hoy");
       assert.equal(

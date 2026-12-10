@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import test from 'node:test';
+import {load} from 'cheerio';
+import {professorsPage} from '../api/professors.js';
+import {directoryBody,profileBody,profileSEO} from '../src/lib/professor-pages.mjs';
+
+// Lock the URLs selected from GSC, independently of the editorial link list.
+const slugs=['johann-cristian-berny-perez-rojas','rossana-ravines-espinoza','jose-aaron-villa-longa','jose-luis-lovon-alvarez','henry-antonio-mendoza-puerta','walter-juan-requejo-chaname','salazar-ruiz-kevin-edgar','rodolfo-pacco-palomino','peter-jonathan-montalvo-garcia','carlos-grajeda','john-edward-arias-orihuela','luis-alberto-raymundo-chacaltana','elio-jefferrson-navarrete-vilca','juan-carlos-morales-arevalo','jaime-terrones','frias-ureta'];
+const fixture=slug=>({
+  professor:{id:900000,slug,name:'Docente de prueba'},
+  courses:[{id:1,name:'Curso de prueba',code:'PRUEBA'}],
+  teachingCourses:[],externalRatings:[],catalogReviews:null,nextCursor:null,
+  stats:{reviewCount:2,ratingCount:0,averageRating:null},
+  reviews:[1,2].map(id=>({id,text:`Opinión ficticia ${id} para comprobar el contenido renderizado y la conservación de su fuente.`,course:'Curso de prueba',term:'2026-1',createdAt:'2026-10-01'})),
+});
+const template='<html><head><title>__CAMPUS_PUBLIC_TITLE__</title><meta name="description" content="__CAMPUS_PUBLIC_DESCRIPTION__"><link rel="canonical" href="__CAMPUS_PUBLIC_CANONICAL__"><meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"></head><body>__CAMPUS_PUBLIC_BODY__</body></html>';
+
+for(const slug of slugs)test(`existing profile URL and indexability survive: ${slug}`,async()=>{
+  const canonical=`https://campuscli.com/profes/upc/${slug}/`;
+  const response=await professorsPage(new Request(canonical),{fetchData:async()=>Response.json(fixture(slug)),loadTemplate:async()=>template});
+  const $=load(await response.text());
+  assert.equal(response.status,200);
+  assert.equal($('link[rel=canonical]').attr('href'),canonical);
+  assert.equal($('h1').length,1);
+  assert.match($('meta[name=robots]').attr('content'),/^index,/);
+  assert.match($('.prof-public__reading-context').text(),/2 opiniones con comentario de Campus/);
+  assert.doesNotMatch($('.prof-public__reading-context').text(),/MisProfesores|ProfeMatch|Recomienda/);
+  assert.match($('.prof-public__reading-context').text(),/Curso de prueba/);
+  assert.ok(profileSEO(fixture(slug)).description.length<=160);
+});
+
+test('directory discovery does not replace search results or repeat on pagination',()=>{
+  const data={query:'',page:1,pages:2,total:30,professors:[{id:1,slug:'docente-de-prueba',name:'Docente de prueba',courses:[]}]};
+  const $=load(directoryBody(data));
+  assert.equal($('form').attr('action'),'/profes/upc/');
+  for(const slug of slugs)assert.equal($(`.prof-public__discovery a[href="/profes/upc/${slug}/"]`).length,1);
+  assert.match($('.prof-public__directory').text(),/Docente de prueba/);
+  assert.equal(load(directoryBody({...data,page:2}))('.prof-public__discovery').length,0);
+  assert.equal(load(directoryBody({...data,query:'otra búsqueda'}))('.prof-public__discovery').length,0);
+});
+
+test('selected profiles do not manufacture opinions or turn empty data into indexable pages',async()=>{
+  const data={...fixture(slugs[0]),courses:[],reviews:[],stats:{reviewCount:0,ratingCount:0,averageRating:null}};
+  const $=load(profileBody(data));
+  assert.doesNotMatch($('.prof-public__reading-context').text(),/2 opiniones|Curso de prueba|sección disponible/);
+  const response=await professorsPage(new Request(`https://campuscli.com/profes/upc/${slugs[0]}/`),{fetchData:async()=>Response.json(data),loadTemplate:async()=>template});
+  assert.match(load(await response.text())('meta[name=robots]').attr('content'),/^noindex,/);
+});
+
+test('profile context escapes course labels from every source',()=>{
+  const data=fixture(slugs[0]);data.courses[0].name='<img src=x onerror=alert(1)>';
+  const $=load(profileBody(data));
+  assert.equal($('.prof-public__reading-context img').length,0);
+  assert.match($('.prof-public__reading-context').text(),/<img src=x/);
+});
+
+const built=path=>readFile(new URL(`../dist/${path}`,import.meta.url),'utf8');
+function checkFaqs(html){
+  const $=load(html),schemas=$('script[type="application/ld+json"]').toArray().flatMap(node=>JSON.parse($(node).text()));
+  const faq=schemas.find(schema=>schema['@type']==='FAQPage');
+  assert.ok(faq,'FAQ schema exists');
+  for(const entity of faq.mainEntity){
+    const heading=$('main h3').toArray().find(node=>$(node).text().trim()===entity.name);
+    assert.ok(heading,`Visible question: ${entity.name}`);
+    assert.equal($(heading).next('p').text().trim(),entity.acceptedAnswer.text);
+  }
+  return $;
+}
+test('calculator keeps its canonical and visible FAQs match its structured data',async()=>{
+  const $=checkFaqs(await built('herramientas/promedio-ponderado/index.html'));
+  assert.equal($('link[rel=canonical]').attr('href'),'https://campuscli.com/herramientas/promedio-ponderado/');
+  assert.equal($('h1').length,1);
+  const rows=$('[data-example-credits] tbody tr').toArray();
+  const products=rows.map(row=>$(row).find('td').toArray().map(cell=>Number($(cell).text())));
+  for(const [grade,credits,product] of products)assert.equal(grade*credits,product);
+  assert.equal((products.reduce((sum,row)=>sum+row[2],0)/products.reduce((sum,row)=>sum+row[1],0)).toFixed(2),'16.22');
+  const percentages=$('[data-example-percentages] tbody tr').toArray().map(row=>$(row).find('td').toArray().map(cell=>Number($(cell).text().replace(',','.'))));
+  assert.equal(percentages.length,3);
+  assert.equal(percentages.reduce((sum,row)=>sum+row[1],0),100);
+  for(const [grade,weight,contribution] of percentages)assert.equal(grade*weight/100,contribution);
+  assert.equal(percentages.reduce((sum,row)=>sum+row[2],0).toFixed(2),'16.60');
+});
+
+test('substantive UPC profiles outside the editorial list link to real course comparisons',()=>{
+  const data={...fixture('docente-fuera-de-la-seleccion'),courses:[{name:'Cálculo <avanzado>',code:'1MA1234'},{name:'Código inválido',code:'x\" onclick=alert(1)'}]};
+  const $=load(profileBody(data));
+  const context=$('.prof-public__reading-context');
+  assert.equal(context.length,1);
+  assert.equal(context.find('a[href="/profes/upc/?course=1MA1234"]').text(),'Cálculo <avanzado>');
+  assert.equal(context.find('a[onclick], avanzado').length,0);
+  assert.equal(context.find('a[href*="onclick"]').length,0);
+  assert.equal(load(profileBody({...data,reviews:[]}))('.prof-public__reading-context').length,0);
+  assert.equal(load(profileBody({...data,universitySlug:'ulima'}))('.prof-public__reading-context').length,0);
+});
+test('MCP FAQs, HTML and Markdown share the same answers and preserve the canonical',async()=>{
+  const html=await built('blackboard-mcp/index.html'),$=checkFaqs(html),markdown=await built('blackboard-mcp/index.md');
+  assert.equal($('link[rel=canonical]').attr('href'),'https://campuscli.com/blackboard-mcp/');
+  assert.equal($('h1').length,1);
+  assert.doesNotMatch(html,/__CAMPUS_BLACKBOARD_MCP_FAQ__|mismo relay|no incluye un motor local/);
+  const configuration=JSON.parse($('#configuracion-local').nextAll('pre').eq(1).text());
+  assert.deepEqual(configuration.mcpServers.campus,{command:'campus',args:['mcp']});
+  assert.ok(markdown.includes('https://mcp.campuscli.com/mcp'));
+  const comparison=checkFaqs(await built('blackboard-mcp/alternativas/index.html'));
+  assert.match(comparison('#oficial').next('p').text(),/Viene desactivado por defecto/);
+  for(const heading of $('main h3').toArray()){
+    const answer=$(heading).next('p').text().trim();
+    if(answer)assert.ok(markdown.includes(answer),$(heading).text());
+  }
+});
+test('linked client guides retain their URLs and document verified local queries',async()=>{
+  for(const slug of ['cursor','claude-code','claude-desktop','codex','github-copilot','windsurf']){
+    const html=await built(`blackboard-mcp/${slug}/index.html`),$=checkFaqs(html);
+    assert.equal($('link[rel=canonical]').attr('href'),`https://campuscli.com/blackboard-mcp/${slug}/`);
+    assert.doesNotMatch($('main').text(),/campus-cli@2\.0\.0|no pasa por ningún servidor/);
+    assert.match($('main').text(),/copia local verificada y consulta Blackboard desde tu equipo/);
+    assert.doesNotMatch($('main').text(),/Ambas opciones consultan el servicio|las consultas utilizan el relay/);
+    assert.match($('main').text(),/Node\.js 22\.13/);
+  }
+});
+
+test('UPC discovery and profile context do not leak to another university',()=>{
+  const data={...fixture(slugs[0]),university:'Ulima',universitySlug:'ulima'};
+  assert.equal(load(profileBody(data))('.prof-public__reading-context').length,0);
+  assert.doesNotMatch(profileSEO(data).description,/en UPC/);
+  const directory={university:'Ulima',universitySlug:'ulima',query:'',page:1,pages:1,total:1,professors:[]};
+  const $=load(directoryBody(directory));
+  assert.equal($('.prof-public__discovery').length,0);
+  assert.equal($('form').attr('action'),'/profes/ulima/');
+});
+
+test('the public sitemap lists discovery pages and skips noindex forms',async()=>{
+  const sitemap=load(await built('sitemap-0.xml'),{xml:true});
+  const paths=sitemap('url > loc').toArray().map(node=>new URL(sitemap(node).text()).pathname);
+  for(const path of ['/profes/','/escribir-mi-resena/','/upc/verano-2027/','/blackboard-upc/','/blackboard-mcp/']){
+    assert.ok(paths.includes(path),path);
+  }
+  for(const path of ['/profes/resena/','/upc/verano-2027/matricula/']){
+    assert.ok(!paths.includes(path),path);
+    const $=load(await built(`${path.slice(1)}index.html`));
+    assert.match($('meta[name=robots]').attr('content'),/^noindex/);
+  }
+});

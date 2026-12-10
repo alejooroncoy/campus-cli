@@ -1,8 +1,11 @@
+import { Agent } from 'node:https';
+import { publicLookup } from '../../../security/public-network.js';
+import { isBlackboardTenantHost } from '../universities.js';
 import axios, { AxiosInstance, AxiosError } from 'axios';
 import path from 'path';
 import { createHash } from 'node:crypto';
 import type { Session } from '../types.js';
-import { blackboardUniversity } from '../universities.js';
+import { acceptsCookieDomain, sessionConnection } from '../universities.js';
 import { laneFor, paceFor } from './pace.js';
 import { Reuse, isReusable, keyFor, reuseFor } from './reuse.js';
 
@@ -115,23 +118,27 @@ export type ClientOptions = {
 };
 
 export function createClient(session: Session, options: ClientOptions = {}): AxiosInstance {
-  const baseUrl = blackboardUniversity(session.universityId).origin;
-  const allowedHost = new URL(baseUrl).hostname;
+  if (session.userAgent !== undefined && (typeof session.userAgent !== 'string' || !/^[\x20-\x7e]{1,512}$/.test(session.userAgent))) {
+    throw new Error('Invalid university session user agent');
+  }
+  // El origen sale de la sesión (validado con las reglas del catálogo) o, en sesiones viejas, del código.
+  const connection = sessionConnection(session);
+  const baseUrl = connection.origin;
   // Build cookie header string
   const cookieStr = session.cookies
-    .filter((c) => {
-      const domain = c.domain.replace(/^\./, '').toLowerCase();
-      return allowedHost === domain || allowedHost.endsWith(`.${domain}`);
-    })
+    .filter((c) => acceptsCookieDomain(connection, c.domain))
     .map((c) => `${c.name}=${c.value}`)
     .join('; ');
 
   const client = axios.create({
     baseURL: baseUrl,
+    ...(!connection.builtIn && !isBlackboardTenantHost(new URL(baseUrl).hostname)
+      ? { httpsAgent: new Agent({ lookup: publicLookup }), proxy: false as const } : {}),
     headers: {
       Cookie: cookieStr,
       Accept: 'application/json',
       'Content-Type': 'application/json',
+      ...(session.userAgent ? { 'User-Agent': session.userAgent } : {}),
       ...(session.xsrfToken ? { 'X-Blackboard-XSRF': session.xsrfToken } : {}),
     },
     withCredentials: true,

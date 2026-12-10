@@ -22,7 +22,7 @@ export async function externalizeAppScripts(root) {
           // ClientRouter can connect an island before its external client:load
           // bootstrap runs. Give the runtime a namespace so it waits for the
           // loader's event instead of throwing while reading Astro[client].
-          const source = /customElements\.define\(\s*["']astro-island["']/.test(body)
+          const source = /customElements\.define\(\s*(["'`])astro-island\1/.test(body)
             ? `self.Astro ||= {};\n${body}` : body;
           const digest = createHash('sha256').update(source).digest('hex').slice(0, 24);
           const name = `campus-bootstrap-${digest}.js`;
@@ -34,5 +34,8 @@ export async function externalizeAppScripts(root) {
     }
   }
   await visit(join(root, 'app'));
+  // Apuntes de una clase compartida (/clase/): página pública con isla de React.
+  const shared = join(root, 'clase');
+  if (await readdir(shared).then(() => true, () => false)) await visit(shared);
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) await externalizeAppScripts(new URL('../dist/', import.meta.url).pathname);

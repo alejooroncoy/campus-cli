@@ -24,7 +24,7 @@ const inbox=(who=student,rows=1)=>`<div id="img-user"></div><script>var url = 'h
 test('Mis Trámites parser verifies owner and reads hidden pagination rows without executing scripts',()=>{const r=parseMiupcLegacyInbox(inbox(student,12),student);assert.equal(r.count,12);assert.equal(r.pageSize,10);assert.equal(r.requests[0].requestedAt,'01/10/2026');assert.equal(r.completeHistory,'not_certified');assert.throws(()=>parseMiupcLegacyInbox(inbox('U000000002'),student));assert.throws(()=>parseMiupcLegacyInbox(inbox().replace('<li>EN PROCESO</li>',''),student));});
 test('Mis Trámites SAML posts only to fixed ACS, isolates cookies and verifies final owner',async()=>{const seen:string[]=[];const client=new MiupcLegacyClient({universityId:'upc-pe',expectedStudentCode:student,cookies:[{name:'ESTSAUTH',value:'private-session',domain:'.login.microsoftonline.com'},{name:'OTHER',value:'never-send',domain:'.upn.edu.pe'}]},async(input,init={})=>{const u=new URL(String(input));seen.push((init.method??'GET')+' '+u.origin+u.pathname);assert.ok(!new Headers(init.headers).get('cookie')?.includes('never-send'));if(u.pathname==='/Autenticar/LoginUPC'){assert.equal(new Headers(init.headers).get('cookie'),'');return new Response(null,{status:302,headers:{location:'https://login.microsoftonline.com/0e0cb060-09ad-49f5-a005-68b9b49aa1f6/saml2'}});}if(u.hostname==='login.microsoftonline.com'){assert.equal(new Headers(init.headers).get('cookie'),'ESTSAUTH=private-session');return new Response(`<form method="post" action="https://mistramites.upc.edu.pe/Saml2/Acs"><input name="SAMLResponse" value="${Buffer.from(student.toLowerCase()+'@upc.edu.pe').toString('base64')}"><input name="RelayState" value="state"></form>`);}if(u.pathname==='/Saml2/Acs'){assert.equal(init.method,'POST');return new Response(null,{status:302,headers:{location:'/Bandeja/Index','set-cookie':'Session=local; Path=/; Secure'}});}assert.equal(init.method,'GET');assert.equal(new Headers(init.headers).get('cookie'),'Session=local');return new Response(inbox());});assert.equal((await client.read()).count,1);assert.equal(seen.filter(s=>s.startsWith('POST')).length,1);});
 test('Mis Trámites rejects cross-university use and hostile redirects before any credential disclosure',async()=>{assert.throws(()=>new MiupcLegacyClient({universityId:'upn-pe',expectedStudentCode:student,cookies:[]}));const client=new MiupcLegacyClient({universityId:'upc-pe',expectedStudentCode:student,cookies:[]},async()=>new Response(null,{status:302,headers:{location:'https://evil.test/Saml2/Acs'}}));await assert.rejects(client.read());});
-test('UPC tools work through MCP and retain a strict read-only contract',async()=>{const{McpServer}=await import('@modelcontextprotocol/sdk/server/mcp.js');const{Client}=await import('@modelcontextprotocol/sdk/client/index.js');const{InMemoryTransport}=await import('@modelcontextprotocol/sdk/inMemory.js');const server=new McpServer({name:'test',version:'1'});registerMiupcTools(server,{execute:async q=>({source:'miupc',universityId:'upc-pe',data:{kind:q.kind}})});const client=new Client({name:'test',version:'1'});const[a,b]=InMemoryTransport.createLinkedPair();try{await server.connect(a);await client.connect(b);const list=await client.listTools();assert.equal(list.tools.length,31);assert.equal(MIUPC_TOOLS.length,31);assert.ok(list.tools.every(t=>t.annotations?.readOnlyHint));const r=await client.callTool({name:'miupc_list_legacy_procedure_requests',arguments:{}});assert.equal(JSON.parse((r.content as any)[0].text).data.kind,'legacyRequests');assert.equal((await client.callTool({name:'miupc_get_attendance',arguments:{courseCode:'../peer'}})).isError,true);}finally{await client.close();await server.close();}});
+test('UPC tools work through MCP and retain a strict read-only contract',async()=>{const{McpServer}=await import('@modelcontextprotocol/sdk/server/mcp.js');const{Client}=await import('@modelcontextprotocol/sdk/client/index.js');const{InMemoryTransport}=await import('@modelcontextprotocol/sdk/inMemory.js');const server=new McpServer({name:'test',version:'1'});registerMiupcTools(server,{execute:async q=>({source:'miupc',universityId:'upc-pe',data:{kind:q.kind}})});const client=new Client({name:'test',version:'1'});const[a,b]=InMemoryTransport.createLinkedPair();try{await server.connect(a);await client.connect(b);const list=await client.listTools();assert.equal(list.tools.length,36);assert.equal(MIUPC_TOOLS.length,36);assert.ok(list.tools.every(t=>t.annotations?.readOnlyHint));const r=await client.callTool({name:'miupc_list_legacy_procedure_requests',arguments:{}});assert.equal(JSON.parse((r.content as any)[0].text).data.kind,'legacyRequests');assert.equal((await client.callTool({name:'miupc_get_attendance',arguments:{courseCode:'../peer'}})).isError,true);}finally{await client.close();await server.close();}});
 
 const pair = generateKeyPairSync('rsa', { modulusLength: 2048 });
 async function sso(options: { badState?: boolean; wrongStudent?: boolean; invalidSignature?: boolean; redirect?: string } = {}) {
@@ -63,3 +63,84 @@ test('UPC rejects forged redirects, state mismatch, wrong accounts and invalid s
 });
 
 test('Mis Trámites never follows a GET logout or application redirect disguised as auth',async()=>{for(const location of ['/Autenticar/Logout','/Saml2/Unknown','/Bandeja/Crear','https://login.microsoftonline.com/common/logout']){let calls=0;const client=new MiupcLegacyClient({universityId:'upc-pe',expectedStudentCode:student,cookies:[]},async()=>{calls++;return new Response(null,{status:302,headers:{location}});});await assert.rejects(client.read());assert.equal(calls,1);}});
+
+test('UPC acepta códigos de alumno alfanuméricos', async () => {
+  const code = 'U2024A1B2C';
+  const fetcher: MiupcFetch = async input => {
+    const u = new URL(String(input));
+    if (u.pathname.endsWith('/data_alumno')) return ok([{ ...profile, codUsuario: code.toLowerCase(), codAlumno: code.slice(1).toLowerCase() }]);
+    throw Error('unexpected ' + u.pathname);
+  };
+  const portal = new MiupcPortal({ ...access, studentCode: code }, { apiKey: 'x', fetcher });
+  assert.equal(((await portal.query({ kind: 'profile' })).data as any).ciclo, '08');
+  assert.throws(() => new MiupcPortal({ ...access, studentCode: 'U2024a1b2c' }, { apiKey: 'x', fetcher }));
+});
+
+test('UPC rol de exámenes no convierte una falla de la fuente en "sin exámenes"', async () => {
+  for (const failed of [true, false]) {
+    const { portal } = api(u => {
+      assert.ok(u.pathname.endsWith('/RolExamenes/v1/RolExamen'));
+      assert.equal(u.searchParams.get('CodigoPeriodo'), '202620');
+      return failed ? json({ flag: false, data: null }) : ok([{ rol: [{ curso: 'TEST', fecha: '01/12/2026' }], consideraciones: '<p>Llegar 15 min antes</p>' }]);
+    });
+    const d = (await portal.query({ kind: 'examSchedule' })).data as any;
+    if (failed) { assert.equal(d.status, 'unavailable'); assert.equal(d.exams, null); }
+    else { assert.equal(d.status, 'reported'); assert.equal(d.exams.length, 1); assert.equal(d.considerations, 'Llegar 15 min antes'); }
+  }
+});
+
+test('UPC catálogos de trámites solo publican enlaces seguros y no evalúan elegibilidad', async () => {
+  const { portal } = api(u => {
+    assert.ok(u.pathname.endsWith('/Tramites/v1/tramites/OtrosTramites'));
+    return ok([{ titulo: 'Carta', descripcion: '<b>Solicitud</b>', url: 'https://test/?token=private' }]);
+  });
+  const d = (await portal.query({ kind: 'otherProcedures' })).data as any;
+  assert.deepEqual(d, [{ title: 'Carta', description: 'Solicitud', url: null, externalAccessVerified: false, eligibility: 'not_evaluated' }]);
+});
+
+test('UPC lecturas adicionales: solo las registradas por el host y con su bandeja enlazada', async () => {
+  const { portal: bare } = api(() => { throw Error('unexpected'); });
+  await assert.rejects(bare.query({ kind: 'extension', name: 'otraBandeja' }), (e: any) => e.code === 'MIUPC_UNAVAILABLE');
+  await assert.rejects(bare.query({ kind: 'extension', name: 'toString' }), (e: any) => e.code === 'MIUPC_UNAVAILABLE');
+  assert.equal(miupcQuerySchema.safeParse({ kind: 'extension', name: '../x' }).success, false);
+  const fetcher: MiupcFetch = async input => {
+    const u = new URL(String(input));
+    if (u.pathname.endsWith('/data_alumno')) return ok([profile]);
+    if (u.pathname.endsWith('/solicitudes')) return ok([]);
+    throw Error('unexpected ' + u.pathname);
+  };
+  const portal = new MiupcPortal(access, { apiKey: 'x', fetcher, extensions: {
+    otraBandeja: { read: async () => ({ data: { count: 1 }, notes: ['Fuente separada.'] }), inbox: { system: 'power_apps_upc', tool: 'miupc_list_otra_bandeja' } },
+  } });
+  const r = await portal.query({ kind: 'extension', name: 'otraBandeja' });
+  assert.deepEqual(r.data, { count: 1 });
+  assert.ok((r.notes as string[]).includes('Fuente separada.'));
+  const inbox = (await portal.query({ kind: 'procedureRequests', scope: 'active' })).data as any;
+  assert.deepEqual(inbox.otherSystems[1], { system: 'power_apps_upc', tool: 'miupc_list_otra_bandeja', separateInbox: true });
+  assert.deepEqual(inbox.otherSystems[2], { system: 'socrates', verified: false });
+});
+
+test('UPC registra tools adicionales del host sin pisar las incluidas', async () => {
+  const { McpServer } = await import('@modelcontextprotocol/sdk/server/mcp.js');
+  const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
+  const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js');
+  const duplicate = new McpServer({ name: 'test', version: '1' });
+  assert.throws(() => registerMiupcTools(duplicate, { extraTools: [{ name: 'miupc_get_profile', extension: 'otraBandeja', description: 'x' }] }));
+  assert.throws(() => registerMiupcTools(new McpServer({ name: 'test', version: '1' }), { extraTools: [{ name: 'upn_otra', extension: 'otraBandeja', description: 'x' }] }));
+  const server = new McpServer({ name: 'test', version: '1' });
+  const seen: unknown[] = [];
+  registerMiupcTools(server, {
+    execute: async q => { seen.push(q); return { source: 'miupc', universityId: 'upc-pe', data: {} }; },
+    extraTools: [{ name: 'miupc_list_otra_bandeja', extension: 'otraBandeja', description: 'Otra bandeja.' }],
+  });
+  const client = new Client({ name: 'test', version: '1' });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  try {
+    await server.connect(a); await client.connect(b);
+    const tools = (await client.listTools()).tools;
+    assert.equal(tools.length, 37);
+    assert.ok(tools.find(t => t.name === 'miupc_list_otra_bandeja')?.annotations?.readOnlyHint);
+    await client.callTool({ name: 'miupc_list_otra_bandeja', arguments: {} });
+    assert.deepEqual(seen, [{ kind: 'extension', name: 'otraBandeja' }]);
+  } finally { await client.close(); await server.close(); }
+});

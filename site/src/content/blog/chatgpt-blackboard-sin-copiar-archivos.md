@@ -34,6 +34,8 @@ summary:
 ---
 ChatGPT y Claude son muy buenos leyendo un PDF que ya está sobre la mesa. El problema nunca fue la IA: fue todo lo que haces antes de poder subir ese PDF. Buscar en qué curso está, en qué carpeta, descargarlo, confirmar que es la versión correcta y recién ahí empezar a preguntar. Esta guía compara ese camino con uno donde tu asistente entra directo a Blackboard por ti.
 
+![Campito uniendo un enchufe con su conector](/assets/blog/campito-connection.webp)
+
 ## El método manual: seis pasos antes de la primera pregunta
 
 Así se ve, paso a paso, pedirle a una IA que te ayude con un archivo que vive en Blackboard cuando la IA no tiene acceso al Aula Virtual:
@@ -87,3 +89,5 @@ La diferencia entre los dos caminos no es la capacidad de la IA para leer y comp
 
 Hay dos formas de usarlo, según dónde trabajes: desde tu asistente, con [el servidor Blackboard MCP para conectar el Aula Virtual con tu IA](https://campuscli.com/blackboard-mcp/); o desde la terminal, con [Blackboard CLI para consultar cursos, tareas y notas por comandos](https://campuscli.com/blackboard-cli/).
 
+
+![Claude mostrando la semana preparada por Campus, con los datos personales borrosos](/assets/blog/claude/05-respuesta.webp)

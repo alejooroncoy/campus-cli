@@ -21,9 +21,24 @@ for(const value of ['https://evil.test/','//evil.test/','javascript:alert(1)','/
  assert.equal(universityReturnPath(value),null);assert.equal(universityDoneHref(`?universidad=pendiente&return=${encodeURIComponent(value)}`),'/app/asistente/');
 }
 assert.equal(universityReturnPath('/app/copilot/?return=https%3A%2F%2Fevil.test'),'/app/copilot/');
+for (const program of ['pregrado','epe']) {
+  const plus = `/app/plus/?reservar=${program}`;
+  const setup = new URL(universitySetupHref('/app/plus/', `?reservar=${program}&extra=1`), 'https://local.test');
+  assert.equal(universityDoneHref(setup.search), plus);
+}
+assert.equal(universityReturnPath('/app/plus/?reservar=otro'), '/app/plus/');
 console.log('University onboarding: preserves chat and connector destinations, profile edits and legacy links; external/malformed returns fail closed.');
 
 const review='/profes/upc/juan-carlos-morales-arevalo/escribir/';
 assert.equal(universityDoneHref('?universidad=pendiente&return='+encodeURIComponent(review)),review);
 assert.equal(universityReturnPath('https://evil.test'+review),null);
 assert.equal(universityReturnPath(review+'?next=evil'),null);
+
+// Fichas de las otras universidades con catálogo público también vuelven al formulario.
+for (const uni of ['upn','ulima','palermo','ucv']) {
+ const back=`/profes/${uni}/maria-perez/escribir/`;
+ assert.equal(universityDoneHref('?universidad=pendiente&return='+encodeURIComponent(back)),back);
+}
+assert.equal(universityReturnPath('/profes/pucp/maria-perez/escribir/'),null);
+assert.equal(universityReturnPath('/profes/resena/'),'/profes/resena/');
+assert.equal(universityReturnPath('/escribir-mi-resena/'),'/escribir-mi-resena/');

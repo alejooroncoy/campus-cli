@@ -15,13 +15,17 @@
   con un commit de reversión en `main`, con los checks normales.
 - Verificar `https://campuscli.com/build-info.json` contra el SHA publicado.
 
-Consulta [docs/site-production.md](docs/site-production.md) para el procedimiento.
+El procedimiento detallado está en `docs/site-production.md`, documento local que no se versiona.
 
 This CLI/MCP server gives agents direct access to a student's university campus systems. Today only Blackboard Learn (UPC Aula Virtual) is implemented — all its tools use the `blackboard_` prefix. Use it to help students check their courses, assignments, grades, and download materials — all without opening a browser. (Future: `canvas_*`, `moodle_*` for other universities — not implemented yet.)
 
-## CLI/MCP 3.x: relay obligatorio
+## Campus local gratuito y Campus Plus hospedado (3.3+)
 
-`campus login` autoriza la cuenta Campus y captura la sesión universitaria con Playwright local. Tras consentimiento, envía solo las cookies del campus al relay, que verifica la identidad y las guarda cifradas. `--university` debe pertenecer al catálogo anunciado por el relay. Las consultas CLI y MCP se ejecutan exclusivamente en el relay y conservan su control de plan/cupo. No hay alternativa local ante errores de pago, red o sesión. La nueva distribución no incluye proveedores de consultas ni exports de biblioteca 2.x. Las reglas de envío descritas más abajo se aplican únicamente a hosts del núcleo que realmente expongan esas herramientas; el relay actual lee Blackboard.
+`campus login` (alias `campus account login`) mantiene la cuenta Campus obligatoria y el flujo de consentimiento actual. El relay verifica las cookies universitarias, las guarda cifradas en el vault y el cliente conserva una copia local ligada a esa cuenta y endpoint. Las contraseñas y cookies de Microsoft/Google permanecen en el equipo.
+
+Los comandos `campus …` y `campus mcp` ejecutan las consultas en la PC gratuitamente, con identidad Campus autenticada y conexión verificada en el vault. La verificación de cuenta y la sincronización no consumen consultas hospedadas. La renovación desde CLI usa el navegador de la PC y actualiza el vault y la copia local.
+
+`campus hosted …`, `campus hosted mcp` y el endpoint remoto usan la misma autorización y sesión del vault; activar Plus no exige reconectar la universidad. Las consultas hospedadas tienen 10 consultas gratuitas de prueba y luego requieren Plus. No se cambia automáticamente de modo ante errores. Las confirmaciones de entregas y escrituras sensibles siguen siendo obligatorias en local; el relay actual solo lee Blackboard.
 
 ## Setup
 
@@ -121,7 +125,7 @@ GET /learn/api/public/v1/courses/{courseId}/contents/{id}/attachments/{id}/downl
 
 ## Mi Mundo UPN
 
-Use the 19 `upn_*` tools for portal academic and administrative reads. Reuse the existing UPN session; local explicit login is `campus login --university upn-pe`, while `campus login` keeps UPC as default. A session from another university must fail rather than switch accounts automatically. See [Mi Mundo UPN](docs/mi-mundo-upn.md) for the full CLI/MCP list.
+Use the 19 `upn_*` tools for portal academic and administrative reads. Reuse the existing UPN session; local explicit login is `campus login --university upn-pe`, while `campus login` keeps UPC as default. A session from another university must fail rather than switch accounts automatically. The full CLI/MCP list is in the local, unversioned `docs/mi-mundo-upn.md`.
 
 - `upn_get_profile` supplies the declared cycle and current career. Neither this profile nor a single registered program establishes past career changes.
 - Resolve courses with `upn_list_courses` before `upn_get_grades`, `upn_get_attendance` or `upn_get_course_schedule`. UPN course codes are not Blackboard IDs. Preserve raw `00` values with publication status unknown; do not invent a final posted grade.
@@ -132,4 +136,4 @@ Use the 19 `upn_*` tools for portal academic and administrative reads. Reuse the
 
 ## Mi UPC (UPC)
 
-Usa `miupc_*` para matrícula, notas, horarios, inasistencias, avance, pagos y trámites con la sesión UPC guardada. Consulta **ambas** `miupc_list_procedure_requests` y `miupc_list_legacy_procedure_requests` al revisar solicitudes: son sistemas separados. No afirmar que no hay trámites porque una sola bandeja está vacía. `PROCEDE` no equivale a entregado. No deducir tardanzas de los totales de asistencia: el contador no está disponible. Catálogos, precios, requisitos y botones no prueban elegibilidad ni cupos. Mantén separados Mi UPC, historial oficial Banner y evaluación/retroalimentación Blackboard. Consulta [docs/mi-upc.md](docs/mi-upc.md) para cobertura y límites. Las 31 herramientas solo leen; no crean solicitudes, vistas previas, pagos ni reservas.
+Usa `miupc_*` para matrícula, notas, horarios, inasistencias, avance, pagos y trámites con la sesión UPC guardada. Consulta **ambas** `miupc_list_procedure_requests` y `miupc_list_legacy_procedure_requests` al revisar solicitudes: son sistemas separados. No afirmar que no hay trámites porque una sola bandeja está vacía. `PROCEDE` no equivale a entregado. No deducir tardanzas de los totales de asistencia: el contador no está disponible. Catálogos, precios, requisitos y botones no prueban elegibilidad ni cupos. Mantén separados Mi UPC, historial oficial Banner y evaluación/retroalimentación Blackboard. La cobertura y los límites están en `docs/mi-upc.md`, documento local que no se versiona. Las 31 herramientas solo leen; no crean solicitudes, vistas previas, pagos ni reservas.

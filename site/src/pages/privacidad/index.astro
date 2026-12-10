@@ -16,8 +16,8 @@ import Base from "../../layouts/Base.astro";
  */
 
 const url = "https://campuscli.com/privacidad/";
-const updated = "2026-11-12";
-const updatedLabel = "12 de noviembre de 2026";
+const updated = "2026-12-02";
+const updatedLabel = "2 de diciembre de 2026";
 
 const schemas = [
   {
@@ -104,6 +104,10 @@ const schemas = [
       <li><strong>Cómo:</strong> cifrado con AES-256-GCM y sellado de forma que el servidor que lo custodia no tiene la clave para abrirlo. El material reutilizable de Microsoft viaja directamente al worker aislado que lo sella; el relay público no lo recibe sin cifrar.</li>
     </ul>
 
+    <h3 id="plus-verano">Información de Campus Plus para verano 2027</h3>
+    <p>Si eliges la opción de contacto en el buscador de verano, usamos el correo de tu cuenta para informarte sobre Campus Plus para verano 2027. Es voluntario: puedes crear tu cuenta y guardar el horario sin aceptarlo. Guardamos la finalidad, el canal, la versión del texto y las fechas de autorización o retiro, separados de las preferencias de avisos académicos y de medición publicitaria. No usamos tus notas ni tus conversaciones para esta lista.</p>
+    <p>Puedes retirar tu autorización desmarcando la opción en <a class="prose-link" href="/upc/verano-2027/">la página de verano</a> con tu sesión abierta o escribiendo a <a class="prose-link" href="mailto:info@campuscli.com">info@campuscli.com</a>. La eliminación de la cuenta elimina también esta preferencia.</p>
+
     <h3>Identificador de cuenta y universidad</h3>
     <ul>
       <li><strong>Para qué:</strong> saber a qué persona pertenece una sesión y en qué institución.</li>
@@ -130,13 +134,19 @@ const schemas = [
     <p>Si lo solicitas en la página de UCAL, guardamos tu correo cifrado, la autorización del aviso y las fechas de solicitud y confirmación. No necesitas una cuenta universitaria para inscribirte. Primero enviamos un enlace para confirmar que el correo es tuyo; solo las inscripciones confirmadas podrán recibir el aviso de disponibilidad que autorizaste.</p>
     <p>Usamos Resend para entregar esos correos. No usamos esta inscripción para enviarte otras promociones ni incluimos tu correo en las métricas web. La autorización vence a los 180 días; después no enviamos el aviso y el registro se depura con la operación de la lista. Puedes eliminar tu inscripción desde el enlace de baja incluido en los correos o solicitarlo en <a class="prose-link" href="mailto:info@campuscli.com">info@campuscli.com</a>. Al retirar la inscripción eliminamos el correo de esta lista. Los enlaces de confirmación vencen a las 48 horas.</p>
 
+    <h3>Invitaciones a compartir reseñas</h3>
+    <p>Podemos invitar por correo a las cuentas Campus verificadas que hayan confirmado una universidad con catálogo de profesores disponible. Usamos el correo de tu cuenta y esa universidad para enviarte el enlace del catálogo correspondiente mediante Resend. No deducimos tu universidad a partir del correo ni enviamos la invitación cuando falta esa confirmación. Puedes darte de baja con el enlace de cada mensaje; respetamos las bajas guardadas por el proveedor.</p>
+
     <h3>Métricas de uso</h3>
     <ul>
-      <li><strong>Qué es:</strong> qué secciones visitas y durante cuánto tiempo, hasta dónde te desplazas en la página, los tiempos de carga y respuesta y la estabilidad visual (Web Vitals), el dominio de procedencia, el tipo de dispositivo y el agente de usuario del navegador para distinguir tráfico automatizado, qué plan o función eliges, qué pasos completas y si una solicitud funciona, cuánto tarda o por qué falla. En las llamadas de IA registramos el modelo, la cantidad de tokens y el tiempo de respuesta. Las rutas se agrupan sin parámetros ni identificadores de conversaciones. No enviamos el texto de tus consultas, respuestas académicas ni los nombres o contenidos de tus archivos.</li>
+      <li><strong>Qué es:</strong> qué secciones visitas y durante cuánto tiempo, hasta dónde te desplazas en la página, los tiempos de carga y respuesta y la estabilidad visual (Web Vitals), el dominio de procedencia, el tipo de dispositivo y el agente de usuario del navegador para distinguir tráfico automatizado, qué plan o función eliges, si completas un cálculo, copias una herramienta o recorres el formulario de una reseña, qué pasos completas y si una solicitud funciona, cuánto tarda o por qué falla. En las llamadas de IA registramos el modelo, la cantidad de tokens y el tiempo de respuesta. Las rutas se agrupan sin parámetros ni identificadores de conversaciones. No enviamos el texto de tus consultas, respuestas académicas ni los nombres o contenidos de tus archivos.</li>
       <li><strong>Para qué:</strong> detectar fallos, mejorar el servicio y medir qué sitios, conectores y campañas de Meta o de correo llevan visitas, accesos y pagos de Campus Plus.</li>
       <li><strong>Base legal:</strong> interés legítimo en mantener el servicio funcionando.</li>
-      <li><strong>Cómo:</strong> usamos un identificador aleatorio del navegador y, al entrar, el identificador técnico de tu cuenta Campus para relacionar el uso antes y después del acceso. Guardamos el origen de la primera visita en la pestaña durante un máximo de 24 horas y lo vinculamos con el acceso si inicias sesión. Para medir campañas de Meta o de correo, recogemos únicamente un identificador numérico compartido de campaña, su fuente («meta» o «email») y la fecha de la visita, sin guardar los demás parámetros de la dirección. La última campaña observada puede asociarse a tu cuenta y a un pedido de Campus Plus durante los 30 días siguientes. El pedido conserva ese origen al confirmar el pago; no identifica al destinatario del correo ni demuestra que la campaña haya causado la compra. No enviamos tu nombre, correo, teléfono, contenido de cursos, tareas, notas ni comprobantes. No grabamos la pantalla ni el contenido de los formularios para estas métricas web.</li>
+      <li><strong>Cómo:</strong> usamos un identificador aleatorio del navegador y, al entrar, el identificador técnico de tu cuenta Campus para relacionar el uso antes y después del acceso. Guardamos el origen de entrada en la pestaña durante un máximo de 24 horas y lo vinculamos con el acceso si inicias sesión. Para relacionar las visitas con acciones posteriores, conservamos también el primer origen observado y la categoría de la página de entrada durante un máximo de 30 días en el navegador, sin nombres de profesores ni parámetros de búsqueda. Este registro se borra al cerrar sesión o desactivar la analítica. Para medir campañas de Meta o de correo, recogemos únicamente un identificador numérico compartido de campaña, su fuente («meta» o «email») y la fecha de la visita, sin guardar los demás parámetros de la dirección. La última campaña observada puede asociarse a tu cuenta y a un pedido de Campus Plus durante los 30 días siguientes. El pedido conserva ese origen al confirmar el pago; no identifica al destinatario del correo ni demuestra que la campaña haya causado la compra. No enviamos tu nombre, correo, teléfono, contenido de cursos, tareas, notas ni comprobantes. Estas métricas excluyen el contenido de los formularios.</li>
     </ul>
+
+    <h3>Reproducción de sesiones en páginas públicas</h3>
+    <p>Cuando esta función está habilitada, PostHog reconstruye cómo se presentan algunas páginas públicas de Campus y cómo se navega por ellas, incluidos clics y desplazamientos. Esto nos ayuda a detectar problemas de navegación. Enmascaramos el texto y excluimos los formularios. La grabación se limita a páginas públicas de presentación y guías de Campus y Blackboard.</p>
 
     <h3>Encuestas opcionales</h3>
     <p>Si respondes una encuesta dentro de Campus, enviamos a PostHog la opción que eliges y el comentario que decidas escribir, asociados al identificador técnico de tu cuenta. Usamos esas respuestas para entender qué mejorar. Puedes cerrar la encuesta o continuar usando Campus sin responder.</p>
@@ -163,7 +173,7 @@ const schemas = [
     </ul>
 
     <h3 id="plus">Pagos de Campus Plus</h3>
-    <p>Guardamos tu cuenta Campus, la oferta aceptada, el monto, las fechas, el estado del pago y la referencia de Flow o el comprobante, según el medio elegido. La confirmación de Flow activa un mes en esa misma cuenta. Para pagos con comprobante, el equipo autorizado verifica el abono. El comprobante se guarda cifrado y solo el personal autorizado puede descargarlo. Para respetar los primeros 25 cupos promocionales conservamos un registro de los identificadores internos que ya obtuvieron esa tarifa. Usamos Resend para avisar al equipo de un pago nuevo con su identificador, monto y enlace al panel privado, sin adjuntar el comprobante ni incluir tu correo. Las métricas registran pasos y estados del pago, nunca el archivo ni su contenido. Puedes solicitar la eliminación de los datos a info@campuscli.com.</p>
+    <p>Guardamos tu cuenta Campus, la oferta aceptada, el monto, las fechas, el estado del pago y la referencia de Flow o el comprobante, según el medio elegido. La confirmación de Flow activa un mes en esa misma cuenta. Para pagos con comprobante, el equipo autorizado verifica el abono. El comprobante se guarda cifrado y solo el personal autorizado puede descargarlo. Conservamos las condiciones históricas de los pagos y la tarifa de las siguientes renovaciones. Usamos Resend para avisar al equipo de un pago nuevo con su identificador, monto y enlace al panel privado, sin adjuntar el comprobante ni incluir tu correo. Las métricas registran pasos y estados del pago, nunca el archivo ni su contenido. Puedes solicitar la eliminación de los datos a info@campuscli.com.</p>
 
     <h3 id="turnitin">Pedidos de informes de Turnitin</h3>
     <p>Los pedidos nuevos están pausados. Esta sección describe cómo se trataron los pedidos ya realizados. Los pedidos de similitud y de similitud + IA anteriores al 1 de noviembre de 2026 se solicitaron a TurnitPro, un intermediario que indicaba procesarlos con Turnitin. Ese día nos desvinculamos de ese proveedor y, desde entonces, esos pedidos pasaron a solicitarse a TurnBot. Esta política no se actualizó en ese momento; la corregimos el 10 de noviembre de 2026.</p>
@@ -190,7 +200,8 @@ const schemas = [
       <li><strong>Qué captura:</strong> el audio de la pestaña de UClass donde la activas y, solo si lo autorizas, el de tu micrófono; los mensajes del chat de la clase con el nombre de quien los escribió; los nombres de quienes hablan según UClass; el nombre de la sala de grupo; y el curso y el horario de la clase. No captura otras pestañas ni nada fuera de UClass.</li>
       <li><strong>Para qué:</strong> convertir el audio en texto, identificar quién habla, armar notas por bloques de diez minutos y un resumen de la clase, y responder tus preguntas sobre lo que se dijo.</li>
       <li><strong>Audio:</strong> se transcribe en fragmentos de pocos segundos y se descarta después de transcribirlo. No conservamos grabaciones de audio.</li>
-      <li><strong>Texto:</strong> la transcripción, el chat, las notas y el resumen se guardan cifrados con AES-256-GCM y asociados a tu cuenta, para que puedas volver a consultarlos. Solo tú puedes verlos.</li>
+      <li><strong>Texto:</strong> la transcripción, el chat, las notas y el resumen se guardan cifrados con AES-256-GCM y asociados a tu cuenta, para que puedas volver a consultarlos. Solo tú puedes verlos, salvo que compartas una clase.</li>
+      <li><strong>Compartir una clase:</strong> es opcional y lo decides tú, clase por clase. «Compartir» crea un enlace con el resumen y la transcripción de esa clase, incluidos los nombres que muestra UClass y los mensajes del chat; quien tenga el enlace los ve al entrar con su cuenta Campus; sin cuenta solo ve el curso, la fecha y cuánto contiene. Antes de crearlo aceptas un aviso: tú decides a quién se lo mandas y respondes por ese uso, y guardamos qué aviso aceptaste y cuándo. No incluye los tramos que te completó un compañero de la sala ni tus preguntas a Campito. El enlace no aparece en buscadores, y «Dejar de compartir» o eliminar la clase lo desactiva de inmediato. Contamos cuántas veces se abre; a quien lo compartió no le decimos quién lo abrió.</li>
       <li><strong>Compañeros de la misma sala:</strong> es opcional y está desactivado salvo que lo actives. Si lo activas, cuando te pierdes parte de una clase Campus puede completarla con lo que captó un compañero que también lo activó y estaba en la misma sala. Se comparte solo el texto de lo que se oyó en la sala durante ese tramo: el audio de UClass y lo que dijiste por tu micrófono mientras lo tenías abierto en la clase, que los demás ya escuchaban. No se comparte con quien no estaba en la misma sala y no se revela quién lo compartió.</li>
       <li><strong>Conexión:</strong> la extensión se conecta a tu cuenta Campus desde una ventana de campuscli.com. No ve tu contraseña ni tu sesión: recibe un permiso propio para ese dispositivo, que puedes revocar desconectándolo.</li>
       <li><strong>Conservación:</strong> el texto de cada clase permanece en tu cuenta hasta que lo borras. «Eliminar esta clase» borra su texto, su chat, sus notas y su resumen. La eliminación de la cuenta borra todas sus clases.</li>
@@ -251,7 +262,7 @@ const schemas = [
       </li>
       <li>
         <strong>PostHog</strong> (Estados Unidos) — recibe las métricas de uso
-        seudonimizadas y las respuestas a encuestas opcionales descritas arriba.
+        seudonimizadas, las reproducciones de sesiones públicas y las respuestas a encuestas opcionales descritas arriba.
       </li>
       <li><strong>Meta</strong> — recibe exclusivamente los hitos comerciales y los identificadores técnicos descritos en «Medición de anuncios con Meta» mientras la medición esté activada. La medición no envía contenido académico; el envío de documentos por WhatsApp se describe aparte.</li>
       <li>

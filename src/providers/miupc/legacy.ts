@@ -16,12 +16,12 @@ const unavailable=()=>new MiupcPortalError('MIUPC_UNAVAILABLE','Mis Trámites no
 /** Only the authenticated inbox document: no detail form, download or request
  * creation endpoint is followed. Hidden pagination rows are all in this HTML. */
 export function parseMiupcLegacyInbox(html:string,expectedStudentCode:string){
-  if(!/^U\d{9}$/i.test(expectedStudentCode)||html.length>4*1024*1024)throw invalid();
+  if(!/^U[A-Z0-9]{9}$/i.test(expectedStudentCode)||html.length>4*1024*1024)throw invalid();
   const nodes=elements(parse(html));const identity=nodes.find(e=>attr(e,'id')==='img-user');
   // The server renders the owner photo as a literal in its page script;
   // the browser copies it into the avatar style. Parse that literal, never run JS.
   const script=nodes.filter(e=>e.tagName==='script').map(content).find(s=>s.includes("document.getElementById('img-user')")&&s.includes('objeto.style.backgroundImage'));
-  const photo=(identity&&attr(identity,'style').match(/url\(\s*['"]?([^'"\)]+)/i)?.[1])??script?.match(/\bvar url = '(https:\/\/intranet\.upc\.edu\.pe\/programas\/Imagen\/Fotos\/Upc\/\d+\.jpg)'/i)?.[1];
+  const photo=(identity&&attr(identity,'style').match(/url\(\s*['"]?([^'"\)]+)/i)?.[1])??script?.match(/\bvar url = '(https:\/\/intranet\.upc\.edu\.pe\/programas\/Imagen\/Fotos\/Upc\/[a-z0-9]+\.jpg)'/i)?.[1];
   let photoUrl:URL;try{photoUrl=new URL(photo??'',PORTAL);}catch{throw reconnect();}
   const own=expectedStudentCode.slice(1);
   if(photoUrl.origin!=='https://intranet.upc.edu.pe'||!photoUrl.pathname.startsWith('/programas/Imagen/Fotos/Upc/')||!new RegExp('^\\d*'+own+'\\.jpg$','i').test(photoUrl.pathname.split('/').at(-1)??''))throw reconnect();
@@ -63,7 +63,7 @@ export class MiupcLegacyClient{
   private readonly jar:CookieJar;
   constructor(input:{universityId:string;cookies:MiupcCookie[];expectedStudentCode:string},private readonly fetcher:MiupcFetch=fetch){
     if(input.universityId!=='upc-pe')throw new MiupcPortalError('MIUPC_WRONG_UNIVERSITY','Esta consulta requiere una sesión UPC.');
-    if(!/^U\d{9}$/i.test(input.expectedStudentCode))throw reconnect();this.expected=input.expectedStudentCode.toUpperCase();this.jar=new CookieJar(input.cookies);
+    if(!/^U[A-Z0-9]{9}$/i.test(input.expectedStudentCode))throw reconnect();this.expected=input.expectedStudentCode.toUpperCase();this.jar=new CookieJar(input.cookies);
   }
   private readonly expected:string;
   async read(){

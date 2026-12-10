@@ -3,6 +3,9 @@
   <p class="eyebrow">Campus · Sin instalar nada</p>
   <h1>Tu Aula Virtual UPC dentro de ChatGPT, sin instalar nada.</h1>
   <p>Conecta tu IA a Blackboard UPC y pregunta por tus entregas, notas o materiales. Campus consulta la información disponible de tus cursos con tu autorización, desde el navegador o el celular.</p>
+  <h2 id="chatgpt-gratis-upc">¿Puedo tener ChatGPT gratis estando en la UPC?</h2>
+  <p>Sí. Puedes usar el plan gratuito de ChatGPT con tu propia cuenta; no necesitas ser estudiante de la UPC para acceder a ese plan. ChatGPT Plus es una suscripción distinta y no está incluida en Campus. Si buscas un beneficio institucional, confirma su disponibilidad y condiciones con la universidad.</p>
+  <p>Consulta la <a class="prose-link" href="https://help.openai.com/en/articles/9275245-chatgpt-free-tier-faq" target="_blank" rel="noopener noreferrer">información oficial del plan gratuito de ChatGPT</a>. Para conectar tu Aula Virtual mediante Campus, revisa por separado el plan Campus Plus y la compatibilidad del conector con tu cuenta de IA.</p>
   <p class="doc-entry-note"><strong>Con Campus Plus:</strong> conector alojado y consultas ilimitadas por MCP. La disponibilidad en tu IA depende de su cuenta y plan.</p>
   <p>Para entrar al portal oficial o conocer qué puedes consultar, revisa <a class="prose-link" href="/blackboard-upc/">la guía de Blackboard UPC: acceso, tareas y notas</a>.</p>
   <p><a class="button" href="/app/copilot/">Conectar Campus a tu IA</a></p>
@@ -27,13 +30,13 @@
         </tr>
         <tr>
           <td><strong>Tu sesión</strong></td>
-          <td>Se mantiene sola, cifrada</td>
-          <td>Vive en tu máquina; la renuevas tú</td>
+          <td>Se guarda cifrada en Campus y puedes tener que renovarla</td>
+          <td>Se verifica en Campus y tu equipo conserva una copia para las consultas locales</td>
         </tr>
         <tr>
           <td><strong>Precio</strong></td>
-          <td>Campus Plus: S/10 al mes desde el primer mes para los primeros 25 usuarios de pago. Después, S/15 al mes desde el primer mes para nuevas suscripciones.</td>
-          <td>Gratis y de código abierto</td>
+          <td>Campus Plus cuesta S/10 al mes, sin cobro automático.</td>
+          <td>Consultas locales gratuitas con una cuenta Campus</td>
         </tr>
         <tr>
           <td><strong>Para quién</strong></td>
@@ -43,16 +46,16 @@
       </tbody>
     </table>
   </div>
-  <p>Si programas y usas una terminal, puedes ejecutar el <a class="prose-link" href="/blackboard-cli/">CLI gratuito de código abierto</a> en tu equipo. Para conectar tu IA por internet, sigue la guía de Campus alojado.</p>
+  <p>Si programas y usas una terminal, puedes ejecutar el <a class="prose-link" href="/blackboard-cli/">cliente de terminal Campus CLI 3.x</a> en tu equipo. Para conectar tu IA por internet, sigue la guía de Campus alojado.</p>
 
-  <h2 id="por-que-no-basta-el-gratis">Por qué el CLI no sirve en ChatGPT</h2>
-  <p>No es una limitación comercial, es técnica. El CLI se ejecuta como un programa en tu computadora, y solo pueden hablar con él las aplicaciones que abren programas: editores de código y apps de escritorio.</p>
-  <p>ChatGPT en el navegador y Claude en el móvil no abren programas en tu máquina. Necesitan conectarse a un servidor por internet. Ese servidor es lo que Campus opera y mantiene, y es lo que estás pagando: no una función extra, sino que exista algo encendido al otro lado cuando abres el chat en el colectivo.</p>
+  <h2 id="por-que-no-basta-el-gratis">Qué conexión elegir en ChatGPT</h2>
+  <p>El cliente de terminal usa un puente stdio para aplicaciones compatibles. Para ChatGPT en el navegador o el móvil, utiliza la conexión remota que muestra la app de Campus.</p>
+  <p>La conexión remota usa el servicio hospedado de Campus. Verifica que tu plan del asistente admita la conexión MCP por internet.</p>
 
   <h2 id="seguridad">Qué pasa con tu contraseña</h2>
   <p>No la tocamos. El inicio de sesión ocurre en la página de la propia universidad, con el mismo formulario de Microsoft de siempre, y tu contraseña nunca pasa por Campus ni por ChatGPT.</p>
   <p>Lo que viaja después son consultas concretas y ya autorizadas: tus cursos, tus tareas, tus notas. ChatGPT recibe permiso para preguntar, nunca tus credenciales. Puedes desconectar cuando quieras y Campus deja de poder consultar tu campus.</p>
-  <p>El motor que hace las consultas es <a class="prose-link" href="https://github.com/alejooroncoy/campus-cli" target="_blank" rel="noreferrer">código abierto y auditable</a>. Es el mismo que puedes correr tú en tu máquina si prefieres.</p>
+  <p>El <a class="prose-link" href="https://github.com/alejooroncoy/campus-cli" target="_blank" rel="noreferrer">repositorio de Campus CLI</a> explica cómo se autoriza y usa la sesión para las consultas locales.</p>
 
   <h2 id="que-puedes-preguntar">Qué puedes preguntar</h2>
   <ul>
@@ -65,9 +68,9 @@
   <p>Esa penúltima es la que más cambia las cosas: <a class="prose-link" href="/blog/revisar-tu-entrega-contra-el-enunciado/">revisar tu avance contra el enunciado y la rúbrica antes de entregar</a>.</p>
 
   <h2 id="como-empezar">Cómo empezar</h2>
-  <p>Empieza desde la app web con tu cuenta Campus. Free incluye reseñas, panel y 25 consultas de bienvenida en la web y 15 de prueba en el conector MCP; Plus suma 100 consultas diarias en la web y consultas ilimitadas por MCP.</p>
+  <p>Empieza desde la app web con tu cuenta Campus. Free incluye reseñas, panel y 25 consultas de bienvenida en la web y 10 de prueba en el conector MCP; Plus suma 100 consultas diarias en la web y consultas ilimitadas por MCP.</p>
   <ol><li>Entra a Campus e inicia sesión o crea tu cuenta.</li><li>Abre “Conectar Campus con mi IA” y sigue los pasos de tu asistente.</li><li>Autoriza tu cuenta y pregunta por tus cursos, tareas o materiales.</li></ol>
-  <p>Campus Plus: S/10 al mes desde el primer mes para los primeros 25 usuarios de pago. Después, S/15 al mes desde el primer mes para nuevas suscripciones. <a class="prose-link" href="/#planes">Ver los planes y sus condiciones</a>.</p>
+  <p>Campus Plus cuesta S/10 al mes, sin cobro automático. <a class="prose-link" href="/#planes">Ver los planes y sus condiciones</a>.</p>
   <p><a class="button" href="/app/copilot/">Conectar Campus a tu IA</a></p>
 
   <section data-campus-product-reviews id="resenas" class="product-reviews" aria-labelledby="product-reviews-title">
@@ -80,10 +83,10 @@
   <h3>¿Necesito pagar ChatGPT Plus?</h3>
   <p>Campus Plus incluye el conector alojado. La disponibilidad de conectores en tu asistente de IA depende de su cuenta y plan; una suscripción externa, si se requiere, se paga por separado.</p>
   <p>Revisa los pasos de tu asistente en <a class="prose-link" href="/app/copilot/">Conectar Campus a tu IA</a>. Si necesitas ayuda con la compatibilidad, escríbenos por WhatsApp desde el bloque de soporte de esta página.</p>
-  <h3>¿Por qué pago si el código es abierto?</h3>
-  <p>Pagas por no operarlo tú. El código que consulta Blackboard es abierto y puedes ejecutarlo gratis en tu computadora; lo que cobramos es mantener el servidor encendido, la sesión viva y la conexión funcionando desde el móvil sin que tengas que saber nada de esto.</p>
+  <h3>¿Qué incluye Campus Plus si Campus CLI es gratuito?</h3>
+  <p>El código de Campus CLI es abierto y puedes hacer consultas gratuitas desde tu equipo. Campus Plus da acceso al servicio hospedado para asistentes compatibles en el navegador o el celular. <a class="prose-link" href="/#planes">Revisa los planes vigentes</a>.</p>
   <h3>¿Campus puede entregar tareas por mí?</h3>
-  <p>Puede preparar y enviar una entrega, pero solo si tú lo confirmas explícitamente en ese momento. Nunca envía nada por su cuenta.</p>
+  <p>La conexión actual lee Blackboard. Revisa y envía tu trabajo desde el Aula Virtual oficial; Campus no hace la entrega por ti.</p>
   <h3>¿Y si no me sirve?</h3>
   <p>Puedes empezar con Campus Free y conocer el asistente web antes de elegir Plus. Revisa los límites, precios y condiciones en <a class="prose-link" href="/#planes">los planes de Campus</a>.</p>
   <h3>¿Esto está afiliado a la UPC?</h3>

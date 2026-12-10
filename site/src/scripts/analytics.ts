@@ -3,21 +3,26 @@ import { mcpHandoff, clearMcpHandoff } from './mcp-handoff.ts';
 import { clearEntry, clearFirstEntry, firstEntry, rememberEntry } from './entry-attribution.ts';
 import { clearCampaign, rememberCampaign, syncCampaign } from './campaign-attribution.ts';
 import { syncMarketingPreference, clearMarketingPreference } from './marketing-consent.ts';
-import { analyticsPage, clientShell, events, safeAnalyticsProperties } from './analytics-contract.ts';
+import { analyticsPage, clientShell, events, experiments, safeAnalyticsProperties } from './analytics-contract.ts';
 import type { CampusSession } from './campus-session';
 import type { AnalyticsClient } from './analytics-client';
 import { webEvents, safeWebProperties, webPageProperties, ScrollDepth } from './web-analytics.ts';
 import { startWebVitals } from './performance-analytics.ts';
-import { safeSurveyProperties, surveyEvents, surveyPersonProperties, PLUS_QA_SURVEY_ID, plusSurveyIdForAudience, plusSurveyQaRequested, classesSurveyIdForAudience, classFeedbackSurveyIdForAudience } from './plus-survey-contract.ts';
+import { safeSurveyProperties, surveyEvents, surveyPersonProperties, PLUS_QA_SURVEY_ID, plusSurveyIdForAudience, plusSurveyQaRequested, classesSurveyIdForAudience, classFeedbackSurveyIdForAudience, REVIEW_FEEDBACK_SURVEY_ID } from './plus-survey-contract.ts';
+import { browserException, safeExceptionProperties, startBrowserErrorTracking, type BrowserErrorDetails } from './error-tracking.ts';
+import { webVisitorCookie } from './web-visitor-link.ts';
 
-const allowedEvent = (event: string) => events.has(event) || webEvents.has(event) || surveyEvents.has(event);
-const eventProperties = (event: string, properties: Record<string, unknown>) => ({
-  ...safeAnalyticsProperties(properties), ...(webEvents.has(event) ? safeWebProperties(properties) : {}),
-  ...safeSurveyProperties(event, properties),
-});
+const allowedEvent = (event: string) => event === '$exception' || events.has(event) || webEvents.has(event) || surveyEvents.has(event);
+const eventProperties = (event: string, properties: Record<string, unknown>) => {
+  const safe = safeAnalyticsProperties(properties);
+  return { ...safe, ...(webEvents.has(event) ? safeWebProperties(properties) : {}),
+    ...safeSurveyProperties(event, properties),
+    ...(event === '$exception' ? safeExceptionProperties({ ...properties, page: safe.page, step: safe.step, error_kind: safe.error_kind, error_code: safe.error_code }) : {}),
+  };
+};
 
-// Conversion events carry the first observed entry channel (see docs/posthog-web-analytics.md).
-const entryEvents = new Set(['campus_account_access_completed', 'campus_plus_checkout_viewed', 'campus_plus_checkout_started',
+// Conversion events carry the first observed entry channel (detalle en docs/posthog-web-analytics.md, documento local).
+const entryEvents = new Set(['campus_tool_completed', 'campus_tool_copied', 'campus_review_form_started', 'campus_review_previewed', 'campus_review_received', 'campus_account_access_completed', 'campus_plus_checkout_viewed', 'campus_plus_checkout_started', 'campus_plus_flow_opened',
   'campus_plus_submit_started', 'campus_turnitin_submit_started', 'campus_turnitin_submitted']);
 type Event = { event: string; properties: Record<string, unknown> };
 const browser = typeof window !== 'undefined' && typeof location !== 'undefined'
@@ -26,6 +31,29 @@ const local = import.meta.env?.DEV || (browser && ['localhost', '127.0.0.1', '[:
 const key = import.meta.env?.PUBLIC_POSTHOG_KEY;
 const host = browser ? `${location.origin}/c-events` : undefined;
 let client: AnalyticsClient | undefined;
+const replayPages = new Set(['/', '/campus-cli/', '/blackboard-cli/', '/blackboard-mcp/', '/blackboard-chatgpt/']);
+let replayGeneration = 0;
+let stopReplay: (() => void) | undefined;
+
+function pauseReplay(): void {
+  stopReplay?.();
+  stopReplay = undefined;
+  replayGeneration++;
+}
+
+function startReplay(): void {
+  if (import.meta.env?.PUBLIC_POSTHOG_SESSION_REPLAY !== 'true' || !key || !client || !replayPages.has(location.pathname)) return;
+  const generation = replayGeneration;
+  const analytics = client;
+  void import('./session-replay').then(({ recordSession }) => {
+    if (generation !== replayGeneration || stopReplay || !replayPages.has(location.pathname) || !analytics.canRecordReplay()) return;
+    const distinctId = analytics.get_distinct_id();
+    const sessionId = analytics.get_session_id();
+    const windowId = analytics.get_window_id();
+    stopReplay = recordSession(key, { distinctId, sessionId, windowId }, () =>
+      generation === replayGeneration && replayPages.has(location.pathname) && analytics.canRecordReplay());
+  }).catch(() => { /* A replay failure must not interrupt the app or analytics. */ });
+}
 let clientReady: Promise<AnalyticsClient | undefined> = Promise.resolve(undefined);
 const pendingKey = 'campus-analytics-pending-v1';
 let queue: Event[] = [];
@@ -50,7 +78,8 @@ const activeSurveyId = () => plusSurveyIdForAudience(audience, isTest, browser &
 // Mis clases no depende del plan: basta una cuenta de cliente con sesión.
 const activeClassesSurveyId = () => currentPlan === 'free' || currentPlan === 'plus' ? classesSurveyIdForAudience(audience, isTest) : undefined;
 const activeClassFeedbackSurveyId = () => currentPlan === 'free' || currentPlan === 'plus' ? classFeedbackSurveyIdForAudience(audience, isTest) : undefined;
-const surveyActive = (id: unknown) => Boolean(id) && (id === activeSurveyId() || id === activeClassesSurveyId() || id === activeClassFeedbackSurveyId());
+const activeReviewFeedback = () => audience === 'customer' && isTest === false && (currentPlan === 'free' || currentPlan === 'plus');
+const surveyActive = (id: unknown) => Boolean(id) && (id === activeSurveyId() || id === activeClassesSurveyId() || id === activeClassFeedbackSurveyId() || id === REVIEW_FEEDBACK_SURVEY_ID && activeReviewFeedback());
 let mounted = false;
 let observer: IntersectionObserver | undefined;
 const sectionTimers = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
@@ -58,12 +87,22 @@ const visibleHeadings = new Set<HTMLElement>();
 function clearSectionTimers(): void {
   sectionTimers.forEach(timer => clearTimeout(timer)); sectionTimers.clear();
 }
+function trackVeranoCtaView(programa: string): void {
+  const key = 'section:verano_banner';
+  if (seen.has(key)) return;
+  seen.add(key);
+  track('campus_cta_viewed', { location: 'verano_banner', target: 'plus', verano_program: programa });
+}
 function scheduleSectionView(element: HTMLElement): void {
   const section = element.dataset.analyticsSection;
   if (!section || document.visibilityState === 'hidden' || seen.has(`section:${section}`) || sectionTimers.has(element)) return;
   sectionTimers.set(element, setTimeout(() => {
     sectionTimers.delete(element);
     if (!visibleHeadings.has(element) || document.visibilityState === 'hidden' || seen.has(`section:${section}`)) return;
+    if (element.dataset.veranoPrograma) {
+      trackVeranoCtaView(element.dataset.veranoPrograma);
+      return;
+    }
     seen.add(`section:${section}`);
     if(section==='plus_offer')track('campus_plus_offer_viewed',{location:'plus'});else track('campus_section_viewed', { section });
   }, 800));
@@ -131,6 +170,7 @@ if (browser && !local && key && host) {
     else if (sessionResolved && client?.get_distinct_id().startsWith("campus:")) client.reset();
     for (const item of queue) client?.capture(item.event, item.properties);
     queue = []; persistQueue();
+    if (mounted) startReplay();
     return client;
   }).catch(() => { queue = []; return undefined; });
 } else if (browser && !local && (!key || !host)) {
@@ -142,6 +182,10 @@ export function selectedPlan(): 'free' | 'plus' | 'trial' | undefined {
     return selected === 'trial' || selected === 'free' || selected === 'plus' ? selected : undefined;
   } catch { return undefined; }
 }
+/** Universidad elegida en el selector de la home (se guarda solo si es una con Campus). Viaja en cada evento para partir los embudos por universidad. */
+function homeUniversity(): Record<string, string> {
+  try { const value = localStorage.getItem('campus-home-university'); return value ? { home_university: value } : {}; } catch { return {}; }
+}
 export function track(event: string, properties: Record<string, unknown> = {}): void {
   if (!browser || !allowedEvent(event)) return;
   if (surveyEvents.has(event) && (!safeSurveyProperties(event, properties).$survey_id || !surveyActive(properties.$survey_id))) return;
@@ -150,9 +194,10 @@ export function track(event: string, properties: Record<string, unknown> = {}): 
     page: analyticsPage(location.pathname), current_plan: currentPlan,
     ...(isTest!==undefined?{is_test:isTest}:{}),
     selected_plan: selectedPlan(),
+    ...homeUniversity(),
     viewport: innerWidth < 761 ? 'mobile' : innerWidth < 1200 ? 'tablet' : 'desktop',
     environment: local ? 'development' : 'production',
-    ...(entryEvents.has(event) && !local && key ? firstEntry(key) : {}), ...properties,
+    ...(entryEvents.has(event) && !local && key ? firstEntry(key) : {}), ...experimentProperties, ...properties,
     analytics_audience:audience,is_internal:audience==='internal',
     ...(isTest!==undefined||properties.is_test===true?{is_test:isTest===true||properties.is_test===true}:{}),
   }) };
@@ -163,6 +208,39 @@ export function track(event: string, properties: Record<string, unknown> = {}): 
     console.debug('[Campus analytics · local]', JSON.stringify(item));
   } else if (client) client.capture(item.event, item.properties);
   else if (key && host) { queue = [...queue.slice(-99), item]; persistQueue(); }
+  if (event === 'campus_flow_failed') track('$exception', { ...item.properties, exception_source: 'handled_flow' });
+}
+export function captureException(error: unknown, source = 'handled_flow', properties: Record<string, unknown> = {}, details?: BrowserErrorDetails): void {
+  if (!browser) return;
+  try { track('$exception', { ...properties, ...browserException(error, source, location.origin, details) }); }
+  catch { /* Error reporting must never create another unhandled error. */ }
+}
+// Variantes de experimentos ya vistas en esta página: viajan en cada evento que sigue
+// (por ejemplo, el clic de instalación) para que PostHog compare las versiones.
+const experimentProperties: Record<string, string> = {};
+/**
+ * La variante de un experimento para este visitante. Registra la exposición una vez.
+ * Sin PostHog (vista local, sin clave o sin respuesta a tiempo) devuelve «control» y no
+ * cuenta como exposición. En local se puede forzar con ?variante=test para revisar.
+ */
+export async function experimentVariant(flag: string, timeoutMs = 1200): Promise<string> {
+  const variants = experiments[flag];
+  if (!browser || !variants) return 'control';
+  if (local) {
+    const forced = new URLSearchParams(location.search).get('variante');
+    return forced && variants.includes(forced) ? forced : 'control';
+  }
+  if (!key) return 'control';
+  const variant = await Promise.race([
+    clientReady.then(sdk => sdk?.getFlagVariant(flag)).catch(() => undefined),
+    new Promise<undefined>(resolve => setTimeout(resolve, timeoutMs)),
+  ]);
+  if (!variant || !variants.includes(variant)) return 'control';
+  if (experimentProperties[`$feature/${flag}`] !== variant) {
+    experimentProperties[`$feature/${flag}`] = variant;
+    track('$feature_flag_called', { $feature_flag: flag, $feature_flag_response: variant });
+  }
+  return variant;
 }
 export function analyticsHeaders(): Record<string, string> {
   const distinctId = local ? identity ?? localId : client?.get_distinct_id();
@@ -202,6 +280,13 @@ export async function getClassFeedbackSurvey() {
   if (identity === owner && activeClassFeedbackSurveyId() === surveyId) return survey;
 }
 export const canAnswerClassFeedbackSurvey = (owner: string) => identity === owner && Boolean(activeClassFeedbackSurveyId());
+export const canAnswerReviewFeedback = (owner: string) => identity === owner && activeReviewFeedback() && Boolean(client?.canRecordReplay());
+export async function reviewFeedbackIdentity(owner: string) {
+  if (local || !identity || identity !== owner || !activeReviewFeedback()) return;
+  const sdk = await clientReady;
+  if (!sdk || !canAnswerReviewFeedback(owner)) return;
+  return { distinctId: owner, sessionId: sdk.get_session_id(), windowId: sdk.get_window_id() };
+}
 export function analyticsSession(session: CampusSession): void {
   if (!browser || session.accessUnavailable) return;
   sessionResolved = true;
@@ -229,6 +314,7 @@ export function analyticsSession(session: CampusSession): void {
   track(firstReady ? 'campus_session_ready' : 'campus_usage_updated', { authenticated: session.authenticated, remaining: session.usage?.remaining, limit: session.usage?.limit });
 }
 export function resetAnalytics(forgetCampaign = false): void {
+  pauseReplay();
   // The next person on a shared browser must not inherit this account's entry channel.
   if (browser) clearFirstEntry();
   if (browser && forgetCampaign) clearCampaign();
@@ -242,15 +328,24 @@ export function resetAnalytics(forgetCampaign = false): void {
   seen = new Set();
 }
 function locationFor(element: Element): string {
+  if (element.closest('[data-tool-result-cta]')) return 'tool_result';
+  if (element.closest('.tools-bottom')) return 'tool_footer';
+  if (element.closest('[data-review-invite]')) return 'review_invite';
+  if (element.closest('[data-review-gate]')) return 'review_gate';
+  if (element.closest('[data-reserva]')) return 'verano_banner';
   if (element.closest('.site-header')) return 'header';
   if (element.closest('.footer')) return 'footer';
-  if (element.closest('.cp-plan--plus')) return 'plus';
-  if (element.closest('.cp-plan--free')) return 'free';
-  if (element.closest('.cp-plan-trial')) return 'trial';
-  if (element.closest('.cp-hero')) return 'hero';
+  if (element.closest('.cp-plan--plus, .home-v2 .plan--plus')) return 'plus';
+  // En la home nueva la clase gratis de Campito vive dentro de la tarjeta Gratis.
+  if (element.closest('.cp-plan-trial, .home-v2 .plan--free a[href="/campito/"]')) return 'trial';
+  if (element.closest('.cp-plan--free, .home-v2 .plan--free')) return 'free';
+  if (element.closest('.cp-hero, .hv-hero')) return 'hero';
   if (element.closest('#investigacion')) return 'research';
   if (element.closest('.cp-final')) return 'closing';
+  if (element.closest('[data-pass-cta]')) return 'professor_profile_cta';
   if (element.closest('.prof-public__ask')) return 'professor_profile';
+  if (element.closest('[data-plus-promo]')) return 'plus_promo';
+  if (element.closest('[data-app-plan-card]')) return 'sidebar_plan';
   return location.pathname.startsWith('/app/') ? 'app' : 'other';
 }
 let webView: { properties: Record<string, unknown>; started: number; scroll: ScrollDepth } | undefined;
@@ -287,12 +382,16 @@ function trackPage(): void {
   observer = new IntersectionObserver(entries => {
     for (const entry of entries) {
       const element = entry.target as HTMLElement;
-      if (entry.isIntersecting) { visibleHeadings.add(element); scheduleSectionView(element); }
+      if (entry.isIntersecting && (!element.dataset.veranoPrograma || entry.intersectionRatio >= 0.5)) {
+        visibleHeadings.add(element); scheduleSectionView(element);
+      }
       else { visibleHeadings.delete(element); clearTimeout(sectionTimers.get(element)); sectionTimers.delete(element); }
     }
   }, { threshold: 0.5 });
-  const sections: Record<string, string> = { '#planes': 'plans', '#incluye': 'features', '#investigacion': 'research', '#como-empezar': 'onboarding', '.cp-faq': 'faq', '.cp-final': 'closing' };
-  const plusOffer=document.querySelector<HTMLElement>('.cp-plan--plus');
+  const veranoCta = document.querySelector<HTMLElement>('a[data-verano-programa]');
+  if (veranoCta) observer.observe(veranoCta);
+  const sections: Record<string, string> = { '#planes': 'plans', '#incluye': 'features', '#trabajos': 'assignments', '#en-clase': 'in_class', '#examen': 'exam_review', '#investigacion': 'research', '#como-empezar': 'onboarding', '.cp-faq': 'faq', '.cp-final': 'closing' };
+  const plusOffer=document.querySelector<HTMLElement>('.cp-plan--plus, .home-v2 .plan--plus');
   if(plusOffer){plusOffer.dataset.analyticsSection='plus_offer';observer.observe(plusOffer);}
   for (const [selector, section] of Object.entries(sections)) {
     const container = document.querySelector(selector);
@@ -303,11 +402,13 @@ function trackPage(): void {
 export function setupAnalytics(): void {
   if (mounted) return; mounted = true;
   trackPage();
+  startReplay();
   if (webView && (local || key)) {
     vitals = startWebVitals(properties => track('$web_vitals', properties), webView.properties);
   }
-  document.addEventListener('astro:before-swap', () => { measureScroll(); leavePage(); viewPath = ''; });
+  document.addEventListener('astro:before-swap', () => { pauseReplay(); measureScroll(); leavePage(); viewPath = ''; });
   document.addEventListener('astro:page-load', trackPage);
+  document.addEventListener('astro:page-load', startReplay);
   window.addEventListener('scroll', measureScroll, { passive: true });
   window.addEventListener('scrollend', measureScroll, { passive: true });
   window.addEventListener('resize', measureScroll, { passive: true });
@@ -326,20 +427,34 @@ export function setupAnalytics(): void {
     const loc = locationFor(anchor);
     const support = url.origin === 'https://wa.me' && url.pathname === '/51946189585';
     const provider = ({ 'chatgpt.com': 'chatgpt', 'claude.ai': 'claude', 'gemini.google.com': 'gemini' } as Record<string, string>)[url.hostname];
-    if (!support && !provider && url.origin !== location.origin) return;
+    // La ficha de Campito en la Chrome Web Store: es la instalación, aunque salga del sitio.
+    const store = url.hostname === 'chromewebstore.google.com';
+    if (!support && !provider && !store && url.origin !== location.origin) return;
+    // Saltos dentro de la misma página (índice de momentos, «Pedir Campus»): no son clics a un destino.
+    if (url.origin === location.origin && url.pathname === location.pathname && url.hash && !['#planes', '#incluye'].includes(url.hash)) return;
     const plan = ['free', 'plus', 'trial'].includes(loc) ? loc : undefined;
-    const target = support ? 'whatsapp' : provider ? 'connect' : url.pathname === '/api/app/auth/start' ? 'auth'
+    const target = support ? 'whatsapp' : store ? 'campito_install' : provider ? 'connect' : url.pathname === '/api/app/auth/start' ? 'auth'
       : url.hash === '#planes' ? 'plans' : url.hash === '#incluye' ? 'features' : analyticsPage(url.pathname);
     const managingPlus = anchor.hasAttribute('data-profile-manage') || currentPlan === 'plus';
-    const intent = support ? 'support' : loc === 'professor_profile' && target === 'assistant' ? 'ask' : target === 'plus' ? managingPlus ? 'navigate' : 'plus' : plan ?? (target === 'auth' ? 'signup' : target === 'connect' ? 'connect' : ['turnitin_app', 'turnitin'].includes(target) ? 'turnitin' : target === 'app' && loc !== 'app' ? 'trial' : 'navigate');
+    const intent = support ? 'support' : store ? 'install' : loc === 'professor_profile' && target === 'assistant' ? 'ask' : target === 'plus' ? managingPlus ? 'navigate' : 'plus' : plan ?? (target === 'auth' ? 'signup' : target === 'connect' ? 'connect' : ['turnitin_app', 'turnitin'].includes(target) ? 'turnitin' : target === 'app' && loc !== 'app' ? 'trial' : 'navigate');
     if (['trial', 'free', 'plus'].includes(intent)) {
       try { sessionStorage.setItem('campus-selected-plan', intent); } catch { /* Optional. */ }
+    }
+    // Va a conectar su IA: un enlace a ChatGPT/Claude/Gemini o la página /app/copilot/ (target
+    // 'connect'), desde donde copia la URL del conector. Si inicia sesión desde su IA y no en la
+    // app, el relay une esta visita con su cuenta.
+    if (target === 'connect' && !local) {
+      const cookie = webVisitorCookie(client?.anonymous_id(), location.hostname);
+      if (cookie) { try { document.cookie = cookie; } catch { /* Optional. */ } }
     }
     if (target === 'auth') {
       if (!local && key && !identity) rememberEntry(key, true);
       if (currentPlan === 'guest') beginAccountHandoff(url.searchParams.get('return') ?? location.pathname);
     }
-    track('campus_cta_clicked', { location: loc, target, intent, provider });
+    const veranoPrograma = loc === 'verano_banner' ? anchor.dataset.veranoPrograma : undefined;
+    // Un toque también confirma la vista si ocurre antes de los 800 ms.
+    if (veranoPrograma && event.isTrusted) trackVeranoCtaView(veranoPrograma);
+    track('campus_cta_clicked', { location: loc, target, intent, provider, verano_program: veranoPrograma });
   });
   document.addEventListener('toggle', event => {
     if (!(event.target instanceof HTMLDetailsElement) || !event.target.open) return;
@@ -349,3 +464,7 @@ export function setupAnalytics(): void {
       position: Array.from(details.parentElement?.querySelectorAll('details') ?? []).indexOf(details) + 1 });
   }, true);
 }
+
+// Install before the lazy analytics SDK finishes, so startup errors queue too.
+if (browser && typeof window.addEventListener === 'function') startBrowserErrorTracking(window,
+  (error, source, details) => captureException(error, source, {}, details));

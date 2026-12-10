@@ -1,4 +1,5 @@
 ---
+import "../styles/review-raffle-choice.css";
 import {CHARACTER_NAME} from '../lib/character.mjs';
 
 import { turnitinServiceEnabled, libraryServiceEnabled, classRecordingsEnabled } from "../../feature-flags.mjs";
@@ -8,7 +9,7 @@ import AppSidebar from "../components/AppSidebar.astro";
 
 interface Props {
   title: string;
-  active: "profes" | "asistente" | "copilot" | "perfil" | "suscripcion" | "turnitin" | "biblioteca" | "clases" | "calendario";
+  active: "profes" | "asistente" | "copilot" | "perfil" | "resenas" | "suscripcion" | "turnitin" | "biblioteca" | "clases" | "calendario";
 }
 
 const { title, active } = Astro.props;
@@ -22,6 +23,15 @@ const nav = [
   ...(libraryServiceEnabled ? [{ id: "biblioteca", label: "Biblioteca", href: "/biblioteca/", icon: "file-text" }] : []),
   ...(turnitinServiceEnabled ? [{ id: "turnitin", label: "Turnitin", href: "/app/turnitin/", icon: "file-text" }] : []),
   { id: "perfil", label: "Mi perfil", href: "/app/perfil/", icon: "user" },
+];
+// En el celular la barra de abajo queda en tres: Hoy (tu semana y los accesos), Clases y Perfil.
+// Campito va como una barra flotante encima; Biblioteca, Turnitin, tus horarios y conectar tu IA
+// se abren desde «Hoy».
+const isActive = (id: string) => active === id || (id === "asistente" && active === "profes") || (id === "perfil" && (active === "suscripcion" || active === "copilot" || active === "resenas"));
+const mobileNav = [
+  { id: "calendario", label: "Hoy", href: "/app/novedades/", icon: "sun" },
+  { id: "clases", label: "Clases", href: "/app/clases/", icon: "book-open", nativeOnly: !(classRecordingsEnabled || active === "clases") },
+  { id: "perfil", label: "Perfil", href: "/app/perfil/", icon: "user" },
 ];
 ---
 
@@ -42,8 +52,8 @@ const nav = [
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Campus" />
-    <link rel="stylesheet" href="/app-dashboard.css?v=28" />
-    {isChat && <link rel="stylesheet" href="/profes-chat.css?v=37" />}
+    <link rel="stylesheet" href="/app-dashboard.css?v=30" />
+    {isChat && <link rel="stylesheet" href="/profes-chat.css?v=39" />}
     <script is:inline async src="/campus-session-bootstrap.js?v=4"></script>
     {isChat && <script is:inline src="/campus-conversation-bootstrap.js?v=1" data-astro-rerun></script>}
     {/* The mounted chat owns its conversation URLs and browser history. */}
@@ -61,11 +71,30 @@ const nav = [
             <img src="/assets/campus-logo.webp" width="36" height="36" alt="" />
             <span>Campus</span>
           </a>
-          {isChat && <a class="app-topbar-connect" href="/app/copilot/">Conectar Campus a tu IA <span aria-hidden="true">→</span></a>}
+          {isChat && <a class="app-topbar-connect" href="/app/copilot/">Conectar IA <span aria-hidden="true">→</span></a>}
           {active === "copilot" && <a class="app-topbar-connect app-topbar-assistant" href="/app/asistente/" aria-label={`Abrir ${CHARACTER_NAME}`}><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><use href="/assets/lucide.svg#message-circle"></use></svg><span class="app-topbar-assistant__full">Abrir {CHARACTER_NAME}</span><span class="app-topbar-assistant__short" aria-hidden="true">{CHARACTER_NAME}</span><span aria-hidden="true">→</span></a>}
         </header>
 
-        <div id="app-pwa-banner" class="app-pwa-banner" hidden>
+        {/* La oferta del primer mes de Plus. La revela plus-promo.ts solo a cuentas Free con la oferta vigente. */}
+        {!isChat && active !== "suscripcion" && active !== "resenas" && (
+          <aside class="app-pwa-banner app-plus-promo" data-plus-promo aria-label="Oferta de Campus Plus" hidden>
+            <div class="app-pwa-banner__content">
+              <span class="app-pwa-banner__icon app-plus-promo__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><use href="/assets/lucide.svg#sparkles"></use></svg>
+              </span>
+              <div class="app-pwa-banner__text">
+                <strong>Finales con Campus Plus: consultas sin límite desde tu IA</strong>
+                <p><span data-plus-promo-copy></span><span class="app-plus-promo__extra"> Pagas con Yape o Plin y no se renueva solo.</span></p>
+              </div>
+            </div>
+            <div class="app-pwa-banner__actions">
+              <a class="app-button app-button--pwa" href="/app/plus/" data-plus-promo-cta>Ver la oferta de Plus</a>
+              <button type="button" class="app-pwa-banner__close" data-plus-promo-dismiss aria-label="Ocultar la oferta por unos días">✕</button>
+            </div>
+          </aside>
+        )}
+
+        {!isChat && active !== "resenas" && <div id="app-pwa-banner" class="app-pwa-banner" hidden>
           <div class="app-pwa-banner__content">
             <span class="app-pwa-banner__icon" aria-hidden="true">
               <svg viewBox="0 0 24 24"><use href="/assets/lucide.svg#sparkles"></use></svg>
@@ -79,20 +108,28 @@ const nav = [
             <button type="button" id="app-pwa-install-btn" class="app-button app-button--pwa">Instalar</button>
             <button type="button" id="app-pwa-dismiss-btn" class="app-pwa-banner__close" aria-label="Cerrar invitación">✕</button>
           </div>
-        </div>
+        </div>}
 
         <main id="app-content" class:list={["app-main", { "app-main--profes": isChat, "app-main--clases": active === "clases" }]} tabindex="-1">
           <slot />
         </main>
       </div>
 
+      {/* En el chat y en Mis clases no va: esas páginas ya tienen su caja para preguntar fija abajo. */}
+      {!isChat && active !== "clases" && active !== "resenas" && (
+        <a class="app-campito-pill" href="/app/asistente/" transition:persist="app-campito-pill">
+          <img src="/assets/campu/campu-wave-v2-96.webp" srcset="/assets/campu/campu-wave-v2-96.webp 96w, /assets/campu/campu-wave-v2-192.webp 192w" sizes="32px" width="32" height="32" alt="" aria-hidden="true" />
+          <span>Pregúntale a {CHARACTER_NAME}…</span>
+          <b aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><use href="/assets/lucide.svg?v=3#arrow-right"></use></svg></b>
+        </a>
+      )}
       <nav class="app-mobile-nav" aria-label="Campus móvil" transition:persist="app-mobile-nav">
-        {nav.map((item) => (
-          <a href={item.href} hidden={item.nativeOnly || undefined} data-native-only={item.nativeOnly ? "" : undefined} class:list={{ "is-active": active === item.id || (item.id === "asistente" && active === "profes") || (item.id === "perfil" && active === "suscripcion") }} aria-current={active === item.id || (item.id === "asistente" && active === "profes") || (item.id === "perfil" && active === "suscripcion") ? "page" : undefined}>
-            {item.id === "asistente" ? (
-              <img class="app-mobile-nav__character" src="/assets/campu/campu-wave-v2-96.webp" srcset="/assets/campu/campu-wave-v2-96.webp 96w, /assets/campu/campu-wave-v2-192.webp 192w" sizes="28px" width="28" height="28" alt="" aria-hidden="true" />
+        {mobileNav.map((item) => (
+          <a href={item.href} hidden={item.nativeOnly || undefined} data-native-only={item.nativeOnly ? "" : undefined} class:list={{ "is-active": isActive(item.id) }} aria-current={isActive(item.id) ? "page" : undefined}>
+            {item.icon === "sun" ? (
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
             ) : (
-              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href={`/assets/lucide.svg?v=3#${item.icon}`}></use></svg>
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href={`/assets/lucide.svg?v=3#${item.icon}`}></use></svg>
             )}
             <span>{item.label}</span>
           </a>
@@ -101,5 +138,6 @@ const nav = [
     </div>
     <Analytics />
     <script src="../scripts/campus-app.ts"></script>
+    <script src="../scripts/plus-promo.ts"></script>
   </body>
 </html>

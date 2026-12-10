@@ -1484,6 +1484,24 @@ button:disabled {
   font-size: 14px;
   line-height: 1.55;
 }
+.app-profile-entry__question {
+  margin: 18px auto 0;
+  max-width: 420px;
+  padding: 12px 14px;
+  border: 1px solid var(--app-line);
+  border-radius: 10px;
+  color: var(--app-ink);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.app-profile-entry__question span {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--app-muted);
+  font-size: 12px;
+}
 .app-profile-entry__button {
   display: flex;
   width: 100%;
@@ -1495,6 +1513,53 @@ button:disabled {
   font-size: 19px;
   line-height: 1;
 }
+.app-assistant-example {
+  margin: 24px 0 20px;
+  padding: 20px;
+  border: 1px solid var(--app-line);
+  border-radius: 16px;
+  background: var(--app-paper);
+  text-align: left;
+}
+.app-assistant-example figcaption {
+  margin-bottom: 14px;
+  color: var(--app-muted);
+  font-size: 12px;
+}
+.app-assistant-example__question {
+  width: fit-content;
+  margin: 0 0 18px auto;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--app-sky-pale);
+  color: var(--app-ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.app-assistant-example__answer > strong {
+  color: var(--app-ink);
+  font-size: 12px;
+}
+.app-assistant-example__answer p {
+  margin-top: 5px;
+  color: var(--app-ink);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.app-assistant-entry__free {
+  color: var(--app-ink);
+  font-size: 13px;
+}
+.app-assistant-entry .app-profile-entry__button { margin-top: 12px; }
+.app-assistant-entry .app-profile-entry__first-time { margin-top: 4px; }
+.app-assistant-entry .app-profile-entry__first-time a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.app-assistant-entry .app-profile-entry__note { margin-top: 0; font-size: 12px; }
+.app-assistant-entry .app-profile-entry__campu { margin-top: 16px; }
 .app-profile-entry__first-time {
   margin-top: 19px;
   color: var(--app-ink);
@@ -1526,6 +1591,15 @@ button:disabled {
   .app-profile-entry__lead {
     font-size: 13px;
   }
+}
+@media (max-width: 700px) and (max-height: 740px) {
+  .app-assistant-entry { padding-top: 4px; }
+  .app-assistant-entry h1 { font-size: 28px; }
+  .app-assistant-entry .app-profile-entry__lead { display: none; }
+  .app-assistant-entry .app-assistant-example { margin: 16px 0 12px; padding: 16px; }
+  .app-assistant-entry .app-assistant-example figcaption { margin-bottom: 10px; }
+  .app-assistant-entry .app-assistant-example__question { margin-bottom: 12px; padding: 8px 12px; }
+  .app-assistant-entry__free { font-size: 12px; }
 }
 .app-profile-university {
   width: min(100%, 540px);
@@ -1973,6 +2047,24 @@ button:disabled {
 .app-pwa-banner[hidden] {
   display: none !important;
 }
+/* Oferta del primer mes de Plus: mismo banner que «Instala Campus», con el acento de la marca. */
+.app-plus-promo {
+  background: var(--app-sky-pale);
+}
+.app-plus-promo .app-plus-promo__icon {
+  background: var(--app-paper);
+}
+/* Un solo banner a la vez sobre el chat: si está la oferta, la invitación a instalar espera. */
+.app-plus-promo:not([hidden]) ~ .app-pwa-banner {
+  display: none !important;
+}
+@media (max-width: 700px) {
+  /* En el celular queda en el precio: cómo se paga lo dice /app/plus/. */
+  .app-plus-promo__extra,
+  .app-plus-promo .app-plus-promo__icon {
+    display: none;
+  }
+}
 .app-pwa-banner__content {
   display: flex;
   align-items: center;
@@ -2398,3 +2490,130 @@ button:disabled {
 
 /* Entradas del menú que solo se muestran dentro de la app (data-native-only). */
 .app-mobile-nav a[hidden],.sidebar-menu-btn[hidden]{display:none}
+
+/* Celular: tres pestañas (Hoy, Clases, Perfil), Campito como barra flotante encima y los demás accesos dentro de «Hoy». */
+.app-campito-pill,
+.hoy-accesos {
+  display: none;
+}
+@media (max-width: 700px) {
+  .app-mobile-nav {
+    padding: 8px 20px calc(10px + var(--app-safe-bottom));
+  }
+  .app-mobile-nav a {
+    grid-template-rows: 24px auto;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .app-mobile-nav a.is-active {
+    font-weight: 700;
+  }
+  .app-mobile-nav svg {
+    width: 22px;
+    height: 22px;
+  }
+  .app-main {
+    padding-bottom: calc(176px + var(--app-safe-bottom));
+  }
+  .app-main--profes,
+  .app-main--clases {
+    padding-bottom: calc(106px + var(--app-safe-bottom));
+  }
+  .app-campito-pill {
+    position: fixed;
+    z-index: 31;
+    left: 14px;
+    right: 14px;
+    bottom: calc(var(--app-mobile-nav-height) + 10px);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 8px 8px 8px 10px;
+    border: 1px solid var(--app-line);
+    border-radius: 28px;
+    background: var(--app-paper);
+    color: var(--app-muted);
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: none;
+    box-shadow: 0 14px 30px -18px rgba(16, 42, 58, .55);
+  }
+  .app-campito-pill img {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+  }
+  .app-campito-pill span {
+    flex: 1;
+  }
+  .app-campito-pill b {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 18px;
+    background: var(--app-ink);
+    color: #fff;
+  }
+  .app-keyboard-open .app-campito-pill {
+    display: none;
+  }
+  .hoy-accesos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 10px 18px;
+  }
+  .hoy-acceso {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 10px 12px;
+    border: 1px solid var(--app-line);
+    border-radius: 16px;
+    background: var(--app-paper, #fff);
+    color: var(--app-ink, #102a3a);
+    font-size: 13px;
+    text-align: center;
+    text-decoration: none;
+  }
+  .hoy-acceso b {
+    font-weight: 600;
+  }
+  .hoy-acceso small {
+    display: none;
+  }
+  .hoy-acceso--horarios {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 0;
+    padding: 14px 16px;
+    border-color: #bfe3f1;
+    background: #e9f6fb;
+    text-align: left;
+  }
+  .hoy-acceso--horarios span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .hoy-acceso--horarios b {
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .hoy-acceso--horarios small {
+    display: block;
+    font-size: 13px;
+    color: var(--app-muted);
+  }
+  .hoy-acceso svg {
+    color: var(--app-link);
+  }
+}

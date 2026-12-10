@@ -1,30 +1,15 @@
 ---
 import Base from "../../layouts/Base.astro";
-// Kept as raw html so the markup that is already indexed ships byte for byte.
-import body from "../../html/blackboard-mcp/index.html?raw";
+import { blackboardMcpBody as body, blackboardMcpFaqs } from "../../lib/blackboard-mcp-page";
 
 const schemas = [
   {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    "mainEntity": [
-      {
-        "@type": "Question",
-        "name": "¿Qué es Blackboard MCP?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Es una conexión basada en Model Context Protocol que permite a un asistente compatible consultar información estructurada de Blackboard."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "¿Qué puede consultar?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Cursos, tareas, fechas, notas, anuncios y materiales disponibles en Blackboard UPC."
-        }
-      }
-    ]
+    "mainEntity": blackboardMcpFaqs.map(({question, answer}) => ({
+      "@type": "Question", "name": question,
+      "acceptedAnswer": {"@type": "Answer", "text": answer}
+    }))
   },
   {
     "@context": "https://schema.org",
@@ -54,11 +39,11 @@ const schemas = [
 ---
 
 <Base
-  title={"Blackboard MCP para UPC | Conecta Blackboard con IA"}
-  description={"Blackboard MCP para consultar cursos, tareas, notas, anuncios y materiales de Blackboard UPC desde asistentes compatibles con Model Context Protocol."}
+  title={"Blackboard MCP para estudiantes: instalación local y remota"}
+  description={"Configura el servidor MCP de Blackboard con tu cuenta universitaria. Usa Campus en tu equipo o conecta ChatGPT, Claude o Gemini mediante el servidor remoto."}
   canonical={"https://campuscli.com/blackboard-mcp/"}
-  ogTitle={"Blackboard MCP para UPC | Conecta Blackboard con IA"}
-  ogDescription={"Blackboard MCP para consultar cursos, tareas, notas, anuncios y materiales de Blackboard UPC desde asistentes compatibles con Model Context Protocol."}
+  ogTitle={"Blackboard MCP para estudiantes: instalación local y remota"}
+  ogDescription={"Configura el servidor MCP de Blackboard con tu cuenta universitaria. Usa Campus en tu equipo o conecta ChatGPT, Claude o Gemini mediante el servidor remoto."}
   markdownUrl={"https://campuscli.com/blackboard-mcp/index.md"}
   ogImageAlt={"Blackboard MCP: conecta Blackboard UPC con tu asistente de IA"}
   schemas={schemas}

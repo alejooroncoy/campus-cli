@@ -1,4 +1,4 @@
-import { analyticsPage } from './analytics-contract.ts';
+import { analyticsPath, isAnalyticsPath } from './analytics-contract.ts';
 
 export const webEvents = new Set(['$pageview', '$pageleave', '$web_vitals']);
 const scrollFields = ['last_scroll', 'max_scroll', 'last_content', 'max_content'];
@@ -32,6 +32,21 @@ export function engageCampaign(search: string): Record<string, string> {
     || content.length !== 1 || !engageContents.has(content[0])) return {};
   return { utm_source: source[0], utm_medium: medium[0], utm_campaign: campaign[0], utm_content: content[0] };
 }
+// Cuentas aliadas que publican contenido pagado (memes universitarios). Solo esta lista cerrada:
+// basta `utm_source` exacto; el resto de la consulta se ignora y nunca se exporta.
+export const partnerSources: Record<string, string | undefined> = {
+  ulimenito: 'ulima', jateoupc: 'upc', jateousil: undefined, jateopucp: undefined,
+};
+export function partnerCampaign(search: string): Record<string, string> {
+  const sources = new URLSearchParams(search).getAll('utm_source');
+  if (sources.length !== 1 || !Object.hasOwn(partnerSources, sources[0])) return {};
+  return { utm_source: sources[0], utm_medium: 'partner', utm_campaign: 'partner' };
+}
+/** Universidad sugerida por la cuenta aliada de la que llegó la visita (sin guardar nada). */
+export function partnerUniversity(search: string): string | undefined {
+  const source = partnerCampaign(search).utm_source;
+  return source ? partnerSources[source] : undefined;
+}
 const whatsappCampaignLabels = {
   utm_source: 'whatsapp',
   utm_medium: 'social',
@@ -45,19 +60,6 @@ function whatsappCampaign(search: string): Record<string, string> {
   });
   return matches && !query.has('utm_content') ? whatsappCampaignLabels : {};
 }
-// These are route families, never user-provided paths, slugs or conversation IDs.
-const paths: Record<string, string> = {
-  home: '/', ucal: '/upc-compra-ucal/', app: '/app/', assistant: '/app/asistente/', connect: '/app/copilot/',
-  profile: '/app/perfil/', plus: '/app/plus/', turnitin_app: '/app/turnitin/',
-  turnitin: '/turnitin/', professors: '/profes/', professor_directory: '/profes/upc/',
-  professor_profile: '/profes/upc/:professor/', professor_review_form: '/profes/upc/:professor/escribir/',
-  professor_reviews: '/profes/resenas/', library: '/biblioteca/', library_item: '/biblioteca/:item/',
-  library_app: '/app/biblioteca/', campus_reviews: '/opiniones-campus/', cli: '/campus-cli/',
-  blackboard_upc: '/blackboard-upc/', chatgpt: '/blackboard-chatgpt/', terminal: '/blackboard-cli/',
-  mcp: '/blackboard-mcp/', blog: '/blog/', privacy: '/privacidad/', about: '/about/',
-  contact: '/contacto/', terms: '/terminos/', independence: '/no-afiliacion/', other: '/:other/',
-};
-const validPath = (value: unknown) => typeof value === 'string' && Object.values(paths).includes(value);
 const origin = (value: unknown): string | undefined => {
   if (typeof value !== 'string') return;
   try { const url = new URL(value); if (url.protocol === 'https:' || url.protocol === 'http:') return url.origin; } catch { /* Optional. */ }
@@ -74,11 +76,14 @@ export function safeWebProperties(input: Record<string, unknown>): Record<string
     && engageContents.has(input.utm_content)) {
     safe.utm_source = input.utm_source; safe.utm_medium = input.utm_medium;
     safe.utm_campaign = input.utm_campaign; safe.utm_content = input.utm_content;
+  } else if (typeof input.utm_source === 'string' && Object.hasOwn(partnerSources, input.utm_source)
+    && input.utm_medium === 'partner' && input.utm_campaign === 'partner') {
+    safe.utm_source = input.utm_source; safe.utm_medium = 'partner'; safe.utm_campaign = 'partner';
   } else if (Object.entries(whatsappCampaignLabels).every(([key, value]) => input[key] === value)) {
     Object.assign(safe, whatsappCampaignLabels);
   }
   const base = origin(input.$current_url);
-  if (base && validPath(input.$pathname)) {
+  if (base && isAnalyticsPath(input.$pathname)) {
     safe.$current_url = base + input.$pathname;
     safe.$pathname = input.$pathname;
     safe.$host = new URL(base).host;
@@ -102,7 +107,7 @@ export function safeWebProperties(input: Record<string, unknown>): Record<string
     const key = `$web_vitals_${name}_value`, value = input[key];
     if (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value < 900_000) safe[key] = value;
   }
-  if (validPath(input.$prev_pageview_pathname)) safe.$prev_pageview_pathname = input.$prev_pageview_pathname;
+  if (isAnalyticsPath(input.$prev_pageview_pathname)) safe.$prev_pageview_pathname = input.$prev_pageview_pathname;
   if (typeof input.$prev_pageview_duration === 'number' && Number.isFinite(input.$prev_pageview_duration)
     && input.$prev_pageview_duration >= 0) safe.$prev_pageview_duration = Math.min(input.$prev_pageview_duration, 86400);
   return safe;
@@ -141,8 +146,7 @@ export class ScrollDepth {
 }
 
 export function webPageProperties(pathname: string, siteOrigin: string, referrer: string, width: number, search = '') {
-  const path = paths[analyticsPage(pathname)] ?? paths.other;
-  return safeWebProperties({ $current_url: siteOrigin, $pathname: path,
+  return safeWebProperties({ $current_url: siteOrigin, $pathname: analyticsPath(pathname),
     $referrer: referrer || '$direct', $device_type: width < 761 ? 'Mobile' : width < 1200 ? 'Tablet' : 'Desktop',
-    ...marketingCampaign(search), ...engageCampaign(search), ...whatsappCampaign(search) });
+    ...marketingCampaign(search), ...engageCampaign(search), ...whatsappCampaign(search), ...partnerCampaign(search) });
 }

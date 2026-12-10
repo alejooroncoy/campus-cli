@@ -1,8 +1,9 @@
 import type { APIRoute } from "astro";
 import rawBody from "../html/index.html?raw";
-import { publicHomeHtml } from "../../feature-flags.mjs";
-import { includeCampusFeedback } from "../lib/campus-feedback";
-const body = includeCampusFeedback(publicHomeHtml(rawBody));
+import { publicHomeText } from "../../feature-flags.mjs";
+// Los ejemplos ilustrativos (la clase de UClass, los chats de muestra, los logos) son decorado:
+// en Markdown se leerían como datos reales, así que quedan fuera.
+const body = publicHomeText(rawBody);
 import { htmlToMarkdown } from "../lib/html-to-markdown";
 
 /**
@@ -17,7 +18,7 @@ export const GET: APIRoute = () => {
   const markdown = [
     "# Campus UPC: profesores, notas y Blackboard con IA",
     "",
-    "> Campus para UPC: Campus Free (gratis) y Campus Plus. Los primeros 25 usuarios de pago: S/10 al mes desde el primer mes. Nuevas suscripciones después de ese grupo: S/15 al mes desde el primer mes.",
+    "> Campus para UPC: Campus Free (gratis) y Campus Plus. CLI gratis en tu PC con cuenta Campus. Campus Plus: S/10 al mes, con 10 consultas hospedadas de prueba.",
     "",
     "Fuente: https://campuscli.com/",
     "Blackboard UPC: https://campuscli.com/blackboard-upc/",

@@ -1,10 +1,15 @@
 ---
 import AppShell from "../../../layouts/AppShell.astro";
+import {CHARACTER_NAME} from "../../../lib/character.mjs";
+import BlackboardOnboarding from '../../../components/BlackboardOnboarding.astro';
 const connectorName = "Campus";
 const connectorUrl = "https://mcp.campuscli.com/mcp";
-const claudeConnectorUrl = `https://claude.ai/new?modal=add-custom-connector&connectorName=${encodeURIComponent(connectorName)}&connectorUrl=${encodeURIComponent(connectorUrl)}#settings/customize-connectors`;
+// Claude solo rellena el formulario desde /customize/connectors; /new con #settings ya no lo abre.
+const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=${encodeURIComponent(connectorName)}&connectorUrl=${encodeURIComponent(connectorUrl)}`;
 ---
 <AppShell title="Conectar Campus a tu IA" active="copilot">
+  <BlackboardOnboarding />
+  <div data-connector-guide>
   <a class="app-assistant-return" data-assistant-return hidden>
     <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m12 19-7-7 7-7M5 12h14" /></svg>
     <span>Volver a mi conversación</span>
@@ -21,17 +26,28 @@ const claudeConnectorUrl = `https://claude.ai/new?modal=add-custom-connector&con
     <p data-handoff-status role="status" aria-live="polite"></p>
   </section>
   <section class="app-page-heading app-page-heading--compact connector-heading">
-    <p class="app-kicker">Conector Campus</p>
     <h1>Conecta Campus a tu IA.</h1>
-    <p>Añade Campus como plugin a tu ChatGPT, Claude u otra IA compatible para consultar Blackboard UPC desde allí. El asistente web de Campus se usa por separado.</p>
-    <div class="connector-explainer" role="img" aria-label="Tu IA usa el conector Campus para consultar tus cursos y tareas de Blackboard UPC, después de autorizar tu cuenta.">
+    <p>Elige tu IA y añade Campus para consultar tus cursos, tareas y materiales desde tu chat.</p>
+    <div class="connector-explainer" role="img" aria-label="Tu IA usa el conector Campus para consultar tus cursos y tareas de tu Aula Virtual, después de autorizar tu cuenta.">
       <div class="connector-explainer__node"><span class="connector-explainer__providers" aria-hidden="true"><img src="/assets/openai-mark.svg" width="22" height="22" alt="" /><img src="/assets/claude-mark.svg" width="22" height="22" alt="" /></span><strong>Tu IA</strong><span>Tu chat habitual</span></div>
       <svg class="connector-explainer__arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
       <div class="connector-explainer__node"><img src="/assets/campus-logo.webp" width="30" height="30" alt="" /><strong>Campus</strong><span>El conector</span></div>
       <svg class="connector-explainer__arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
-      <div class="connector-explainer__node"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><use href="/assets/lucide.svg#book-open"></use></svg><strong>Tus cursos</strong><span>Blackboard UPC</span></div>
+      <div class="connector-explainer__node"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><use href="/assets/lucide.svg#book-open"></use></svg><strong>Tus cursos</strong><span>Tu Aula Virtual</span></div>
     </div>
   </section>
+
+  {/* En celular la mayoría se iba en segundos: ChatGPT, Claude y Gemini añaden
+      conectores desde su web, y eso se hace mejor en una computadora. */}
+  <aside class="connector-mobile-note" aria-labelledby="connector-mobile-title">
+    <h2 id="connector-mobile-title">¿Estás en el celular?</h2>
+    <p>ChatGPT, Claude y Gemini añaden conectores desde su web, y es mucho más fácil en una computadora. Mándate este enlace y termínalo ahí, o pregúntale a {CHARACTER_NAME} mientras tanto.</p>
+    <div class="connector-mobile-note__actions">
+      <button class="app-button" type="button" data-connector-share>Mandarme el enlace</button>
+      <a class="app-button app-button--secondary" href="/app/asistente/">Preguntar a {CHARACTER_NAME}</a>
+    </div>
+    <p class="connector-mobile-note__status" data-connector-share-status role="status" aria-live="polite"></p>
+  </aside>
 
   <section class="app-connector-account" data-copilot-account data-state="loading" aria-busy="true" aria-labelledby="copilot-account-title">
     <div class="app-connector-account__content">
@@ -41,7 +57,7 @@ const claudeConnectorUrl = `https://claude.ai/new?modal=add-custom-connector&con
         <div role="status" aria-live="polite" aria-atomic="true"><p data-copilot-account-description><span class="app-sr-only">Estamos comprobando tu cuenta y tu plan de Campus.</span><span class="app-skeleton app-skeleton--line" aria-hidden="true"></span></p></div>
       </div>
     </div>
-    <div class="app-connector-account__actions"><a class="app-button app-button--secondary" data-copilot-account-action hidden></a><a class="app-button connector-plus-action" href="/app/plus/" data-copilot-account-upgrade hidden>Activar Plus para conectar</a><button class="app-button app-button--secondary" type="button" data-copilot-account-retry hidden>Volver a comprobar</button></div>
+    <div class="app-connector-account__actions"><a class="app-button app-button--secondary" data-copilot-account-action hidden></a><a class="app-button connector-plus-action" href="/app/plus/" data-copilot-account-upgrade hidden>Plus: consultas sin límite</a><button class="app-button app-button--secondary" type="button" data-copilot-account-retry hidden>Volver a comprobar</button></div>
   </section>
 
   <div class="connector-intro">
@@ -57,7 +73,8 @@ const claudeConnectorUrl = `https://claude.ai/new?modal=add-custom-connector&con
         <li><strong>Inicia sesión en ChatGPT</strong><p>Usa tu cuenta de ChatGPT. La opción de añadir servidores puede depender de tu cuenta y sus permisos.</p></li>
         <li><strong>Abre el formulario</strong><p>Pulsa “Abrir ChatGPT”. En Plugins, pulsa “+” y elige añadir un servidor MCP personalizado.</p></li>
         <li><strong>Introduce los datos</strong><p>Copia estos datos en el formulario, añade una descripción y crea el plugin.</p><div class="connector-copy"><div class="connector-copy__row"><div><span>Nombre</span><strong>{connectorName}</strong></div><button type="button" data-copy-value={connectorName} data-copy-label="Nombre" aria-label="Copiar nombre Campus">Copiar</button></div><div class="connector-copy__row"><div><span>URL del servidor</span><code>{connectorUrl}</code></div><button type="button" data-copy-value={connectorUrl} data-copy-label="URL" aria-label="Copiar URL de Campus">Copiar</button></div><p data-copy-status role="status" aria-live="polite"></p></div></li>
-        <li><strong>Autoriza y empieza</strong><p>Instala y conecta el plugin, autoriza tu cuenta Campus y selecciónalo con @ en una conversación. Prueba: “Muéstrame mis cursos”.</p></li>
+        <li><strong>Autoriza y entra a tu Aula Virtual</strong><p>Instala y conecta el plugin. Se abre una ventana de Campus: entra con tu cuenta Campus (la primera vez también eliges tu universidad) y, en esa misma ventana, inicia sesión en tu Aula Virtual. No vuelvas a copiar los datos: termina en esa ventana y regresarás a ChatGPT. Si tu Aula Virtual ya está conectada en Campus, ese login no aparece.</p></li>
+        <li><strong>Empieza</strong><p>Selecciona Campus con @ en una conversación y prueba: “Muéstrame mis cursos”.</p></li>
       </ol>
       <p class="app-connector-card__note">Si no aparece la opción, comprueba los permisos de tu cuenta o espacio de trabajo. <a href="https://developers.openai.com/plugins/deploy/connect-chatgpt" target="_blank" rel="noopener noreferrer">Ver la guía de OpenAI</a>.</p>
     </div>
@@ -70,10 +87,11 @@ const claudeConnectorUrl = `https://claude.ai/new?modal=add-custom-connector&con
       <ol class="app-connector-steps">
         <li><strong>Inicia sesión en Claude</strong><p>La conexión personalizada también funciona con su plan gratuito.</p></li>
         <li><strong>Abre el conector</strong><p>Pulsa “Conectar”. Claude abrirá el formulario con Campus y su URL ya completados.</p></li>
-        <li><strong>Revisa y añade</strong><p>Comprueba el nombre y la URL. Si necesitas introducirlos manualmente, cópialos aquí.</p><div class="connector-copy"><div class="connector-copy__row"><div><span>Nombre</span><strong>{connectorName}</strong></div><button type="button" data-copy-value={connectorName} data-copy-label="Nombre" aria-label="Copiar nombre Campus">Copiar</button></div><div class="connector-copy__row"><div><span>URL del servidor</span><code>{connectorUrl}</code></div><button type="button" data-copy-value={connectorUrl} data-copy-label="URL" aria-label="Copiar URL de Campus">Copiar</button></div><p data-copy-status role="status" aria-live="polite"></p></div></li>
-        <li><strong>Autoriza y empieza</strong><p>Conecta tu cuenta Campus y prueba “Muéstrame mis cursos”.</p></li>
+        <li><strong>Revisa y añade</strong><p>Claude avisa que los datos vienen de un enlace externo: comprueba que la URL sea esta y pulsa “Continue” y luego “Add”. Si necesitas escribirlos a mano, cópialos aquí.</p><div class="connector-copy"><div class="connector-copy__row"><div><span>Nombre</span><strong>{connectorName}</strong></div><button type="button" data-copy-value={connectorName} data-copy-label="Nombre" aria-label="Copiar nombre Campus">Copiar</button></div><div class="connector-copy__row"><div><span>URL del servidor</span><code>{connectorUrl}</code></div><button type="button" data-copy-value={connectorUrl} data-copy-label="URL" aria-label="Copiar URL de Campus">Copiar</button></div><p data-copy-status role="status" aria-live="polite"></p></div></li>
+        <li><strong>Autoriza y entra a tu Aula Virtual</strong><p>Se abre una ventana de Campus: entra con tu cuenta Campus (la primera vez también eliges tu universidad) y, en esa misma ventana, inicia sesión en tu Aula Virtual. No vuelvas a copiar los datos: termina en esa ventana y regresarás a Claude. Si tu Aula Virtual ya está conectada en Campus, ese login no aparece.</p></li>
+        <li><strong>Empieza</strong><p>Abre un chat y prueba: “Muéstrame mis cursos”.</p></li>
       </ol>
-      <p class="app-connector-card__note">¿No se abre el formulario? Ve a Personalizar → Conectores → Añadir conector personalizado y pega los datos manualmente.</p>
+      <p class="app-connector-card__note">¿No se abre el formulario? En Claude ve a Plugins → Add → Add custom connector. <a href="/blog/conectar-blackboard-claude-campus/">Ver guía →</a></p>
     </div>
     </details>
 
@@ -83,11 +101,12 @@ const claudeConnectorUrl = `https://claude.ai/new?modal=add-custom-connector&con
       <a class="app-provider-link" href="https://gemini.google.com/customize/connectors?pageId=none&amp;hl=en" target="_blank" rel="noopener noreferrer" data-copy-connector-url={connectorUrl} aria-label="Copiar URL de Campus y abrir las apps conectadas de Gemini en otra pestaña">Copiar URL y abrir <svg class="site-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-up-right"></use></svg></a>
       <ol class="app-connector-steps">
         <li><strong>Abre Gemini</strong><p>Pulsa “Copiar URL y abrir” y elige “Create custom app”.</p></li>
-        <li><strong>Pega la URL</strong><p>Pégala en “MCP Server URL” y pulsa “Next”. Si no se copió al abrir Gemini, cópiala aquí.</p><div class="connector-copy"><div class="connector-copy__row"><div><span>URL del servidor</span><code>{connectorUrl}</code></div><button type="button" data-copy-value={connectorUrl} data-copy-label="URL" aria-label="Copiar URL de Campus">Copiar</button></div><p data-copy-status role="status" aria-live="polite"></p></div></li>
-        <li><strong>Empieza a preguntar</strong><p>Autoriza Campus, abre un chat y selecciona @Campus. Prueba: “Muéstrame mis cursos”.</p></li>
+        <li><strong>Pega la URL</strong><p>Pégala en “MCP Server URL”, deja vacíos Client ID y Client secret y pulsa “Next”. Gemini avisará que es una app que Google no ha revisado: continúa si la URL es la de Campus. Si no se copió al abrir Gemini, cópiala aquí.</p><div class="connector-copy"><div class="connector-copy__row"><div><span>URL del servidor</span><code>{connectorUrl}</code></div><button type="button" data-copy-value={connectorUrl} data-copy-label="URL" aria-label="Copiar URL de Campus">Copiar</button></div><p data-copy-status role="status" aria-live="polite"></p></div></li>
+        <li><strong>Autoriza y entra a tu Aula Virtual</strong><p>Se abre una ventana de Campus: entra con tu cuenta Campus (la primera vez también eliges tu universidad) y, en esa misma ventana, inicia sesión en tu Aula Virtual. No vuelvas a copiar los datos: termina en esa ventana y regresarás a Gemini. Si tu Aula Virtual ya está conectada en Campus, ese login no aparece.</p></li>
+        <li><strong>Empieza a preguntar</strong><p>Abre un chat y selecciona @Campus. Prueba: “Muéstrame mis cursos”.</p></li>
       </ol>
       <p class="app-connector-card__note">Si ya usas @Campus Relay, sigue con esa app.</p>
-      <details class="app-connector-card__note"><summary>Disponibilidad y requisitos</summary><p>Google exige 18 años o más, cuenta personal, Estados Unidos, inglés y Guardar actividad activado. No está anunciado para todas las cuentas de Perú. <a href="/blog/conectar-blackboard-gemini-spark-campus/">Ver guía →</a></p></details>
+      <details class="app-connector-card__note"><summary>Disponibilidad y requisitos</summary><p>Google exige 18 años o más, cuenta personal, Estados Unidos, inglés y Guardar actividad activado. No está anunciado para todas las cuentas de Perú. <a href="/blog/conectar-blackboard-gemini-campus/">Ver guía →</a></p></details>
     </div>
     </details>
   </section>
@@ -115,7 +134,8 @@ const claudeConnectorUrl = `https://claude.ai/new?modal=add-custom-connector&con
     </a>
   </section>
 
-  <p class="app-connector-footnote">Autorizarás tu Aula Virtual al usar Campus desde tu IA. Campus nunca necesita que escribas tu contraseña universitaria aquí.</p>
+  <p class="app-connector-footnote">Tu Aula Virtual se autoriza en la ventana segura de Campus que abre tu IA al añadir el conector. En esta página nunca escribes tu contraseña universitaria.</p>
+  </div>
 </AppShell>
 <script>
   import {assistantReturnPath} from '../../../scripts/assistant-handoff';
@@ -136,6 +156,25 @@ const claudeConnectorUrl = `https://claude.ai/new?modal=add-custom-connector&con
     const guide=document.getElementById(id);
     if(guide instanceof HTMLDetailsElement)guide.open=true;
   }
+  function bindConnectorShare(){
+    const button=document.querySelector<HTMLButtonElement>('[data-connector-share]');
+    const status=document.querySelector<HTMLElement>('[data-connector-share-status]');
+    if(!button||button.dataset.bound)return;
+    button.dataset.bound='true';
+    const url=`${location.origin}/app/copilot/`;
+    button.addEventListener('click',async()=>{
+      try{
+        if(navigator.share){await navigator.share({title:'Conectar Campus a tu IA',url});return;}
+        await navigator.clipboard.writeText(url);
+        if(status)status.textContent='Enlace copiado. Pégatelo en un chat o correo y ábrelo en tu computadora.';
+      }catch(error){
+        if(error instanceof DOMException&&error.name==='AbortError')return;
+        if(status)status.textContent=`No se pudo copiar. Abre ${url} en tu computadora.`;
+      }
+    });
+  }
+  bindConnectorShare();
+  document.addEventListener('astro:page-load',bindConnectorShare);
   restoreConnectorGuide();
   window.addEventListener('hashchange',restoreConnectorGuide);
   document.addEventListener('astro:page-load',restoreConnectorGuide);
@@ -144,6 +183,7 @@ const claudeConnectorUrl = `https://claude.ai/new?modal=add-custom-connector&con
   window.addEventListener('campus:session-updated',event=>restoreAssistantLink((event as CustomEvent<CampusSession>).detail));
 </script>
 <style>
+  [data-connector-guide][hidden] { display:none; }
   .connector-heading > p:not(.app-kicker) { max-width:54ch; margin:0; font-size:14px; line-height:1.65; color:var(--app-muted); }
   .connector-explainer { display:grid; grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr) 20px minmax(0,1fr); align-items:center; gap:12px; width:100%; box-sizing:border-box; margin:24px 0 4px; padding:18px 0; border-top:1px solid var(--app-line); border-bottom:1px solid var(--app-line); }
   @media(min-width:1100px) {
@@ -158,6 +198,16 @@ const claudeConnectorUrl = `https://claude.ai/new?modal=add-custom-connector&con
   .connector-explainer__node strong { font-size:14px; color:var(--app-ink); line-height:1.3; }
   .connector-explainer__node span:not(.connector-explainer__providers) { font-size:12px; line-height:1.4; color:var(--app-muted); }
   .connector-explainer svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; color:var(--app-muted); }
+  .connector-mobile-note { display:none; }
+  @media (max-width:760px) and (pointer:coarse) {
+    .connector-mobile-note { display:block; margin:18px 0 4px; padding:16px; border:1px solid var(--app-line); border-radius:12px; background:var(--app-canvas); }
+    .connector-mobile-note h2 { margin:0 0 6px; font-size:15px; color:var(--app-ink); }
+    .connector-mobile-note p { margin:0; font-size:13px; line-height:1.55; color:var(--app-muted); }
+    .connector-mobile-note__actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+    .connector-mobile-note__actions .app-button { flex:1 1 140px; min-height:44px; }
+    .connector-mobile-note__status:empty { display:none; }
+    .connector-mobile-note__status:not(:empty) { margin-top:8px; color:var(--app-link); }
+  }
   .connector-plus-action { background:var(--app-ink); border-color:var(--app-ink); color:white; text-align:center; min-height:48px; }
   .connector-plus-action:hover { background:#1f485b; border-color:#1f485b; color:white; }
   @media(max-width:480px) { .connector-explainer { gap:5px; margin-top:18px; padding:14px 0; } .connector-explainer__node strong { font-size:13px; } .connector-explainer__node span:not(.connector-explainer__providers) { font-size:11px; } [data-copilot-account] .app-connector-account__actions { width:100%; } .connector-plus-action { width:100%; box-sizing:border-box; } }

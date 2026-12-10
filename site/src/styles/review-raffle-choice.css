@@ -1,0 +1,9 @@
+.review-raffle-choice{margin-top:24px;padding:20px;background:#e2f6fb;border-radius:12px;color:#102a3a;font-size:14px;line-height:1.5}
+.review-raffle-choice>strong{font-size:17px;font-weight:600}
+.review-raffle-choice>p{margin:8px 0 14px}
+.review-raffle-choice label{display:flex!important;align-items:flex-start;gap:10px;cursor:pointer;margin:14px 0!important;font-weight:400!important}
+.review-raffle-choice input[type=checkbox]{appearance:auto;width:19px!important;height:19px;min-height:19px!important;flex:0 0 19px;margin:2px 0 0!important;padding:0!important;accent-color:#102a3a}
+.review-raffle-choice__help{font-size:13px!important;line-height:1.5;color:#36586b}
+.review-raffle-choice__help a,.review-raffle-choice__help button{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.review-raffle-choice__help button{border:0;background:none;font:inherit;cursor:pointer;padding:3px}
+.review-raffle-choice :focus-visible{outline:3px solid #087fa4;outline-offset:4px}

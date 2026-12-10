@@ -1,14 +1,15 @@
 import fs from 'fs';
-import os from 'os';
-import path from 'path';
 import type { BrowserContext, Page } from 'playwright';
 import type { Session, Cookie } from '../types.js';
 import { blackboardCookies, saveSession } from './session.js';
 import { launchPersistentContextSafe } from '../../../browser-install.js';
-import { blackboardUniversity, blackboardLoginUrl } from '../universities.js';
+import { loginProfileDir } from './profile-dir.js';
+import {
+  blackboardUniversity, connectionLoginUrl, resolveBlackboardTarget, sessionConnection, storedConnection,
+  type BlackboardConnection, type BlackboardTarget,
+} from '../universities.js';
 
 const SESSION_TTL_FALLBACK_MS = 3 * 60 * 60 * 1000; // 3h — matches BbRouter timeout:10800
-const PROFILE_DIR = path.join(os.homedir(), '.blackboard-cli', 'browser-profile');
 
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 ' +
@@ -16,6 +17,8 @@ const USER_AGENT =
 
 export interface LoginOptions {
   universityId?: string;
+  /** Conexión ya validada (p. ej. del catálogo del relay); sin ella se usa la lista incluida. */
+  connection?: BlackboardConnection;
   headless?: boolean;
   username?: string;
   password?: string;
@@ -87,19 +90,19 @@ function extractXsrf(cookies: Cookie[]): string {
   return '';
 }
 
-function ensureProfileDir(): void {
-  if (fs.existsSync(PROFILE_DIR) && fs.lstatSync(PROFILE_DIR).isSymbolicLink()) {
-    throw new Error(`Refusing to use a browser profile through a symbolic link: ${PROFILE_DIR}`);
+function ensureProfileDir(dir: string): void {
+  if (fs.existsSync(dir) && fs.lstatSync(dir).isSymbolicLink()) {
+    throw new Error(`Refusing to use a browser profile through a symbolic link: ${dir}`);
   }
-  fs.mkdirSync(PROFILE_DIR, { recursive: true, mode: 0o700 });
-  fs.chmodSync(PROFILE_DIR, 0o700);
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  fs.chmodSync(dir, 0o700);
 }
 
-export function isBlackboardUltraUrl(value: string | URL, universityId?: string): boolean {
+export function isBlackboardUltraUrl(value: string | URL, target?: BlackboardTarget): boolean {
   try {
     const url = value instanceof URL ? value : new URL(value);
     return url.protocol === 'https:'
-      && url.origin === blackboardUniversity(universityId).origin
+      && url.origin === resolveBlackboardTarget(target).origin
       && (url.pathname === '/ultra' || url.pathname.startsWith('/ultra/'));
   } catch {
     return false;
@@ -109,11 +112,11 @@ export function isBlackboardUltraUrl(value: string | URL, universityId?: string)
 async function waitForAuthenticationDestination(
   page: Page,
   timeout: number,
-  universityId?: string,
-): Promise<'microsoft' | 'ultra'> {
+  university?: BlackboardTarget,
+): Promise<'microsoft' | 'native' | 'ultra'> {
   return new Promise((resolve, reject) => {
     let settled = false;
-    const finish = (destination: 'microsoft' | 'ultra') => {
+    const finish = (destination: 'microsoft' | 'native' | 'ultra') => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -122,7 +125,7 @@ async function waitForAuthenticationDestination(
       resolve(destination);
     };
     const inspect = () => {
-      if (isBlackboardUltraUrl(page.url(), universityId)) {
+      if (isBlackboardUltraUrl(page.url(), university)) {
         finish('ultra');
         return;
       }
@@ -132,13 +135,20 @@ async function waitForAuthenticationDestination(
           if (visible) finish('microsoft');
         })
         .catch(() => undefined);
+      // Universidades sin SSO: el formulario propio de Blackboard lo completa el estudiante.
+      void page.locator('input[name="user_id"]')
+        .isVisible()
+        .then(visible => {
+          if (visible) finish('native');
+        })
+        .catch(() => undefined);
     };
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
       page.off('framenavigated', inspect);
       page.off('domcontentloaded', inspect);
-      reject(new Error('Timed out waiting for Microsoft login or Blackboard Ultra'));
+      reject(new Error('Timed out waiting for the university login or Blackboard Ultra'));
     }, timeout);
     page.on('framenavigated', inspect);
     page.on('domcontentloaded', inspect);
@@ -146,7 +156,7 @@ async function waitForAuthenticationDestination(
   });
 }
 
-async function waitForSessionCookies(context: BrowserContext, timeout = 5_000, universityId?: string): Promise<Cookie[]> {
+async function waitForSessionCookies(context: BrowserContext, timeout = 5_000, university?: BlackboardTarget): Promise<Cookie[]> {
   const deadline = Date.now() + timeout;
   do {
     const cookies = (await context.cookies()).map((cookie) => ({
@@ -159,7 +169,7 @@ async function waitForSessionCookies(context: BrowserContext, timeout = 5_000, u
       secure: cookie.secure,
       sameSite: cookie.sameSite,
     }));
-    if (blackboardCookies(cookies, universityId).some(cookie => cookie.name === 'JSESSIONID' || cookie.name === 'BbRouter')) {
+    if (blackboardCookies(cookies, university).some(cookie => cookie.name === 'JSESSIONID' || cookie.name === 'BbRouter')) {
       return cookies;
     }
     await new Promise(resolve => setTimeout(resolve, 100));
@@ -167,7 +177,7 @@ async function waitForSessionCookies(context: BrowserContext, timeout = 5_000, u
   throw new Error('Blackboard redirected to Ultra without creating a session');
 }
 
-async function dismissStaySignedInOrContinue(page: Page, timeout = 8_000, universityId?: string): Promise<void> {
+async function dismissStaySignedInOrContinue(page: Page, timeout = 8_000, university?: BlackboardTarget): Promise<void> {
   await new Promise<void>((resolve) => {
     let settled = false;
     const finish = () => {
@@ -180,7 +190,7 @@ async function dismissStaySignedInOrContinue(page: Page, timeout = 8_000, univer
       resolve();
     };
     const inspect = () => {
-      if (isBlackboardUltraUrl(page.url(), universityId)) {
+      if (isBlackboardUltraUrl(page.url(), university)) {
         finish();
         return;
       }
@@ -203,12 +213,13 @@ async function dismissStaySignedInOrContinue(page: Page, timeout = 8_000, univer
 export async function login(opts: LoginOptions = {}): Promise<Session> {
   const { headless = false, timeout = 120_000 } = opts;
 
-  const universityId = opts.universityId ?? 'upc-pe';
-  const university = blackboardUniversity(universityId);
+  const university = opts.connection ?? blackboardUniversity(opts.universityId ?? 'upc-pe');
   const BASE_URL = university.origin;
-  ensureProfileDir();
+  // Mismo perfil que usa silentRelogin para esta universidad (UPC: browser-profile).
+  const profileDir = loginProfileDir(university);
+  ensureProfileDir(profileDir);
 
-  const context = await launchPersistentContextSafe(PROFILE_DIR, {
+  const context = await launchPersistentContextSafe(profileDir, {
     headless,
     userAgent: USER_AGENT,
   });
@@ -216,10 +227,10 @@ export async function login(opts: LoginOptions = {}): Promise<Session> {
   const page = await context.newPage();
 
   try {
-    console.log(`Navigating to ${university.name} Aula Virtual...`);
-    const destination = waitForAuthenticationDestination(page, timeout, universityId);
+    console.error(`Navigating to ${university.name} Aula Virtual...`);
+    const destination = waitForAuthenticationDestination(page, timeout, university);
     destination.catch(() => {}); // avoid an unhandled rejection if page.goto throws first
-    await page.goto(blackboardLoginUrl(universityId), { waitUntil: 'commit', timeout });
+    await page.goto(connectionLoginUrl(university), { waitUntil: 'commit', timeout });
     const needsInteractiveLogin = await destination === 'microsoft';
 
     if (needsInteractiveLogin) {
@@ -236,18 +247,18 @@ export async function login(opts: LoginOptions = {}): Promise<Session> {
         await page.waitForTimeout(1500);
       }
 
-      await dismissStaySignedInOrContinue(page, 8_000, universityId);
+      await dismissStaySignedInOrContinue(page, 8_000, university);
     }
 
-    console.log('Waiting for authentication to complete...');
-    if (!isBlackboardUltraUrl(page.url(), universityId)) {
-      await page.waitForURL(url => isBlackboardUltraUrl(url, universityId), {
+    console.error('Waiting for authentication to complete...');
+    if (!isBlackboardUltraUrl(page.url(), university)) {
+      await page.waitForURL(url => isBlackboardUltraUrl(url, university), {
         waitUntil: 'commit',
         timeout,
       });
     }
-    const allCookies = await waitForSessionCookies(context, 5_000, universityId);
-    const cookies = blackboardCookies(allCookies, universityId);
+    const allCookies = await waitForSessionCookies(context, 5_000, university);
+    const cookies = blackboardCookies(allCookies, university);
     await page.waitForLoadState('domcontentloaded', { timeout: 5_000 }).catch(() => undefined);
 
     // Extract XSRF token from BbRouter cookie
@@ -273,7 +284,7 @@ export async function login(opts: LoginOptions = {}): Promise<Session> {
     let userData: any = null;
     try {
       const cookieStrForApi = cookies
-        .filter(c => blackboardCookies([c], universityId).length > 0)
+        .filter(c => blackboardCookies([c], university).length > 0)
         .map(c => `${c.name}=${c.value}`)
         .join('; ');
       const resp = await page.request.get(`${BASE_URL}/learn/api/public/v1/users/me`, {
@@ -285,8 +296,9 @@ export async function login(opts: LoginOptions = {}): Promise<Session> {
     const displayName = resolveDisplayName(userData);
 
     const session: Session = {
-      universityId,
-      cookies: blackboardCookies(cookies, universityId),
+      universityId: university.id,
+      ...storedConnection(university),
+      cookies: blackboardCookies(cookies, university),
       xsrfToken: nonce,
       userId: userData?.id,
       userName: displayName,
@@ -295,7 +307,7 @@ export async function login(opts: LoginOptions = {}): Promise<Session> {
     };
 
     saveSession(session);
-    console.log(`✓ Logged in as ${displayName || 'unknown'}`);
+    console.error(`✓ Logged in as ${displayName || 'unknown'}`);
 
     return session;
   } finally {
@@ -303,20 +315,34 @@ export async function login(opts: LoginOptions = {}): Promise<Session> {
   }
 }
 
-export async function silentRelogin(previousSession?: Session | null): Promise<Session> {
-  const universityId = previousSession?.universityId ?? 'upc-pe';
-  const BASE_URL = blackboardUniversity(universityId).origin;
-  if (!fs.existsSync(PROFILE_DIR)) {
+export interface SilentReloginOptions {
+  /** Carpeta que contiene los perfiles (por defecto ~/.blackboard-cli). Para pruebas. */
+  profileRoot?: string;
+  launch?: typeof launchPersistentContextSafe;
+}
+
+export async function silentRelogin(previousSession?: Session | null, options: SilentReloginOptions = {}): Promise<Session> {
+  // Una sesión conectada a la cuenta Campus la renueva renewRelaySession, que además actualiza el vault.
+  // Renovarla aquí guardaría cookies sin la cuenta y el siguiente comando pediría campus login.
+  if (previousSession?.campusAccountId) {
+    throw new SilentLoginFailed('Campus-connected session: renewal goes through the relay');
+  }
+  // Una sesión vieja sin origen se resuelve por su código; sin código es de UPC.
+  const university = sessionConnection(previousSession ?? {});
+  const BASE_URL = university.origin;
+  // El SSO de cada universidad vive en su propio perfil: renovar Ulima con el de UPC abriría otra cuenta.
+  const profileDir = loginProfileDir(university, options.profileRoot);
+  if (!fs.existsSync(profileDir)) {
     throw new SilentLoginFailed('No browser profile — run campus login first');
   }
-  if (fs.lstatSync(PROFILE_DIR).isSymbolicLink()) {
+  if (fs.lstatSync(profileDir).isSymbolicLink()) {
     throw new SilentLoginFailed('Browser profile is a symbolic link; run campus logout and login again');
   }
-  fs.chmodSync(PROFILE_DIR, 0o700);
+  fs.chmodSync(profileDir, 0o700);
 
   let context;
   try {
-    context = await launchPersistentContextSafe(PROFILE_DIR, {
+    context = await (options.launch ?? launchPersistentContextSafe)(profileDir, {
       headless: true,
       userAgent: USER_AGENT,
     });
@@ -327,15 +353,15 @@ export async function silentRelogin(previousSession?: Session | null): Promise<S
   const page = await context.newPage();
 
   try {
-    const ultraNavigation = page.waitForURL(url => isBlackboardUltraUrl(url, universityId), {
+    const ultraNavigation = page.waitForURL(url => isBlackboardUltraUrl(url, university), {
       waitUntil: 'commit',
       timeout: 20_000,
     });
     ultraNavigation.catch(() => {}); // avoid an unhandled rejection if page.goto throws first
-    await page.goto(blackboardLoginUrl(universityId), { waitUntil: 'commit', timeout: 20_000 });
+    await page.goto(connectionLoginUrl(university), { waitUntil: 'commit', timeout: 20_000 });
     await ultraNavigation;
-    const allCookies = await waitForSessionCookies(context, 3_000, universityId);
-    const cookies = blackboardCookies(allCookies, universityId);
+    const allCookies = await waitForSessionCookies(context, 3_000, university);
+    const cookies = blackboardCookies(allCookies, university);
 
     if (!cookies.some(c => c.name === 'JSESSIONID' || c.name === 'BbRouter')) {
       throw new SilentLoginFailed('Redirect succeeded but session cookies are missing');
@@ -349,7 +375,7 @@ export async function silentRelogin(previousSession?: Session | null): Promise<S
     if (!userName || !userId) {
       try {
         const cookieStrForApi = cookies
-          .filter(c => blackboardCookies([c], universityId).length > 0)
+          .filter(c => blackboardCookies([c], university).length > 0)
           .map(c => `${c.name}=${c.value}`)
           .join('; ');
         const resp = await page.request.get(`${BASE_URL}/learn/api/public/v1/users/me`, {
@@ -364,8 +390,9 @@ export async function silentRelogin(previousSession?: Session | null): Promise<S
     }
 
     const session: Session = {
-      universityId,
-      cookies: blackboardCookies(cookies, universityId),
+      universityId: university.id,
+      ...storedConnection(university),
+      cookies: blackboardCookies(cookies, university),
       xsrfToken: extractXsrf(cookies),
       userId,
       userName,

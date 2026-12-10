@@ -85,3 +85,24 @@ fallos. Una operación incierta conserva su evidencia de posible aplicación y
 no se reintenta ni revierte automáticamente. No expone JavaScript, comandos,
 rutas, cambio de clúster, borrado de objetos ni edición de textos. Las versiones
 anteriores conservan sus operaciones y no reciben estos nuevos trabajos.
+
+## Lectura de actividades del curso — paquete 0.2.6
+
+`pt_read_course_activity` (`plugins/packet-tracer/course_activity.py`) abre y lee,
+solo cuando el estudiante lo pide, una actividad `.pka` o un proyecto `.pkt`
+publicado en su curso. Requiere Campus Connect con Packet Tracer abierto.
+
+Tiene dos esquemas. El modelo pide con `requestSchema` (ids de Blackboard del
+archivo y `confirmReplace: true`, porque abrir reemplaza lo que el estudiante
+tenga abierto). El relay crea un enlace de un solo uso, propio de esa
+solicitud, y despacha `inputSchema`: solo `downloadUrl`, un nombre ASCII y la
+huella del pedido. La app valida ese esquema como cualquier otro.
+
+El paquete acepta únicamente `<origen de la app>/d/<token>`, sin redirecciones
+ni proxies. Descarga hasta 50 MB a un archivo nuevo del workspace (nunca
+sobrescribe ni sigue enlaces) y lo abre con `pt_activity_open` (sin contraseña)
+o `pt_open_project`. Devuelve las instrucciones como texto, el avance visible y
+`pt_query_topology`; nunca el árbol evaluado, puntos ni retroalimentación, ni
+rutas locales. Con contraseña responde `locked` y no lee más. Los paquetes
+0.2.0 a 0.2.5 siguen ejecutando sus operaciones; cada operación nueva exige su
+`minPackageVersion`.

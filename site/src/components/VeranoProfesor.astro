@@ -1,0 +1,18 @@
+---
+import matches from '../data/upc-verano-profes.json';
+interface Props { name: string }
+const { name } = Astro.props;
+const profile = (matches.byName as Record<string, { id: number; slug: string; name: string }>)[name];
+---
+{profile ? (
+  <details class="v-profesor" data-profesor-id={profile.id} data-profesor-nombre={profile.name}>
+    <summary>
+      <span class="v-profesor-nombre">{name}</span>
+      <span class="v-profesor-resumen" data-profesor-resumen>Ver calificaciones y comentarios</span>
+      <svg class="vs-i" aria-hidden="true"><use href="/assets/lucide.svg#chevron-down" /></svg>
+    </summary>
+    <div class="v-profesor-contenido">
+      <a class="v-profesor-ficha" href={`/profes/upc/${profile.slug}/`}>Ver ficha completa del profesor</a>
+    </div>
+  </details>
+) : <span class="v-profesor-sin-ficha">{name}<small>Sin ficha de opiniones confirmada</small></span>}

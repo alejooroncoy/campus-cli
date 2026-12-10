@@ -2,6 +2,24 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "redirects": [
+    { "source": "/resena", "destination": "/profes/resena/", "permanent": false },
+    { "source": "/resena/", "destination": "/profes/resena/", "permanent": false },
+    { "source": "/sorteos", "destination": "/escribir-mi-resena/", "permanent": false },
+    { "source": "/sorteos/", "destination": "/escribir-mi-resena/", "permanent": false },
+    { "source": "/sorteo", "destination": "/escribir-mi-resena/", "permanent": false },
+    { "source": "/sorteo/", "destination": "/escribir-mi-resena/", "permanent": false },
+    {
+      "source": "/app/",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Android|iPhone|iPod|Mobile).*"
+        }
+      ],
+      "destination": "/app/novedades/",
+      "permanent": false
+    },
     {
       "source": "/ucal/",
       "destination": "/upc-compra-ucal/",
@@ -10,6 +28,21 @@
     {
       "source": "/ucal/index.md",
       "destination": "/upc-compra-ucal/index.md",
+      "permanent": true
+    },
+    {
+      "source": "/blog/conectar-blackboard-gemini-spark-campus",
+      "destination": "/blog/conectar-blackboard-gemini-campus/",
+      "permanent": true
+    },
+    {
+      "source": "/blog/conectar-blackboard-gemini-spark-campus/",
+      "destination": "/blog/conectar-blackboard-gemini-campus/",
+      "permanent": true
+    },
+    {
+      "source": "/blog/conectar-blackboard-gemini-spark-campus/index.md",
+      "destination": "/blog/conectar-blackboard-gemini-campus/index.md",
       "permanent": true
     },
     {
@@ -59,12 +92,28 @@
       "destination": "https://us-assets.i.posthog.com/static/:path"
     },
     {
+      "source": "/c-events/array/:token/config/",
+      "destination": "https://us-assets.i.posthog.com/array/:token/config"
+    },
+    {
       "source": "/c-events/array/:path(.*)",
       "destination": "https://us-assets.i.posthog.com/array/:path"
     },
     {
       "source": "/c-events/:path(.*)",
       "destination": "https://us.i.posthog.com/:path"
+    },
+    {
+      "source": "/api/matricula/:path*/",
+      "destination": "https://profes.campuscli.com/api/matricula/:path*/"
+    },
+    {
+      "source": "/cal/:file",
+      "destination": "https://mcp.campuscli.com/v1/calendar/:file"
+    },
+    {
+      "source": "/clase/:token([A-Za-z0-9_-]{22})/",
+      "destination": "/clase/"
     },
     {
       "source": "/app/novedades/:id([0-9a-fA-F-]{36})/",
@@ -124,6 +173,14 @@
     {
       "source": "/profes/upc/:path*/",
       "destination": "/api/professors/?route=/profes/upc/:path*/"
+    },
+    {
+      "source": "/profes/:university(upn|ulima|palermo|ucv)/",
+      "destination": "/api/professors/?route=/profes/:university/"
+    },
+    {
+      "source": "/profes/:university(upn|ulima|palermo|ucv)/:path*/",
+      "destination": "/api/professors/?route=/profes/:university/:path*/"
     },
     {
       "source": "/profes/sitemap.xml",
@@ -349,6 +406,15 @@
       ]
     },
     {
+      "source": "/clase/:path*",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    },
+    {
       "source": "/app/novedades/:path*",
       "headers": [
         {
@@ -373,6 +439,7 @@
       "/blackboard-upc/",
       "/blog/",
       "/blog/:slug/",
+      "/campito/",
       "/campus-cli/",
       "/herramientas/formato-apa-7/",
       "/herramientas/normas-apa-7ma-edicion/",

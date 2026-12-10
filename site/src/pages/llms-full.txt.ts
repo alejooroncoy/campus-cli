@@ -6,14 +6,14 @@ import clients from "../data/mcp-clients.json";
 import { htmlToMarkdown } from "../lib/html-to-markdown";
 import { formatMarkdown, formatMeta, normasMarkdown, normasMeta } from "../lib/apa-tool-content";
 import rawHomeBody from "../html/index.html?raw";
-import { publicHomeHtml, turnitinServiceEnabled } from "../../feature-flags.mjs";
-const homeBody = publicHomeHtml(rawHomeBody);
+import { publicHomeText, turnitinServiceEnabled } from "../../feature-flags.mjs";
+const homeBody = publicHomeText(rawHomeBody);
 import campusCliBody from "../html/campus-cli/index.html?raw";
 import profesBody from "../html/profes/index.html?raw";
 import turnitinBody from "../html/turnitin/index.html?raw";
 import blackboardUpcBody from "../html/blackboard-upc/index.html?raw";
 import chatgptBody from "../html/blackboard-chatgpt/index.html?raw";
-import mcpBody from "../html/blackboard-mcp/index.html?raw";
+import { blackboardMcpBody as mcpBody } from "../lib/blackboard-mcp-page";
 import cliBody from "../html/blackboard-cli/index.html?raw";
 
 /**
@@ -68,8 +68,8 @@ export const GET: APIRoute = async () => {
       body: profesBody,
     },
     {
-      title: "Blackboard UPC: tareas, notas y materiales con IA",
-      description: "Consulta tu Aula Virtual UPC desde ChatGPT o Claude con Campus.",
+      title: "Blackboard UPC: cómo iniciar sesión en el Aula Virtual",
+      description: "Acceso oficial, recuperación de clave y guía de cursos, tareas y notas.",
       url: "https://campuscli.com/blackboard-upc/",
       body: blackboardUpcBody,
     },
@@ -81,9 +81,9 @@ export const GET: APIRoute = async () => {
       body: chatgptBody,
     },
     {
-      title: "Blackboard MCP: el Aula Virtual UPC dentro de tu asistente de IA",
+      title: "Blackboard MCP para estudiantes",
       description:
-        "Qué puede consultar el conector, cómo trata la sesión de la universidad y qué límites tiene.",
+        "Cómo configurar el servidor MCP local o remoto para consultar Blackboard Learn.",
       url: "https://campuscli.com/blackboard-mcp/",
       body: mcpBody,
     },
@@ -129,7 +129,7 @@ export const GET: APIRoute = async () => {
       ...(post.data.author ? [`Autor: ${post.data.author}`] : []),
       "",
       ...summary,
-      post.body?.trim() ?? "",
+      post.body?.trim().replace(/\]\(\/(?!\/)/g, "](https://campuscli.com/") ?? "",
       ...faq,
     ].join("\n");
   });
@@ -138,7 +138,7 @@ export const GET: APIRoute = async () => {
     "# Campus — el sitio completo en texto plano",
     "",
     "Campus es un asistente universitario independiente para estudiantes en Perú.",
-    "El asistente web y el conector MCP usan la misma cuenta Campus. Free incluye 25 consultas de bienvenida en la web y 15 de prueba en el conector MCP; Plus incluye 100 consultas diarias en la web e ilimitadas por MCP.",
+    "El asistente web y el conector MCP usan la misma cuenta Campus. Free incluye 25 consultas de bienvenida en la web y 10 de prueba en el conector MCP; Plus incluye 100 consultas diarias en la web e ilimitadas por MCP.",
     "Conecta cursos, tareas, materiales, notas de Mi UPC y opiniones de profesores.",
     "Calcula proyecciones para aprobar con notas y pesos oficiales publicados.",
     "Campus Plus por MCP permite guardar referencias elegidas en la cuenta personal de Mendeley autorizada por el estudiante. La lectura de fuentes es experimental: analiza texto completo accesible con evidencia de páginas o secciones; depende del proveedor y debe distinguir lectura parcial de revisión integral.",

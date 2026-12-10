@@ -2,6 +2,8 @@
 import AppShell from '../../../layouts/AppShell.astro';
 import CampuUpdates from '../../../components/CampuUpdates';
 import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
+import WhatsAppStrip from '../../../components/WhatsAppStrip.astro';
+import { libraryServiceEnabled, turnitinServiceEnabled } from '../../../../feature-flags.mjs';
 ---
 <AppShell title="Tu calendario" active="calendario">
   <script is:inline>
@@ -30,14 +32,36 @@ import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
       window.__campuPrefetch = early;
     })();
   </script>
-  <CampuUpdates client:load />
-  <div class="novedades-extra">
-    <WhatsAppReminders />
+  <div class="novedades-layout">
+    <div class="novedades-main">
+      <!-- En el celular «Hoy» también es la puerta al resto de Campus (la barra de abajo solo tiene tres pestañas). -->
+      <nav class="hoy-accesos" aria-label="Accesos">
+        <a class="hoy-acceso hoy-acceso--horarios" href="https://profes.campuscli.com/matricula">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18M9 21V9"></path></svg>
+          <span><b>Mis horarios</b><small>Los que guardaste para tu matrícula</small></span>
+        </a>
+        {libraryServiceEnabled && <a class="hoy-acceso" href="/biblioteca/"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="/assets/lucide.svg?v=3#file-text"></use></svg><span><b>Biblioteca</b></span></a>}
+        {turnitinServiceEnabled && <a class="hoy-acceso" href="/app/turnitin/"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="/assets/lucide.svg?v=3#shield-check"></use></svg><span><b>Turnitin</b></span></a>}
+        <a class="hoy-acceso" href="/app/copilot/"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="/assets/lucide.svg?v=3#sparkles"></use></svg><span><b>Conectar tu IA</b></span></a>
+      </nav>
+      <div class="novedades-strip"><WhatsAppStrip /></div>
+      <!-- "Tus entregas en Google Calendar" debajo de WhatsApp: CampuUpdates elige el lugar. -->
+      <div class="novedades-cal" data-cal-slot="main"></div>
+      <!-- "Correos de la UPC" debajo del calendario, con su propio hueco: no depende de la semana. -->
+      <div class="novedades-cal" data-mail-slot="main"></div>
+      <CampuUpdates client:load />
+    </div>
+    <aside class="novedades-extra" aria-label="Tu semana en WhatsApp">
+      <WhatsAppReminders />
+      <div class="novedades-cal" data-cal-slot="side"></div>
+      <div class="novedades-cal" data-mail-slot="side"></div>
+    </aside>
   </div>
 </AppShell>
 <style is:global>
-  /* La tarjeta de WhatsApp va fuera del componente de React: toma sus mismos
-     márgenes y, en la vista simple, el ancho de su columna central. */
+  /* La tarjeta de WhatsApp va fuera del componente de React. En celular y en
+     pantallas medianas va abajo, con los mismos márgenes; en escritorio, en la
+     vista simple, pasa a una columna a la derecha que acompaña al calendario. */
   .novedades-extra {
     max-width: 1120px;
     margin: 0 auto;
@@ -48,15 +72,111 @@ import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
       padding: 0 10px 16px;
     }
   }
-  astro-island:has(.campu-home):not(:has(#avisos)) ~ .novedades-extra .wa-card {
+  /* Franja de WhatsApp: en celular y pantallas medianas, arriba del calendario en la vista
+     simple. Abre la tarjeta completa en una hoja inferior. */
+  .novedades-strip {
+    padding: 0 clamp(16px, 3vw, 36px);
+  }
+  @media (max-width: 760px) {
+    .novedades-strip {
+      padding: 0 10px;
+    }
+  }
+  .novedades-layout:not(:has(.campu-home)) .novedades-strip,
+  .novedades-layout:has(#avisos) .novedades-strip {
+    display: none;
+  }
+  /* El calendario va debajo de WhatsApp. Sin él, los huecos no ocupan espacio. */
+  .novedades-cal:empty {
+    display: none;
+  }
+  .novedades-cal .campu-cal-slot {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  .novedades-cal .campu-cal-sync {
+    margin: 0;
+  }
+  .novedades-main > .novedades-cal {
+    max-width: 640px;
+    margin: 8px auto 0;
+    padding: 0 clamp(16px, 3vw, 36px);
+    box-sizing: content-box;
+  }
+  @media (max-width: 760px) {
+    .novedades-main > .novedades-cal {
+      padding: 0 10px;
+    }
+  }
+  .novedades-extra > .novedades-cal {
+    max-width: 640px;
+    margin: 16px auto 0;
+  }
+  @media (min-width: 1240px) {
+    /* Con el calendario, la columna ya no entra en la pantalla: fija, se cortaría abajo. */
+    .novedades-layout .novedades-extra:has(.novedades-cal:not(:empty)) {
+      position: static;
+    }
+  }
+  /* Con la franja visible, la tarjeta solo se abre desde ella: abajo no se repite. Al
+     tocar la franja, la tarjeta pasa a la hoja, que está fuera de esta columna. */
+  @media (max-width: 1239px) {
+    .novedades-layout:has(.campu-home):not(:has(#avisos)):has(.wa-strip:not([hidden])) .novedades-extra {
+      display: none;
+    }
+  }
+  .novedades-layout:has(.campu-home):not(:has(#avisos)) .wa-card {
     max-width: 640px;
     margin-inline: auto;
     grid-template-columns: minmax(0, 1fr) minmax(200px, 240px);
     gap: 22px;
   }
   @media (max-width: 720px) {
-    astro-island:has(.campu-home):not(:has(#avisos)) ~ .novedades-extra .wa-card {
+    .novedades-layout:has(.campu-home):not(:has(#avisos)) .wa-card {
       grid-template-columns: 1fr;
+    }
+  }
+  @media (min-width: 1240px) {
+    .novedades-layout:has(.campu-home):not(:has(#avisos)):has(.wa-card:not([hidden])) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 300px;
+      column-gap: 28px;
+      align-items: start;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding-right: clamp(16px, 3vw, 36px);
+    }
+    .novedades-layout:has(.campu-home):not(:has(#avisos)) .novedades-strip {
+      display: none;
+    }
+    .novedades-layout:has(.campu-home):not(:has(#avisos)):has(.wa-card:not([hidden])) .campu-updates {
+      padding-right: 0;
+    }
+    .novedades-layout:has(.campu-home):not(:has(#avisos)):has(.wa-card:not([hidden])) .novedades-extra {
+      position: sticky;
+      top: 24px;
+      margin: 0;
+      max-width: none;
+      padding: clamp(16px, 3vw, 36px) 0 24px;
+    }
+    .novedades-layout:has(.campu-home):not(:has(#avisos)) .novedades-extra .wa-card {
+      max-width: none;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      padding: 20px;
+    }
+    .novedades-extra .wa-card h2 {
+      font-size: 17px;
+    }
+    .novedades-extra .wa-card__lead {
+      font-size: 13px;
+    }
+    .novedades-extra .wa-chat {
+      padding: 12px 10px;
+    }
+    .novedades-extra .wa-chat__bubble {
+      font-size: 12px;
     }
   }
 </style>

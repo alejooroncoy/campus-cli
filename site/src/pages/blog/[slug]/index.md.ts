@@ -35,6 +35,11 @@ export const GET: APIRoute = ({ props }) => {
     "",
   ];
 
+  if (data.quickAction) {
+    const { label, href, note } = data.quickAction;
+    header.push(`**[${label}](${href})**${note ? ` ${note}` : ""}`, "");
+  }
+
   if (data.summary?.length) {
     header.push("## En resumen", "");
     // The page renders these as html; strip the tags so the Markdown reads as
@@ -67,7 +72,7 @@ export const GET: APIRoute = ({ props }) => {
   // The blank line matters: without it the first paragraph of the body runs
   // into the last bullet above it, and a strict parser reads it as part of
   // that list item instead of as prose.
-  const markdown = `${[...header, ""].join("\n")}${post.body?.trim() ?? ""}\n${faq.join("\n")}`.trimEnd();
+  const markdown = `${[...header, ""].join("\n")}${post.body?.trim().replace(/\]\(\/(?!\/)/g, "](https://campuscli.com/") ?? ""}\n${faq.join("\n")}`.trimEnd();
 
   return new Response(`${markdown}\n`, {
     headers: {

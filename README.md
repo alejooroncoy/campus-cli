@@ -2,84 +2,84 @@
 
 [![npm version](https://img.shields.io/npm/v/campus-cli.svg)](https://www.npmjs.com/package/campus-cli)
 
-Conecta tu campus universitario con tu terminal o cliente de IA mediante el relay de [Campus](https://campuscli.com).
+Conecta tu universidad con tu terminal o asistente de IA. **Campus local vuelve a ser gratuito y de código abierto.** Puedes ejecutarlo en tu PC con tu propia sesión universitaria, con cuenta Campus obligatoria y sesión sincronizada al vault, sin suscripción ni cupos de consultas locales de Campus.
 
-**Versión 3.1.0.** Desde la 3.0.0 todos los comandos de datos y el MCP por stdio usan el relay autenticado. El servidor aplica el plan y el cupo de la cuenta en cada operación. Instalar la CLI no concede acceso gratuito ni permite omitir esos controles.
+Campus es una integración no oficial. Blackboard, UPC y UPN no patrocinan este proyecto. Canvas y Moodle siguen en el roadmap.
 
-La política actual del relay conserva sus cinco consultas de prueba. Esta migración cierra la alternativa local de la nueva distribución; no cambia la política de pruebas del servidor ni puede retirar código o versiones 2.x ya descargados.
+**¿Tu universidad usa Blackboard?** Puedes agregar su aula virtual desde [Campus](https://campuscli.com), también si tiene dominio propio. Si la conexión falla, [pide soporte con un issue](https://github.com/alejooroncoy/campus-cli/issues/new?template=university-support.yml). Si quieres ayudar a adaptarlo, [los PR también son bienvenidos](CONTRIBUTING.md).
 
-Campus es una integración no oficial. Blackboard, UPC, UPN y las demás universidades no patrocinan este proyecto. Canvas y Moodle siguen en el roadmap.
+## Local gratuito y Campus Plus
 
-## Instalación y login
+| | Campus local | Campus Plus hospedado |
+| --- | --- | --- |
+| Dónde se ejecuta | En tu equipo | En los servidores de Campus |
+| Acceso | Gratis, con cuenta Campus y sesión universitaria sincronizada al vault | Cuenta Campus y condiciones de su plan |
+| Terminal y MCP de escritorio | `campus …` y `campus mcp` | `campus hosted …` y `campus hosted mcp` |
+| Celular y asistentes con MCP remoto | El servidor stdio local requiere tu equipo y un cliente local compatible | Conexión hospedada desde asistentes compatibles, incluido el celular |
+| Configuración y mantenimiento local | A cargo de quien lo instala | Conexión gestionada por Campus |
+| Asistente web y beneficios conectados | No se incluyen al instalar la CLI | Se mantienen según el plan vigente |
 
-Requiere Node.js 22.13 o superior y un navegador para autorizar la cuenta.
+El modo local consulta directamente los sistemas universitarios. Campus no cobra esas consultas ni les aplica el cupo del relay; siguen vigentes los límites de la universidad y los costos o condiciones de tu asistente de IA y de proveedores externos que configures. Campus Plus mantiene su servicio hospedado y sus beneficios: [ver Campus](https://campuscli.com).
+
+## Instalación y login local
+
+Requiere Node.js 22.13 o superior y un navegador para el login universitario.
 
 ```bash
-npm install -g campus-cli@3.1.0
+npm install -g campus-cli@3.6.1
 campus login
 campus courses list --json
-campus assignments list <courseId> --json
 ```
 
-`campus login` autoriza tu cuenta Campus con OAuth y luego abre Playwright **en tu equipo** para entrar a tu universidad y completar el MFA. Pide consentimiento para enviar únicamente las cookies del campus al relay; no envía contraseñas ni cookies de Microsoft o Google. El relay verifica la identidad contra Blackboard antes de guardar la sesión cifrada y habilitar tu token MCP. `campus account login` es un alias. Las sesiones locales antiguas de Blackboard y de la cuenta Google no conceden acceso al relay: hace falta autorizarlo una vez.
-
-Playwright se incluye como dependencia del cliente y busca Chrome/Edge locales; si hace falta, instala Chromium para el login. El navegador usa un contexto temporal y se cierra al capturar la sesión. El cliente guarda únicamente su autorización del relay en `~/.blackboard-cli/relay/`, con permisos privados y separada para cada URL del servicio.
-
-## CLI
-
-Tras instalar la versión 3.x, estos comandos están disponibles como `campus`, `campus-cli`, `blackboard` y `blackboard-upc`:
+También puedes ejecutar el código de GitHub:
 
 ```bash
-campus login
+git clone https://github.com/alejooroncoy/campus-cli.git
+cd campus-cli
+npm ci
+npm run build
+node run.js login
+node run.js courses list --json
+```
+
+`campus login` abre Playwright en tu equipo para iniciar sesión y completar MFA. Guarda la sesión universitaria y el perfil del navegador localmente en `~/.blackboard-cli`. Primero autoriza tu cuenta Campus. Con tu consentimiento, envía solo las cookies universitarias al vault, que verifica la identidad y las guarda cifradas. Conserva una copia local verificada para ejecutar las consultas en tu equipo. No envía contraseñas ni cookies de Microsoft o Google. Playwright utiliza un navegador local y puede instalar Chromium si falta.
+
+UPC es la universidad predeterminada. Para UPN:
+
+```bash
 campus login --university upn-pe
-campus status --json
+campus upn profile
+campus upn courses
+```
+
+Las sesiones locales anteriores se pueden reutilizar mientras sean válidas. Si vencen, ejecuta `campus login` con tu universidad. Una sesión de otra universidad no autoriza consultar sus portales.
+
+## CLI local
+
+```bash
 campus whoami
+campus status --json
 campus courses list --json
 campus courses contents <courseId> --parent <contentId> --json
 campus courses grades <courseId> --json
-campus assignments list <courseId> --json
-campus assignments attempts <courseId> <columnId> --json
+campus assignments list <courseId> --pending --json
 campus assignments feedback <courseId> --json
 campus messages --course <courseId> --json
-campus upn profile
-campus upn grades <courseCode>
 campus miupc courses
 campus miupc grades --course <courseCode>
+campus tools list
+campus tools call blackboard_get_course --args '{"courseId":"_100004_1"}'
+campus api GET /learn/api/public/v1/users/me
 campus logout
 ```
 
-Las respuestas se imprimen como JSON; `--json` se conserva por compatibilidad. Los códigos de Mi UPC y Mi Mundo UPN son distintos de los IDs de Blackboard. El relay decide qué herramientas ofrece según la universidad conectada. El login local comprueba la lista de universidades que admite ese relay antes de capturar cookies. La publicación inicial del contrato hospedado admite UPC y UPN; las universidades no anunciadas se rechazan explícitamente. Para una terminal automatizada, `--consent-session-upload` expresa el consentimiento; el usuario sigue completando el login y MFA en el navegador. Cuando expire la sesión universitaria, vuelve a ejecutar `campus login`.
+Las herramientas locales incluyen Blackboard, Banner, Mi UPC, Mi Mundo UPN, transcripciones UPC Class e investigación académica. Los proveedores externos y Mendeley pueden requerir configuración propia; consulta [investigación académica](docs/academic-research.md). Las funciones exclusivas de un host, como la guía APA 7 con autorización de cuenta, no se activan por instalar la CLI.
 
-Para descubrir el catálogo y ejecutar cualquier herramienta publicada:
+Mi UPC y UPN usan códigos distintos de los IDs de Blackboard. Consulta [Mi UPC](docs/mi-upc.md) y [Mi Mundo UPN](docs/mi-mundo-upn.md).
 
-```bash
-campus tools list
-campus tools call banner_get_weekly_schedule
-campus tools call blackboard_get_course --args '{"courseId":"_100004_1"}'
-campus tools call campus_archimate_guidance --args '{"topic":"overview"}'
-campus tools call campus_mendeley_connect
-```
+## MCP local gratuito
 
-`tools call` conserva el resultado MCP completo, incluidos enlaces, metadatos y mensajes de pago. Para leer otros endpoints públicos de Blackboard:
-
-```bash
-campus api GET /learn/api/public/v1/users/me
-```
-
-El relay actual ofrece lecturas de Blackboard. Las entregas y borradores se realizan en Aula Virtual; la CLI no ejecuta envíos ni cambios directos. La compatibilidad y los comandos que cambiaron se detallan en [la migración al relay](docs/relay-client.md).
-
-## Descargas
-
-```bash
-campus download <courseId> <contentId> --out curso/semana1
-campus download-folder <courseId> <folderId> --out curso --filter diapositivas
-```
-
-Los archivos se obtienen con enlaces temporales emitidos por el relay después de su autorización. Se guardan bajo `~/Downloads/campus-cli` o `CAMPUS_DOWNLOAD_DIR`, en subdirectorios relativos, con límites de tamaño y sin sobrescribir archivos. Los resultados MCP conservan los enlaces y recursos que publica el servicio.
-
-## MCP por stdio
-
-Primero ejecuta `campus login`. Después conecta tu cliente MCP con el ejecutable de esta versión:
+Después de `campus login`, configura un cliente MCP de escritorio:
 
 ```json
 {
@@ -92,29 +92,52 @@ Primero ejecuta `campus login`. Después conecta tu cliente MCP con el ejecutabl
 }
 ```
 
-Para probar desde el checkout usa `node` como `command` y las rutas absolutas de `run.js` y el argumento `mcp`. El proceso reenvía el protocolo al relay: instrucciones, herramientas, recursos, resultados, cancelaciones y solicitudes de confirmación del cliente. No registra herramientas universitarias locales ni cambia a proveedores locales cuando hay un rechazo de pago, sesión o red.
+Desde el checkout puedes usar `node` como `command` y las rutas absolutas de `run.js` y el argumento `mcp`. El servidor se ejecuta por stdio en ese equipo. Las entregas y las escrituras sensibles de Blackboard requieren confirmación directa en un cliente con elicitación; no se aceptan automáticamente.
 
-Los clientes compatibles con MCP remoto pueden conectarse directamente a `https://mcp.campuscli.com/mcp` usando su flujo OAuth.
+## Campus Plus hospedado
 
-## Configuración
+Para usar la conexión administrada desde la terminal o un cliente de escritorio, reutiliza el login ya realizado:
 
-| Variable | Uso |
-| --- | --- |
-| `CAMPUS_RELAY_URL` | Endpoint MCP completo; por defecto `https://mcp.campuscli.com/mcp`. HTTPS obligatorio, salvo loopback para desarrollo. |
-| `CAMPUS_DOWNLOAD_DIR` | Directorio raíz de las descargas de la CLI. |
+```bash
+campus hosted courses list --json
+campus hosted tools list
+campus hosted mcp
+```
 
-La autorización OAuth/MCP no sigue redirecciones de red ni envía tokens a otro origen. Cambiar la URL del relay exige su propia autorización. `campus logout` elimina las credenciales locales de ese relay; no revoca otras conexiones de la cuenta.
+Para MCP usa `"args": ["hosted", "mcp"]`. Los clientes compatibles con MCP remoto, incluido el uso desde el celular, pueden conectarse directamente a `https://mcp.campuscli.com/mcp` mediante OAuth.
+
+El login hospedado pide autorización de tu cuenta Campus y consentimiento antes de enviar las cookies universitarias al relay. El servidor verifica la identidad, guarda la sesión cifrada y aplica el plan de la cuenta a las consultas hospedadas. El relay ofrece 10 consultas gratuitas de prueba; al agotarlas, puedes seguir gratis desde la CLI en tu PC o activar Campus Plus. La cuenta y la autorización son compartidas: la copia local queda ligada a la misma cuenta y sesión del vault. Cambiar al servicio hospedado o activar Plus no exige otro login universitario. Un error de pago, red o sesión en modo hospedado no cambia automáticamente al modo local.
+
+Si ya usabas la CLI 3.0 con el relay, agrega `hosted` a los comandos y a los argumentos de tu configuración MCP. Tu autorización guardada del relay se conserva. Detalles y funciones conectadas en [la guía del modo hospedado](docs/relay-client.md).
+
+## Descargas y privacidad
+
+Las descargas MCP quedan bajo `~/Downloads/campus-cli` o `CAMPUS_DOWNLOAD_DIR`, en subdirectorios relativos, sin sobrescribir archivos. La CLI local conserva su opción de destino de descarga; el modo hospedado utiliza tickets temporales y su directorio protegido.
+
+La analítica de uso se puede desactivar con `POSTHOG_DISABLED=1`. Registra nombres de comandos/herramientas y resultados operativos, nunca cursos, tareas, calificaciones ni cookies.
+
+## Suma tu universidad
+
+Queremos que Campus llegue a más universidades y países que usan Blackboard.
+
+Agrega la URL pública de tu aula en Campus y usa el código de universidad resultante con `campus login --university <código>`. Se admiten Blackboard Classic y Ultra, con usuario y contraseña, SAML o acceso oficial mediante navegador (incluido OAuth/OIDC). El relay comprueba la identidad antes de guardar la conexión. Los permisos de cursos, materiales, tareas y notas se comprueban al usar cada función.
+
+Algunas instituciones vinculan la sesión a una red, navegador o dispositivo administrado. Conservar el User-Agent puede ayudar, pero no elimina esas políticas: si Campus no puede verificar la sesión, el alta no se da por completada. Banner, Mi UPC, Mi Mundo UPN y grabaciones dependen de las integraciones disponibles para cada universidad.
+
+- **Necesito ayuda para conectarlo:** [abre una solicitud de soporte](https://github.com/alejooroncoy/campus-cli/issues/new?template=university-support.yml) con el nombre de tu universidad, país, enlace público al aula virtual y lo que necesitas consultar o el error que encuentras. Puedes abrir el issue aunque todavía no hayas instalado Campus.
+- **Quiero ayudar a adaptarlo:** [lee la guía para contribuir](CONTRIBUTING.md), haz un fork y envía un PR a `main` con el cambio, los pasos para comprobarlo y las pruebas que ejecutaste.
+
+No publiques contraseñas, cookies, tokens ni datos personales o académicos en issues, capturas o PR. La compatibilidad se confirma al probar cada universidad; pedir soporte o abrir un PR no la habilita automáticamente en el servicio de Campus.
 
 ## Desarrollo
 
 ```bash
+npm ci
 npm run build
-node --import tsx --test tests/relay-client.test.ts
+npm test
 npm pack --dry-run
 ```
 
-El código fuente de los proveedores anteriores se conserva para mantener el núcleo privado y sus pruebas. La distribución npm 3.x incluye únicamente el cliente del relay y utilidades de descarga; no incluye el motor de consultas universitarias, sesiones heredadas ni los antiguos subpaths de biblioteca. El único módulo de universidad del cliente realiza la captura temporal de login. El backend hospedado continúa utilizando su artefacto de núcleo fijado por versión; no debe sustituirse por este paquete cliente.
+La distribución incluye los proveedores locales y el cliente opcional del relay. El backend hospedado mantiene sus dependencias de núcleo versionadas y sus controles de acceso independientes.
 
-Consulta [la documentación histórica 2.x](docs/cli-v2-legacy.md), [la migración 3.x](docs/relay-client.md) y [el registro de cambios](CHANGELOG.md).
-
-Licencia ISC. Los términos del servicio hospedado y sus controles de acceso son independientes de la licencia del cliente.
+Licencia ISC. Los términos del servicio hospedado son independientes de la licencia del código.
