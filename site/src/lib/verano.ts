@@ -44,8 +44,11 @@ export function horario(bloques: Bloque[]) {
   return [...grupos].map(([rango, dias]) => `${[...new Set(dias)].sort().map((d) => DIAS[d] ?? '').join(', ')} ${rango}`).join(' · ');
 }
 
-const ESTADOS: Record<EstadoSeccion, string> = { llena: 'Sin cupo: llena', sin_cupos: 'Sin vacantes habilitadas', cerrada: 'Cerrada en Banner' };
-export const estadoSeccion = (e: EstadoSeccion) => ESTADOS[e] ?? 'Cerrada en Banner';
+// Siempre con «0 cupos» delante: el alumno tiene que ver que hoy no puede matricularse ahí.
+const ESTADOS: Record<EstadoSeccion, string> = { llena: '0 cupos · sección llena', sin_cupos: '0 cupos · Banner aún no habilita vacantes', cerrada: '0 cupos · cerrada en Banner' };
+export const estadoSeccion = (e: EstadoSeccion) => ESTADOS[e] ?? '0 cupos · cerrada en Banner';
+/** Un curso cuenta como ofrecido aunque todas sus secciones estén cerradas, pero se avisa en su cabecera. */
+export const sinCuposEnCurso = (curso: Curso) => curso.sections.length > 0 && curso.sections.every((s) => s.estado);
 
 export const creditos = (n: number) => `${n} ${n === 1 ? 'crédito' : 'créditos'}`;
 export const sede = (codigo: string) => SEDES[codigo] ?? codigo;

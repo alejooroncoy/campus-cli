@@ -68,7 +68,7 @@ for (const p of pendientes) porCiclo.set(p.ciclo, [...(porCiclo.get(p.ciclo) ?? 
         {pendientes.length > 0 && (
           <section class="v-bloque v-bloque--compacto" aria-labelledby="no-figuran">
             <h2 id="no-figuran" class="v-subtitulo">No figuran hoy en la programación</h2>
-            <p class="v-nota">Las listas de arriba ya incluyen las secciones que Banner tiene cerradas, marcadas como sin cupo, y la programación puede crecer hasta la matrícula: que un curso no esté aquí no confirma que no se abra.</p>
+            <p class="v-nota">Las listas de arriba ya incluyen las secciones que Banner tiene cerradas, marcadas con 0 cupos, y la programación puede crecer hasta la matrícula: que un curso no esté aquí no confirma que no se abra.</p>
             <div class="v-pendientes">
               {[...porCiclo].map(([ciclo, cursos]) => (
                 <div><h3>Ciclo {ciclo}</h3><ul>{cursos.map(({ curso }) => <li>{curso.nombre}</li>)}</ul></div>

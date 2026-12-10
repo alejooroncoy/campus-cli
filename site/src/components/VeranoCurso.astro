@@ -1,5 +1,5 @@
 ---
-import { BASE, areaLegible, carrerasDeCurso, creditos, dias, estadoSeccion, horario, modalidad, resumenCurso, sede, type Curso } from '../lib/verano';
+import { BASE, areaLegible, carrerasDeCurso, creditos, dias, estadoSeccion, horario, modalidad, resumenCurso, sede, sinCuposEnCurso, type Curso } from '../lib/verano';
 import VeranoProfesor from './VeranoProfesor.astro';
 interface Props { curso: Curso; etiqueta?: string; carreras?: string[]; abierto?: boolean }
 const { curso, etiqueta, carreras = [], abierto = false } = Astro.props;
@@ -13,6 +13,7 @@ const mods = [...new Set(curso.sections.map((s) => s.modalidad))];
 const visibles = deCarreras.slice(0, 2);
 const resto = deCarreras.length - visibles.length;
 const area = areaLegible(curso.area);
+const sinCupos = sinCuposEnCurso(curso);
 ---
 <details class="vc" data-curso data-q={buscar} data-carreras={carreras.join(' ')} open={abierto}>
   <summary>
@@ -22,6 +23,7 @@ const area = areaLegible(curso.area);
       <strong>{curso.title}</strong>
       <small>{curso.code}</small>
       <span class="vc-creditos">{creditos(curso.creditos)}</span>
+      {sinCupos && <span class="vc-sin-cupos" title="Banner publica este curso, pero hoy ninguna sección tiene vacantes. Puede abrirlas hasta la matrícula.">0 cupos por ahora</span>}
       <span class="vc-carreras">
         {deCarreras.length
           ? <>{visibles.map((c) => <span>{c.nombre} <em>· ciclo {c.ciclo}</em></span>)}{resto > 0 && <span class="vc-mas">+{resto} {resto === 1 ? 'carrera' : 'carreras'}</span>}</>
