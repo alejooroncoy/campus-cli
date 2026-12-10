@@ -61,7 +61,7 @@ try {
     const plus = (await plusPlan.boundingBox()).y;
     assert.ok(Math.abs(free - plus) < 2, 'Free and Plus remain comparable on the same row');
     await page.goto(base + '/app/asistente/');
-    await page.getByRole('heading', {name:'Entra para hablar con Campito.'}).waitFor();
+    await page.getByRole('heading', {name:'Tu ciclo, más claro con Campito.'}).waitFor();
     assert.equal(await page.getByRole('textbox', {name:'Escribe tu pregunta a Campito'}).count(), 0);
     assert.equal(await page.getByRole('group', {name:'Ideas para empezar'}).count(), 0);
     assert.equal(questions, 0);
@@ -83,7 +83,7 @@ try {
     assert.notEqual(poses[0], poses[1], 'The greeting moves the arm independently of the body');
     await mascot.evaluate(root => root.getAnimations({subtree:true}).forEach(animation => animation.finish()));
     const imageBox = await mascot.boundingBox();
-    const buttonBox = await page.getByRole('link', {name:'Crear cuenta o iniciar sesión',exact:true}).boundingBox();
+    const buttonBox = await page.getByRole('link', {name:'Crear cuenta gratis',exact:true}).boundingBox();
     assert.ok(imageBox.y >= buttonBox.y + buttonBox.height);
     if (width < 700) {
       // En el celular Campito ya no es una pestaña: es la barra flotante, que no sale en su propio chat.
@@ -98,7 +98,7 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await mkdir('.test-results/account-required', {recursive:true});
     await page.screenshot({path:`.test-results/account-required/${width}.png`, fullPage:true});
-    await page.getByRole('link', {name:'Crear cuenta o iniciar sesión',exact:true}).click();
+    await page.getByRole('link', {name:'Crear cuenta gratis',exact:true}).click();
     await page.getByRole('textbox', {name:'Escribe tu pregunta a Campito'}).waitFor();
     assert.equal(authReturn, '/app/asistente/');
     await page.getByRole('textbox', {name:'Escribe tu pregunta a Campito'}).fill('Hola');
@@ -109,8 +109,8 @@ try {
     authenticated = false;
     const returnPath = `/app/asistente/c/${id}/?modal=review`;
     await page.goto(base + returnPath);
-    await page.getByRole('heading', {name:'Entra para hablar con Campito.'}).waitFor();
-    const login = page.getByRole('link', {name:'Crear cuenta o iniciar sesión',exact:true});
+    await page.getByRole('heading', {name:'Tu ciclo, más claro con Campito.'}).waitFor();
+    const login = page.getByRole('link', {name:'Crear cuenta gratis',exact:true});
     assert.equal(new URL(await login.getAttribute('href'), base).searchParams.get('return'), returnPath);
     assert.equal(await page.getByRole('dialog').count(), 0, 'Review entry also waits for login');
     await page.emulateMedia({reducedMotion:'reduce'});

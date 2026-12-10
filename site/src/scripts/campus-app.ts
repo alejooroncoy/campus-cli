@@ -5,6 +5,7 @@ import { readGuestUniversity, declaredUniversity, universityLabel, universitySea
 import { renderProfileAccount } from "./profile-account";
 import { renderCopilotAccount } from "./copilot-account";
 import {connectorLoginHref} from './assistant-handoff';
+import { plusReturnPath, requestedProgram } from './plus-reservation';
 import {markGuestDraftHandoff} from "./conversation-drafts";
 import { watchLiveCampusSession } from "./live-session";
 import { watchSessionChanges } from "./session-sync";
@@ -142,7 +143,8 @@ function applyAccountUI(profile: UIProfileCache | null): void {
     if (menuLogout) menuLogout.hidden = true;
     if (menuLogin) {
       menuLogin.hidden = false;
-      menuLogin.setAttribute("href", `/api/app/auth/start?return=${encodeURIComponent(location.pathname)}`);
+      const back = location.pathname === '/app/plus/' ? plusReturnPath(requestedProgram(location.search)) : location.pathname;
+      menuLogin.setAttribute("href", `/api/app/auth/start?return=${encodeURIComponent(back)}`);
     }
 
 
@@ -240,7 +242,7 @@ function initPage() {
     renderCopilotAccount(copilotAccount, value);
     renderProfileAccount(profileAccount, value);
     if (profileError) profileError.hidden = true;
-    if (value.authenticated && !value.universityConfirmed && !["/app/perfil/", "/app/turnitin/", "/app/asistente/", "/app/profes/"].includes(location.pathname) && !/^\/app\/(?:asistente|profes)\/c\//.test(location.pathname)) {
+    if (value.authenticated && !value.universityConfirmed && !["/app/perfil/", "/app/copilot/", "/app/turnitin/", "/app/asistente/", "/app/profes/"].includes(location.pathname) && !/^\/app\/(?:asistente|profes)\/c\//.test(location.pathname)) {
       location.assign(universitySetupHref(location.pathname, location.search));
       return;
     }

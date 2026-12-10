@@ -13,6 +13,8 @@ export interface AnalyticsClient {
   /** El ID anónimo mientras nadie inició sesión en este navegador ni rechazó la analítica. */
   anonymous_id(): string | undefined;
   get_session_id(): string;
+  get_window_id(): string;
+  canRecordReplay(): boolean;
   getPlusSurvey(properties: Record<string, string>, surveyId?: string): Promise<PlusSurvey | undefined>;
   getFlagVariant(key: string): Promise<string | undefined>;
 }
@@ -139,6 +141,10 @@ export function createAnalyticsClient(key: string, options: Options): AnalyticsC
   migrateBrowserState(key, `ph_${persistenceName}`);
   const windowKey = `${persistenceName}_window`;
   const bot = isLikelyBot(typeof navigator === 'undefined' ? undefined : navigator, []);
+  // WebKit can report access-control errors while reading native gzip Blobs,
+  // even when the SDK falls back to JSON. This also covers other iOS browsers.
+  const webkit = typeof navigator !== 'undefined' && /AppleWebKit/i.test(navigator.userAgent)
+    && !/(?:Chrome|Chromium|Edg|OPR)\//i.test(navigator.userAgent);
   let windowSession = '', windowId = '';
   let sdk: NavigationSafePostHog;
   const getWindowId = () => {
@@ -165,6 +171,7 @@ export function createAnalyticsClient(key: string, options: Options): AnalyticsC
     host: options.host, persistence: 'localStorage', persistence_name: persistenceName,
     preloadFeatureFlags: false, disableRemoteFeatureFlags: true, disableSurveys: false,
     captureHistoryEvents: false, disableGeoip: true, personProfiles: 'identified_only',
+    disableCompression: webkit,
     flushAt: 1, flushInterval: 1000, maxBatchSize: 20, maxQueueSize: 100,
     // The browser SDK also preserves identity for bots while dropping events.
     before_send: event => bot ? null : options.before_send({ ...event, properties: {
@@ -192,6 +199,8 @@ export function createAnalyticsClient(key: string, options: Options): AnalyticsC
     anonymous_id: () => bot || sdk.optedOut || sdk.getPersistedProperty(PostHogPersistedProperty.PersonMode) === 'identified'
       ? undefined : sdk.getDistinctId(),
     get_session_id: () => sdk.getSessionId(),
+    get_window_id: getWindowId,
+    canRecordReplay: () => !bot && !sdk.optedOut && !(navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl,
     getPlusSurvey: (properties, surveyId) => (sdk as NavigationSafePostHog).getPlusSurvey(properties, surveyId),
     // Un bot no entra al experimento: no pide el flag ni cuenta como exposición.
     getFlagVariant: flag => bot ? Promise.resolve(undefined) : sdk.getFlagVariant(flag),

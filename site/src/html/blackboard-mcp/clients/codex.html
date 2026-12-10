@@ -5,16 +5,16 @@
   <a class="button" href="/app/">Entrar a Campus</a>
 
   <div class="card">
-    <p><strong>¿Usas ChatGPT o Claude en el navegador, o en el móvil?</strong> Esta guía configura el puente MCP de terminal. Para usar una conexión remota sin instalar el CLI, sigue <a class="prose-link" href="/blackboard-chatgpt/">la guía para el navegador y el móvil</a>. Ambas opciones consultan el servicio de Campus con el plan y cupo de tu cuenta.</p>
+    <p><strong>¿Usas ChatGPT o Claude en el navegador, o en el móvil?</strong> Esta guía configura el puente MCP de terminal. Para usar una conexión remota sin instalar el CLI, sigue <a class="prose-link" href="/blackboard-chatgpt/">la guía para el navegador y el móvil</a>. El servidor local consulta Blackboard desde tu equipo y usa tu cuenta Campus para verificar la conexión.</p>
   </div>
 
   <h2 id="requisitos">Antes de empezar</h2>
-  <p>Necesitas tres cosas: Node.js 22.13 o superior instalado, una cuenta activa de UPC con acceso a Aula Virtual y OpenAI Codex CLI ya funcionando en tu equipo. También necesitas una cuenta Campus con plan y cupo disponibles. La sesión universitaria puede vencer y requerir una nueva conexión.</p>
+  <p>Necesitas Node.js 22.13 o superior instalado, una cuenta activa de UPC con acceso a Aula Virtual y OpenAI Codex CLI ya funcionando en tu equipo. También necesitas una cuenta Campus. La sesión universitaria puede vencer y requerir una nueva conexión.</p>
 
   <h2 id="pasos">1. Inicia sesión en tu campus</h2>
   <p>En una terminal, ejecuta:</p>
   <pre class="code"><code>npx campus-cli@3 login</code></pre>
-  <p>Se abre el navegador y encadena el login de Microsoft de UPC, con MFA si tu cuenta lo pide. Completa la verificación que solicite tu universidad. El navegador se abre en tu equipo. Tras tu consentimiento, las cookies del campus se envían al servicio de Campus, que verifica tu identidad y las guarda cifradas. El puente MCP consulta ese servicio por internet y conserva los controles de plan y cupo.</p>
+  <p>Autoriza tu cuenta Campus e inicia sesión en el navegador con tu cuenta universitaria. Tras tu consentimiento, Campus verifica las cookies universitarias y las guarda cifradas. El cliente conserva una copia local verificada y consulta Blackboard desde tu equipo.</p>
 
   <h2 id="configuracion">2. Registra el servidor en OpenAI Codex CLI</h2>
   <p>Agrega la sección al final de <code>~/.codex/config.toml</code>. Aquí la configuración es TOML, no JSON.</p>
@@ -41,7 +41,7 @@ args = ["campus-cli@3", "mcp"]</code></pre>
 
   <h2 id="faq">Preguntas frecuentes</h2>
   <h3>¿Dónde va el archivo de configuración MCP de OpenAI Codex CLI?</h3><p>En <code>~/.codex/config.toml</code>.</p>
-  <h3>¿Necesito instalar algo además de OpenAI Codex CLI?</h3><p>Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando <code>npx</code> descarga el cliente; las consultas utilizan el relay y requieren el acceso y cupo de tu cuenta.</p>
+  <h3>¿Necesito instalar algo además de OpenAI Codex CLI?</h3><p>Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando <code>npx</code> descarga Campus CLI. Las consultas del servidor local son gratuitas y se ejecutan en tu equipo.</p>
   <h3>¿Qué hago si las herramientas no aparecen?</h3><p>Reinicia el cliente, comprueba el formato de su archivo de configuración y verifica que <code>npx campus-cli@3 mcp</code> arranque después de iniciar sesión.</p>
 
   <h2 id="otros">Otros clientes</h2>

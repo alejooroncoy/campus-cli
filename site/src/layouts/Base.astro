@@ -27,9 +27,10 @@ interface Props {
   schemas?: unknown[];
   robots?: string;
   analytics?: boolean;
+  compact?: boolean;
   keywords?: string[];
   /** phoneHref: destino en pantallas táctiles (lo aplica la isla de la página). */
-  headerAction?: { label: string; href: string; phoneHref?: string };
+  headerAction?: { label: string; href: string; phoneHref?: string; id?: string };
 }
 
 const {
@@ -50,6 +51,7 @@ const {
   robots = "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1",
   keywords,
   analytics = true,
+  compact = false,
 } = Astro.props;
 ---
 
@@ -98,22 +100,22 @@ const {
       <script type="application/ld+json" set:html={JSON.stringify(schema)} />
     ))}
   </head>
-  <body>
+  <body class:list={{"site-compact":compact}}>
     <a class="site-skip-link" href="#campus-content">Saltar al contenido</a>
-    <aside class="site-community" aria-label="Comunidad de Campus">
+    {!compact&&<aside class="site-community" aria-label="Comunidad de Campus">
       <a href="https://chat.whatsapp.com/Hs5SpTt5VAjEzAw8rc5mW4" target="_blank" rel="noopener noreferrer" aria-label="Únete a la comunidad de Campus en WhatsApp (se abre en otra pestaña)">Únete a la comunidad de Campus en WhatsApp</a>
-    </aside>
+    </aside>}
     <header class="shell site-header">
       <a class="brand" href="/" aria-label="Campus, inicio"><img src="/assets/campus-logo.webp" width="160" height="160" alt="" /><span>Campus</span></a>
-      <nav aria-label="Principal">
+      {!compact&&<nav aria-label="Principal">
         <a href="/#incluye">Cómo funciona</a>
         <a href="/campito/">{CHARACTER_NAME}</a>
         <a href="/#planes">Precios</a>
         <a href="/profes/">Profesores</a>
-      </nav>
+      </nav>}
       <div class="site-header__actions">
-        <a class="button button--small" href={headerAction.href} data-phone-href={headerAction.phoneHref}>{headerAction.label} <svg class="cp-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></a>
-        <details class="site-menu">
+        {compact?<a id={headerAction.id} class="site-header__plain" href={headerAction.href}>{headerAction.label}</a>:<a id={headerAction.id} class="button button--small" href={headerAction.href} data-phone-href={headerAction.phoneHref}>{headerAction.label} <svg class="cp-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></a>}
+        {!compact&&<details class="site-menu">
           <summary role="button" aria-label="Menú de navegación"><svg class="site-menu__mobile-icon" viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg></summary>
           <div class="site-menu__panel">
             <a href="/#incluye">Cómo funciona</a>
@@ -121,13 +123,13 @@ const {
             <a href="/#planes">Precios</a>
             <a href="/profes/">Profesores</a>
           </div>
-        </details>
+        </details>}
       </div>
     </header>
     <div id="campus-content" tabindex="-1"></div>
     <slot />
-    <WhatsAppSupport />
-    <footer class="footer">
+    {!compact&&<WhatsAppSupport />}
+    {compact?<footer class="site-compact-footer shell"><span>Campus · Proyecto independiente.</span><div><a href="/privacidad/">Privacidad</a><a href="/terminos/">Términos</a><a href="/contacto/">Ayuda</a><a href="/reclamos/">Libro de Reclamaciones</a></div></footer>:<footer class="footer">
       <div class="shell footer__inner">
         <div class="footer__brand">
           <a class="brand" href="/"><img src="/assets/campus-logo.webp" width="160" height="160" loading="lazy" alt="" /><span>Campus</span></a>
@@ -172,7 +174,7 @@ const {
           <small><a href="/no-afiliacion/">Campus no está afiliado a UPC, Blackboard, OpenAI ni Anthropic.</a></small>
         </div>
       </div>
-    </footer>
+    </footer>}
     {analytics && <Analytics />}
     <script>
       import "../../public/app.js";
@@ -181,6 +183,15 @@ const {
 </html>
 
 <style>
+  .site-compact .site-header { padding-block:24px; }
+  .site-header__plain { font-size:14px; padding:12px 0; color:var(--muted); text-underline-offset:4px; }
+  .site-header__plain:hover { color:var(--ink); text-decoration:underline; }
+  .site-compact-footer { padding-block:28px; display:flex; justify-content:space-between; gap:20px; font-size:12px; color:var(--muted); border-top:1px solid var(--line); }
+  .site-compact-footer>div { display:flex; flex-wrap:wrap; gap:12px 20px; }
+  .site-compact-footer a { text-underline-offset:3px; }
+  .site-compact-footer a:hover { text-decoration:underline; }
+  @media(max-width:640px) { .site-compact .site-header { padding-block:16px; } .site-compact-footer { flex-direction:column; gap:12px; padding-block:24px; } }
+
   .footer__bottom {
     align-items: center;
   }

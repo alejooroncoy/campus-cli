@@ -69,6 +69,7 @@ fromFile("/", "./src/html/index.html");
 fromFile("/upc-compra-ucal/", "./src/data/ucal.ts");
 fromFile("/campus-cli/", "./src/html/campus-cli/index.html");
 fromFile("/profes/", "./src/html/profes/index.html");
+fromFile("/escribir-mi-resena/", "./src/pages/escribir-mi-resena.astro");
 fromFile("/campito/", "./src/html/campito/index.html");
 // The service page's content revision, preserved across unrelated deploys.
 lastmod.set("/turnitin/", "2026-10-15");
@@ -100,6 +101,17 @@ for (const slug of ["terminos", "privacidad", "no-afiliacion"]) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(policy.version ?? "")) lastmod.set(policy.path, policy.version);
 }
 
+// Google should discover the public catalogue and guides in the sitemap.
+const noindexRoutes = new Set(["/profes/resena/", "/upc/verano-2027/matricula/"]);
+const excludedPrefixes = [
+  "/ucal/avisos/",
+  "/clase/",
+  "/biblioteca/plantilla/",
+  "/app/",
+  "/profes/plantilla/",
+  ...(turnitinServiceEnabled ? [] : ["/turnitin/"]),
+];
+
 export default defineConfig({
   site: "https://campuscli.com",
   // The live URLs all end in a slash and are already indexed. Anything else
@@ -123,7 +135,10 @@ export default defineConfig({
     { name: "campus-library-robots", hooks: { "astro:build:done": ({ dir }) => { if (libraryServiceEnabled) appendFileSync(new URL("robots.txt", dir), "\nSitemap: https://campuscli.com/biblioteca/sitemap.xml\n"); } } },
     react(),
     sitemap({
-      filter: (page) => !new URL(page).pathname.startsWith("/ucal/avisos/") && !new URL(page).pathname.startsWith("/clase/") && !new URL(page).pathname.startsWith("/biblioteca/plantilla/") && !new URL(page).pathname.startsWith("/app/") && !new URL(page).pathname.startsWith("/profes/plantilla/") && (turnitinServiceEnabled || !new URL(page).pathname.startsWith("/turnitin/")),
+      filter(page) {
+        const { pathname } = new URL(page);
+        return !noindexRoutes.has(pathname) && !excludedPrefixes.some(prefix => pathname.startsWith(prefix));
+      },
       // A sitemap has no line breaks, so a browser shows one unreadable run of
       // text and the file looks broken even when it validates. Crawlers ignore
       // the stylesheet; it is there so a person can check the list.

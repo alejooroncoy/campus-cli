@@ -1,5 +1,6 @@
 import { track } from './analytics';
 import { partnerUniversity } from './web-analytics';
+import { blackboardEntryOrigin, blackboardEntryCookie, rememberBlackboardEntry } from './blackboard-entry';
 /**
  * Movimiento de la home (rediseño de noviembre 2026, maqueta A en public/maqueta/a.html).
  *
@@ -179,10 +180,9 @@ const UNIS: Record<string, { name: string; zoom: boolean }> = {
   ulima: { name: 'Universidad de Lima', zoom: true },
   palermo: { name: 'Universidad de Palermo', zoom: true },
 };
-const SUPPORT_WHATSAPP = '51946189585';
-/** Grupo que se muestra: Campito en vivo (UPC), tu IA (otras con Campus) o el pedido de una universidad nueva. */
-function universityGroup(uni: string | null): 'upc' | 'otra' | 'pedir' {
-  if (uni === 'otra') return 'pedir';
+/** Grupo que se muestra: Campito en vivo (UPC), tu IA (otras con Campus) o el alta de una universidad nueva. */
+function universityGroup(uni: string | null): 'upc' | 'otra' | 'nueva' {
+  if (uni === 'otra') return 'nueva';
   return uni && UNIS[uni] && uni !== 'upc' ? 'otra' : 'upc';
 }
 function universityPicker(root: HTMLElement): void {
@@ -194,7 +194,7 @@ function universityPicker(root: HTMLElement): void {
     const group = universityGroup(uni);
     root.dataset.uni = uni ?? '';
     buttons.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.uniOpt === uni)));
-    // data-for admite varios grupos separados por espacio (por ejemplo «otra pedir»).
+    // data-for admite varios grupos separados por espacio (por ejemplo «otra nueva»).
     root.querySelectorAll<HTMLElement>('[data-for]').forEach((el) => { el.hidden = !(el.dataset.for ?? '').split(' ').includes(group); });
     const info = uni ? UNIS[uni] : undefined;
     if (!info) return;
@@ -210,29 +210,34 @@ function universityPicker(root: HTMLElement): void {
   buttons.forEach((b) => b.addEventListener('click', () => {
     const uni = b.dataset.uniOpt ?? null;
     apply(uni);
-    // «Otra» no se recuerda: quien solo miró no debe volver a una portada sin botones.
+    // «Otra» no se recuerda: no identifica una institución concreta ni cambia la cuenta de Campus.
     try { if (uni && UNIS[uni]) localStorage.setItem(UNI_KEY, uni); else localStorage.removeItem(UNI_KEY); } catch { /* Opcional. */ }
     const status = pick.querySelector<HTMLElement>('[data-uni-status]');
-    if (status) status.textContent = uni === 'otra' ? 'Mostrando el formulario para pedir Campus en tu universidad.' : `Mostrando las opciones para la ${uni && UNIS[uni] ? UNIS[uni].name : 'UPC'}.`;
+    if (status) status.textContent = uni === 'otra' ? 'Puedes agregar tu universidad con su dirección de Blackboard al conectar tu IA.' : `Mostrando las opciones para la ${uni && UNIS[uni] ? UNIS[uni].name : 'UPC'}.`;
     if (uni) track('campus_home_university_selected', { home_university: uni });
-    if (uni === 'otra') root.querySelector<HTMLInputElement>('#uni-ask-name')?.focus();
   }));
-  // «Otra»: el pedido sale por WhatsApp de soporte con el nombre ya escrito; no se guarda nada en Campus.
-  const form = root.querySelector<HTMLFormElement>('[data-uni-ask]');
-  form?.addEventListener('submit', (event) => {
+  root.querySelector<HTMLAnchorElement>('[data-show-blackboard-entry]')?.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const other = buttons.find(button => button.dataset.uniOpt === 'otra');
+    const input = root.querySelector<HTMLInputElement>('#blackboard-link');
+    if (!other || !input) return;
     event.preventDefault();
-    const name = (new FormData(form).get('universidad') ?? '').toString().trim().slice(0, 80);
-    const error = form.querySelector<HTMLElement>('[data-uni-ask-error]');
-    if (error) error.hidden = name.length >= 2;
-    if (name.length < 2) return;
-    const text = `Hola, quiero que Campus llegue a mi universidad: ${name}`;
-    // Un enlace real (no window.open): la analítica lo cuenta como WhatsApp de soporte y queda como plan B
-    // si el navegador de Instagram o TikTok no abre la pestaña.
-    const link = form.querySelector<HTMLAnchorElement>('[data-uni-ask-link]');
-    const done = form.querySelector<HTMLElement>('[data-uni-ask-done]');
-    if (done) done.hidden = false;
-    track('campus_university_requested', { home_university: 'otra' });
-    if (link) { link.href = `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(text)}`; link.click(); }
+    other.click();
+    input.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    input.focus({ preventScroll: true });
+  });
+  const form = root.querySelector<HTMLFormElement>('[data-blackboard-entry]');
+  form?.addEventListener('submit', event => {
+    event.preventDefault();
+    const input = form.querySelector<HTMLInputElement>('input');
+    const error = form.querySelector<HTMLElement>('[data-blackboard-entry-error]');
+    const origin = blackboardEntryOrigin(input?.value ?? '');
+    if (error) error.hidden = Boolean(origin);
+    if (!origin) { input?.setAttribute('aria-invalid', 'true'); input?.focus(); return; }
+    input?.removeAttribute('aria-invalid');
+    document.cookie = blackboardEntryCookie(origin, location.hostname, location.protocol === 'https:');
+    rememberBlackboardEntry(origin);
+    location.assign('/app/copilot/');
   });
 }
 

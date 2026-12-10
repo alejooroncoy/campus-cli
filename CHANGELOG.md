@@ -1,5 +1,25 @@
 # Changelog
 
+## [3.6.1] — 2026-12-07
+
+### Fixed
+- Se aceptan subdominios oficiales como `blackboard.universidad.edu`, manteniendo las cookies en el host exacto y las comprobaciones de DNS público.
+- El login y su renovación reconocen Blackboard Classic además de Ultra y comprueban la identidad dentro del navegador antes de aceptar la sesión.
+- La captura conserva el User-Agent para las consultas y renovaciones. Si el relay no puede verificar la sesión, el CLI explica que puede haber vencido o estar ligada a una red, navegador o dispositivo.
+- Los bloqueos explícitos de acceso de Microsoft por dispositivo o aplicación muestran el motivo institucional durante el login.
+- La página de inicio describe la compatibilidad por universidad y evita prometer funciones adicionales antes de comprobarlas.
+
+---
+
+## [3.6.0] — 2026-12-07
+
+### Added
+- Una universidad del catálogo puede usar su propio dominio público (por ejemplo `learn.universidad.edu`), no solo un tenant `*.blackboard.com`. Sus cookies se aceptan solo del host exacto, y antes de abrir su login local `campus login` pide al alumno confirmar el host que abrirá (sin terminal interactiva, no lo abre) y solo entonces comprueba que `/learn/api/public/v1/system/version` responda como Blackboard Learn, sin seguir redirecciones. No se aceptan IP, dominios de primer nivel reservados de red local ni nombres que imiten un tenant de Blackboard o una universidad incluida (`upn.blackboard.com.pe`), y las cinco universidades incluidas siguen fijadas a su conexión.
+
+- El login local también resuelve dominios propios agregados por alumnos desde `/v1/universities/<código>`, con la misma confirmación del host y comprobación de Blackboard.
+- Las conexiones admiten `browser` para completar el acceso oficial de la universidad, incluido OAuth/OIDC, sin un `apId` SAML.
+- Las consultas a dominios propios validan y fijan las direcciones DNS públicas antes de enviar la sesión.
+
 ## [3.5.0] — 2026-12-05
 
 ### Added

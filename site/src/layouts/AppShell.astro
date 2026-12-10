@@ -1,4 +1,5 @@
 ---
+import "../styles/review-raffle-choice.css";
 import {CHARACTER_NAME} from '../lib/character.mjs';
 
 import { turnitinServiceEnabled, libraryServiceEnabled, classRecordingsEnabled } from "../../feature-flags.mjs";
@@ -8,7 +9,7 @@ import AppSidebar from "../components/AppSidebar.astro";
 
 interface Props {
   title: string;
-  active: "profes" | "asistente" | "copilot" | "perfil" | "suscripcion" | "turnitin" | "biblioteca" | "clases" | "calendario";
+  active: "profes" | "asistente" | "copilot" | "perfil" | "resenas" | "suscripcion" | "turnitin" | "biblioteca" | "clases" | "calendario";
 }
 
 const { title, active } = Astro.props;
@@ -26,7 +27,7 @@ const nav = [
 // En el celular la barra de abajo queda en tres: Hoy (tu semana y los accesos), Clases y Perfil.
 // Campito va como una barra flotante encima; Biblioteca, Turnitin, tus horarios y conectar tu IA
 // se abren desde «Hoy».
-const isActive = (id: string) => active === id || (id === "asistente" && active === "profes") || (id === "perfil" && (active === "suscripcion" || active === "copilot"));
+const isActive = (id: string) => active === id || (id === "asistente" && active === "profes") || (id === "perfil" && (active === "suscripcion" || active === "copilot" || active === "resenas"));
 const mobileNav = [
   { id: "calendario", label: "Hoy", href: "/app/novedades/", icon: "sun" },
   { id: "clases", label: "Clases", href: "/app/clases/", icon: "book-open", nativeOnly: !(classRecordingsEnabled || active === "clases") },
@@ -52,7 +53,7 @@ const mobileNav = [
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Campus" />
     <link rel="stylesheet" href="/app-dashboard.css?v=30" />
-    {isChat && <link rel="stylesheet" href="/profes-chat.css?v=38" />}
+    {isChat && <link rel="stylesheet" href="/profes-chat.css?v=39" />}
     <script is:inline async src="/campus-session-bootstrap.js?v=4"></script>
     {isChat && <script is:inline src="/campus-conversation-bootstrap.js?v=1" data-astro-rerun></script>}
     {/* The mounted chat owns its conversation URLs and browser history. */}
@@ -70,12 +71,12 @@ const mobileNav = [
             <img src="/assets/campus-logo.webp" width="36" height="36" alt="" />
             <span>Campus</span>
           </a>
-          {isChat && <a class="app-topbar-connect" href="/app/copilot/">Conectar Campus a tu IA <span aria-hidden="true">→</span></a>}
+          {isChat && <a class="app-topbar-connect" href="/app/copilot/">Conectar IA <span aria-hidden="true">→</span></a>}
           {active === "copilot" && <a class="app-topbar-connect app-topbar-assistant" href="/app/asistente/" aria-label={`Abrir ${CHARACTER_NAME}`}><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><use href="/assets/lucide.svg#message-circle"></use></svg><span class="app-topbar-assistant__full">Abrir {CHARACTER_NAME}</span><span class="app-topbar-assistant__short" aria-hidden="true">{CHARACTER_NAME}</span><span aria-hidden="true">→</span></a>}
         </header>
 
         {/* La oferta del primer mes de Plus. La revela plus-promo.ts solo a cuentas Free con la oferta vigente. */}
-        {active !== "suscripcion" && (
+        {!isChat && active !== "suscripcion" && active !== "resenas" && (
           <aside class="app-pwa-banner app-plus-promo" data-plus-promo aria-label="Oferta de Campus Plus" hidden>
             <div class="app-pwa-banner__content">
               <span class="app-pwa-banner__icon app-plus-promo__icon" aria-hidden="true">
@@ -93,7 +94,7 @@ const mobileNav = [
           </aside>
         )}
 
-        <div id="app-pwa-banner" class="app-pwa-banner" hidden>
+        {!isChat && active !== "resenas" && <div id="app-pwa-banner" class="app-pwa-banner" hidden>
           <div class="app-pwa-banner__content">
             <span class="app-pwa-banner__icon" aria-hidden="true">
               <svg viewBox="0 0 24 24"><use href="/assets/lucide.svg#sparkles"></use></svg>
@@ -107,7 +108,7 @@ const mobileNav = [
             <button type="button" id="app-pwa-install-btn" class="app-button app-button--pwa">Instalar</button>
             <button type="button" id="app-pwa-dismiss-btn" class="app-pwa-banner__close" aria-label="Cerrar invitación">✕</button>
           </div>
-        </div>
+        </div>}
 
         <main id="app-content" class:list={["app-main", { "app-main--profes": isChat, "app-main--clases": active === "clases" }]} tabindex="-1">
           <slot />
@@ -115,7 +116,7 @@ const mobileNav = [
       </div>
 
       {/* En el chat y en Mis clases no va: esas páginas ya tienen su caja para preguntar fija abajo. */}
-      {!isChat && active !== "clases" && (
+      {!isChat && active !== "clases" && active !== "resenas" && (
         <a class="app-campito-pill" href="/app/asistente/" transition:persist="app-campito-pill">
           <img src="/assets/campu/campu-wave-v2-96.webp" srcset="/assets/campu/campu-wave-v2-96.webp 96w, /assets/campu/campu-wave-v2-192.webp 192w" sizes="32px" width="32" height="32" alt="" aria-hidden="true" />
           <span>Pregúntale a {CHARACTER_NAME}…</span>

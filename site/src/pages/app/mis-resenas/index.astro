@@ -1,0 +1,20 @@
+---
+import AppShell from '../../../layouts/AppShell.astro';
+import '../../../styles/my-reviews.css';
+---
+<AppShell title="Mis reseñas" active="resenas">
+  <section class="my-reviews" data-my-reviews aria-labelledby="my-reviews-title">
+    <a class="my-reviews__back" href="/app/perfil/"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="/assets/lucide.svg#arrow-left" /></svg>Mi perfil</a>
+    <header class="my-reviews__heading">
+      <div><h1 id="my-reviews-title">Mis reseñas</h1><p>Lo que compartiste y su estado. Esta lista es privada.</p></div>
+      <a class="app-button" href="/profes/resena/" data-my-reviews-write>Escribir reseña<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="/assets/lucide.svg#plus" /></svg></a>
+    </header>
+    <div class="my-reviews__loading" data-my-reviews-loading role="status"><span class="app-sr-only">Cargando tus reseñas…</span>{[1,2,3].map(()=> <div aria-hidden="true"><span class="app-skeleton app-skeleton--short"></span><span class="app-skeleton app-skeleton--line"></span></div>)}</div>
+    <section class="my-reviews__empty" data-my-reviews-empty hidden><h2>Aún no enviaste reseñas</h2><p>Cuenta cómo te fue con un profe. Aquí podrás ver cada reseña que envíes, aunque esté pendiente de revisión.</p></section>
+    <section class="my-reviews__empty" data-my-reviews-auth hidden><h2>Entra para ver tus reseñas</h2><p>Usa la misma cuenta de Google con la que las enviaste.</p><a class="app-button" href="/api/app/auth/start?return=%2Fapp%2Fmis-resenas%2F">Continuar con Google</a></section>
+    <div class="my-reviews__list" data-my-reviews-list></div>
+    <p class="my-reviews__status" data-my-reviews-status role="status" aria-live="polite"></p>
+    <div class="my-reviews__actions"><button class="app-button app-button--secondary" type="button" data-my-reviews-retry hidden>Volver a intentar</button><button class="app-button app-button--secondary" type="button" data-my-reviews-more hidden>Ver más reseñas</button></div>
+  </section>
+</AppShell>
+<script src="../../../scripts/my-reviews.ts"></script>

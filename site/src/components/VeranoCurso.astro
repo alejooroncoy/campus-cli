@@ -1,16 +1,20 @@
 ---
-import { BASE, areaLegible, carrerasDeCurso, creditos, dias, horario, modalidad, resumenCurso, sede, type Curso } from '../lib/verano';
+import { BASE, EXPLORA_URL, areaLegible, carrerasDeCurso, creditos, dias, estadoSeccion, fechaExplora, horario, listadoEnExplora, modalidad, resumenCurso, sede, sinCuposEnCurso, type Curso } from '../lib/verano';
 import VeranoProfesor from './VeranoProfesor.astro';
 interface Props { curso: Curso; etiqueta?: string; carreras?: string[]; abierto?: boolean }
 const { curso, etiqueta, carreras = [], abierto = false } = Astro.props;
 const r = resumenCurso(curso);
 const plano = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const buscar = plano(`${curso.title} ${curso.code} ${curso.sections.flatMap((s) => [...s.profesores, s.crn]).join(' ')} ${carrerasDeCurso(curso.code).map((c) => c.nombre).join(' ')} ${curso.area ?? ''}`);
-const mods = [...new Set(curso.sections.map((s) => s.modalidad))];
 const deCarreras = carrerasDeCurso(curso.code);
+// The hub already lists every career in its selector. Its search index can
+// reuse those labels rather than shipping all their names in every course.
+const buscar = plano(`${curso.title} ${curso.code} ${curso.sections.flatMap((s) => [...s.profesores, s.crn]).join(' ')} ${carreras.length ? '' : deCarreras.map((c) => c.nombre).join(' ')} ${curso.area ?? ''}`);
+const mods = [...new Set(curso.sections.map((s) => s.modalidad))];
 const visibles = deCarreras.slice(0, 2);
 const resto = deCarreras.length - visibles.length;
 const area = areaLegible(curso.area);
+const sinCupos = sinCuposEnCurso(curso);
+const sinExplora = !listadoEnExplora(curso.code);
 ---
 <details class="vc" data-curso data-q={buscar} data-carreras={carreras.join(' ')} open={abierto}>
   <summary>
@@ -20,6 +24,8 @@ const area = areaLegible(curso.area);
       <strong>{curso.title}</strong>
       <small>{curso.code}</small>
       <span class="vc-creditos">{creditos(curso.creditos)}</span>
+      {sinCupos && <span class="vc-sin-cupos" title="Banner publica este curso, pero hoy ninguna sección tiene vacantes. Puede abrirlas hasta la matrícula.">0 cupos por ahora</span>}
+      {sinExplora && <span class="vc-explora" title="Banner lo publica, pero la lista oficial de Explora todavía no lo incluye">Aún no en Explora</span>}
       <span class="vc-carreras">
         {deCarreras.length
           ? <>{visibles.map((c) => <span>{c.nombre} <em>· ciclo {c.ciclo}</em></span>)}{resto > 0 && <span class="vc-mas">+{resto} {resto === 1 ? 'carrera' : 'carreras'}</span>}</>
@@ -37,9 +43,14 @@ const area = areaLegible(curso.area);
       {area && <>Área en Banner: <b>{area}</b>.</>}
     </p>
   )}
+  {sinExplora && (
+    <p class="vc-todas vc-todas--explora">
+      Este curso figura en Banner, pero todavía no aparece en la <a href={EXPLORA_URL} rel="noopener" target="_blank">lista oficial de Explora UPC</a> (actualizada el {fechaExplora()}). Confirma con tu facultad antes de matricularte.
+    </p>
+  )}
   <ul class="vc-secciones" aria-label={`Secciones de ${curso.title}`}>
     {curso.sections.map((s) => (
-      <li class={`vs vs--${s.modalidad}`} data-seccion data-mod={s.modalidad} data-sedes={s.sedes.join(' ')} data-dias={dias(s).join(' ')}
+      <li class={`vs vs--${s.modalidad}${s.estado ? ' vs--cerrada' : ''}`} data-seccion data-mod={s.modalidad} data-estado={s.estado} data-sedes={s.sedes.join(' ')} data-dias={dias(s).join(' ')}
         data-crn={s.crn} data-codigo={curso.code} data-titulo={curso.title} data-creditos={curso.creditos} data-horario={s.bloques.length ? horario(s.bloques) : 'Sin horario fijo'}
         data-lugar={s.sedes.length ? s.sedes.map(sede).join(', ') : modalidad(s.modalidad)}
         data-bloques={s.bloques.map((b) => `${b.dia}-${b.inicio}-${b.fin}`).join(' ')}>
@@ -50,17 +61,11 @@ const area = areaLegible(curso.area);
         <div class="vs-datos">
           <span>{modalidad(s.modalidad)}{s.sedes.length ? ` · ${s.sedes.map(sede).join(', ')}` : ''}</span>
           <div class="vs-profesores" aria-label="Profesores y opiniones">{s.profesores.length ? s.profesores.map(name => <VeranoProfesor name={name} />) : <span>Profesor por asignar</span>}</div>
-          {s.cupos != null && <span><svg class="vs-i" aria-hidden="true"><use href="#vi-seat" /></svg>{s.cupos} cupos</span>}
+          {s.estado
+            ? <span class="vs-sin-cupo" title="Banner la tiene cerrada y la esconde en su buscador; puede abrirse hasta la matrícula"><svg class="vs-i" aria-hidden="true"><use href="#vi-seat" /></svg>{estadoSeccion(s.estado)}</span>
+            : s.cupos != null && <span><svg class="vs-i" aria-hidden="true"><use href="#vi-seat" /></svg>{s.cupos} cupos</span>}
         </div>
-        <div class="vs-acciones">
-          <button type="button" class="vs-nrc" data-nrc={s.crn} aria-label={`Copiar NRC ${s.crn}`}>
-            <span>NRC</span><b>{s.crn}</b><svg class="vs-i" aria-hidden="true"><use href="#vi-copy" /></svg>
-          </button>
-          <button type="button" class="vs-agregar" data-agregar={s.crn} aria-pressed="false" aria-label={`Agregar ${curso.title}, NRC ${s.crn}, a mi horario`}>
-            <span class="vs-agregar-mas" aria-hidden="true">+</span><span data-agregar-texto>Agregar</span>
-          </button>
-        </div>
-        <p class="vs-cruce" data-cruce hidden></p>
+        <div class="vs-acciones" data-acciones-pendientes><span class="vs-nrc"><span>NRC</span><b>{s.crn}</b></span></div>
       </li>
     ))}
   </ul>

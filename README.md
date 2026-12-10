@@ -6,7 +6,7 @@ Conecta tu universidad con tu terminal o asistente de IA. **Campus local vuelve 
 
 Campus es una integración no oficial. Blackboard, UPC y UPN no patrocinan este proyecto. Canvas y Moodle siguen en el roadmap.
 
-**¿Tu universidad usa Blackboard y Campus todavía no funciona allí?** [Pide soporte con un issue](https://github.com/alejooroncoy/campus-cli/issues/new?template=university-support.yml): no necesitas programar. Si quieres ayudar a adaptarlo, [los PR también son bienvenidos](CONTRIBUTING.md).
+**¿Tu universidad usa Blackboard?** Puedes agregar su aula virtual desde [Campus](https://campuscli.com), también si tiene dominio propio. Si la conexión falla, [pide soporte con un issue](https://github.com/alejooroncoy/campus-cli/issues/new?template=university-support.yml). Si quieres ayudar a adaptarlo, [los PR también son bienvenidos](CONTRIBUTING.md).
 
 ## Local gratuito y Campus Plus
 
@@ -26,7 +26,7 @@ El modo local consulta directamente los sistemas universitarios. Campus no cobra
 Requiere Node.js 22.13 o superior y un navegador para el login universitario.
 
 ```bash
-npm install -g campus-cli@3.5.0
+npm install -g campus-cli@3.6.1
 campus login
 campus courses list --json
 ```
@@ -120,7 +120,11 @@ La analítica de uso se puede desactivar con `POSTHOG_DISABLED=1`. Registra nomb
 
 Queremos que Campus llegue a más universidades y países que usan Blackboard.
 
-- **Quiero usarlo:** [abre una solicitud de soporte](https://github.com/alejooroncoy/campus-cli/issues/new?template=university-support.yml) con el nombre de tu universidad, país, enlace público al aula virtual y lo que necesitas consultar o el error que encuentras. Puedes abrir el issue aunque todavía no hayas instalado Campus.
+Agrega la URL pública de tu aula en Campus y usa el código de universidad resultante con `campus login --university <código>`. Se admiten Blackboard Classic y Ultra, con usuario y contraseña, SAML o acceso oficial mediante navegador (incluido OAuth/OIDC). El relay comprueba la identidad antes de guardar la conexión. Los permisos de cursos, materiales, tareas y notas se comprueban al usar cada función.
+
+Algunas instituciones vinculan la sesión a una red, navegador o dispositivo administrado. Conservar el User-Agent puede ayudar, pero no elimina esas políticas: si Campus no puede verificar la sesión, el alta no se da por completada. Banner, Mi UPC, Mi Mundo UPN y grabaciones dependen de las integraciones disponibles para cada universidad.
+
+- **Necesito ayuda para conectarlo:** [abre una solicitud de soporte](https://github.com/alejooroncoy/campus-cli/issues/new?template=university-support.yml) con el nombre de tu universidad, país, enlace público al aula virtual y lo que necesitas consultar o el error que encuentras. Puedes abrir el issue aunque todavía no hayas instalado Campus.
 - **Quiero ayudar a adaptarlo:** [lee la guía para contribuir](CONTRIBUTING.md), haz un fork y envía un PR a `main` con el cambio, los pasos para comprobarlo y las pruebas que ejecutaste.
 
 No publiques contraseñas, cookies, tokens ni datos personales o académicos en issues, capturas o PR. La compatibilidad se confirma al probar cada universidad; pedir soporte o abrir un PR no la habilita automáticamente en el servicio de Campus.

@@ -1,8 +1,11 @@
 ---
 import Base from '../../../../layouts/Base.astro';
+import VeranoAvisoExplora from '../../../../components/VeranoAvisoExplora.astro';
+import VeranoCampito from '../../../../components/VeranoCampito.astro';
 import VeranoCurso from '../../../../components/VeranoCurso.astro';
 import VeranoFiltros from '../../../../components/VeranoFiltros.astro';
 import VeranoHorario from '../../../../components/VeranoHorario.astro';
+import VeranoInteracciones from '../../../../components/VeranoInteracciones.astro';
 import { BASE, ORIGIN, epe } from '../../../../lib/verano';
 
 // EPE (Banner 202705) es otro ciclo con sus propios NRC; sin el bloque no hay página.
@@ -23,8 +26,9 @@ const schemas = [
 ];
 ---
 <Base title={title} description={description} canonical={url} schemas={schemas}
+  ogImage={`${ORIGIN}/assets/og-verano-2027-epe-v2.jpg`} ogImageAlt="Cursos de verano 2027 UPC EPE: horarios, profes y NRC"
   ogTitle="Cursos de verano 2027 UPC EPE" headerAction={{ label: 'Probar Campus', href: '/?utm_source=verano-2027-epe&utm_medium=web' }}>
-  <link slot="head" rel="stylesheet" href="/verano.css?v=32" />
+  <link slot="head" rel="stylesheet" href="/verano.css?v=38" />
   <main class="verano" data-verano-programa="epe">
     <header class="v-hero">
       <p class="v-eyebrow">UPC · EPE · Verano 2027</p>
@@ -35,8 +39,12 @@ const schemas = [
 
     <aside class="v-franja-aviso" aria-label="Antes de matricularte">
       <span class="v-aviso-i" aria-hidden="true">!</span>
-      <p><strong>Antes de matricularte:</strong> Banner solo publica las secciones con cupo libre, y la programación puede cambiar hasta la matrícula. Si un curso no aparece aquí, no significa que no se vaya a dictar: revisa Banner o pregunta en tu facultad. Los cupos son de la fecha de actualización. Los NRC de EPE no son los de Pregrado: usa los de esta página. Campus no está afiliado a la UPC. Los datos vienen de la programación pública de Banner.</p>
+      <p><strong>Antes de matricularte:</strong> El buscador de Banner esconde las secciones llenas o cerradas; aquí también aparecen, marcadas con 0 cupos. La programación puede cambiar hasta la matrícula. Si un curso no aparece aquí, no significa que no se vaya a dictar: revisa Banner o pregunta en tu facultad. Los cupos son de la fecha de actualización. Los NRC de EPE no son los de Pregrado: usa los de esta página. Campus no está afiliado a la UPC. Los datos vienen de la programación pública de Banner.</p>
     </aside>
+
+    <VeranoAvisoExplora cursos={cursos} />
+
+    <VeranoCampito origen="verano-2027-epe" programa="epe" />
 
     <div class="v-layout">
       <aside class="v-lado">
@@ -56,5 +64,6 @@ const schemas = [
       </section>
     </div>
   </main>
+  <VeranoInteracciones />
   <script>import '../../../../scripts/verano.ts'; import '../../../../scripts/verano-horario.ts'; import '../../../../scripts/verano-profes.ts';</script>
 </Base>

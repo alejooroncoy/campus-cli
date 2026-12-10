@@ -1,46 +1,97 @@
 ---
 import Base from "../../layouts/Base.astro";
-import { PROFESSOR_UNIVERSITIES } from "../../lib/professor-universities.mjs";
-// Enlace único de reseñas (campuscli.com/resena): profe y curso con autocompletado, el alumno escribe
-// sin cuenta y «Enviar reseña» entra o crea la cuenta con Google. La universidad sale del profe elegido.
+// Google antes del formulario. Volver del acceso nunca publica una reseña.
 ---
-<Base title="Escribe la reseña de tu profe | Campus"
-  description="Cuenta cómo te fue con tu profe en un solo paso. Busca a tu profe y tu curso, escribe tu experiencia y envíala. Tu nombre no se muestra."
+<Base compact headerAction={{label:"Cerrar",href:"/profes/",id:"review-close"}} title="Escribe la reseña de tu profe | Campus"
+  description="Entra gratis y cuenta cómo te fue con tu profe. Busca tu universidad y profesor, escribe tu experiencia y envíala. Tu nombre no se muestra."
   canonical="https://campuscli.com/profes/resena/" robots="noindex,follow"
   ogImage="https://campuscli.com/assets/og-resena.jpg" ogImageType="image/jpeg"
   ogImageAlt="¿Cómo te fue con tu profe? Cuéntalo en un minuto, sin tu nombre. campuscli.com/resena">
   <main class="resena shell" data-review-link>
     <header class="resena__head">
-      <p class="resena__eyebrow">Reseña de estudiante</p>
-      <h1>Cuenta cómo te fue con tu profe</h1>
-      <p class="resena__sub">Tu nombre no se muestra. Buena, regular o mala, todo ayuda al que se matricula.</p>
+      <h1 data-review-heading>Tu experiencia ayuda a elegir mejor.</h1>
+      <p class="resena__sub" data-review-subtitle>Entra gratis para escribir tu reseña.<br />Tu nombre no se publica.</p>
     </header>
 
-    <form class="resena__card" data-review-link-form novalidate>
-      <div class="resena__field">
-        <label for="resena-profe">Profe</label>
+    <section class="resena__card resena__auth" data-review-auth aria-label="Acceso para escribir una reseña">
+      <p class="resena__sub" data-review-auth-raffle hidden>Si participas en el sorteo, usamos tu cuenta para registrar tus oportunidades y contactarte si ganas.</p>
+      <p class="resena__hint" role="status" data-review-auth-status>Comprobando tu sesión…</p>
+      <button type="button" class="resena__button resena__button--light resena__google" data-review-login disabled>
+        <svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#4285f4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.9h11a9.4 9.4 0 0 1-4.1 6.2v5h6.7c3.9-3.6 6-8.8 6-15z"/><path fill="#34a853" d="M24 44c5.5 0 10.2-1.8 13.6-4.5l-6.7-5c-1.8 1.2-4.1 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.5H5.7v5.2A20 20 0 0 0 24 44z"/><path fill="#fbbc05" d="M12.6 27.9a12 12 0 0 1 0-7.8v-5.2H5.7a20 20 0 0 0 0 18.2z"/><path fill="#ea4335" d="M24 11.6c3 0 5.7 1 7.8 3l5.8-5.8A19.4 19.4 0 0 0 24 4 20 20 0 0 0 5.7 14.9l6.9 5.2c1.6-4.9 6.1-8.5 11.4-8.5z"/></svg>
+        <span data-review-login-label>Continuar con Google</span>
+      </button>
+      <p class="resena__legal">Tu cuenta Campus es gratis. Al continuar, aceptas los <a href="/terminos/" target="_blank" rel="noopener noreferrer">términos</a> y la <a href="/privacidad/" target="_blank" rel="noopener noreferrer">política de privacidad</a>.</p>
+    </section>
+
+    <form class="resena__card" data-review-link-form novalidate hidden>
+      <div class="resena__field" data-other-university>
+        <div class="resena__field-head">
+          <label for="resena-universidad" data-university-label>Universidad</label>
+          <div class="resena__add-entry" data-university-hint>
+          <button type="button" class="resena__add-button" data-university-create disabled><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Agregar universidad</button>
+          </div>
+        </div>
+        <div class="resena__chip" data-university-chip hidden>
+          <span data-university-chip-text></span>
+          <button type="button" class="resena__chip-x" data-university-clear aria-label="Cambiar de universidad"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
+        </div>
+        <div class="resena__combo" data-university-combo>
+          <input id="resena-universidad" type="text" autocomplete="off" maxlength="160" placeholder="Busca por nombre o siglas" disabled
+            role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="resena-universidad-list" data-university-input />
+          <ul id="resena-universidad-list" class="resena__list" role="listbox" hidden data-university-list></ul>
+        </div>
+
+        <div class="resena__manual" data-university-create-panel hidden>
+          <input id="resena-universidad-nueva" type="text" maxlength="160" autocomplete="off" placeholder="Nombre completo de tu universidad" aria-describedby="resena-universidad-nueva-hint" data-university-create-input />
+          <p id="resena-universidad-nueva-hint" class="resena__hint">Puedes agregarla aunque todavía no esté en Campus.</p>
+          <p class="resena__hint resena__manual-error" data-university-create-error role="alert" hidden></p>
+          <div class="resena__manual-actions">
+            <button type="button" class="resena__button resena__button--light" data-university-create-confirm>Usar esta universidad</button>
+            <button type="button" class="resena__text-button" data-university-create-cancel>Volver a buscar</button>
+          </div>
+        </div>
+      </div>
+      <div class="resena__field" data-professor-field>
+        <div class="resena__field-head">
+          <label for="resena-profe" data-professor-label>¿Quién fue tu profe?</label>
+          <div class="resena__add-entry" data-professor-create-entry>
+          <button type="button" class="resena__add-button" data-professor-create disabled><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Agregar profesor</button>
+          </div>
+        </div>
         <div class="resena__chip" data-professor-chip hidden>
           <span data-professor-chip-text></span>
-          <button type="button" class="resena__chip-x" data-professor-clear aria-label="Cambiar de profe">×</button>
+          <button type="button" class="resena__chip-x" data-professor-clear aria-label="Cambiar de profe"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
         </div>
         <div class="resena__combo" data-professor-combo>
-          <input id="resena-profe" type="text" autocomplete="off" maxlength="80" placeholder="Nombre o apellido"
+          <input id="resena-profe" type="text" autocomplete="off" maxlength="80" placeholder="Primero elige tu universidad" disabled
             role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="resena-profe-list" data-professor-input />
           <ul id="resena-profe-list" class="resena__list" role="listbox" hidden data-professor-list></ul>
         </div>
-        <fieldset class="resena__unis" data-new-university hidden>
-          <legend>¿De qué universidad es?</legend>
-          <div class="resena__uni-options">
-            {PROFESSOR_UNIVERSITIES.map(u => <label><input type="radio" name="universidad" value={u.slug} /><span>{u.shortName}</span></label>)}
+
+        <p class="resena__hint" data-professor-university-hint>Elige primero tu universidad.</p>
+        <div class="resena__manual" data-professor-create-panel hidden>
+          <input id="resena-profe-nuevo" type="text" maxlength="80" autocomplete="off" placeholder="Ej. Rosa Quispe" aria-describedby="resena-profe-nuevo-hint" data-professor-create-input />
+          <p id="resena-profe-nuevo-hint" class="resena__hint">Escribe su nombre y apellido. Podrás dejar tu reseña aquí mismo.</p>
+          <p class="resena__hint resena__manual-error" data-professor-create-error role="alert" hidden></p>
+          <div class="resena__manual-actions">
+            <button type="button" class="resena__button resena__button--light" data-professor-create-confirm>Usar este profesor</button>
+            <button type="button" class="resena__text-button" data-professor-create-cancel>Volver a buscar</button>
           </div>
-        </fieldset>
+        </div>
       </div>
 
-      <div class="resena__field">
-        <label for="resena-curso">Curso <span class="resena__optional">opcional</span></label>
+      <div class="resena__field" data-review-experience-field>
+        <label for="resena-texto">¿Cómo te fue?</label>
+        <textarea id="resena-texto" name="text" rows="5" minlength="10" maxlength="1500" aria-describedby="resena-texto-hint" data-review-text
+          placeholder="¿Cómo enseña y evalúa? ¿Qué te habría servido saber antes de llevarlo?"></textarea>
+        <p id="resena-texto-hint" class="resena__hint resena__text-hint"><span>Sin insultos ni datos personales.</span><span><span data-review-count>0</span>/1500</span></p>
+      </div>
+
+      <div class="resena__field" data-review-course-field>
+        <label for="resena-curso">Curso <span class="resena__optional" data-course-optional>Opcional</span></label>
         <div class="resena__chip" data-course-chip hidden>
           <span data-course-chip-text></span>
-          <button type="button" class="resena__chip-x" data-course-clear aria-label="Cambiar de curso">×</button>
+          <button type="button" class="resena__chip-x" data-course-clear aria-label="Cambiar de curso"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
         </div>
         <div class="resena__combo" data-course-combo>
           <input id="resena-curso" type="text" autocomplete="off" maxlength="120" placeholder="Nombre o código del curso"
@@ -48,20 +99,25 @@ import { PROFESSOR_UNIVERSITIES } from "../../lib/professor-universities.mjs";
           <ul id="resena-curso-list" class="resena__list" role="listbox" hidden data-course-list></ul>
         </div>
       </div>
-
-      <div class="resena__field">
-        <label for="resena-texto">Tu experiencia</label>
-        <textarea id="resena-texto" name="text" rows="5" minlength="10" maxlength="1500" data-review-text
-          placeholder="Cómo explica, cómo evalúa, qué te hubiera servido saber antes de llevarlo."></textarea>
-        <p class="resena__hint"><span data-review-count>0</span>/1500 · Sin insultos, correos ni teléfonos.</p>
+      <div class="resena__field" data-review-rating-field>
+        <label for="resena-nota">Nota al profesor <span class="resena__optional">Opcional · De 0 a 10</span></label>
+        <select id="resena-nota" name="rating" data-review-rating>
+          <option value="">Sin nota</option>
+          {Array.from({length:11},(_,n)=><option value={n}>{n}</option>)}
+        </select>
+      </div>
+      <div class="resena__field" data-review-term-field>
+        <label for="resena-ciclo">Ciclo <span class="resena__optional" data-term-optional>Opcional</span></label>
+        <input id="resena-ciclo" type="text" maxlength="6" placeholder="Ej. 2026-2" autocomplete="off" data-review-term />
       </div>
 
-      <fieldset class="resena__field resena__rating">
-        <legend>Nota al profe <span class="resena__optional">opcional, de 0 a 10</span></legend>
-        <div class="resena__scale">
-          {Array.from({ length: 11 }, (_, n) => <label><input type="radio" name="rating" value={n} /><span>{n}</span></label>)}
-        </div>
-      </fieldset>
+      <section class="resena__raffle" data-review-raffle hidden aria-labelledby="resena-sorteo-title">
+        <h2 id="resena-sorteo-title">¿Quieres participar por S/15?</h2>
+        <p class="resena__hint" data-raffle-status role="status">Comprobando el sorteo…</p>
+        <label class="resena__raffle-choice"><input type="checkbox" data-raffle-consent disabled /><span>Quiero participar.<small>Declaro que llevé este curso, tengo 18 años o más, resido en Perú y acepto las <a href="/sorteos/bases/" target="_blank" rel="noopener noreferrer">bases del sorteo</a>.</small></span></label>
+        <button class="resena__text-button" type="button" data-raffle-retry hidden>Volver a comprobar</button>
+        <p class="resena__hint" data-raffle-fields hidden>Para participar, completa el curso, el ciclo y al menos 40 caracteres. Tu reseña indicará que se recogió en una campaña con sorteo.</p>
+      </section>
 
       <div class="resena__confirm" data-university-panel hidden role="group" aria-labelledby="resena-uni-title">
         <p id="resena-uni-title" data-university-text></p>
@@ -70,18 +126,23 @@ import { PROFESSOR_UNIVERSITIES } from "../../lib/professor-universities.mjs";
       </div>
 
       <p class="resena__error" data-review-error role="alert" hidden></p>
-      <button type="submit" class="resena__button" data-review-submit>Enviar reseña</button>
-      <p class="resena__legal" data-review-legal>Al enviar, entras con Google. Si no tienes cuenta Campus, se crea gratis.{" "}
-        <a href="/terminos/" target="_blank" rel="noopener">Términos</a> · <a href="/privacidad/" target="_blank" rel="noopener">Privacidad</a></p>
+      <div class="resena__submit-area">
+        <button type="submit" class="resena__button" data-review-submit>Enviar reseña</button>
+        <p class="resena__legal" data-review-legal>Tu nombre no se publica en la reseña.</p>
+      </div>
     </form>
 
     <section class="resena__card resena__done" data-review-done hidden aria-live="polite">
-      <div class="resena__check" aria-hidden="true">✓</div>
+      <div class="resena__check" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m5 12 4 4L19 6" /></svg></div>
       <h2 tabindex="-1" data-done-title>Reseña enviada</h2>
       <p data-done-message></p>
+      <p class="resena__receipt" data-raffle-receipt hidden></p>
       <div class="resena__done-actions">
+        <h3 class="resena__next-title">¿Tienes otra reseña?</h3>
+        <button type="button" class="resena__button" data-review-another>Escribir otra reseña</button>
+        <a class="resena__button resena__button--light" href="/app/mis-resenas/" data-done-reviews>Terminé</a>
+        <a class="resena__button resena__button--light" href="/escribir-mi-resena/#participaciones" data-done-raffle hidden>Ver mis participaciones</a>
         <a class="resena__button resena__button--light" data-done-profile hidden>Ver su ficha</a>
-        <button type="button" class="resena__button" data-review-another>Reseñar a otro profe</button>
       </div>
     </section>
     <noscript><p>Activa JavaScript para escribir tu reseña. También puedes buscar a tu profe en <a href="/profes/">Profesores</a>.</p></noscript>
@@ -90,47 +151,84 @@ import { PROFESSOR_UNIVERSITIES } from "../../lib/professor-universities.mjs";
 </Base>
 
 <style is:global>
-  .resena{--r-ink:#102e3d;--r-muted:#526e7b;--r-line:#d8e6eb;--r-accent:#176c9d;--r-dark:#172e3b;color:var(--r-ink);max-width:640px;margin:0 auto;padding:40px 16px 80px;box-sizing:border-box}
+  body:has([data-review-link]){background:#f4f8f8}
+  body:has([data-review-link])>.site-header,body:has([data-review-link])>.site-header.is-scrolled{position:static;width:min(520px,calc(100% - 40px));min-height:72px;display:flex;padding:0!important;border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;transition:none;gap:16px}
+  body:has([data-review-link]) .site-header .brand{font-size:19px;transition:none}
+  body:has([data-review-link]) .site-header .brand img{width:30px;height:30px;transition:none}
+  body:has([data-review-link]) .site-header__actions{margin:0;padding:0;border:0}
+  body:has([data-review-link]) .site-header__plain{display:flex;align-items:center;min-height:44px;padding:0 4px;color:#526e7b}
+  body:has([data-review-link]) .site-compact-footer{width:min(520px,calc(100% - 40px));flex-direction:column;gap:8px;padding:20px 0 28px;margin:0 auto;font-size:12px}
+  body:has([data-review-link]) .site-compact-footer>div{gap:2px 16px}
+  body:has([data-review-link]) .site-compact-footer a{display:inline-flex;align-items:center;min-height:32px}
+  .resena{--r-ink:#102e3d;--r-muted:#526e7b;--r-line:#ccdce2;--r-accent:#176c9d;--r-dark:#172e3b;color:var(--r-ink);width:100%;max-width:560px;margin:0 auto;padding:24px 20px 36px;box-sizing:border-box;caret-color:var(--r-accent)}
   .resena [hidden]{display:none!important}
-  .resena__eyebrow{color:#25718c;font-size:.78rem;font-weight:700;margin:0}
-  .resena__head h1{font-size:clamp(1.7rem,5vw,2.4rem);line-height:1.12;letter-spacing:-.04em;margin:10px 0 10px;text-wrap:balance}
-  .resena__sub{color:var(--r-muted);margin:0 0 22px;font-size:.98rem}
-  .resena__card{background:#fff;border:1px solid var(--r-line);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:18px;box-sizing:border-box}
-  .resena__field{display:flex;flex-direction:column;gap:7px;border:0;margin:0;padding:0;min-width:0}
-  .resena__field>label,.resena__field>legend,.resena__unis legend{font-size:.86rem;font-weight:650;padding:0}
-  .resena__optional{color:var(--r-muted);font-weight:400;font-size:.78rem;margin-left:4px}
-  .resena input[type=text],.resena textarea{width:100%;box-sizing:border-box;border:1px solid #c9d8de;border-radius:10px;padding:11px 12px;font:inherit;font-size:1rem;color:var(--r-ink);background:#fbfdfe}
-  .resena input[type=text]:focus,.resena textarea:focus{outline:2px solid var(--r-accent);outline-offset:1px;border-color:transparent}
-  .resena textarea{resize:vertical;min-height:120px}
+  .resena ::selection{background:#caeaf3;color:var(--r-ink)}
+  .resena :focus-visible{outline:2px solid var(--r-accent);outline-offset:3px}
+  .resena__head{margin-bottom:30px}
+  .resena__head h1{font-size:clamp(1.75rem,5vw,2rem);line-height:1.15;letter-spacing:-.03em;margin:0 0 12px;text-wrap:balance}
+  .resena__sub{color:var(--r-muted);margin:0;font-size:1rem;line-height:1.5}
+  .resena__card{display:flex;flex-direction:column;gap:24px;min-width:0}
+  .resena__auth{gap:20px}
+  .resena__button.resena__google{display:flex;align-items:center;justify-content:center;gap:12px}
+  .resena__google svg{flex-shrink:0}
+  .resena__google:disabled{opacity:.65;cursor:progress}
+  .resena__auth .resena__legal a{text-decoration:underline;text-underline-offset:3px}
+  .resena__field{display:flex;flex-direction:column;gap:8px;border:0;margin:0;padding:0;min-width:0}
+  .resena__field>label,.resena__field-head>label{font-size:.875rem;font-weight:650}
+  .resena__optional{color:var(--r-muted);font-weight:400;font-size:.8rem;margin-left:6px}
+  .resena input[type=text],.resena textarea,.resena select{width:100%;min-height:50px;box-sizing:border-box;border:1px solid var(--r-line);border-radius:12px;padding:13px 14px;font:inherit;font-size:1rem;line-height:1.4;color:var(--r-ink);background:#fff}
+  .resena input::placeholder,.resena textarea::placeholder{color:#59727e;opacity:1}
+  .resena input:disabled{background:#edf3f5;color:var(--r-muted)}
+  .resena select{appearance:none;-webkit-appearance:none;height:50px;padding-right:42px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23526e7b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;background-size:18px}
+  .resena input[type=text]:focus,.resena textarea:focus,.resena select:focus{outline:2px solid var(--r-accent);outline-offset:2px}
+  .resena textarea{resize:vertical;min-height:156px}
   .resena__combo{position:relative}
-  .resena__list{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;background:#fff;border:1px solid var(--r-line);border-radius:12px;box-shadow:0 12px 32px #102e3d1f;max-height:300px;overflow-y:auto}
-  .resena__list li{padding:10px 10px;border-radius:8px;cursor:pointer;font-size:.94rem;display:flex;justify-content:space-between;gap:10px}
-  .resena__list li small{color:var(--r-muted);white-space:nowrap}
+  .resena__list{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 6px);margin:0;padding:5px;list-style:none;background:#fff;border-radius:12px;box-shadow:0 8px 28px #102e3d26;max-height:260px;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#91adbb #f4f8f8;scrollbar-width:thin}
+  .resena__list li{min-height:44px;box-sizing:border-box;padding:12px 10px;border-radius:8px;cursor:pointer;font-size:.94rem;line-height:1.4;display:flex;justify-content:space-between;gap:10px;overflow-wrap:anywhere}
+  .resena__list li small{color:var(--r-muted);flex-shrink:0}
   .resena__list li[aria-selected=true],.resena__list li:hover{background:#edf7fd}
   .resena__list li.resena__add{color:var(--r-accent);font-weight:600}
   .resena__list li.resena__note{color:var(--r-muted);cursor:default;font-size:.82rem;background:none}
-  .resena__chip{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#edf7fd;color:#125a85;border:1px solid #bfe0f2;border-radius:10px;padding:9px 10px 9px 12px;font-size:.95rem}
-  .resena__chip-x{border:0;background:transparent;color:inherit;font-size:1.3rem;line-height:1;cursor:pointer;padding:0 4px}
-  .resena__unis{border:0;margin:6px 0 0;padding:0;min-width:0;display:flex;flex-direction:column;gap:7px}
-  .resena__uni-options,.resena__scale{display:flex;flex-wrap:wrap;gap:6px}
-  .resena__uni-options label,.resena__scale label{position:relative;cursor:pointer}
-  .resena__uni-options input,.resena__scale input{position:absolute;opacity:0;width:1px;height:1px}
-  .resena__uni-options span,.resena__scale span{display:block;border:1px solid #c9d8de;border-radius:9px;padding:8px 12px;font-size:.9rem;min-width:18px;text-align:center}
-  .resena__scale span{padding:8px 0;width:38px}
-  .resena__uni-options input:checked+span,.resena__scale input:checked+span{background:var(--r-dark);border-color:var(--r-dark);color:#fff}
-  .resena__uni-options input:focus-visible+span,.resena__scale input:focus-visible+span{outline:2px solid var(--r-accent);outline-offset:2px}
-  .resena__hint{color:var(--r-muted);font-size:.8rem;margin:0}
-  .resena__button{display:block;width:100%;box-sizing:border-box;border:0;border-radius:12px;background:var(--r-dark);color:#fff;font:inherit;font-weight:650;font-size:1rem;padding:14px;cursor:pointer;text-align:center;text-decoration:none}
-  .resena__button[aria-busy=true]{opacity:.7;cursor:progress}
-  .resena__button--light{background:#fff;color:var(--r-ink);border:1px solid #c9d8de}
-  .resena__legal{color:var(--r-muted);font-size:.8rem;text-align:center;margin:-6px 0 0}
-  .resena__legal a{color:inherit}
-  .resena__error{background:#fdeeee;color:#8a2323;border-radius:10px;padding:10px 12px;margin:0;font-size:.9rem}
-  .resena__confirm{border:1px solid #f0d58c;background:#fff8e6;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+  .resena__chip{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff;color:var(--r-ink);border:1px solid var(--r-line);border-radius:12px;min-height:50px;padding:2px 3px 2px 14px;font-size:1rem;line-height:1.4}
+  .resena__chip-x{display:flex;align-items:center;justify-content:center;flex-shrink:0;border:0;border-radius:8px;background:transparent;color:var(--r-muted);min-height:44px;width:44px;cursor:pointer;padding:0}
+  .resena__chip-x:hover{background:#edf3f5}
+  .resena__chip>span{min-width:0;overflow-wrap:anywhere}
+  .resena__field-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  .resena__add-entry{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;color:var(--r-muted);font-size:.8rem}
+  .resena__add-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 12px;border:1px solid var(--r-line);border-radius:10px;background:#fff;color:var(--r-accent);font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+  .resena__add-button:hover{background:#edf7fd}
+  .resena__add-button:disabled{opacity:.55;cursor:wait}
+  .resena__manual{display:flex;flex-direction:column;gap:10px}
+  .resena__manual-actions{display:flex;flex-direction:column;gap:2px}
+  .resena__manual-actions .resena__text-button{align-self:center}
+  .resena__manual .resena__manual-error{color:#8a2323}
+  .resena input[aria-invalid=true]{border-color:#a33737}
+  .resena__hint{color:var(--r-muted);font-size:.78rem;line-height:1.5;margin:0}
+  .resena__text-hint{display:flex;justify-content:space-between;gap:12px}
+  .resena__text-hint>span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+  .resena__raffle{display:flex;flex-direction:column;gap:12px;border-top:1px solid #d8e6eb;padding-top:22px}
+  .resena__raffle h2{font-size:1rem;line-height:1.4;letter-spacing:0;margin:0}
+  .resena__raffle-choice{display:flex;align-items:flex-start;gap:12px;cursor:pointer;min-height:44px;font-size:.9rem;font-weight:600;line-height:1.5}
+  .resena__raffle-choice input{width:21px;height:21px;margin:2px 0;flex-shrink:0;accent-color:var(--r-dark)}
+  .resena__raffle-choice small{display:block;color:var(--r-muted);font-size:.78rem;font-weight:400;line-height:1.5;margin-top:4px}
+  .resena__raffle-choice a{text-decoration:underline;text-underline-offset:3px}
+  .resena__text-button{align-self:flex-start;min-height:44px;padding:0;border:0;background:transparent;color:var(--r-accent);font:inherit;font-size:.85rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  .resena__done .resena__receipt{background:#e8f3f7;border-radius:12px;padding:16px;box-sizing:border-box;width:100%;color:var(--r-ink);overflow-wrap:anywhere}
+  .resena__submit-area{display:flex;flex-direction:column;gap:12px}
+  .resena__button{display:block;width:100%;min-height:52px;box-sizing:border-box;border:0;border-radius:12px;background:var(--r-dark);color:#fff;font:inherit;font-weight:650;font-size:1rem;line-height:1.4;padding:14px 16px;cursor:pointer;text-align:center;text-decoration:none}
+  .resena__button:hover{background:#254757}
+  .resena__button[aria-busy=true]{opacity:.65;cursor:progress}
+  .resena__button--light{background:#fff;color:var(--r-ink);border:1px solid var(--r-line)}
+  .resena__button--light:hover{background:#edf3f5}
+  .resena__legal{color:var(--r-muted);font-size:.78rem;line-height:1.5;text-align:center;margin:0}
+  .resena__error{background:#fdeeee;color:#8a2323;border-radius:12px;padding:12px 14px;margin:0;font-size:.9rem;line-height:1.5}
+  .resena__confirm{border:1px solid #e6cf96;background:#fff8e6;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px}
   .resena__confirm p{margin:0}
-  .resena__done{align-items:center;text-align:center}
-  .resena__done h2{margin:0;font-size:1.4rem}
-  .resena__done p{margin:0;color:var(--r-muted)}
-  .resena__check{width:54px;height:54px;border-radius:50%;background:#e3f5ec;color:#1e7a4d;display:flex;align-items:center;justify-content:center;font-size:1.6rem}
-  .resena__done-actions{display:flex;flex-direction:column;gap:8px;width:100%}
+  .resena__done{align-items:center;text-align:center;padding-block:32px;gap:20px}
+  .resena__done h2{margin:0;font-size:1.5rem;letter-spacing:-.02em}
+  .resena__done p{margin:0;color:var(--r-muted);line-height:1.5}
+  .resena__check{width:54px;height:54px;border-radius:50%;background:#e3f5ec;color:#1e7a4d;display:flex;align-items:center;justify-content:center}
+  .resena__done-actions{display:flex;flex-direction:column;gap:10px;width:100%}
+  .resena__next-title{margin:4px 0 2px;font-size:1rem;line-height:1.4;letter-spacing:0}
+  @media(min-width:720px){.resena{padding-top:42px;padding-bottom:48px}.resena__head{margin-bottom:36px}}
 </style>

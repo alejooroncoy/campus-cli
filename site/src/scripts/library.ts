@@ -21,19 +21,20 @@ type Data = {
   evaluator: string;
   period: string;
   stage: string;
-  group: boolean;
+  group: boolean | null;
   grade: { score: number; maxScore: number } | null;
   feedback: string;
   rubricStatus: string;
   rubricTitle: string;
   criteria: Row[];
 };
+type Course = { id: number; name: string; code: string | null; university: string };
 type Work = {
   id: string;
   revision: number;
   status: string;
   data: Data;
-  course: { id: number; name: string; code: string | null; university: string };
+  course: Course;
   files: { id: string; name: string; size: number }[];
   note?: string;
   credits?: number;
@@ -76,7 +77,7 @@ function publicPath(w: Work) {
 }
 function detail(w: Work) {
   const d = w.data;
-  return `<h3>${e(d.title)}</h3><p class="lib-pre">${e(d.summary)}</p><p>${e(w.course.university)} · ${e(w.course.name)} ${e(w.course.code)} · Por ${e(d.author)}</p><dl class="lib-facts"><div><dt>Profesor</dt><dd>${e(d.professor || "No informado")}</dd></div><div><dt>Evaluador</dt><dd>${e(d.evaluator || "No informado")}</dd></div><div><dt>Periodo</dt><dd>${e(d.period || "No informado")}</dd></div><div><dt>Entrega</dt><dd>${e(d.stage)} · ${d.group ? "Grupal" : "Individual"}</dd></div></dl><span class="lib-badge">Evaluación declarada por el autor</span><p class="lib-grade">${d.grade ? `${e(d.grade.score)} <span>/ ${e(d.grade.maxScore)}</span>` : "Nota no compartida"}</p><h3>Feedback del profesor compartido por el autor</h3><p class="lib-pre">${e(d.feedback || "No compartido")}</p><h3>${e(d.rubricTitle || "Rúbrica")}</h3>${d.rubricStatus === "available" ? `<div class="lib-table-wrap"><table><thead><tr><th>Criterio</th><th>Puntaje</th><th>Feedback</th></tr></thead><tbody>${d.criteria.map((c) => `<tr><th scope="row">${e(c.name)}</th><td data-label="Puntaje">${e(c.score ?? "—")} / ${e(c.maxScore ?? "—")}</td><td class="lib-pre" data-label="Feedback">${e(c.comment || "No compartido")}</td></tr>`).join("")}</tbody></table></div>` : `<p>${e(({ unavailable: "No disponible / no compartida", restricted: "Acceso restringido", not_graded: "Todavía no calificada", no_rubric: "El autor indica que no tuvo rúbrica" } as Record<string, string>)[d.rubricStatus])}</p>`}<h3>Archivos que acompañan la ficha</h3><ul class="lib-files">${w.files.map((f) => `<li><span>${e(f.name)}<small>${Math.ceil(f.size / 1024)} KB</small></span><a href="/api/app/library/works/${w.id}/files/${f.id}">Descargar y revisar</a></li>`).join("")}</ul>`;
+  return `<h3>${e(d.title)}</h3>${d.summary ? `<p class="lib-pre">${e(d.summary)}</p>` : ""}<p>${e(w.course.university)} · ${e(w.course.name)} ${e(w.course.code)} · Por ${e(d.author)}</p><dl class="lib-facts"><div><dt>Profesor</dt><dd>${e(d.professor || "No informado")}</dd></div><div><dt>Evaluador</dt><dd>${e(d.evaluator || "No informado")}</dd></div><div><dt>Periodo</dt><dd>${e(d.period || "No informado")}</dd></div><div><dt>Entrega</dt><dd>${e(d.stage)} · ${d.group === null ? "Autoría sin indicar" : d.group ? "Grupal" : "Individual"}</dd></div></dl><span class="lib-badge">Evaluación declarada por el autor</span><p class="lib-grade">${d.grade ? `${e(d.grade.score)} <span>/ ${e(d.grade.maxScore)}</span>` : "Nota no compartida"}</p><h3>Feedback del profesor compartido por el autor</h3><p class="lib-pre">${e(d.feedback || "No compartido")}</p><h3>${e(d.rubricTitle || "Rúbrica")}</h3>${d.rubricStatus === "available" ? `<div class="lib-table-wrap"><table><thead><tr><th>Criterio</th><th>Puntaje</th><th>Feedback</th></tr></thead><tbody>${d.criteria.map((c) => `<tr><th scope="row">${e(c.name)}</th><td data-label="Puntaje">${e(c.score ?? "—")} / ${e(c.maxScore ?? "—")}</td><td class="lib-pre" data-label="Feedback">${e(c.comment || "No compartido")}</td></tr>`).join("")}</tbody></table></div>` : `<p>${e(({ unavailable: "No disponible / no compartida", restricted: "Acceso restringido", not_graded: "Todavía no calificada", no_rubric: "El autor indica que no tuvo rúbrica" } as Record<string, string>)[d.rubricStatus])}</p>`}<h3>Archivos que acompañan la ficha</h3><ul class="lib-files">${w.files.map((f) => `<li><span>${e(f.name)}<small>${Math.ceil(f.size / 1024)} KB</small></span><a href="/api/app/library/works/${w.id}/files/${f.id}">Descargar y revisar</a></li>`).join("")}</ul>`;
 }
 export function initLibrary(root: HTMLElement) {
   if (root.dataset.ready) return;
@@ -84,16 +85,13 @@ export function initLibrary(root: HTMLElement) {
   const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
     root.querySelector<T>(selector)!;
   const form = $<HTMLFormElement>("[data-lib-form]"),
-    preview = $("[data-lib-preview]"),
     status = $("[data-lib-status]");
   let current: Work | null = null,
     requestId: string = crypto.randomUUID(),
     busy = false,
     minePage = 1,
     queuePage = 1,
-    admin = false,
-    searchVersion = 0;
-  let stage = 1;
+    admin = false;
   let view = "overview";
   let unsaved = false;
   let draftStore: LibraryDraftStore<Recovery> | null = null;
@@ -109,24 +107,13 @@ export function initLibrary(root: HTMLElement) {
   let retryConnection = true, transientCloudFailure = false;
   let sessionGeneration = 0;
   let refreshVersionList = () => {};
-  if ('serviceWorker' in navigator) {
-    const offlineAvailability = async () => {
-      try {
-        if (await caches.match('/library-offline.html')) $('[data-lib-offline-ready]').textContent = 'Editor disponible sin conexión. Comprueba también «Guardado en este navegador» antes de cerrar.';
-      } catch { /* Editing and server saving remain available without CacheStorage. */ }
-    };
-    void navigator.serviceWorker.register('/sw.js').then(async registration => {
-      navigator.serviceWorker.addEventListener('controllerchange', offlineAvailability);
-      registration.addEventListener('updatefound', () => registration.installing?.addEventListener('statechange', offlineAvailability));
-      await navigator.serviceWorker.ready;
-      await offlineAvailability();
-    }).catch(() => { $('[data-lib-offline-ready]').textContent = 'No pudimos preparar la apertura sin conexión. Mantén esta pestaña abierta hasta recuperar internet.'; });
-  } else $('[data-lib-offline-ready]').textContent = 'Este navegador no permite abrir el editor sin conexión.';
+  if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => {});
   function offlineControls() {
-    $('[data-lib-save]').firstChild!.textContent = offlineMode ? 'Guardar en este navegador ' : 'Guardar y revisar ';
-    $('[data-lib-search]').toggleAttribute('disabled', offlineMode);
+    $('[data-lib-save-label]').textContent = offlineMode ? 'Guardar borrador' : 'Enviar a revisión';
+    $('[data-lib-consent]').hidden = offlineMode;
     $('[data-lib-new]').toggleAttribute('disabled', offlineMode);
-    $<HTMLFormElement>('[data-lib-submit]').hidden = offlineMode || !current;
+    root.toggleAttribute("data-offline", offlineMode);
+    if (offlineMode) closeCourseOptions();
   }
   const cloudStatus = (text: string, error = false) => {
     $("[data-lib-cloud-text]").textContent = text;
@@ -219,13 +206,13 @@ export function initLibrary(root: HTMLElement) {
         Array.from(box.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[data-field]"), field => [field.dataset.field!, field.value]),
       )),
       courses: Array.from((input("courseId") as HTMLSelectElement).options, option => ({ value: option.value, label: option.text })),
-      current: current ? {id:current.id,revision:current.revision} : deferredCurrent, work: current, requestId, stage, unsaved,
+      current: current ? {id:current.id,revision:current.revision} : deferredCurrent, work: current, requestId, stage: current && !unsaved ? 3 : 1, unsaved,
       cloudRevision:cloud?.revision ?? cloudBase,
       cloudMutation:cloud?.mutationId ?? cloudLastMutation,
       cloudDirty:cloud ? cloud.dirty : true,
       cloudDiscarded:discarding,
       keepBoth:pendingKeep,
-      expanded: !!form.querySelector<HTMLDetailsElement>("details")?.open,
+      expanded: extraDetails.open,
     };
   }
   function persistDraft(filesChanged = false, takeover = false) {
@@ -268,7 +255,9 @@ export function initLibrary(root: HTMLElement) {
   function changed(filesChanged = false) {
     discarding = false;
     unsaved = true;
-    preview.hidden = true;
+    consent.checked = false;
+    const notice = $("[data-lib-form-status]");
+    notice.hidden = true;
     persistDraft(filesChanged);
     updateResumeNotice();
   }
@@ -326,7 +315,7 @@ export function initLibrary(root: HTMLElement) {
   };
   $("[data-lib-cloud-use-local]").onclick = () => void run(async () => {
     if (missingFiles) {
-      showView("upload"); replaceWorkspaceHash("#subir"); showStage(1);
+      showView("upload"); replaceWorkspaceHash("#subir");
       throw new Error("Vuelve a elegir el archivo que falta antes de usar esta versión.");
     }
     const latest: CloudCopy<Recovery> = (await api("recovery")).recovery;
@@ -399,6 +388,7 @@ export function initLibrary(root: HTMLElement) {
   });
   function updateResumeNotice() {
     $("[data-lib-resume]").hidden = !unsaved && !current;
+    $('[data-lib-new]').hidden = !unsaved && !current;
     $("[data-lib-resume-description]").textContent = missingFiles
       ? "Recuperamos tus textos. Continúa tu aporte y vuelve a seleccionar el archivo."
       : cloudSaved
@@ -407,7 +397,7 @@ export function initLibrary(root: HTMLElement) {
       ? "Tu borrador se guarda automáticamente en este navegador. Retómalo aquí con tu cuenta Campus, aunque cierres la pestaña."
       : unsaved
         ? "Tienes cambios en esta pestaña. Comprueba el estado de guardado antes de cerrarla."
-        : "Tu borrador está guardado en Campus. Puedes retomar la revisión cuando quieras.";
+        : "Tu borrador está guardado en Campus. Puedes retomarlo cuando quieras.";
   }
   function replaceWorkspaceHash(hash: string) {
     if (root.isConnected && location.pathname === '/app/biblioteca/') {
@@ -418,15 +408,22 @@ export function initLibrary(root: HTMLElement) {
     if (offlineMode) next = 'upload';
     updateResumeNotice();
     view = next === "admin" && !admin ? "overview" : next;
+    root.dataset.workspaceView = view;
+    const uploading = view === "upload";
+    $("[data-lib-page-eyebrow]").hidden = uploading;
+    $("[data-lib-page-description]").hidden = uploading;
+    const cloudBar = $("[data-lib-cloud]");
+    if (uploading) $(".lib-upload-footer").prepend(cloudBar);
+    else $("[data-lib-cloud-conflict]").before(cloudBar);
     $("[data-lib-page-title]").textContent =
       view === "upload"
-        ? "Subir un trabajo"
+        ? "Sube tu trabajo"
         : view === "admin"
           ? "Revisar aportes"
           : "Mis aportes";
     $("[data-lib-page-description]").textContent =
       view === "upload"
-        ? "Archivo, contexto y lo que aprendiste."
+        ? ""
         : view === "admin"
           ? "Ayuda a que cada aporte sea útil para la comunidad."
           : "Tus trabajos, con todo lo que aprendiste.";
@@ -440,60 +437,6 @@ export function initLibrary(root: HTMLElement) {
     });
     if (view === 'overview') refreshVersionList();
   }
-  function showStage(next: number) {
-    stage = next;
-    form.hidden = stage === 3;
-    root.querySelectorAll<HTMLElement>("[data-lib-stage]").forEach((panel) => {
-      panel.hidden = Number(panel.dataset.libStage) !== stage;
-    });
-    $("[data-lib-back]").hidden = stage !== 2;
-    $("[data-lib-next]").hidden = stage !== 1;
-    $("[data-lib-save]").hidden = stage !== 2;
-    root.querySelectorAll<HTMLElement>("[data-lib-step]").forEach((button) => {
-      if (Number(button.dataset.libStep) === stage)
-        button.setAttribute("aria-current", "step");
-      else button.removeAttribute("aria-current");
-    });
-    $("[data-lib-step-review]").toggleAttribute("data-active", stage === 3);
-    if (stage === 3) $("[data-lib-step-review]").setAttribute("aria-current", "step");
-    else $("[data-lib-step-review]").removeAttribute("aria-current");
-    if (stage !== 3) preview.hidden = true;
-    if (recoveryReady && (unsaved || current)) persistDraft();
-  }
-  function validateStage(next: number) {
-    if (next === 1) {
-      if (missingFiles) {
-        const notice = $("[data-lib-form-status]");
-        notice.textContent = "Vuelve a seleccionar el archivo que no pudimos recuperar antes de continuar.";
-        notice.hidden = false; notice.classList.add("is-error"); showStage(1);
-        return false;
-      }
-      const files = chosenFiles();
-      if (files.length > 3 || files.some((file) => !file.size || file.size > 5 * 1024 * 1024 || !/\.(pdf|docx|md)$/i.test(file.name)) || files.reduce((total, file) => total + file.size, 0) > 12 * 1024 * 1024) {
-        const notice = $("[data-lib-form-status]");
-        notice.textContent = "Selecciona hasta 3 archivos PDF, DOCX o Markdown (.md). Máximo 5 MB por archivo y 12 MB en total.";
-        notice.hidden = false;
-        notice.classList.add("is-error");
-        (form.elements.namedItem("files") as HTMLInputElement).focus();
-        return false;
-      }
-    }
-    const panel = $(`[data-lib-stage="${next}"]`);
-    const invalid = Array.from(
-      panel.querySelectorAll<
-        HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-      >("input,select,textarea"),
-    ).find((field) => !field.checkValidity());
-    if (invalid) {
-      showStage(next);
-      const disclosure = invalid.closest<HTMLDetailsElement>("details");
-      if (disclosure) disclosure.open = true;
-      invalid.focus();
-      invalid.reportValidity();
-      return false;
-    }
-    return true;
-  }
   const fromHash = () => {
     if (!root.isConnected || location.pathname !== "/app/biblioteca/" || !isLibraryWorkspaceViewHash(location.hash)) return;
     showView(
@@ -506,33 +449,16 @@ export function initLibrary(root: HTMLElement) {
   };
   window.addEventListener("hashchange", fromHash);
   root.addEventListener("campus:library-route", fromHash);
-  root
-    .querySelectorAll<HTMLButtonElement>("[data-lib-step]")
-    .forEach((button) => {
-      button.onclick = () => {
-        const next = Number(button.dataset.libStep);
-        if (next === 2 && !validateStage(1)) return;
-        showStage(next);
-      };
-    });
-  $("[data-lib-next]").onclick = () => {
-    if (validateStage(1)) {
-      message("");
-      $("[data-lib-form-status]").hidden = true;
-      showStage(2);
-      const legend = $('[data-lib-stage="2"] legend');
-      legend.tabIndex = -1;
-      legend.focus();
-    }
-  };
-  $("[data-lib-back]").onclick = () => showStage(1);
-  $("[data-lib-edit-preview]").onclick = () => {
-    showStage(1);
-    $("#subir").scrollIntoView({ behavior: scrollBehavior(), block: "start" });
-  };
   const input = (name: string) =>
-    form.elements.namedItem(name) as
-      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+    form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+  const fileInput = input("files") as HTMLInputElement;
+  const courseInput = input("courseQuery") as HTMLInputElement;
+  const courseSelect = input("courseId") as HTMLSelectElement;
+  const courseOptions = $("#lib-course-options");
+  const courseNote = $("[data-lib-course-note]");
+  const extraDetails = $<HTMLDetailsElement>("[data-lib-extra]");
+  const consent = $<HTMLInputElement>('[data-lib-consent] input');
+  const publicAuthor = "Estudiante de Campus";
   // Una descarga bloqueada vuelve a la app con el motivo (?motivo=login|publicar); se avisa y se limpia la URL.
   function downloadReason() {
     const params = new URLSearchParams(location.search), reason = params.get("motivo");
@@ -558,14 +484,14 @@ export function initLibrary(root: HTMLElement) {
     if(!response.ok||!session.authenticated||typeof session.email!=="string")throw new Error("Inicia sesión en Campus.");
     return session.email;
   }
-  async function api(path: string, body?: unknown) {
+  async function api(path: string, body?: unknown, signal?: AbortSignal) {
     const r = await fetch("/api/app/library/" + path, {
       method: body === undefined ? "GET" : "POST",
       credentials: "same-origin",
       cache: "no-store",
       headers: body === undefined ? {} : { "content-type": "application/json", ...(workspaceScope ? {"x-campus-library-account":workspaceScope} : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(60000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(60000),
     });
     let d: any;
     try {
@@ -591,11 +517,8 @@ export function initLibrary(root: HTMLElement) {
       await action();
     } catch (err) {
       const error = err instanceof Error ? err.message : "No se pudo completar la operación.";
-      if (view === "upload" && !form.hidden && !$("[data-lib-private]").hidden) {
-        const notice = $("[data-lib-form-status]");
-        notice.textContent = error;
-        notice.hidden = false;
-        notice.classList.add("is-error");
+      if (view === "upload" && !$("[data-lib-private]").hidden) {
+        const notice = formStatus(error, true);
         notice.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
       } else {
         message(error, true);
@@ -651,7 +574,7 @@ export function initLibrary(root: HTMLElement) {
       data.rewards.rewardedThisWeek;
     $("[data-lib-mine]").innerHTML = data.works.length
       ? data.works.map((w: Work) => card(w)).join("")
-      : `<div class="lib-empty"><span class="lib-empty-symbol">${libraryIcon("file-text")}</span><h3>Aquí empieza tu colección de aportes</h3><p>Guarda un trabajo como borrador. Después podrás revisarlo y decidir si lo compartes.</p><a href="/app/biblioteca/#subir" class="lib-button lib-secondary">Subir mi primer trabajo ${libraryIcon("arrow-right")}</a></div>`;
+      : `<div class="lib-empty"><span class="lib-empty-symbol">${libraryIcon("file-text")}</span><h3>Aquí empieza tu colección de aportes</h3><p>Sube un trabajo y envíalo para que Campus lo revise.</p><a href="/app/biblioteca/#subir" class="lib-button lib-secondary">Subir mi primer trabajo ${libraryIcon("arrow-right")}</a></div>`;
     pages($("[data-lib-mine-pages]"), page, data.hasMore, mine);
     if(versionsEnabled) await versions();
   }
@@ -751,19 +674,15 @@ export function initLibrary(root: HTMLElement) {
     current = null;
     requestId = crypto.randomUUID();
     form.reset();
-    (input("courseId") as HTMLSelectElement).replaceChildren(new Option("Busca y selecciona tu curso", ""));
-    form.querySelector<HTMLDetailsElement>("details")!.open = false;
-    (input("files") as HTMLInputElement).required = true;
-    $("[data-lib-existing]").textContent = "";
+    setCourse(null);
+    extraDetails.open = false;
+    extraDetails.hidden = true;
     $("[data-lib-criteria]").replaceChildren();
     $("[data-lib-rubric]").hidden = true;
-    preview.hidden = true;
     $("[data-lib-form-status]").hidden = true;
-    $("[data-lib-form-status]").classList.remove("is-error");
-    $("#lib-editor-title").textContent = "Comparte lo que aprendiste.";
-    $("[data-lib-selected]").textContent = "";
-    $("#subir").hidden = false;
-    showStage(1);
+    renderSelectedFiles();
+    fileError("");
+    clearValidation();
     autosaveStatus("Guardado automático en este navegador, mientras escribes.");
     updateResumeNotice();
   }
@@ -791,9 +710,6 @@ export function initLibrary(root: HTMLElement) {
     current = w;
     selectedFiles = [];
     missingFiles = false;
-    (input("files") as HTMLInputElement).required = false;
-    $("#subir").hidden = false;
-    showStage(1);
     requestId = crypto.randomUUID();
     form.reset();
     for (const name of [
@@ -810,41 +726,23 @@ export function initLibrary(root: HTMLElement) {
       "feedback",
     ])
       input(name).value = w.data[name] ?? "";
-    input("group").value = String(w.data.group);
+    input("group").value = w.data.group === null ? "" : String(w.data.group);
     input("score").value = w.data.grade?.score ?? "";
     input("maxScore").value = w.data.grade?.maxScore ?? "";
-    const select = input("courseId") as HTMLSelectElement;
-    select.replaceChildren(
-      new Option(
-        `${w.course.university} · ${w.course.name} ${w.course.code ?? ""}`,
-        String(w.course.id),
-        true,
-        true,
-      ),
-    );
-    $("[data-lib-existing]").textContent =
-      "Archivos guardados: " +
-      w.files.map((f: any) => f.name).join(", ") +
-      ". Si seleccionas archivos nuevos, reemplazarán a los anteriores.";
+    setCourse(w.course);
+    extraDetails.hidden = false;
+    extraDetails.open = false;
+    fileError("");
+    clearValidation();
+    $("[data-lib-form-status]").hidden = true;
     $("[data-lib-criteria]").replaceChildren();
     w.data.criteria.forEach(addCriterion);
     $("[data-lib-rubric]").hidden = w.data.rubricStatus !== "available";
-    $("#lib-editor-title").textContent = "Editar borrador";
-    $("[data-lib-preview-content]").innerHTML = detail(w);
-    preview.hidden = true;
-    $<HTMLFormElement>("[data-lib-submit]").hidden = ![
-      "draft",
-      "rejected",
-    ].includes(w.status);
-    $<HTMLFormElement>("[data-lib-submit]").reset();
+    renderSelectedFiles();
     selectedFiles = await downloadWorkFiles(w);
     renderSelectedFiles();
     persistDraft(true);
-    if (["draft", "rejected"].includes(w.status)) {
-      $("#subir").scrollIntoView({ behavior: scrollBehavior() });
-    } else {
-      preview.scrollIntoView({ behavior: scrollBehavior() });
-    }
+    if (root.isConnected) $("#subir").scrollIntoView({ behavior: scrollBehavior() });
   }
   function dataFromForm(): Data {
     const v = (name: string) => input(name).value.trim();
@@ -855,7 +753,7 @@ export function initLibrary(root: HTMLElement) {
       throw new Error("Completa la nota y su máximo, o deja ambos vacíos.");
     if (score !== null && (maxScore! <= 0 || score > maxScore!))
       throw new Error("La nota no puede superar su máximo.");
-    const rubricStatus = v("rubricStatus");
+    const rubricStatus = v("rubricStatus") || "unavailable";
     const criteria =
       rubricStatus === "available"
         ? Array.from($("[data-lib-criteria]").children).map((box) => {
@@ -873,15 +771,15 @@ export function initLibrary(root: HTMLElement) {
         : [];
     return {
       courseId: Number(v("courseId")),
-      title: v("title"),
+      title: v("title") || documentTitle(chosenFiles()[0]?.name ?? current?.files[0]?.name ?? ""),
       summary: v("summary"),
-      kind: v("kind"),
-      author: v("author"),
+      kind: v("kind") || "trabajo",
+      author: v("author") || publicAuthor,
       professor: v("professor"),
       evaluator: v("evaluator"),
       period: v("period"),
-      stage: v("stage"),
-      group: v("group") === "true",
+      stage: v("stage") || "material",
+      group: v("group") ? v("group") === "true" : null,
       grade: score === null ? null : { score, maxScore: maxScore! },
       feedback: v("feedback"),
       rubricStatus,
@@ -897,34 +795,212 @@ export function initLibrary(root: HTMLElement) {
       reader.readAsDataURL(file);
     });
   }
-  form.addEventListener("input", event => {
-    if ((event.target as HTMLInputElement).type !== "file") changed();
-  });
-  form.addEventListener("change", event => {
-    if ((event.target as HTMLInputElement).type !== "file") changed();
-  });
-  function renderSelectedFiles() {
-    $("[data-lib-selected]").textContent = chosenFiles().map(file =>
-      `${file.name} · ${file.size < 1024 * 1024 ? Math.ceil(file.size / 1024) + " KB" : (file.size / 1024 / 1024).toFixed(2) + " MB"}`,
-    ).join("\n");
-    (input("files") as HTMLInputElement).required = !current && !selectedFiles.length;
+  function documentTitle(name: string) {
+    const title = name.replace(/\.(pdf|docx|md)$/i, "").replace(/_+/g, " ").trim().slice(0, 160);
+    return title.length >= 5 ? title : ["Trabajo", title].filter(Boolean).join(" ");
   }
-  input("files").addEventListener("change", () => {
-    selectedFiles = Array.from((input("files") as HTMLInputElement).files ?? []);
+  function formStatus(text: string, error = false) {
+    const notice = $("[data-lib-form-status]");
+    notice.textContent = text;
+    notice.hidden = !text;
+    notice.classList.toggle("is-error", error);
+    return notice;
+  }
+  function clearValidation() {
+    form.querySelectorAll('[aria-invalid="true"]').forEach(field => field.removeAttribute("aria-invalid"));
+  }
+  function fileError(text: string) {
+    const error = $("[data-lib-file-error]");
+    error.textContent = text;
+    error.hidden = !text;
+    fileInput.setAttribute("aria-invalid", String(!!text));
+  }
+  function renderSelectedFiles() {
+    const files: {name: string}[] = selectedFiles.length ? selectedFiles : (current?.files ?? []);
+    const list = $("[data-lib-selected]");
+    list.replaceChildren(...files.map(file => {
+      const row = document.createElement("li");
+      row.innerHTML = `${libraryIcon("file-text")}<span>${e(file.name)}</span>`;
+      return row;
+    }));
+    list.hidden = !files.length;
+    const action = files.length === 1 ? "Cambiar archivo" : files.length ? "Cambiar archivos" : "Elegir archivo";
+    $("[data-lib-file-action]").textContent = action;
+    $("[data-lib-file-trigger]").textContent = action;
+  }
+  function chooseFiles(files: File[]) {
+    if (!files.length || busy) return;
+    consent.checked = false;
+    if (files.some(file => !file.size || !/\.(pdf|docx|md)$/i.test(file.name))) {
+      fileError("Elige un PDF, Word (.docx) o Markdown (.md) que no esté vacío.");
+      return;
+    }
+    if (files.length > 3 || files.some(file => file.size > 5 * 1024 * 1024) || files.reduce((total, file) => total + file.size, 0) > 12 * 1024 * 1024) {
+      fileError("Puedes subir hasta 3 archivos, de 5 MB cada uno y 12 MB en total.");
+      return;
+    }
+    if (files.some(file => file.name.length > 160 || /[\/\\\x00-\x1f]/.test(file.name))) {
+      fileError("Cambia el nombre del archivo y vuelve a elegirlo.");
+      return;
+    }
+    selectedFiles = files;
     missingFiles = false;
     $("[data-lib-recovered]").hidden = true;
+    fileError("");
     renderSelectedFiles();
     changed(true);
+  }
+  fileInput.addEventListener("change", () => {
+    chooseFiles(Array.from(fileInput.files ?? []));
+    fileInput.value = "";
   });
-  $<HTMLInputElement>("#lib-course-search").addEventListener(
-    "keydown",
-    (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        $("[data-lib-search]").click();
-      }
-    },
-  );
+  const dropArea = $(".lib-drop");
+  dropArea.addEventListener("dragover", event => {
+    if (!event.dataTransfer?.types.includes("Files")) return;
+    event.preventDefault();
+    if (!busy) dropArea.dataset.dragging = "";
+    event.dataTransfer.dropEffect = busy ? "none" : "copy";
+  });
+  dropArea.addEventListener("dragleave", event => {
+    if (!(event.relatedTarget instanceof Node) || !dropArea.contains(event.relatedTarget)) delete dropArea.dataset.dragging;
+  });
+  dropArea.addEventListener("drop", event => {
+    if (!event.dataTransfer?.files.length) return;
+    event.preventDefault();
+    delete dropArea.dataset.dragging;
+    chooseFiles(Array.from(event.dataTransfer.files));
+  });
+  form.addEventListener("input", event => {
+    const field = event.target as HTMLInputElement;
+    field.removeAttribute("aria-invalid");
+    if (field !== fileInput && field !== consent) changed();
+    else if (field === consent) formStatus("");
+  });
+  extraDetails.addEventListener("toggle", () => {
+    if (recoveryReady && unsaved) persistDraft();
+  });
+
+  let courseTimer: ReturnType<typeof setTimeout>;
+  let courseRequest: AbortController | undefined;
+  let results: Course[] = [];
+  let activeCourse = -1;
+  function showCourseNote(text: string, error = false) {
+    courseNote.textContent = text;
+    courseNote.hidden = !text;
+    courseNote.classList.toggle("lib-field-error", error);
+  }
+  function closeCourseOptions() {
+    clearTimeout(courseTimer);
+    courseRequest?.abort();
+    results = [];
+    activeCourse = -1;
+    courseOptions.hidden = true;
+    courseOptions.replaceChildren();
+    courseInput.setAttribute("aria-expanded", "false");
+    courseInput.removeAttribute("aria-activedescendant");
+  }
+  function courseContext(course: Course) {
+    return [course.university, course.code].filter(Boolean).join(" · ");
+  }
+  function setCourse(course: Course | null) {
+    closeCourseOptions();
+    courseSelect.replaceChildren(new Option("", ""));
+    courseInput.value = "";
+    if (course) {
+      const label = [course.university, course.name, course.code].filter(Boolean).join(" · ");
+      courseSelect.add(new Option(label.slice(0, 400), String(course.id), true, true));
+      courseInput.value = course.name.slice(0, courseInput.maxLength);
+    }
+    courseInput.removeAttribute("aria-invalid");
+    showCourseNote(course ? courseContext(course) : "");
+  }
+  function restoreCourse(course?: Course) {
+    if (!courseSelect.value) return showCourseNote("");
+    if (course && String(course.id) === courseSelect.value) return setCourse(course);
+    const [university, name, code] = courseSelect.selectedOptions[0].text.split(" · ");
+    courseInput.value = (name || courseInput.value).trim().slice(0, courseInput.maxLength);
+    showCourseNote([university, code].filter(Boolean).join(" · "));
+  }
+  function selectCourse(index: number) {
+    const course = results[index];
+    if (!course) return;
+    setCourse(course);
+    changed();
+  }
+  async function searchCourses(query: string) {
+    const controller = new AbortController();
+    courseRequest = controller;
+    showCourseNote("Buscando cursos…");
+    try {
+      const data: { courses: Course[] } = await api("catalog?q=" + encodeURIComponent(query), undefined, controller.signal);
+      if (controller.signal.aborted) return;
+      results = data.courses;
+      courseOptions.replaceChildren(...results.map((course, index) => {
+        const item = document.createElement("div");
+        item.id = "lib-course-option-" + index;
+        item.dataset.courseIndex = String(index);
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", "false");
+        item.innerHTML = `<strong>${e(course.name)}</strong><small>${e(courseContext(course))}</small>`;
+        return item;
+      }));
+      courseOptions.hidden = !results.length;
+      courseInput.setAttribute("aria-expanded", String(!!results.length));
+      showCourseNote(results.length ? "" : "No encontramos ese curso. Prueba con otro nombre o con su código.");
+    } catch {
+      if (!controller.signal.aborted) showCourseNote("No pudimos buscar cursos. Cambia el texto o presiona Enter para reintentar.", true);
+    }
+  }
+  function queueCourseSearch(delay = 300) {
+    closeCourseOptions();
+    const query = courseInput.value.trim();
+    if (query.length < 2) {
+      showCourseNote(query ? "Escribe al menos dos letras o números." : "");
+      return;
+    }
+    if (offlineMode || !navigator.onLine) {
+      showCourseNote("Podrás buscar el curso cuando vuelvas a tener internet.");
+      return;
+    }
+    courseTimer = setTimeout(() => void searchCourses(query), delay);
+  }
+  courseInput.addEventListener("input", () => {
+    courseSelect.replaceChildren(new Option("", ""));
+    queueCourseSearch();
+  });
+  courseInput.addEventListener("focus", () => {
+    if (!courseSelect.value && courseInput.value.trim()) queueCourseSearch();
+  });
+  courseInput.addEventListener("blur", () => {
+    closeCourseOptions();
+    if (!courseSelect.value && courseNote.textContent === "Buscando cursos…") showCourseNote("");
+  });
+  courseOptions.addEventListener("mousedown", event => event.preventDefault());
+  courseOptions.addEventListener("click", event => {
+    const item = (event.target as HTMLElement).closest<HTMLElement>("[data-course-index]");
+    if (item) selectCourse(Number(item.dataset.courseIndex));
+  });
+  courseInput.addEventListener("keydown", event => {
+    if (event.isComposing) return;
+    if (event.key === "Escape") {
+      if (courseOptions.hidden) return;
+      event.preventDefault();
+      closeCourseOptions();
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (activeCourse >= 0) selectCourse(activeCourse);
+      else if (!courseSelect.value && !results.length) queueCourseSearch(0);
+    } else if (["ArrowDown", "ArrowUp"].includes(event.key) && results.length) {
+      event.preventDefault();
+      const last = results.length - 1;
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      activeCourse = activeCourse < 0 ? (step === 1 ? 0 : last) : Math.min(last, Math.max(0, activeCourse + step));
+      Array.from(courseOptions.children).forEach((option, index) => option.setAttribute("aria-selected", String(index === activeCourse)));
+      const option = courseOptions.children[activeCourse];
+      courseInput.setAttribute("aria-activedescendant", option.id);
+      option.scrollIntoView({ block: "nearest" });
+    }
+  });
   input("rubricStatus").addEventListener("change", () => {
     const show = input("rubricStatus").value === "available";
     $("[data-lib-rubric]").hidden = !show;
@@ -938,7 +1014,6 @@ export function initLibrary(root: HTMLElement) {
   });
   $("[data-lib-add-criterion]").onclick = () => {
     if ($("[data-lib-criteria]").children.length < 20) { addCriterion(); changed(); }
-    preview.hidden = true;
   };
   $("[data-lib-new]").onclick = () => {
     if (
@@ -949,146 +1024,116 @@ export function initLibrary(root: HTMLElement) {
     void run(reset);
   };
   $("[data-lib-close-inspect]").onclick = () => { $("[data-lib-inspect]").hidden = true; };
-  $("[data-lib-search]").onclick = () =>
-    void run(async () => {
-      const q = $<HTMLInputElement>("#lib-course-search").value.trim();
-      if (q.length < 2)
-        throw new Error(
-          "Escribe al menos dos caracteres para buscar el curso.",
-        );
-      const version = ++searchVersion;
-      const data = await api("catalog?q=" + encodeURIComponent(q));
-      if (version !== searchVersion) return;
-      const select = input("courseId") as HTMLSelectElement;
-      select.replaceChildren(
-        new Option(
-          data.courses.length
-            ? "Selecciona tu curso"
-            : "No encontramos cursos; prueba otro nombre o código",
-          "",
-        ),
-      );
-      data.courses.forEach((c: any) =>
-        select.add(
-          new Option(
-            `${c.university} · ${c.name} ${c.code ?? ""}`,
-            String(c.id),
-          ),
-        ),
-      );
-      changed();
-      message(
-        data.courses.length
-          ? "Selecciona el curso en la lista."
-          : "No se encontraron cursos.",
-      );
-    });
-  form.onsubmit = (event) => {
-    event.preventDefault();
-    if (!validateStage(1)) return;
-    if (stage === 1) {
-      showStage(2);
-      return;
+  function validateUpload() {
+    clearValidation();
+    if (missingFiles || (!selectedFiles.length && !current?.files.length)) {
+      fileError(missingFiles ? "Vuelve a elegir el archivo que falta." : "Elige el documento que quieres compartir.");
+      fileInput.focus();
+      return false;
     }
-    if (!validateStage(2)) return;
-    if (offlineMode) {
-      persistDraft();
-      message('Borrador guardado en este navegador. Se sincronizará al volver internet.');
-      return;
+    if (!$("[data-lib-file-error]").hidden) {
+      fileInput.setAttribute("aria-invalid", "true");
+      fileInput.focus();
+      return false;
     }
-    void run(async () => {
-      if (draftStore) {
-        try { await draftStore.save(snapshot()); }
-        catch (error) {
-          if (error instanceof DraftConflictError) {
-            saveFailed(error, ++saveVersion);
-            throw new Error("Hay cambios en otra pestaña. Resuelve el aviso de guardado antes de reemplazar este borrador.");
-          }
-          // A local storage failure must not prevent an explicit server save.
+    const professor = input("professor");
+    if (!professor.value.trim()) return requireField(professor, "Escribe el nombre del profesor.");
+    if (!courseSelect.value) {
+      courseInput.focus();
+      showCourseNote("Escribe el nombre del curso y elige uno de la lista.", true);
+      courseInput.setAttribute("aria-invalid", "true");
+      return false;
+    }
+    const invalid = Array.from(extraDetails.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("input,select,textarea"))
+      .find(field => !field.closest("[hidden]") && !field.checkValidity());
+    if (invalid) {
+      extraDetails.open = true;
+      invalid.focus();
+      invalid.reportValidity();
+      return false;
+    }
+    if (!consent.checked) return requireField(consent, "Confirma el permiso para compartir tu trabajo.");
+    return true;
+  }
+  function requireField(field: HTMLElement, text: string) {
+    field.setAttribute("aria-invalid", "true");
+    formStatus(text, true);
+    field.focus();
+    return false;
+  }
+  async function saveAndSubmit() {
+    const data = dataFromForm();
+    formStatus("Enviando tu trabajo…");
+    if (draftStore) {
+      try { await draftStore.save(snapshot()); }
+      catch (error) {
+        if (error instanceof DraftConflictError) {
+          saveFailed(error, ++saveVersion);
+          throw new Error("Hay cambios en otra pestaña. Resuelve el aviso de guardado antes de enviar.");
         }
       }
-      await flushCloud();
-      const data = dataFromForm(),
-        files = chosenFiles();
-      if (
-        files.length > 3 ||
-        files.some(
-          (f) =>
-            !f.size ||
-            f.size > 5 * 1024 * 1024 ||
-            !/\.(pdf|docx|md)$/i.test(f.name),
-        ) ||
-        files.reduce((s, f) => s + f.size, 0) > 12 * 1024 * 1024
-      )
-        throw new Error(
-          "Sube hasta tres archivos PDF, DOCX o Markdown de 5 MB como máximo; 12 MB en total.",
-        );
-      if (!current && !files.length)
-        throw new Error("Selecciona el archivo de tu trabajo.");
-      const notice = $("[data-lib-form-status]");
-      notice.hidden = false;
-      notice.classList.remove("is-error");
-      notice.textContent = "Guardando tu borrador…";
+    }
+    await flushCloud();
+    const files = chosenFiles();
+    if (!current || unsaved) {
       const payload = {
         requestId,
         data,
-        ...(current ? { revision: current.revision } : {}),
-        ...(files.length
-          ? {
-              files: await Promise.all(
-                files.map(async (f) => ({
-                  name: f.name,
-                  base64: await base64(f),
-                })),
-              ),
-            }
-          : {}),
+        ...(files.length ? { files: await Promise.all(files.map(async file => ({ name: file.name, base64: await base64(file) }))) } : {}),
       };
-      const result = await api(
-        current ? "works/" + current.id : "works",
-        payload,
-      );
-      current = result.work;
+      const result = current
+        ? await api("works/" + current.id, { ...payload, revision: current.revision })
+        : await api("works", payload);
+      let saved: Work = result.work;
+      if (!current && result.work.replayedRequest) {
+        if (saved.status !== "draft" || saved.revision !== 1)
+          throw new Error("Un intento anterior ya cambió este trabajo. Consulta su estado en Mis aportes.");
+        // The first response can be lost after saving. Apply what the user
+        // confirmed now before sending the recovered draft to review.
+        current = saved;
+        cacheCloudState();
+        saved = (await api("works/" + saved.id, { ...payload, revision: saved.revision })).work;
+      }
+      current = saved;
       unsaved = false;
-      missingFiles = false;
-      (input("files") as HTMLInputElement).required = false;
-      (input("files") as HTMLInputElement).value = "";
-      renderSelectedFiles();
-      $("[data-lib-existing]").textContent =
-        "Archivos guardados: " + current!.files.map((f) => f.name).join(", ");
-      notice.textContent =
-        "Borrador guardado. Revisa la ficha antes de enviarla.";
-      $("[data-lib-preview-content]").innerHTML = detail(current!);
-      showStage(3);
-      preview.hidden = false;
-      $<HTMLFormElement>("[data-lib-submit]").hidden = false;
-      $<HTMLFormElement>("[data-lib-submit]").reset();
-      persistDraft(true);
-      await flushCloud();
-      await mine();
-      preview.scrollIntoView({ behavior: scrollBehavior() });
-      message("Tu borrador está guardado y sigue siendo privado.");
-    });
-  };
-  $<HTMLFormElement>("[data-lib-submit]").onsubmit = (event) => {
-    event.preventDefault();
-    void run(async () => {
-      if (!current) return;
-      const result = await api(`works/${current.id}/submit`, {
-        revision: current.revision,
+      cacheCloudState();
+    }
+    const work = current;
+    try {
+      await api(`works/${work.id}/submit`, {
+        revision: work.revision,
         publishConsent: true,
         rightsConsent: true,
       });
-      current = result.work;
-      preview.hidden = true;
-      await reset();
-      await mine();
-      showView("overview");
-      replaceWorkspaceHash("#aportes");
-      message(
-        "Tu aporte está en revisión. Al aprobarlo aparecerá en la biblioteca y recibirás las consultas que correspondan.",
-      );
-    });
+    } catch (error) {
+      if (error instanceof LibraryApiError && error.status < 500 && error.status !== 409) throw error;
+      const latest = await api("works/" + work.id).catch(() => null);
+      if (!latest || !["pending", "published"].includes(latest.work.status)) throw error;
+    }
+    // A failure refreshing the list or clearing recovery must never trigger another submit.
+    showView("overview");
+    replaceWorkspaceHash("#aportes");
+    message("Trabajo enviado. Puedes seguir la revisión en Mis aportes.");
+    status.tabIndex = -1;
+    status.focus({ preventScroll: true });
+    status.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
+    try { await reset(); }
+    catch {
+      resetEditor();
+      cloudStatus("El trabajo se envió. Queda pendiente limpiar la copia del borrador.", true);
+    }
+    try { await mine(); }
+    catch { message("Trabajo enviado. Usa «Actualizar» para consultar su estado."); }
+  }
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (busy) return;
+    if (offlineMode || !navigator.onLine) {
+      persistDraft();
+      formStatus("Guardamos tu borrador en este navegador. Podrás enviarlo cuando vuelva internet.");
+      return;
+    }
+    if (validateUpload()) void run(saveAndSubmit);
   };
   $("[data-lib-refresh]").onclick = () => void run(() => mine());
   $("[data-lib-admin-refresh]").onclick = () => void run(() => queue());
@@ -1192,9 +1237,8 @@ export function initLibrary(root: HTMLElement) {
       if (!offlineMode && work && !stale && !selectedFiles.length && !recovery.unsaved) selectedFiles = await downloadWorkFiles(work);
       missingFiles = filesMissing || (stale && !selectedFiles.length);
       form.reset();
-      (input("files") as HTMLInputElement).value = "";
-      const select = input("courseId") as HTMLSelectElement;
-      select.replaceChildren(...recovery.courses.slice(0,31).map(option=>new Option(option.label,option.value)));
+      closeCourseOptions();
+      courseSelect.replaceChildren(...recovery.courses.slice(0,31).map(option=>new Option(option.label,option.value)));
       for (const [name,value] of Object.entries(recovery.fields)) {
         const field = form.elements.namedItem(name);
         if (name !== "files" && (field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement)) field.value = value;
@@ -1206,13 +1250,18 @@ export function initLibrary(root: HTMLElement) {
       });
       $("[data-lib-rubric]").hidden=input("rubricStatus").value!=="available";
       $("[data-lib-criteria]").querySelectorAll<HTMLInputElement|HTMLTextAreaElement>("input,textarea").forEach(field=>{field.disabled=input("rubricStatus").value!=="available";});
-      form.querySelector<HTMLDetailsElement>("details")!.open=!!recovery.expanded;
+      restoreCourse(current?.course);
+      extraDetails.hidden = !current && !recovery.criteria.length &&
+        !["title", "author", "summary", "period", "evaluator", "feedback", "score", "maxScore", "rubricTitle", "group"].some(name => recovery.fields[name]) &&
+        !["kind", "stage", "rubricStatus"].some(name => {
+          const defaults: Record<string, string> = { kind: "trabajo", stage: "material", rubricStatus: "unavailable" };
+          return !!recovery.fields[name] && recovery.fields[name] !== defaults[name];
+        });
+      extraDetails.open = !extraDetails.hidden && recovery.expanded;
       renderSelectedFiles();
-      $("[data-lib-existing]").textContent=current?"Archivos guardados en Campus: "+current.files.map(file=>file.name).join(", "):"";
-      $("#lib-editor-title").textContent=current?"Editar borrador":"Continúa tu aporte.";
-      showStage(!offlineMode&&recovery.stage===3&&current&&!unsaved?3:recovery.stage===2?2:1);
-      $<HTMLFormElement>("[data-lib-submit]").reset();
-      if(stage===3&&current){$("[data-lib-preview-content]").innerHTML=detail(current);preview.hidden=false;}
+      fileError("");
+      clearValidation();
+      formStatus("");
       $("[data-lib-recovered]").hidden=false;
       $("[data-lib-recovered]").textContent=stale
         ? "Recuperamos tus textos como una copia: el trabajo cambió. Revisa los datos y vuelve a elegir los archivos si faltan."
@@ -1335,6 +1384,7 @@ export function initLibrary(root: HTMLElement) {
         versionDeletionEnabled=config.recoveryVersionDeletion===true;
         await mine();
         cloudEnabled = true;
+        root.setAttribute("data-cloud-enabled", "");
         $("[data-lib-keep-both]").hidden=!versionsEnabled;
         const local = snapshot(), files = selectedFiles;
         offlineMode = false;
@@ -1361,10 +1411,11 @@ export function initLibrary(root: HTMLElement) {
     try { config = await api('config'); }
     catch (error) { if (await restoreOffline()) return; throw error; }
     cloudEnabled = config.cloudDrafts === true;
+    root.toggleAttribute("data-cloud-enabled", cloudEnabled);
     versionsEnabled=config.recoveryVersions===true;
     versionDeletionEnabled=config.recoveryVersionDeletion===true;
     $("[data-lib-keep-both]").hidden=!versionsEnabled;
-    if (!cloudEnabled) $("[data-lib-persistence-help]").textContent = "La copia automática en este navegador sigue activa. El guardado en tu cuenta estará disponible cuando Campus lo habilite.";
+
     if (!config.enabled) {
       message(
         "La biblioteca está en preparación. Pronto podrás compartir tus trabajos.",

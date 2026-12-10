@@ -4,6 +4,10 @@
   "redirects": [
     { "source": "/resena", "destination": "/profes/resena/", "permanent": false },
     { "source": "/resena/", "destination": "/profes/resena/", "permanent": false },
+    { "source": "/sorteos", "destination": "/escribir-mi-resena/", "permanent": false },
+    { "source": "/sorteos/", "destination": "/escribir-mi-resena/", "permanent": false },
+    { "source": "/sorteo", "destination": "/escribir-mi-resena/", "permanent": false },
+    { "source": "/sorteo/", "destination": "/escribir-mi-resena/", "permanent": false },
     {
       "source": "/app/",
       "has": [
@@ -86,6 +90,10 @@
     {
       "source": "/c-events/static/:path(.*)",
       "destination": "https://us-assets.i.posthog.com/static/:path"
+    },
+    {
+      "source": "/c-events/array/:token/config/",
+      "destination": "https://us-assets.i.posthog.com/array/:token/config"
     },
     {
       "source": "/c-events/array/:path(.*)",
