@@ -5,6 +5,8 @@ export const PLUS_SURVEY_ID = '01a18cc9-dfcf-0000-9228-5fe27651e15d';
 export const PLUS_QA_SURVEY_ID = '01a18d1a-1619-0000-4e77-51afff9780a6';
 // Mis clases: después de la primera clase con texto listo. Solo clientes reales, nunca pruebas.
 export const CLASSES_SURVEY_ID = '01a1e295-af9a-0000-8ae5-d97aa4d9ad8b';
+export const REVIEW_FEEDBACK_SURVEY_ID = '01a25e51-0398-0000-11ff-79dd19fedf91';
+export const REVIEW_FEEDBACK_SEEN_PROPERTY = 'campus_review_feedback_seen';
 export const classesSurveyIdForAudience = (audience: string | undefined, isTest: boolean | undefined) =>
   audience === 'customer' && isTest === false ? CLASSES_SURVEY_ID : undefined;
 // Mis clases, una vez por clase: cuando el texto de cada clase queda listo. Se repite, así que no marca a la persona como respondida.
@@ -17,7 +19,7 @@ export function plusSurveyIdForAudience(audience: string | undefined, isTest: bo
   if (audience === 'customer' && isTest === false) return PLUS_SURVEY_ID;
   if (audience === 'test' && isTest === true && qaRequested) return PLUS_QA_SURVEY_ID;
 }
-const allowedSurveyId = (id: unknown) => id === PLUS_SURVEY_ID || id === PLUS_QA_SURVEY_ID || id === CLASSES_SURVEY_ID || id === CLASS_FEEDBACK_SURVEY_ID;
+const allowedSurveyId = (id: unknown) => id === PLUS_SURVEY_ID || id === PLUS_QA_SURVEY_ID || id === CLASSES_SURVEY_ID || id === CLASS_FEEDBACK_SURVEY_ID || id === REVIEW_FEEDBACK_SURVEY_ID;
 export const surveyEvents = new Set(['survey shown', 'survey sent', 'survey dismissed']);
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 export type PlusSurvey = Survey & { questions: [Survey['questions'][number] & { type: 'single_choice'; choices: string[] }, ...Survey['questions']] };
@@ -46,7 +48,8 @@ export function surveyPersonProperties(event: string, input: Record<string, unkn
   const safe = safeSurveyProperties(event, input);
   // La pregunta por clase se repite: marcar a la persona la escondería para siempre.
   if (!safe.$survey_id || safe.$survey_id === CLASS_FEEDBACK_SURVEY_ID) return {};
-  if (event === 'survey shown') return { $survey_last_seen_date: new Date().toISOString() };
+  if (event === 'survey shown') return { $survey_last_seen_date: new Date().toISOString(),
+    ...(safe.$survey_id === REVIEW_FEEDBACK_SURVEY_ID ? { [REVIEW_FEEDBACK_SEEN_PROPERTY]: true } : {}) };
   const suffix = typeof safe.$survey_iteration === 'number' && safe.$survey_iteration > 0 ? `/${safe.$survey_iteration}` : '';
   return { [`$survey_${event === 'survey sent' ? 'responded' : 'dismissed'}/${safe.$survey_id}${suffix}`]: true };
 }

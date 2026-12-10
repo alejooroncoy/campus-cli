@@ -22,11 +22,11 @@ try{for(const [engine,device,label] of [[chromium,devices['Pixel 7'],'android'],
    await page.locator('[data-review-text]').fill(`PRUEBA LOCAL ${i+1}. Explicó los temas con ejemplos y devolvió comentarios útiles para preparar los trabajos. Este texto es ilustrativo.`);
    await page.locator('[data-course-input]').fill('Curso de prueba '+(i+1));await page.locator('[data-review-rating]').selectOption(String(i));if(i===0)await page.locator('[data-review-term]').fill('2026-2');
    await page.getByRole('button',{name:'Enviar reseña',exact:true}).click();await page.locator('[data-review-done]').waitFor();
-   assert.equal(await page.getByRole('link',{name:'Ver mis reseñas',exact:true}).isVisible(),true);assert.equal(fixture.state.submissions.length,i+1);
+   assert.equal(await page.getByRole('heading',{name:'¿Tienes otra reseña?',exact:true}).isVisible(),true);assert.equal(await page.getByRole('link',{name:'Terminé',exact:true}).isVisible(),true);assert.equal(fixture.state.submissions.length,i+1);
    if(i<3)await page.getByRole('button',{name:'Escribir otra reseña',exact:true}).click();
   }
   assert.equal(fixture.state.authStarts,0);await capture('02-cuarta-enviada');
-  await page.getByRole('link',{name:'Ver mis reseñas',exact:true}).click();await page.locator('.my-review').nth(3).waitFor();
+  await page.getByRole('link',{name:'Terminé',exact:true}).click();await page.locator('.my-review').nth(3).waitFor();
   assert.equal(await page.locator('.my-review').count(),4);assert.equal(await page.getByText('Publicada',{exact:true}).count(),1);assert.equal(await page.getByText('Pendiente',{exact:true}).count(),3);
   assert.deepEqual(await page.locator('.my-review h2').allTextContents(),names.toReversed());await capture('03-cuatro-resenas');
   await page.locator('.my-review').first().getByText('Leer reseña',{exact:true}).click();await page.getByText('Estamos revisando el nombre de tu profe y tu reseña.',{exact:true}).first().waitFor();await capture('04-abierta');
