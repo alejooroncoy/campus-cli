@@ -144,6 +144,7 @@ const categories: Record<string, readonly string[]> = {
   selected_plan: ['trial', 'free', 'plus'], current_plan: ['guest', 'free', 'plus', 'unavailable'],
   plus_status: ['payment_review', 'active', 'rejected'], offer: ['founder', 'standard'],
   step: ['plus', 'session', 'university', 'question', 'connector', 'upload', 'turnitin', 'document', 'payment', 'report', 'history'],
+  error_code: ['AI_FAILED', 'APP_UNAVAILABLE', 'NO_ANSWER', 'OTHER'],
   error_kind: ['network', 'rejected', 'stream', 'clipboard', 'validation', 'unavailable'],
   order_status: ['all', 'payment_review', 'processing', 'completed', 'payment_rejected'],
   previous_status: ['payment_review', 'processing', 'completed', 'payment_rejected'],
