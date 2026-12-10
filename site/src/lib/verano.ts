@@ -1,6 +1,7 @@
 // Programación pública de verano UPC, cruzada con las mallas oficiales.
 // El JSON lo genera campus-profes desde Banner (solo datos públicos).
 import data from '../data/upc-verano-2027.json';
+import explora from '../data/upc-verano-explora.json';
 
 export type Bloque = { dia: number; inicio: string; fin: string; lugar: string | null };
 export type Seccion = { crn: string; modalidad: string; sedes: string[]; profesores: string[]; cupos: number | null; bloques: Bloque[] };
@@ -141,4 +142,18 @@ export function areaLegible(raw?: string) {
     if (i > 0 && MENORES.has(base)) return w;
     return TILDES[base] ?? w.charAt(0).toUpperCase() + w.slice(1);
   }).join('');
+}
+
+
+// Lista oficial de cursos que la UPC publica en Explora (copia con fecha). Banner abre secciones que Explora
+// todavía no incluye: se marcan para que nadie dé por oficial lo que la UPC no ha publicado en su lista.
+const enExplora = new Set<string>(explora.codigos);
+const equivalencias = explora.equivalencias as Record<string, string>;
+export const EXPLORA_URL = explora.fuente;
+/** Un curso cuenta como listado si Explora trae su código o su equivalente (p. ej. aprendizaje digital 1AAO → 1FOA). */
+export const listadoEnExplora = (codigo: string) => enExplora.has(codigo) || enExplora.has(equivalencias[codigo] ?? '');
+export const sinExplora = (cursos: Curso[]) => cursos.filter((c) => !listadoEnExplora(c.code));
+export function fechaExplora() {
+  return new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Lima' })
+    .format(new Date(`${explora.actualizado}T12:00:00-05:00`));
 }

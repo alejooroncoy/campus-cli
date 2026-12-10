@@ -403,6 +403,8 @@
 .v-franja-aviso strong{color:var(--ink)}
 .v-franja-aviso .v-aviso-i{margin-top:1px}
 .v-franja-modalidad{background:#f1f7fb;border-color:#cfe2ee}
+.v-franja-explora a,.vc-todas--explora a{color:#0b6a86;text-decoration:underline;text-underline-offset:2px}
+.vc-explora{align-self:center;font-size:12px;font-weight:700;color:#8a5a00;background:#fff3d6;border:1px solid #f3dfb8;border-radius:999px;padding:2px 9px;white-space:nowrap}
 
 .v-franja-ia{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:18px 24px;margin-top:40px;padding:clamp(20px,3vw,28px);border-radius:24px;background:linear-gradient(180deg,#fff,var(--sky-pale));border:1px solid #b9e6f4;box-shadow:0 24px 50px -44px rgba(16,42,58,.5)}
 .v-franja-ia img{width:96px;height:96px;object-fit:contain;filter:drop-shadow(0 10px 14px rgba(16,42,58,.18))}
