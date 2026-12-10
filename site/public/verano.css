@@ -14,6 +14,7 @@
 .v-lead{margin:16px 0 0;max-width:none;font-size:clamp(17px,1.6vw,19px);line-height:1.5;color:var(--muted)}
 .v-lead strong{color:var(--ink)}
 .v-sello{margin:14px 0 0;font-size:14px;color:var(--muted)}
+.v-sello a{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 
 .v-hero-acciones{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:22px}
 .v-hero-acciones span{color:var(--muted);font-size:15px}
