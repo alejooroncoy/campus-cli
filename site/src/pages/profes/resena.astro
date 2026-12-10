@@ -138,12 +138,12 @@ import Base from "../../layouts/Base.astro";
       <p data-done-message></p>
       <p class="resena__receipt" data-raffle-receipt hidden></p>
       <div class="resena__done-actions">
-        <a class="resena__button" href="/app/mis-resenas/" data-done-reviews>Ver mis reseñas</a>
-        <button type="button" class="resena__button resena__button--light" data-review-another>Escribir otra reseña</button>
+        <h3 class="resena__next-title">¿Tienes otra reseña?</h3>
+        <button type="button" class="resena__button" data-review-another>Escribir otra reseña</button>
+        <a class="resena__button resena__button--light" href="/app/mis-resenas/" data-done-reviews>Terminé</a>
         <a class="resena__button resena__button--light" href="/escribir-mi-resena/#participaciones" data-done-raffle hidden>Ver mis participaciones</a>
         <a class="resena__button resena__button--light" data-done-profile hidden>Ver su ficha</a>
       </div>
-      <p class="resena__hint resena__feedback">¿Fue fácil? <a href="https://posthogsurveys.com/external_surveys/01a25e51-0398-0000-11ff-79dd19fedf91" target="_blank" rel="noopener noreferrer">Cuéntanos</a></p>
     </section>
     <noscript><p>Activa JavaScript para escribir tu reseña. También puedes buscar a tu profe en <a href="/profes/">Profesores</a>.</p></noscript>
   </main>
@@ -229,6 +229,6 @@ import Base from "../../layouts/Base.astro";
   .resena__done p{margin:0;color:var(--r-muted);line-height:1.5}
   .resena__check{width:54px;height:54px;border-radius:50%;background:#e3f5ec;color:#1e7a4d;display:flex;align-items:center;justify-content:center}
   .resena__done-actions{display:flex;flex-direction:column;gap:10px;width:100%}
-  .resena__feedback a{display:inline-flex;align-items:center;min-height:44px;margin-left:4px;color:var(--r-accent);text-decoration:underline;text-underline-offset:3px}
+  .resena__next-title{margin:4px 0 2px;font-size:1rem;line-height:1.4;letter-spacing:0}
   @media(min-width:720px){.resena{padding-top:42px;padding-bottom:48px}.resena__head{margin-bottom:36px}}
 </style>

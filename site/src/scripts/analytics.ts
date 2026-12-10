@@ -8,7 +8,7 @@ import type { CampusSession } from './campus-session';
 import type { AnalyticsClient } from './analytics-client';
 import { webEvents, safeWebProperties, webPageProperties, ScrollDepth } from './web-analytics.ts';
 import { startWebVitals } from './performance-analytics.ts';
-import { safeSurveyProperties, surveyEvents, surveyPersonProperties, PLUS_QA_SURVEY_ID, plusSurveyIdForAudience, plusSurveyQaRequested, classesSurveyIdForAudience, classFeedbackSurveyIdForAudience } from './plus-survey-contract.ts';
+import { safeSurveyProperties, surveyEvents, surveyPersonProperties, PLUS_QA_SURVEY_ID, plusSurveyIdForAudience, plusSurveyQaRequested, classesSurveyIdForAudience, classFeedbackSurveyIdForAudience, REVIEW_FEEDBACK_SURVEY_ID } from './plus-survey-contract.ts';
 import { browserException, safeExceptionProperties, startBrowserErrorTracking, type BrowserErrorDetails } from './error-tracking.ts';
 import { webVisitorCookie } from './web-visitor-link.ts';
 
@@ -78,7 +78,8 @@ const activeSurveyId = () => plusSurveyIdForAudience(audience, isTest, browser &
 // Mis clases no depende del plan: basta una cuenta de cliente con sesión.
 const activeClassesSurveyId = () => currentPlan === 'free' || currentPlan === 'plus' ? classesSurveyIdForAudience(audience, isTest) : undefined;
 const activeClassFeedbackSurveyId = () => currentPlan === 'free' || currentPlan === 'plus' ? classFeedbackSurveyIdForAudience(audience, isTest) : undefined;
-const surveyActive = (id: unknown) => Boolean(id) && (id === activeSurveyId() || id === activeClassesSurveyId() || id === activeClassFeedbackSurveyId());
+const activeReviewFeedback = () => audience === 'customer' && isTest === false && (currentPlan === 'free' || currentPlan === 'plus');
+const surveyActive = (id: unknown) => Boolean(id) && (id === activeSurveyId() || id === activeClassesSurveyId() || id === activeClassFeedbackSurveyId() || id === REVIEW_FEEDBACK_SURVEY_ID && activeReviewFeedback());
 let mounted = false;
 let observer: IntersectionObserver | undefined;
 const sectionTimers = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
@@ -279,6 +280,13 @@ export async function getClassFeedbackSurvey() {
   if (identity === owner && activeClassFeedbackSurveyId() === surveyId) return survey;
 }
 export const canAnswerClassFeedbackSurvey = (owner: string) => identity === owner && Boolean(activeClassFeedbackSurveyId());
+export const canAnswerReviewFeedback = (owner: string) => identity === owner && activeReviewFeedback() && Boolean(client?.canRecordReplay());
+export async function reviewFeedbackIdentity(owner: string) {
+  if (local || !identity || identity !== owner || !activeReviewFeedback()) return;
+  const sdk = await clientReady;
+  if (!sdk || !canAnswerReviewFeedback(owner)) return;
+  return { distinctId: owner, sessionId: sdk.get_session_id(), windowId: sdk.get_window_id() };
+}
 export function analyticsSession(session: CampusSession): void {
   if (!browser || session.accessUnavailable) return;
   sessionResolved = true;

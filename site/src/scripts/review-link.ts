@@ -1,4 +1,5 @@
 import { track } from './analytics';
+import { rememberReviewFeedback } from './review-feedback-intent';
 import { professorUniversity, PROFESSOR_UNIVERSITY_SLUGS, PROFESSOR_UNIVERSITIES } from '../lib/professor-universities.mjs';
 import {readReviewSearchEntry} from './review-search-entry';
 import {validReviewUniversityChoice,reviewUniversityMatches,reviewUniversitySearchMatches,reviewProfessorMatchesUniversity,type ReviewUniversityChoice} from './review-university-choice';
@@ -46,8 +47,10 @@ function initReviewLink() {
   const initialUniversity=professorUniversity(searchEntry?.university);
   const state: Draft = { professor: null, newProfessor: null, university: initialUniversity?'__other__':null, otherUniversity:initialUniversity, course: null, text: '', rating: '', courseQuery:'',term:'',raffleEntry,raffleRulesVersion:null,pendingSubmit: false, savedAt: 0 };
   let sending = false, started = false, authenticated = false;
+  let reviewOwner: string | undefined;
 
   function showAuth(message = '') {
+    reviewOwner = undefined;
     authenticated = false;form.hidden = true;auth.hidden = false;
     $('[data-review-heading]').textContent = 'Tu experiencia ayuda a elegir mejor.';
     $('[data-review-subtitle]').innerText = 'Entra gratis para escribir tu reseña.\nTu nombre no se publica.';
@@ -62,6 +65,7 @@ function initReviewLink() {
       if(!response.ok)throw Error('session');
       const session = await response.json();
       if(session.authenticated !== true){showAuth();return;}
+      reviewOwner = session.analyticsId;
       authenticated = true;auth.hidden = true;form.hidden = !done.hidden;
       $('[data-review-heading]').textContent = 'Reseña de tu profe';
       $('[data-review-subtitle]').innerText = 'De cualquier universidad.\nTu nombre no se publica.';
@@ -471,6 +475,10 @@ function initReviewLink() {
     text.value = ''; syncCount(); rating.value = '';
     profInput.value = ''; renderProfessor(); setCourse(null);renderRaffle();saveDraft();
     done.hidden = true; form.hidden = false; (state.otherUniversity?profInput:otherUniInput).focus();
+  });
+  $('[data-done-reviews]').addEventListener('click', event => {
+    const click = event as MouseEvent;
+    if (click.button === 0 && !click.metaKey && !click.ctrlKey && !click.shiftKey && !click.altKey && authenticated) rememberReviewFeedback(reviewOwner);
   });
 
   form.addEventListener('submit', event => { event.preventDefault(); void send(); });
