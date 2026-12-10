@@ -15,6 +15,8 @@ try{for(const engine of [chromium,webkit]){
   try{
    await page.goto(fixture.origin+'/escribir-mi-resena/');await page.getByText('Participaciones abiertas',{exact:true}).waitFor();
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   assert.equal(await page.locator('[data-raffle-count]').isVisible(),false);
+   for(const [entries,text] of [[1,'1 participación registrada esta semana'],[3,'3 participaciones registradas esta semana']]){const handler=async route=>{const response=await route.fetch(),data=await response.json();data.rounds[0].validEntries=entries;await route.fulfill({response,json:data});};await page.route('**/api/app/review-raffle/',handler);await page.reload();await page.getByText('Participaciones abiertas',{exact:true}).waitFor();assert.equal(await page.locator('[data-raffle-count]').textContent(),text);await page.unroute('**/api/app/review-raffle/',handler);await page.reload();await page.getByText('Participaciones abiertas',{exact:true}).waitFor();}
    await page.getByRole('link',{name:'Leer las bases',exact:true}).click();await page.getByRole('heading',{name:'Bases del sorteo de reseñas',exact:true}).waitFor();assert.equal(await page.getByText(/Solo reseñas nuevas enviadas/).isVisible(),true);
    await page.getByRole('link',{name:'Volver al sorteo',exact:true}).first().click();await page.getByText('Participaciones abiertas',{exact:true}).waitFor();
    // Keep coverage of the legacy chat modal. The landing's direct form is tested in review-link-raffle.e2e.mjs.
