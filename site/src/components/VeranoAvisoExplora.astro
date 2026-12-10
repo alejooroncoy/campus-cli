@@ -1,0 +1,14 @@
+---
+// Aviso de página: cuántos de estos cursos están en Banner pero no en la lista oficial de Explora.
+// Desaparece solo cuando la copia de Explora los incluye todos.
+import { EXPLORA_URL, fechaExplora, sinExplora, type Curso } from '../lib/verano';
+interface Props { cursos: Curso[] }
+const { cursos } = Astro.props;
+const n = sinExplora(cursos).length;
+---
+{n > 0 && (
+  <aside class="v-franja-aviso v-franja-explora" aria-label="Cursos que Explora aún no lista">
+    <span class="v-aviso-i" aria-hidden="true">!</span>
+    <p><strong>{n} {n === 1 ? 'curso aparece' : 'cursos aparecen'} en Banner, pero no en la lista oficial de Explora.</strong> La UPC publica esa lista en <a href={EXPLORA_URL} rel="noopener" target="_blank">Explora UPC</a> (actualizada el {fechaExplora()}) y puede ir sumando cursos después. El verano pasado la lista oficial creció entre diciembre y enero con cursos que Banner ya tenía. Los marcamos como «Aún no en Explora»: confirma con tu facultad antes de matricularte.</p>
+  </aside>
+)}
