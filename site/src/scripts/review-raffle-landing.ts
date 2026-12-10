@@ -56,6 +56,7 @@ if(root){
   try{
    campaign=await loadReviewRaffle();const open=campaign.rounds.find(r=>r.accepting);
    status.textContent=open?'Participaciones abiertas':campaign.active?'Participaciones cerradas':'Convocatoria en preparación';
+   const count=find('[data-raffle-count]'),entries=open?open.validEntries:0;count.hidden=entries<5;count.textContent=`${entries} participaciones registradas esta semana`;
    next.textContent=open?`Próximo sorteo: ${date(open.drawsAt)}, 8:30 p. m.`:'Del 13 de diciembre al 3 de enero';
    notice.textContent=!campaign.active?'La campaña está en preparación. Todavía no se registran participaciones.':open?'Acepta las bases en el formulario para registrar tu participación. Cada experiencia nueva y válida suma una oportunidad.':'El periodo de participación ha terminado. Consulta los resultados de cada semana aquí.';
    notice.hidden=Boolean(campaign.active&&open);
