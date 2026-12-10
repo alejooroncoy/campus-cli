@@ -371,9 +371,11 @@ async function syncProgram(previous, { curricula, label }) {
   const { rows, closedCount } = combineListings(open, closedRows);
   const fresh = buildCourses(rows);
   const listedCount = Object.values(fresh).reduce((n, c) => n + c.sections.length, 0);
-  // Una caída así no es la universidad cerrando cursos: es una descarga mala.
-  if (listedCount < previous.secciones * 0.5) {
-    throw Error(`${label}: Banner lista ${listedCount} secciones y había ${previous.secciones}. Se aborta sin tocar nada.`);
+  // Una caída así no es la universidad cerrando cursos: es una descarga mala. Se mide sobre la lista
+  // abierta sola: las cerradas no deben tapar una lista abierta vacía o recortada.
+  const openCount = new Set(open.map((r) => String(r.courseReferenceNumber))).size;
+  if (openCount < previous.secciones * 0.5) {
+    throw Error(`${label}: Banner lista ${openCount} secciones abiertas y había ${previous.secciones}. Se aborta sin tocar nada.`);
   }
 
   const listed = new Set(rows.map((r) => String(r.courseReferenceNumber)));
@@ -393,7 +395,7 @@ async function syncProgram(previous, { curricula, label }) {
       .filter((s) => s.candidates.length);
   }
   const next = nextDocument(previous, courses, carreras);
-  const summary = next ? summarize(previous, next, { kept, retired, suggestions, listed: listedCount, closed: closedCount }) : null;
+  const summary = next ? summarize(previous, next, { kept, retired, suggestions, listed: openCount, closed: closedCount }) : null;
   return { next, summary, listedCount };
 }
 
