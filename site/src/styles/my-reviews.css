@@ -39,9 +39,11 @@
 .my-reviews__status{color:var(--reviews-muted);line-height:1.5;font-size:14px;margin:20px 0 10px}
 .my-reviews__status:empty{display:none}
 .my-reviews__actions{display:flex;justify-content:center;padding-top:12px}
-.profile-reviews-link{color:inherit;text-decoration:none;border-top:1px solid var(--profile-rule);margin-top:18px;padding-top:18px!important;min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.profile-reviews-link{color:inherit;text-decoration:none;border-top:1px solid var(--profile-rule);margin-top:18px;padding-top:18px!important;min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.profile-reviews-link__campito{display:block;width:64px;height:64px;object-fit:contain;flex:none}
+.profile-reviews-link__copy{min-width:0;flex:1}
 .profile-reviews-link strong{display:block;font-size:16px}
 .profile-reviews-link small{display:block;font-size:13px;line-height:1.5;color:#496573;margin-top:4px}
 .profile-reviews-link svg{flex:none;color:#096b88}
 .profile-reviews-link:hover strong{color:#096b88;text-decoration:underline;text-underline-offset:3px}
-@media(max-width:600px){.my-reviews__heading{display:block;margin-bottom:24px}.my-reviews__heading .app-button{margin-top:20px;width:100%;justify-content:center}.my-review__heading{align-items:flex-start}.my-review h2{font-size:17px}.my-review{padding:20px 0}.my-review__state{font-size:11px;padding:3px 8px}.my-reviews__actions .app-button{width:100%;justify-content:center}}
+@media(max-width:600px){.my-reviews__heading{display:block;margin-bottom:24px}.my-reviews__heading .app-button{margin-top:20px;width:100%;justify-content:center}.my-review__heading{align-items:flex-start}.my-review h2{font-size:17px}.my-review{padding:20px 0}.my-review__state{font-size:11px;padding:3px 8px}.my-reviews__actions .app-button{width:100%;justify-content:center}.profile-reviews-link__campito{width:56px;height:56px}}
