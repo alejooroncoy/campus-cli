@@ -43,10 +43,10 @@ import Base from "../../layouts/Base.astro";
 
         <div class="resena__manual" data-university-create-panel hidden>
           <input id="resena-universidad-nueva" type="text" maxlength="160" autocomplete="off" placeholder="Nombre completo de tu universidad" aria-describedby="resena-universidad-nueva-hint" data-university-create-input />
-          <p id="resena-universidad-nueva-hint" class="resena__hint">Puedes agregarla aunque todavía no esté en Campus.</p>
+          <p id="resena-universidad-nueva-hint" class="resena__hint">Toca «Usar esta universidad» para registrarla; escribir el nombre solo no basta.</p>
           <p class="resena__hint resena__manual-error" data-university-create-error role="alert" hidden></p>
           <div class="resena__manual-actions">
-            <button type="button" class="resena__button resena__button--light" data-university-create-confirm>Usar esta universidad</button>
+            <button type="button" class="resena__button" data-university-create-confirm>Usar esta universidad</button>
             <button type="button" class="resena__text-button" data-university-create-cancel>Volver a buscar</button>
           </div>
         </div>
@@ -71,10 +71,10 @@ import Base from "../../layouts/Base.astro";
         <p class="resena__hint" data-professor-university-hint>Elige primero tu universidad.</p>
         <div class="resena__manual" data-professor-create-panel hidden>
           <input id="resena-profe-nuevo" type="text" maxlength="80" autocomplete="off" placeholder="Ej. Rosa Quispe" aria-describedby="resena-profe-nuevo-hint" data-professor-create-input />
-          <p id="resena-profe-nuevo-hint" class="resena__hint">Escribe su nombre y apellido. Podrás dejar tu reseña aquí mismo.</p>
+          <p id="resena-profe-nuevo-hint" class="resena__hint">Escribe su nombre y apellido. Toca «Usar este profesor» para registrarlo; escribir el nombre solo no basta.</p>
           <p class="resena__hint resena__manual-error" data-professor-create-error role="alert" hidden></p>
           <div class="resena__manual-actions">
-            <button type="button" class="resena__button resena__button--light" data-professor-create-confirm>Usar este profesor</button>
+            <button type="button" class="resena__button" data-professor-create-confirm>Usar este profesor</button>
             <button type="button" class="resena__text-button" data-professor-create-cancel>Volver a buscar</button>
           </div>
         </div>
