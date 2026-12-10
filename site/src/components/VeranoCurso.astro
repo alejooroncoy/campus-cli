@@ -1,5 +1,5 @@
 ---
-import { BASE, areaLegible, carrerasDeCurso, creditos, dias, estadoSeccion, horario, modalidad, resumenCurso, sede, sinCuposEnCurso, type Curso } from '../lib/verano';
+import { BASE, EXPLORA_URL, areaLegible, carrerasDeCurso, creditos, dias, estadoSeccion, fechaExplora, horario, listadoEnExplora, modalidad, resumenCurso, sede, sinCuposEnCurso, type Curso } from '../lib/verano';
 import VeranoProfesor from './VeranoProfesor.astro';
 interface Props { curso: Curso; etiqueta?: string; carreras?: string[]; abierto?: boolean }
 const { curso, etiqueta, carreras = [], abierto = false } = Astro.props;
@@ -14,6 +14,7 @@ const visibles = deCarreras.slice(0, 2);
 const resto = deCarreras.length - visibles.length;
 const area = areaLegible(curso.area);
 const sinCupos = sinCuposEnCurso(curso);
+const sinExplora = !listadoEnExplora(curso.code);
 ---
 <details class="vc" data-curso data-q={buscar} data-carreras={carreras.join(' ')} open={abierto}>
   <summary>
@@ -24,6 +25,7 @@ const sinCupos = sinCuposEnCurso(curso);
       <small>{curso.code}</small>
       <span class="vc-creditos">{creditos(curso.creditos)}</span>
       {sinCupos && <span class="vc-sin-cupos" title="Banner publica este curso, pero hoy ninguna sección tiene vacantes. Puede abrirlas hasta la matrícula.">0 cupos por ahora</span>}
+      {sinExplora && <span class="vc-explora" title="Banner lo publica, pero la lista oficial de Explora todavía no lo incluye">Aún no en Explora</span>}
       <span class="vc-carreras">
         {deCarreras.length
           ? <>{visibles.map((c) => <span>{c.nombre} <em>· ciclo {c.ciclo}</em></span>)}{resto > 0 && <span class="vc-mas">+{resto} {resto === 1 ? 'carrera' : 'carreras'}</span>}</>
@@ -39,6 +41,11 @@ const sinCupos = sinCuposEnCurso(curso);
     <p class="vc-todas">
       {deCarreras.length > 2 && <>Se lleva en: {deCarreras.map((c, i) => <>{i > 0 && ', '}<a href={`${BASE}${c.slug}/`}>{c.nombre}</a> <span>(ciclo {c.ciclo})</span></>)}. </>}
       {area && <>Área en Banner: <b>{area}</b>.</>}
+    </p>
+  )}
+  {sinExplora && (
+    <p class="vc-todas vc-todas--explora">
+      Este curso figura en Banner, pero todavía no aparece en la <a href={EXPLORA_URL} rel="noopener" target="_blank">lista oficial de Explora UPC</a> (actualizada el {fechaExplora()}). Confirma con tu facultad antes de matricularte.
     </p>
   )}
   <ul class="vc-secciones" aria-label={`Secciones de ${curso.title}`}>
