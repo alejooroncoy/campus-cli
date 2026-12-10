@@ -512,13 +512,17 @@ function initReviewLink() {
   const close = document.querySelector<HTMLAnchorElement>('#review-close');
   if (close) {
     // Keep a normal link for direct visits and opening in another tab.
-    close.href = explicitRaffleEntry ? '/escribir-mi-resena/' : '/profes/';
+    // Google returns without the original query string; the restored draft retains the entry context.
+    close.href = state.raffleEntry ? '/escribir-mi-resena/' : '/profes/';
     close.addEventListener('click', event => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       // Some browsers count the initial about:blank tab as a history entry.
       const navigation = (window as Window & { navigation?: { canGoBack: boolean } }).navigation;
       const hasPreviousPage = navigation?.canGoBack ?? Boolean(document.referrer);
-      if (window.history.length > 1 && hasPreviousPage) {
+      let previousIsCampusPage=false;
+      try{const previous=new URL(document.referrer);previousIsCampusPage=previous.origin===location.origin&&!previous.pathname.startsWith('/api/');}catch{/* OAuth can omit the referrer. Use the entry page instead. */}
+      // Back may lead to Google or its callback after OAuth. Only reuse local page history for this entry.
+      if (window.history.length > 1 && hasPreviousPage && (!state.raffleEntry || previousIsCampusPage)) {
         event.preventDefault();
         window.history.back();
       }
