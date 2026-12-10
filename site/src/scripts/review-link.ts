@@ -467,9 +467,9 @@ function initReviewLink() {
   }
   $('[data-review-another]').addEventListener('click', () => {
     addingProfessor=false;addingUniversity=false;professorDraft.value='';universityDraft.value='';
-    Object.assign(state, { professor: null, newProfessor: null, course: null, text: '', rating: '',courseQuery:'',term:'',raffleRulesVersion:null });
-    text.value = ''; syncCount(); rating.value = ''; term.value='';
-    profInput.value = ''; renderProfessor(); setCourse(null);renderRaffle();forgetDraft();
+    Object.assign(state, { professor: null, newProfessor: null, course: null, text: '', rating: '',courseQuery:'',raffleRulesVersion:null });
+    text.value = ''; syncCount(); rating.value = '';
+    profInput.value = ''; renderProfessor(); setCourse(null);renderRaffle();saveDraft();
     done.hidden = true; form.hidden = false; (state.otherUniversity?profInput:otherUniInput).focus();
   });
 

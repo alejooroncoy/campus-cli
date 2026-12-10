@@ -3,6 +3,7 @@ import AppShell from "../../../layouts/AppShell.astro";
 import CorrectionEmailPreference from '../../../components/CorrectionEmailPreference';
 import MarketingAccountPreference from '../../../components/MarketingAccountPreference';
 import '../../../styles/profile.css';
+import '../../../styles/my-reviews.css';
 
 const sections = [
   { id: 'cuenta', label: 'Cuenta', icon: 'user' },
@@ -93,6 +94,7 @@ const sections = [
           </div>
           <button class="app-button app-button--secondary" type="button" data-app-change-university>Cambiar universidad</button>
         </div>
+        <a class="profile-reviews-link" href="/app/mis-resenas/"><span><strong>Mis reseñas</strong><small>Revisa lo que enviaste y su estado.</small></span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="/assets/lucide.svg#arrow-right" /></svg></a>
       </section>
 
       <section class="profile-card profile-plan" id="plan" data-profile-account aria-labelledby="profile-plan-title">
