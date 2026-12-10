@@ -50,6 +50,8 @@ summary:
 ---
 Casi nadie pierde una entrega por flojera. Se pierde porque la fecha estaba en un sitio que no revisaste ese día. Esta es una rutina concreta (20 minutos el domingo y 5 minutos diarios) para que ninguna tarea del Aula Virtual te agarre desprevenido, sin apps extra ni sistemas complicados.
 
+![Campito revisando una lista de pendientes](/assets/blog/campito-weekly.webp)
+
 ## Por qué se pierden fechas aunque entres a Blackboard todos los días
 
 El problema no es que la información no exista: es que vive repartida en vistas que no se hablan entre sí. En Blackboard Ultra, una misma semana tuya está escrita en cuatro lugares distintos.
@@ -71,6 +73,8 @@ Hazlo siempre en el mismo orden. El orden importa porque cada paso corrige al an
 4. **Cierra con calificaciones (3 min).** Mira lo que ya se calificó esta semana. No para lamentarte: para detectar actividades que ni sabías que existían y que ya tienen nota (o cero).
 
 Al terminar deberías tener una lista de entre cinco y quince líneas en un solo lugar (una nota en el celular basta) con esta forma: *curso, entregable, día, cuánto pesa*. Ese último dato es el que casi nadie anota y el que más cambia tus decisiones.
+
+![Campito señalando un reloj](/assets/blog/campito-reminder.webp)
 
 ## Cinco minutos diarios: mantener, no reconstruir
 
@@ -108,3 +112,5 @@ La rutina de arriba funciona sola: es un método, no una herramienta. Pero los 2
 
 Hay dos formas de usarlo, según dónde trabajes: desde tu asistente, con [el servidor Blackboard MCP para conectar el Aula Virtual con tu IA](https://campuscli.com/blackboard-mcp/); o desde la terminal, con [Blackboard CLI para consultar cursos, tareas y notas por comandos](https://campuscli.com/blackboard-cli/).
 
+
+![Claude mostrando la semana preparada por Campus, con los datos personales borrosos](/assets/blog/claude/05-respuesta.webp)

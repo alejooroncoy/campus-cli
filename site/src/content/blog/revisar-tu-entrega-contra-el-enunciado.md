@@ -55,6 +55,8 @@ summary:
 ---
 Este es un caso mío, con la nota y el feedback reales. No lo cuento porque salió bien: saqué 16.5 de 20 y me interesa la parte que perdí.
 
+![Dos estudiantes revisando un trabajo en una mesa](/assets/profes/profes-compara-v1.webp)
+
 ## Qué pedía en realidad ese avance
 
 El curso era Diseño de Experimentos de Ingeniería de Software, y el entregable era el primer avance del proyecto final. El enunciado tiene **55 páginas**. La parte que corresponde a ese avance define **60 subsecciones numeradas**, desde `1.1.1 Descripción de la Startup` hasta `5.3 Video About-the-Product`, repartidas en cinco capítulos.
@@ -93,6 +95,8 @@ Las otras dos no salieron leyendo el enunciado. Y ahí está lo interesante.
 «Para cada segmento se requiere de 3 a 5 entrevistas» está escrito, literal, en dos lugares distintos del PDF. No es ambiguo ni interpretable: es un número.
 
 Ese tipo de requisito es el más traicionero, porque no se te olvida por difícil sino por contable. Nadie termina un capítulo de entrevistas y vuelve a contar cuántas hizo por segmento. Y es exactamente el tipo de cosa que una revisión automática detecta sin esfuerzo.
+
+![Campito revisando una lista de pendientes](/assets/blog/campito-weekly.webp)
 
 ## La cuarta no estaba en el enunciado
 
@@ -134,6 +138,8 @@ Esto no evalúa si tu trabajo es bueno. Detecta ausencias y desviaciones respect
 Tampoco adivina criterios que no estén publicados. Si tu profesor pide algo en clase y no está ni en el enunciado ni en la rúbrica, no hay nada que cruzar.
 
 Lo que sí hace es cerrar la brecha barata: **los puntos que se pierden por cosas que ya estaban escritas y nadie alcanzó a verificar**. En mi caso, esa brecha eran 3.5 puntos sobre 20.
+
+![Una estudiante entregando una hoja a un compañero](/assets/profes/profes-comparte-v1.webp)
 
 ## Cómo hacerlo tú, con o sin herramientas
 

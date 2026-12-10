@@ -26,6 +26,8 @@ summary:
 
 Cada ciclo pasa lo mismo en época de matrícula. Entras a elegir horario, ves cuatro o cinco secciones del mismo curso, cada una con un profesor distinto, y no tienes ninguna forma de saber, desde el sistema de matrícula, cuál es cuál. Así que abres WhatsApp y preguntas en dos o tres grupos a la vez: "¿alguien sabe cómo es el profesor de Gerencia de Proyectos?". Decides con la primera respuesta que te llega, venga de quien venga, y a veces ni siquiera es de alguien que lo llevó de verdad. Ese momento, repetido ciclo tras ciclo, es la razón por la que construí Campus Profes.
 
+![Estudiante comparando perfiles de profesores en su laptop](/assets/profes/profes-encuentra-v1.webp)
+
 ## El problema no es elegir curso, es elegir profesor
 
 El sistema de matrícula te muestra horario, aula y vacantes. Lo que no te muestra es la única variable que más te va a afectar el ciclo: cómo enseña, cómo califica y cómo trata a sus alumnos el profesor de cada sección. Esa información existe, la tienen los que ya llevaron el curso, pero vive repartida en la memoria de cada quien y en grupos de WhatsApp que cambian cada ciclo. No hay un lugar donde preguntar y confiar en la respuesta.
@@ -38,6 +40,8 @@ Ya conté en otro artículo por qué empecé a construir blackboard-cli, lo que 
 
 Con Campus para Blackboard, la respuesta fue conectar el Aula Virtual a un asistente de IA. Con este problema, la respuesta tenía que ser otra, porque no es información que viva en ningún sistema institucional: vive en la experiencia de otros alumnos. Así que en vez de construir una app nueva que nadie iba a abrir para consultar dos veces al ciclo, llevé Campus Profes al lugar donde esa pregunta ya se hace todos los ciclos: un chat de WhatsApp.
 
+![Dos estudiantes comparando opiniones sobre sus cursos](/assets/profes/profes-compara-v1.webp)
+
 ## Qué puedes preguntarle a Campus Profes
 
 - **Antes de matricular**, le escribes el nombre del profesor o el curso y te responde con la calificación, cuántas reseñas la respaldan y un resumen de los comentarios reales de otros alumnos.
@@ -45,6 +49,8 @@ Con Campus para Blackboard, la respuesta fue conectar el Aula Virtual a un asist
 - **Armar tu horario sin cruces**, viendo qué secciones tiene libres cada profesor, para elegir por quién enseña mejor en cada bloque disponible y no solo por lo primero que no choque.
 - **Consultar en el momento de matrícula**, que en la UPC son minutos contrarreloj, sin salir del chat a buscar en tres grupos distintos.
 - **Dejar tu propia calificación** cuando termines el curso, para que la próxima persona que pregunte tenga tu experiencia disponible en vez de tener que preguntar de nuevo desde cero.
+
+![Una estudiante compartiendo su experiencia con un compañero](/assets/profes/profes-comparte-v1.webp)
 
 ## Por qué sigue creciendo con la participación de los alumnos
 
