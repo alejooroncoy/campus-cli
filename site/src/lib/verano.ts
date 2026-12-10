@@ -3,7 +3,9 @@
 import data from '../data/upc-verano-2027.json';
 
 export type Bloque = { dia: number; inicio: string; fin: string; lugar: string | null };
-export type Seccion = { crn: string; modalidad: string; sedes: string[]; profesores: string[]; cupos: number | null; bloques: Bloque[] };
+// estado: solo en las que Banner tiene cerradas (su buscador las esconde; el actualizador las pide aparte).
+export type EstadoSeccion = 'llena' | 'sin_cupos' | 'cerrada';
+export type Seccion = { crn: string; modalidad: string; sedes: string[]; profesores: string[]; cupos: number | null; bloques: Bloque[]; estado?: EstadoSeccion };
 // creditos: los de Banner. En los cursos de crédito variable («0 o 4») es el valor alto.
 export type Curso = { code: string; title: string; creditos: number; sections: Seccion[]; area?: string };
 // en_verano_retirado: equivalencias que hoy no tienen secciones; el actualizador las devuelve si el curso reabre.
@@ -41,6 +43,9 @@ export function horario(bloques: Bloque[]) {
   }
   return [...grupos].map(([rango, dias]) => `${[...new Set(dias)].sort().map((d) => DIAS[d] ?? '').join(', ')} ${rango}`).join(' · ');
 }
+
+const ESTADOS: Record<EstadoSeccion, string> = { llena: 'Sin cupo: llena', sin_cupos: 'Sin vacantes habilitadas', cerrada: 'Cerrada en Banner' };
+export const estadoSeccion = (e: EstadoSeccion) => ESTADOS[e] ?? 'Cerrada en Banner';
 
 export const creditos = (n: number) => `${n} ${n === 1 ? 'crédito' : 'créditos'}`;
 export const sede = (codigo: string) => SEDES[codigo] ?? codigo;

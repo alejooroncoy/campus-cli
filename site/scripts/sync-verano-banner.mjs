@@ -7,8 +7,10 @@
 //                                                  en vez del JSON; deja `changed=true` en GITHUB_OUTPUT
 //
 // Banner responde sin sesión y con datos públicos. El buscador solo lista las secciones con
-// cupo libre: una sección que deja de salir puede estar llena, así que no se borra. Se pregunta
-// por su NRC y solo se retira si Banner dice que el NRC no existe y un NRC conocido sí responde.
+// cupo libre; las cerradas (llenas o sin cupos) se piden aparte con `chk_open_only=false` y se
+// publican marcadas con `estado`, con su horario y docente reales. Una sección que deja de salir
+// en ambas listas no se borra: se pregunta por su NRC y solo se retira si Banner dice que el NRC no
+// existe y un NRC conocido sí responde.
 // Las mallas (`carreras`) no salen de Banner: se conservan y solo se ajusta `en_verano`.
 import { randomUUID } from 'node:crypto';
 import { appendFile, readFile, writeFile } from 'node:fs/promises';
@@ -44,6 +46,23 @@ const DAYS = [['monday', 1], ['tuesday', 2], ['wednesday', 3], ['thursday', 4], 
 export const isVirtualPlace = (place) => /virtual|externo/i.test(place ?? '');
 /** «SMI PABELLON C SM» → «SMI». */
 export const campusCode = (place) => (place ?? '').trim().split(/\s+/)[0]?.toUpperCase() || null;
+
+/**
+ * Por qué una sección no admite inscripción, o null si está abierta.
+ * 'sin_cupos': Banner la tiene con capacidad 0; 'llena': sin vacantes; 'cerrada': cerrada con vacantes.
+ */
+export function sectionState(row) {
+  if (row.openSection !== false) return null;
+  if (!(Number(row.maximumEnrollment) > 0)) return 'sin_cupos';
+  return Number(row.seatsAvailable ?? 0) <= 0 ? 'llena' : 'cerrada';
+}
+
+/** Lo abierto manda: una fila cerrada solo entra si su NRC no está ya en la lista abierta. */
+export function combineListings(open, closed) {
+  const openCrns = new Set(open.map((r) => String(r.courseReferenceNumber)));
+  const extra = closed.filter((r) => !openCrns.has(String(r.courseReferenceNumber)));
+  return { rows: [...open, ...extra], closedCount: extra.length };
+}
 
 /** Una fila del buscador de Banner → el curso y su sección, con la forma de `verano.ts`. */
 export function toSection(row) {
@@ -84,6 +103,7 @@ export function toSection(row) {
   const faculty = [...(row.faculty ?? [])].sort((a, b) => Number(Boolean(b.primaryIndicator)) - Number(Boolean(a.primaryIndicator)));
   const profesores = [...new Set(faculty.map((f) => decodeEntities(f.displayName)).filter(Boolean))];
   const cupos = Number.isInteger(row.seatsAvailable) ? Math.max(0, row.seatsAvailable) : null;
+  const estado = sectionState(row);
 
   return {
     code: `${row.subject ?? ''}${row.courseNumber ?? ''}`.replace(/\s+/g, '').toUpperCase(),
@@ -91,7 +111,7 @@ export function toSection(row) {
     // Crédito variable («0 o 4»): vale el alto.
     creditos: Number(row.creditHourHigh ?? row.creditHourLow ?? row.creditHours ?? 0) || 0,
     area: decodeEntities(row.subjectDescription),
-    section: { crn: String(row.courseReferenceNumber ?? ''), modalidad, sedes, profesores, cupos, bloques },
+    section: { crn: String(row.courseReferenceNumber ?? ''), modalidad, sedes, profesores, cupos, bloques, ...(estado ? { estado } : {}) },
   };
 }
 
@@ -207,7 +227,7 @@ export function nextDocument(previous, courses, carreras, now = new Date()) {
 export const md = (text) => String(text ?? '').replace(/[\\`*_[\]()<>#|!~@]/g, '\\$&');
 
 /** Resumen en Markdown para el PR y la consola. */
-export function summarize(previous, next, { kept = [], retired = [], suggestions = [], listed = 0 } = {}) {
+export function summarize(previous, next, { kept = [], retired = [], suggestions = [], listed = 0, closed = 0 } = {}) {
   const before = new Set(Object.keys(previous.cursos));
   const after = new Set(Object.keys(next.cursos));
   const added = [...after].filter((c) => !before.has(c));
@@ -221,6 +241,7 @@ export function summarize(previous, next, { kept = [], retired = [], suggestions
       `${before.size} → ${after.size} cursos. Banner lista hoy ${listed}.`,
     '',
     `- Secciones nuevas: ${newSections}`,
+    `- Cerradas en Banner (llenas o sin cupos), con su horario: ${closed}`,
     `- Ocultas por Banner y conservadas (llenas o sin confirmar): ${kept.length}` +
       (kept.some((k) => k.status !== 'exists') ? ` (${kept.filter((k) => k.status !== 'exists').length} sin confirmar)` : ''),
     `- Retiradas (NRC inexistente, con control positivo): ${retired.length}` +
@@ -264,14 +285,18 @@ async function openSession(term, fetchImpl) {
   return { cookie: jar.join('; '), uniqueSessionId };
 }
 
-/** Todas las secciones que lista el buscador para el ciclo. Falla antes que devolver media oferta. */
-export async function fetchTerm(term, fetchImpl = fetch) {
+/**
+ * Todas las secciones que lista el buscador para el ciclo. Falla antes que devolver media oferta.
+ * Con `openOnly: false` pide `chk_open_only=false`: Banner devuelve entonces solo las cerradas.
+ */
+export async function fetchTerm(term, fetchImpl = fetch, { openOnly = true } = {}) {
   const { cookie, uniqueSessionId } = await openSession(term, fetchImpl);
   const rows = [];
   let total = Infinity;
   while (rows.length < total) {
     const url = `${BANNER}/searchResults/searchResults?txt_term=${encodeURIComponent(term)}&startDatepicker=&endDatepicker=` +
-      `&uniqueSessionId=${uniqueSessionId}&pageOffset=${rows.length}&pageMaxSize=${PAGE_SIZE}&sortColumn=subjectDescription&sortDirection=asc`;
+      `&uniqueSessionId=${uniqueSessionId}&pageOffset=${rows.length}&pageMaxSize=${PAGE_SIZE}&sortColumn=subjectDescription&sortDirection=asc` +
+      (openOnly ? '' : '&chk_open_only=false');
     const response = await fetchImpl(url, { headers: { 'user-agent': UA, cookie, 'x-requested-with': 'XMLHttpRequest' }, signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!response.ok) throw Error(`Banner respondió ${response.status} en la página ${rows.length}.`);
     const body = await response.json();
@@ -337,7 +362,13 @@ export async function checkHidden(term, crns, controlCrn, check = checkCrn) {
  */
 async function syncProgram(previous, { curricula, label }) {
   const term = previous.term;
-  const rows = await fetchTerm(term);
+  const open = await fetchTerm(term);
+  // Las cerradas son un extra: si su lista falla, esas secciones siguen por el camino de antes (NRC por NRC).
+  let closedRows = [];
+  try { closedRows = await fetchTerm(term, fetch, { openOnly: false }); } catch (error) {
+    console.warn(`${label}: no se pudieron leer las secciones cerradas (${error.message}); se comprueban por NRC.`);
+  }
+  const { rows, closedCount } = combineListings(open, closedRows);
   const fresh = buildCourses(rows);
   const listedCount = Object.values(fresh).reduce((n, c) => n + c.sections.length, 0);
   // Una caída así no es la universidad cerrando cursos: es una descarga mala.
@@ -347,7 +378,7 @@ async function syncProgram(previous, { curricula, label }) {
 
   const listed = new Set(rows.map((r) => String(r.courseReferenceNumber)));
   const hidden = Object.values(previous.cursos).flatMap((c) => c.sections.map((s) => s.crn)).filter((crn) => !listed.has(crn));
-  const { checks, controlOk } = await checkHidden(term, hidden, rows[0] && String(rows[0].courseReferenceNumber));
+  const { checks, controlOk } = await checkHidden(term, hidden, open[0] && String(open[0].courseReferenceNumber));
   if (!controlOk) console.warn(`${label}: el NRC de control no respondió: no se retira ninguna sección hoy.`);
 
   const { courses, kept, retired } = mergeOffering(previous.cursos, fresh, checks);
@@ -362,7 +393,7 @@ async function syncProgram(previous, { curricula, label }) {
       .filter((s) => s.candidates.length);
   }
   const next = nextDocument(previous, courses, carreras);
-  const summary = next ? summarize(previous, next, { kept, retired, suggestions, listed: listedCount }) : null;
+  const summary = next ? summarize(previous, next, { kept, retired, suggestions, listed: listedCount, closed: closedCount }) : null;
   return { next, summary, listedCount };
 }
 
