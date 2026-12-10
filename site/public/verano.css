@@ -403,6 +403,9 @@
 .v-franja-aviso strong{color:var(--ink)}
 .v-franja-aviso .v-aviso-i{margin-top:1px}
 .v-franja-modalidad{background:#f1f7fb;border-color:#cfe2ee}
+.vs-datos .vs-sin-cupo{color:#8a5a00;font-weight:700}
+.vs--cerrada{background:#fffbf3}
+.vc-sin-cupos{align-self:center;font-size:12px;font-weight:700;color:#8a5a00;background:#fff3d6;border:1px solid #f3dfb8;border-radius:999px;padding:2px 9px;white-space:nowrap}
 .v-franja-explora a,.vc-todas--explora a{color:#0b6a86;text-decoration:underline;text-underline-offset:2px}
 .vc-explora{align-self:center;font-size:12px;font-weight:700;color:#8a5a00;background:#fff3d6;border:1px solid #f3dfb8;border-radius:999px;padding:2px 9px;white-space:nowrap}
 

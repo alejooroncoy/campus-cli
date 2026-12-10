@@ -4,7 +4,9 @@ import data from '../data/upc-verano-2027.json';
 import explora from '../data/upc-verano-explora.json';
 
 export type Bloque = { dia: number; inicio: string; fin: string; lugar: string | null };
-export type Seccion = { crn: string; modalidad: string; sedes: string[]; profesores: string[]; cupos: number | null; bloques: Bloque[] };
+// estado: solo en las que Banner tiene cerradas (su buscador las esconde; el actualizador las pide aparte).
+export type EstadoSeccion = 'llena' | 'sin_cupos' | 'cerrada';
+export type Seccion = { crn: string; modalidad: string; sedes: string[]; profesores: string[]; cupos: number | null; bloques: Bloque[]; estado?: EstadoSeccion };
 // creditos: los de Banner. En los cursos de crédito variable («0 o 4») es el valor alto.
 export type Curso = { code: string; title: string; creditos: number; sections: Seccion[]; area?: string };
 // en_verano_retirado: equivalencias que hoy no tienen secciones; el actualizador las devuelve si el curso reabre.
@@ -42,6 +44,12 @@ export function horario(bloques: Bloque[]) {
   }
   return [...grupos].map(([rango, dias]) => `${[...new Set(dias)].sort().map((d) => DIAS[d] ?? '').join(', ')} ${rango}`).join(' · ');
 }
+
+// Siempre con «0 cupos» delante: el alumno tiene que ver que hoy no puede matricularse ahí.
+const ESTADOS: Record<EstadoSeccion, string> = { llena: '0 cupos · sección llena', sin_cupos: '0 cupos · Banner aún no habilita vacantes', cerrada: '0 cupos · cerrada en Banner' };
+export const estadoSeccion = (e: EstadoSeccion) => ESTADOS[e] ?? '0 cupos · cerrada en Banner';
+/** Un curso cuenta como ofrecido aunque todas sus secciones estén cerradas, pero se avisa en su cabecera. */
+export const sinCuposEnCurso = (curso: Curso) => curso.sections.length > 0 && curso.sections.every((s) => s.estado);
 
 export const creditos = (n: number) => `${n} ${n === 1 ? 'crédito' : 'créditos'}`;
 export const sede = (codigo: string) => SEDES[codigo] ?? codigo;
