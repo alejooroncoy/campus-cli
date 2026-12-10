@@ -1,5 +1,6 @@
 ---
 import Base from '../../../layouts/Base.astro';
+import VeranoAvisoExplora from '../../../components/VeranoAvisoExplora.astro';
 import VeranoAvisoModalidad from '../../../components/VeranoAvisoModalidad.astro';
 import VeranoCampito from '../../../components/VeranoCampito.astro';
 import VeranoCurso from '../../../components/VeranoCurso.astro';
@@ -28,7 +29,7 @@ const schemas = [
 <Base title={title} description={description} canonical={url} schemas={schemas}
   ogImage={`${ORIGIN}/assets/og-verano-2027-v2.jpg`} ogImageAlt="Cursos de verano 2027 UPC: horarios, profes y NRC"
   ogTitle="Cursos de verano 2027 UPC" headerAction={{ label: 'Probar Campus', href: '/?utm_source=verano-2027&utm_medium=web' }}>
-  <link slot="head" rel="stylesheet" href="/verano.css?v=35" />
+  <link slot="head" rel="stylesheet" href="/verano.css?v=38" />
   <main class="verano">
     <header class="v-hero">
       <p class="v-eyebrow">UPC · Pregrado · Verano 2027</p>
@@ -38,10 +39,11 @@ const schemas = [
     </header>
 
     <VeranoAvisoModalidad />
+    <VeranoAvisoExplora cursos={cursos} />
 
     <aside class="v-franja-aviso" aria-label="Antes de matricularte">
       <span class="v-aviso-i" aria-hidden="true">!</span>
-      <p><strong>Antes de matricularte:</strong> Banner solo publica las secciones con cupo libre, y la programación puede cambiar hasta la matrícula. Si un curso no aparece aquí, no significa que no se vaya a dictar: revisa Banner o pregunta en tu facultad. Los cupos son de la fecha de actualización. Campus no está afiliado a la UPC. Los datos vienen de la programación pública de Banner y de las mallas oficiales publicadas.</p>
+      <p><strong>Antes de matricularte:</strong> El buscador de Banner esconde las secciones llenas o cerradas; aquí también aparecen, marcadas con 0 cupos. La programación puede cambiar hasta la matrícula. Si un curso no aparece aquí, no significa que no se vaya a dictar: revisa Banner o pregunta en tu facultad. Los cupos son de la fecha de actualización. Campus no está afiliado a la UPC. Los datos vienen de la programación pública de Banner y de las mallas oficiales publicadas.</p>
     </aside>
 
     <VeranoCampito origen="verano-2027" />

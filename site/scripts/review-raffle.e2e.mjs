@@ -13,8 +13,10 @@ try{for(const engine of [chromium,webkit]){
   await page.route('**/*',route=>{if(new URL(route.request().url()).origin!==fixture.origin){outbound.push(route.request().url());return route.abort();}return route.continue();});
   await context.addInitScript(()=>localStorage.setItem('campus-university-choice-v1',JSON.stringify({version:1,university:{id:1,name:'UPC',shortName:'UPC'}})));
   try{
-   await page.goto(fixture.origin+'/sorteos/');await page.getByText('Participaciones abiertas',{exact:true}).waitFor();
+   await page.goto(fixture.origin+'/escribir-mi-resena/');await page.getByText('Participaciones abiertas',{exact:true}).waitFor();
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   assert.equal(await page.locator('[data-raffle-count]').isVisible(),false);
+   for(const [entries,text] of [[1,null],[4,null],[5,'5 participaciones registradas esta semana'],[12,'12 participaciones registradas esta semana']]){const handler=async route=>{const response=await route.fetch(),data=await response.json();data.rounds[0].validEntries=entries;await route.fulfill({response,json:data});};await page.route('**/api/app/review-raffle/',handler);await page.reload();await page.getByText('Participaciones abiertas',{exact:true}).waitFor();if(text)assert.equal(await page.locator('[data-raffle-count]').textContent(),text);else assert.equal(await page.locator('[data-raffle-count]').isVisible(),false);await page.unroute('**/api/app/review-raffle/',handler);await page.reload();await page.getByText('Participaciones abiertas',{exact:true}).waitFor();}
    await page.getByRole('link',{name:'Leer las bases',exact:true}).click();await page.getByRole('heading',{name:'Bases del sorteo de reseñas',exact:true}).waitFor();assert.equal(await page.getByText(/Solo reseñas nuevas enviadas/).isVisible(),true);
    await page.getByRole('link',{name:'Volver al sorteo',exact:true}).first().click();await page.getByText('Participaciones abiertas',{exact:true}).waitFor();
    // Keep coverage of the legacy chat modal. The landing's direct form is tested in review-link-raffle.e2e.mjs.

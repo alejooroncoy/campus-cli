@@ -35,6 +35,7 @@ import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
       <p data-plus-ready-reservation hidden><span data-plus-reservation-copy></span> <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
       <ol class="plus-overview" data-plus-manual-overview><li><span>1</span><div><strong>Consulta tu precio</strong><p>Verás el monto y a quién pagar.</p></div></li><li><span>2</span><div><strong>Paga con Yape o Plin</strong><p>Haz el pago desde tu aplicación.</p></div></li><li><span>3</span><div><strong>Envía aquí tu comprobante</strong><p>Revisaremos el abono para activar Plus.</p></div></li></ol>
       <div class="plus-actions">
+        <button class="app-button" type="button" data-plus-checkout-qr hidden>Pagar con QR de Yape o Plin</button>
         <button class="app-button" type="button" data-plus-checkout>Ver precio y cómo pagar</button>
         <button class="app-button app-button--secondary" type="button" data-plus-checkout-card hidden>Pagar con tarjeta</button>
       </div>
@@ -62,6 +63,7 @@ import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
       <div class="plus-order-summary"><div><p class="app-kicker" data-plus-flow-kicker>PAGO CON QR</p><h2 id="plus-flow-title" data-plus-flow-title tabindex="-1">Paga con Yape o Plin.</h2><p class="plus-price"><strong data-plus-flow-amount></strong><span>por 30 días de Plus</span></p></div><p class="plus-muted"><span data-plus-flow-renewal></span> <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p></div>
       <p data-plus-flow-reservation hidden></p>
       <p data-plus-flow-copy>En Flow verás el QR para pagar con Yape o Plin. Plus se activa cuando Flow confirma el pago.</p>
+      <p class="plus-muted" data-plus-flow-fallback hidden>Si el QR no abre, vuelve a Campus cuando venza la orden para elegir la transferencia.</p>
       <div class="plus-actions"><a class="app-button" data-plus-flow-link hidden>Ir a pagar por QR</a><button class="app-button" type="button" data-plus-flow-resume hidden>Terminar mi pago</button><button class="plus-link-button" type="button" data-plus-refresh>Actualizar estado</button></div>
     </section>
     <section class="app-panel" data-plus-view="pending" hidden>

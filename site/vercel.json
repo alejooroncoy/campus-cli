@@ -4,6 +4,10 @@
   "redirects": [
     { "source": "/resena", "destination": "/profes/resena/", "permanent": false },
     { "source": "/resena/", "destination": "/profes/resena/", "permanent": false },
+    { "source": "/sorteos", "destination": "/escribir-mi-resena/", "permanent": false },
+    { "source": "/sorteos/", "destination": "/escribir-mi-resena/", "permanent": false },
+    { "source": "/sorteo", "destination": "/escribir-mi-resena/", "permanent": false },
+    { "source": "/sorteo/", "destination": "/escribir-mi-resena/", "permanent": false },
     {
       "source": "/app/",
       "has": [

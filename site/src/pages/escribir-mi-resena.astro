@@ -1,10 +1,11 @@
 ---
-import Base from '../../layouts/Base.astro';
-import {raffleCampaign} from '../../data/review-raffle.mjs';
-const title='Comparte tu experiencia y participa por S/15 | Campus';
+import Base from '../layouts/Base.astro';
+import ReviewLogin from '../components/ReviewLogin.astro';
+import {raffleCampaign} from '../data/review-raffle.mjs';
+const title='Cuenta cómo te fue con tu profe y participa por S/15 | Campus';
 const description='Cada reseña nueva y válida de tus profesores suma una oportunidad en el sorteo semanal de S/15. Participar en Campus es gratis.';
 ---
-<Base compact title={title} description={description} canonical="https://campuscli.com/sorteos/" headerAction={{label:'Mis participaciones',href:'#participaciones'}}>
+<Base compact title={title} description={description} canonical="https://campuscli.com/escribir-mi-resena/" headerAction={{label:'Mis participaciones',href:'#participaciones'}}>
  <link slot="head" rel="stylesheet" href="/review-raffle.css"/>
  <main class="raffle" data-raffle-root>
   <section class="raffle-hero" aria-labelledby="raffle-title">
@@ -26,24 +27,25 @@ const description='Cada reseña nueva y válida de tus profesores suma una oport
     </div>
     <p class="raffle-scene__status" data-scene-status role="status" aria-live="polite"></p>
    </div>
-   <h1 id="raffle-title">Comparte tu experiencia.<br/><span>Participa por S/15.</span></h1>
-   <p class="raffle-intro">Cuenta cómo te fue con tu profe. Cada reseña nueva, válida y distinta suma una oportunidad. Puedes escribir varias.</p>
-   <a class="button" href={raffleCampaign.reviewHref} data-raffle-enter>Escribir mi reseña<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="/assets/lucide.svg#arrow-right"/></svg></a>
+   <h1 id="raffle-title">Cuenta cómo te fue.<br/><span>Participa por S/15.</span></h1>
+   <p class="raffle-intro">Cuéntanos cómo te fue con tu profe: le sirve al siguiente que lleve el curso. Cada reseña nueva, válida y distinta es una oportunidad en el sorteo de S/15. Puedes escribir varias.</p>
+   <a class="button" href={raffleCampaign.reviewHref} data-raffle-enter aria-haspopup="dialog"><span data-raffle-enter-label>Escribir mi reseña</span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="/assets/lucide.svg#arrow-right"/></svg></a>
    <p class="raffle-fairness">Gratis. Las críticas y las recomendaciones cuentan igual.</p>
-   <div class="raffle-next"><p><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="/assets/lucide.svg#calendar-days"/></svg><strong data-raffle-next>Primer sorteo: 13 de diciembre, 8:30 p. m.</strong></p><span>Cierre a las 8:00 p. m. · Hora de Perú</span><span data-raffle-status role="status">Comprobando convocatoria…</span></div>
+   <div class="raffle-next"><p><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="/assets/lucide.svg#calendar-days"/></svg><strong data-raffle-next>Primer sorteo: 13 de diciembre, 9:30 p. m.</strong></p><span>Cierre a las 9:00 p. m. · Hora de Perú</span><span data-raffle-status role="status">Comprobando convocatoria…</span><span data-raffle-count hidden></span></div>
    <p class="raffle-notice" data-raffle-notice role="status" hidden></p><button class="raffle-text-link" type="button" data-raffle-retry hidden>Volver a comprobar</button>
    <p class="raffle-terms">Para estudiantes o exestudiantes de cualquier universidad registrada en Campus, mayores de 18 años y residentes en Perú, que hayan llevado el curso. Acepta las bases al enviar. <a href="/sorteos/bases/">Leer las bases</a>.</p>
   </section>
   <div class="raffle-details">
    <details class="raffle-disclosure" id="fechas"><summary>Fechas y resultados<svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/lucide.svg#arrow-down"/></svg></summary><div class="raffle-disclosure__body">
     <p>Un ganador de S/15 cada domingo. Si dejas tres reseñas válidas y distintas, tienes tres participaciones. Duplicar o editar la misma no suma otra.</p>
-    {raffleCampaign.rounds.map(round=><article class="raffle-round" data-raffle-round={round.id}><div><h2><time datetime={round.drawsAt}>{round.label}</time></h2><p>Cierre 8:00 p. m. · Sorteo 8:30 p. m.</p></div><div class="raffle-round__result"><span data-round-status>Estado por comprobar</span><a href={`/api/app/review-raffle/rounds/${round.id}/`} data-round-manifest hidden>Ver acta del sorteo</a></div></article>)}
+    {raffleCampaign.rounds.map(round=><article class="raffle-round" data-raffle-round={round.id}><div><h2><time datetime={round.drawsAt}>{round.label}</time></h2><p>Cierre 9:00 p. m. · Sorteo 9:30 p. m.</p></div><div class="raffle-round__result"><span data-round-status>Estado por comprobar</span><a href={`/api/app/review-raffle/rounds/${round.id}/`} data-round-manifest hidden>Ver acta del sorteo</a></div></article>)}
     <p>Diciembre de 2026 y enero de 2027. Cuatro premios; S/60 en total.</p>
    </div></details>
-   <details class="raffle-disclosure" id="participaciones"><summary>Mis participaciones<svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/lucide.svg#arrow-down"/></svg></summary><div class="raffle-disclosure__body"><p data-raffle-mine-status role="status">Comprobando tu sesión…</p><div data-raffle-mine-list></div><a class="raffle-text-link" href="/api/app/auth/start?return=%2Fsorteos%2F%23participaciones" data-raffle-login hidden>Iniciar sesión para consultar</a><button type="button" class="raffle-text-link" data-raffle-mine-retry hidden>Volver a cargar mis participaciones</button></div></details>
+   <details class="raffle-disclosure" id="participaciones"><summary>Mis participaciones<svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/lucide.svg#arrow-down"/></svg></summary><div class="raffle-disclosure__body"><p data-raffle-mine-status role="status">Comprobando tu sesión…</p><div data-raffle-mine-list></div><a class="raffle-text-link" href="/api/app/auth/start?return=%2Fescribir-mi-resena%2F" data-raffle-login hidden>Iniciar sesión para consultar</a><button type="button" class="raffle-text-link" data-raffle-mine-retry hidden>Volver a cargar mis participaciones</button></div></details>
   </div>
   <noscript><p>Activa JavaScript para consultar la disponibilidad y tus participaciones. Puedes <a href={raffleCampaign.reviewHref}>abrir el formulario de reseñas</a>; la participación se confirma al enviar con las bases aceptadas.</p></noscript>
  </main>
- <script src="../../scripts/review-raffle-landing.ts"></script>
- <script src="../../scripts/review-raffle-campito.ts"></script>
+ <ReviewLogin />
+ <script src="../scripts/review-raffle-landing.ts"></script>
+ <script src="../scripts/review-raffle-campito.ts"></script>
 </Base>

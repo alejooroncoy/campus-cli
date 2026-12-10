@@ -14,7 +14,7 @@ const FLOW_FALLBACK_MS=8000;
 
 type Order = {program?:string;startsAt?:string;id:string;accountId:number;kind:string;cohort:string;status:string;amountCents:number;renewalCents:number;expiresAt:string;createdAt:string;activeUntil:string|null;note:string;isTest?:boolean;paymentMethod?:'flow';flowCard?:true};
 type SubscriptionState='none'|'reserved'|'active'|'expiring'|'expired';
-type State = {orders:Order[];currentPlan:string;subscription:{activeUntil:string;renewalCents:number;isTest?:boolean}|null;subscriptionState?:SubscriptionState;renewableFrom?:string|null;planByRole?:boolean;admin:boolean;enabled:boolean;eligible:boolean;blocked:boolean;unavailable:boolean;flowAvailable?:boolean;cardAvailable?:boolean;reservation?:ReservationState};
+type State = {orders:Order[];currentPlan:string;subscription:{activeUntil:string;renewalCents:number;isTest?:boolean}|null;subscriptionState?:SubscriptionState;renewableFrom?:string|null;planByRole?:boolean;admin:boolean;enabled:boolean;eligible:boolean;blocked:boolean;unavailable:boolean;flowAvailable?:boolean;cardAvailable?:boolean;reservationQrAvailable?:boolean;reservation?:ReservationState};
 const date=(value:string)=>new Date(value).toLocaleDateString('es-PE',{day:'numeric',month:'long',year:'numeric'});
 /** Same rule as the server, used only while an older server does not send subscriptionState. */
 const phaseFromDate=(until:string):SubscriptionState=>{const left=new Date(until).getTime()-Date.now();return left<=0?'expired':left<=7*86400000?'expiring':'active';};
@@ -56,6 +56,7 @@ function mount(){
     text('flow-kicker',resuming?'PAGO SIN TERMINAR':order.flowCard?'PAGO ÚNICO':'PAGO CON QR');
     text('flow-title',resuming?'Termina tu pago.':order.flowCard?'Paga con tarjeta.':'Paga con Yape o Plin.');
     text('flow-link',order.flowCard?'Ir a pagar con tarjeta':'Ir a pagar por QR');
+    find('flow-fallback').hidden=!order.startsAt||order.flowCard===true;
     const instructions=order.flowCard
       ? 'Ingresa tu tarjeta en Flow. Es un pago único, sin renovación automática.'
       : 'En Flow verás el QR para pagar con Yape o Plin.';
@@ -87,15 +88,15 @@ function mount(){
   }
   function failure(error:unknown){if(disposed)return;message(error instanceof Error?error.message:'No pudimos conectar con Campus. Vuelve a intentarlo sin volver a pagar.',true);track('campus_flow_failed',{step:'plus',plus_step:lastView,error_kind:error instanceof TypeError?'network':'rejected'});}
   function expired(){const ended=quote!==null&&Date.now()>=new Date(quote.expiresAt).getTime();find<HTMLButtonElement>('submit').disabled=busy||ended;find('requote').hidden=!ended;if(ended&&!expiryTracked){expiryTracked=true;track('campus_plus_quote_expired',{plus_step:'payment'});}if(ended)message('Tu reserva de precio venció. Vuelve a comprobarlo antes de pagar. Si ya pagaste, contacta a soporte.',true);return ended;}
-  const checkoutButtons=root.querySelectorAll<HTMLButtonElement>('[data-plus-checkout],[data-plus-checkout-card],[data-plus-renew],[data-plus-renew-card],[data-plus-retry],[data-plus-flow-resume]');
+  const checkoutButtons=root.querySelectorAll<HTMLButtonElement>('[data-plus-checkout],[data-plus-checkout-card],[data-plus-checkout-qr],[data-plus-renew],[data-plus-renew-card],[data-plus-retry],[data-plus-flow-resume]');
   /** Las reservas y el pago con tarjeta muestran el monto antes de abrir Flow. */
-  async function checkout(origin:'offer'|'other'|'resume'='other',card=false){
-    const resume=origin==='resume',direct=origin==='offer'&&lastView==='ready'&&readyQr&&!reserve&&!card;
+  async function checkout(origin:'offer'|'other'|'resume'='other',payment?:'card'|'qr'|'transfer'){
+    const resume=origin==='resume',direct=origin==='offer'&&lastView==='ready'&&readyQr&&!reserve&&!payment;
     if(busy)return;busy=true;checkoutButtons.forEach(b=>b.disabled=true);message(resume?'Abriendo tu pago…':'Comprobando tu precio…',false,true);
     surveyFor('payment');
     track('campus_plus_checkout_started',{plus_step:lastView});
     try{
-      const value=await api('checkout',{...(reserve?{reserve:true,program:reserve}:{}),...(card?{payment:'card'}:{})});expiryTracked=false;if(disposed)return;
+      const value=await api('checkout',{...(reserve?{reserve:true,program:reserve}:{}),...(payment?{payment}:{})});expiryTracked=false;if(disposed)return;
       quote=value.order;
       find('qa').hidden=!quote!.isTest;
       if(quote!.status==='payment_review'||quote!.status==='active'){quote=null;await load();return;}
@@ -231,9 +232,14 @@ function mount(){
         if(reserve)text('reservation-copy',offerCopy(reserve,config));
         // The three steps are for a first payment; someone renewing already knows them.
         const offerCard=state.cardAvailable===true&&!quoted;
+        const offerReservationQr=state.reservationQrAvailable===true&&Boolean(reserve)&&!quoted;
         find('manual-overview').hidden = Boolean(reserve) || qr || offerCard || Boolean(state.subscription&&!state.subscription.isTest);
         find('checkout-card').hidden=!offerCard;
-        show('ready');message();find('checkout').textContent=quoted?'Retomar instrucciones de pago':offerCard?'Pagar con Yape o Plin':reserve?'Revisar mi reserva':state.subscription?'Renovar mi mes':qr?'Pagar con Yape o Plin':'Ver precio y cómo pagar';
+        find('checkout-qr').hidden=!offerReservationQr;
+        const manualButton=find('checkout');
+        manualButton.classList.toggle('app-button--secondary',offerReservationQr);
+        manualButton.textContent=quoted?'Retomar instrucciones de pago':offerReservationQr?'Transferir y subir comprobante':offerCard?'Pagar con Yape o Plin':reserve?'Revisar mi reserva':state.subscription?'Renovar mi mes':qr?'Pagar con Yape o Plin':'Ver precio y cómo pagar';
+        show('ready');message();
       }
       // The test notice describes the panel on screen, never a past test the student is not looking at.
       find('qa').hidden=!(lastView==='pending'&&pending?.isTest||lastView==='active'&&state.subscription?.isTest&&phaseFromDate(state.subscription.activeUntil)!=='expired'&&!state.orders.some(order=>order.status==='active'&&order.paymentMethod==='flow'));
@@ -243,9 +249,10 @@ function mount(){
       find('sub-connect').classList.toggle('app-button--secondary',!find('renew').hidden);
     }catch(error){if(!disposed){show('unavailable');failure(error);}}
   }
-  find<HTMLButtonElement>('checkout').onclick=()=>void checkout('offer');find<HTMLButtonElement>('renew').onclick=()=>void checkout();find<HTMLButtonElement>('retry').onclick=()=>void checkout();
-  find<HTMLButtonElement>('checkout-card').onclick=()=>void checkout('offer',true);
-  find<HTMLButtonElement>('renew-card').onclick=()=>void checkout('other',true);
+  find<HTMLButtonElement>('checkout').onclick=()=>void checkout('offer',find('checkout-qr').hidden?undefined:'transfer');find<HTMLButtonElement>('renew').onclick=()=>void checkout();find<HTMLButtonElement>('retry').onclick=()=>void checkout();
+  find<HTMLButtonElement>('checkout-card').onclick=()=>void checkout('offer','card');
+  find<HTMLButtonElement>('checkout-qr').onclick=()=>void checkout('offer','qr');
+  find<HTMLButtonElement>('renew-card').onclick=()=>void checkout('other','card');
   flowResume.onclick=()=>void checkout('resume');
   find<HTMLButtonElement>('requote').onclick=()=>void checkout();
   root.querySelectorAll<HTMLButtonElement>('[data-plus-refresh]').forEach(button=>button.onclick=()=>void load());
