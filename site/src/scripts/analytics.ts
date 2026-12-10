@@ -17,7 +17,7 @@ const eventProperties = (event: string, properties: Record<string, unknown>) => 
   const safe = safeAnalyticsProperties(properties);
   return { ...safe, ...(webEvents.has(event) ? safeWebProperties(properties) : {}),
     ...safeSurveyProperties(event, properties),
-    ...(event === '$exception' ? safeExceptionProperties({ ...properties, page: safe.page, step: safe.step, error_kind: safe.error_kind }) : {}),
+    ...(event === '$exception' ? safeExceptionProperties({ ...properties, page: safe.page, step: safe.step, error_kind: safe.error_kind, error_code: safe.error_code }) : {}),
   };
 };
 

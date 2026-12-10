@@ -7,7 +7,7 @@ import {raffleConsent,raffleReviewComplete,raffleRequirement,type RaffleCampaign
 import AgentFeedback from './AgentFeedback';
 import { consumeConversationHandoff } from '../scripts/account-onboarding';
 import { analyticsHeaders, track } from '../scripts/analytics';
-import { canRetryQuestion, questionFailure } from '../scripts/question-retry';
+import { canRetryQuestion, expectedQuestionRedirect, isExpectedQuestionOutcome, questionErrorCode, questionFailure } from '../scripts/question-retry';
 import {universitySetupHref} from "../scripts/university-onboarding";
 import GuestUniversity from './GuestUniversity';
 import { readGuestUniversity, rememberGuestUniversity, refreshGuestUniversity, guestUniversitySupported, universityLabel, universitySelectionPayload, type UniversityChoice } from '../scripts/guest-university';
@@ -625,11 +625,11 @@ function profesTransport(
         // sendQuestion ya vació el campo y su borrador: se guarda la pregunta rechazada antes de pasar por el login.
         persistRejectedGuestDraft(activeConvId || null, question);
         markGuestDraftHandoff(); window.location.assign(getLoginUrl());
-        throw new Error("Inicia sesión para continuar.");
+        throw expectedQuestionRedirect("Inicia sesión para continuar.");
       }
       if (response.status === 409 && data.code === "UNIVERSITY_REQUIRED") {
         window.location.assign(universitySetupHref(window.location.pathname, window.location.search));
-        throw new Error("Elige tu universidad para continuar.");
+        throw expectedQuestionRedirect("Elige tu universidad para continuar.");
       }
       if (!response.ok) throw questionFailure(typeof data?.error === "string" ? data.error : "No pudimos completar la consulta.", data?.code);
       if (!response.body) throw new Error("Campus no devolvió una respuesta.");
@@ -695,6 +695,13 @@ function profesTransport(
     },
     async reconnectToStream() { return null; },
   };
+}
+
+/** Server code (closed list) so a real failure can be told apart in Error tracking. */
+function questionErrorCodeLabel(failure: unknown): 'AI_FAILED' | 'APP_UNAVAILABLE' | 'NO_ANSWER' | 'OTHER' {
+  const code = questionErrorCode(failure);
+  if (code === 'AI_FAILED' || code === 'APP_UNAVAILABLE') return code;
+  return (failure as Error)?.message === 'Campus no devolvió una respuesta.' ? 'NO_ANSWER' : 'OTHER';
 }
 
 export default function ProfesChat() {
@@ -884,7 +891,7 @@ export default function ProfesChat() {
     ()=>{clearMiupcReconnectNotices();setMiupcReconnectRequired(false);setUpcReconnectRequired(false);},
     traceId=>setFeedbackTrace(traceId),
   ), [handleConversationCreated,handleMiupcReconnect]);
-  const { messages, setMessages, sendMessage, regenerate, status, error, stop } = useChat({ transport, onError: () => track('campus_flow_failed', { step: 'question', error_kind: 'rejected' }) });
+  const { messages, setMessages, sendMessage, regenerate, status, error, stop } = useChat({ transport, onError: failure => { if (!isExpectedQuestionOutcome(failure)) track('campus_flow_failed', { step: 'question', error_kind: questionErrorCode(failure) === 'APP_UNAVAILABLE' ? 'unavailable' : 'rejected', error_code: questionErrorCodeLabel(failure) }); } });
   const messagesHandler = useRef(setMessages);
   messagesHandler.current = setMessages;
   const busy = status === "submitted" || status === "streaming";

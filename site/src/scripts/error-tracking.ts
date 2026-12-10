@@ -100,7 +100,7 @@ export function safeExceptionProperties(input: Record<string, unknown>): Record<
       && coordinate(frame.lineno) && coordinate(frame.colno)
       ? [{ filename: frame.filename, lineno: frame.lineno, colno: frame.colno, in_app: true as const }] : []) : [];
   // Callers supply only the already-filtered page/step/error_kind contract.
-  const signature = [source, safe.page, safe.step, safe.error_kind, name, ...(missing ? [missing] : []),
+  const signature = [source, safe.page, safe.step, safe.error_kind, safe.error_code, name, ...(missing ? [missing] : []),
     ...frames.map(frame => `${frame.filename}:${frame.lineno}:${frame.colno}`),
     ...(!frames.length && (sourceOrigin !== 'unavailable' || ['opaque_script', 'resize_observer_loop'].includes(code))
       ? [sourceOrigin, code] : [])].join(':');
@@ -111,7 +111,7 @@ export function safeExceptionProperties(input: Record<string, unknown>): Record<
   return {
     exception_type: name, exception_source: source, exception_frames: frames,
     exception_origin: sourceOrigin, exception_code: code, ...(missing ? { exception_missing: missing } : {}),
-    $exception_list: [{ type: label, value: source === 'handled_flow' ? `${safe.step ?? 'other'}:${safe.error_kind ?? 'unknown'}` : name,
+    $exception_list: [{ type: label, value: source === 'handled_flow' ? `${safe.step ?? 'other'}:${safe.error_kind ?? 'unknown'}${safe.error_code ? `:${safe.error_code}` : ''}` : name,
       ...(frames.length ? { stacktrace: { frames } } : {}),
       mechanism: { type: source, handled: source === 'handled_flow', synthetic: source === 'handled_flow' } }],
     $exception_fingerprint: fingerprint, $exception_level: 'error', $exception_handled: source === 'handled_flow',
