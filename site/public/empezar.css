@@ -1,0 +1,30 @@
+/* /empezar: entrada desde el perfil de Instagram y Facebook. Usa los tokens de styles.css y la base de campus-landing.css. */
+.em-hero { padding-block: 56px 28px; }
+.em-hero h1 { max-width: 640px; }
+.em-hero .cp-lead { max-width: 520px; }
+.em-link { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.em-note { margin: 14px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.em-block { padding-block: 28px; }
+.em-block h2 { margin: 0 0 18px; }
+.em-cards, .em-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; }
+.em-cards li { padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+.em-cards h3 { margin: 0 0 6px; font-size: 17px; }
+.em-cards p { margin: 0; color: var(--muted); line-height: 1.6; }
+.em-steps { counter-reset: paso; }
+.em-steps + p { margin-top: 22px; }
+.em-steps li { counter-increment: paso; position: relative; padding: 4px 0 4px 44px; line-height: 1.6; }
+.em-steps li::before { content: counter(paso); position: absolute; left: 0; top: 2px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--sky-pale); color: var(--ink); font-weight: 700; }
+.em-plans { display: grid; gap: 14px; }
+.em-plan { padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+.em-plan--plus { border-color: var(--sky); }
+.em-plan h3 { margin: 0 0 6px; }
+.em-plan p { margin: 0 0 10px; line-height: 1.6; }
+.em-plan ul { margin: 0 0 14px; padding-left: 20px; line-height: 1.7; }
+.em-price strong { font-size: 28px; }
+.em-trust { padding-bottom: 64px; }
+.em-trust p { max-width: 560px; line-height: 1.65; color: var(--muted); }
+@media (min-width: 760px) {
+  .em-hero { padding-block: 84px 40px; }
+  .em-cards { grid-template-columns: repeat(3, 1fr); }
+  .em-plans { grid-template-columns: 1fr 1.3fr; }
+}

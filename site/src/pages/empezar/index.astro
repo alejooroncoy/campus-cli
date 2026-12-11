@@ -1,0 +1,90 @@
+---
+import Base from '../../layouts/Base.astro';
+import { CHARACTER_NAME } from '../../lib/character.mjs';
+
+/**
+ * Entrada para quien llega desde el perfil de Instagram o Facebook.
+ *
+ * Responde, en este orden, lo que se pregunta quien nos ve por primera vez:
+ * qué es, qué hago con esto, cuánto cuesta de verdad y qué hago ahora.
+ * Los términos de Plus son los de la portada y /terminos/: no se cuentan cupos
+ * de fundador a la vista, porque esa cifra no se publica.
+ */
+const url = 'https://campuscli.com/empezar/';
+const title = 'Empieza con Campus: tu universidad, conectada a tu IA';
+const description = 'Campus conecta tu Aula Virtual con tu IA: pregúntale por tus tareas, notas y fechas y responde con tus datos. Empieza gratis; Plus con una semana gratis y un mes guardado.';
+const schemas = [
+  { '@context': 'https://schema.org', '@type': 'WebPage', '@id': url + '#webpage', url, name: title, description, inLanguage: 'es-PE',
+    breadcrumb: { '@id': url + '#breadcrumb' } },
+  { '@context': 'https://schema.org', '@type': 'BreadcrumbList', '@id': url + '#breadcrumb',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Inicio', item: 'https://campuscli.com/' },
+      { '@type': 'ListItem', position: 2, name: 'Empezar', item: url } ] },
+];
+---
+<Base title={title} description={description} canonical={url} schemas={schemas}
+  ogTitle="Tu universidad, conectada a tu IA"
+  headerAction={{ label: 'Empezar gratis', href: '/app/copilot/' }}>
+  <link slot="head" rel="stylesheet" href="/campus-landing.css" />
+  <link slot="head" rel="stylesheet" href="/empezar.css?v=1" />
+  <main id="inicio" class="campus-landing em">
+    <section class="em-hero shell" aria-labelledby="em-title">
+      <p class="cp-kicker"><span></span> PARA ALUMNOS DE LA UPC</p>
+      <h1 id="em-title">Tu universidad, conectada a <em>tu IA.</em></h1>
+      <p class="cp-lead">Campus lee tu Aula Virtual por ti. Le preguntas a tu IA por tus tareas, notas y fechas, y te responde con tus datos, sin abrir el navegador.</p>
+      <div class="cp-actions">
+        <a class="button" href="/app/copilot/" data-em-cta="start">Empezar gratis</a>
+        <a class="em-link" href="#plus">Ver qué incluye Plus</a>
+      </div>
+      <p class="em-note">Gratis para empezar. Sin tarjeta.</p>
+    </section>
+
+    <section class="em-block shell" aria-labelledby="em-que">
+      <h2 id="em-que">Lo que haces con Campus</h2>
+      <ul class="em-cards">
+        <li><h3>Tu Blackboard con tu IA</h3><p>Pregunta por lo que hay que entregar, tus notas y las fechas desde ChatGPT o Claude. Campus pone los datos, tu IA te los explica.</p></li>
+        <li><h3>{CHARACTER_NAME} en tu clase de UClass</h3><p>Toma apuntes con el minuto de cada cosa y te responde qué acaba de explicar el profe. Solo mientras la clase está en vivo; nunca entra, responde ni marca asistencia por ti.</p></li>
+        <li><h3>Tus clases para repasar</h3><p>Busca qué se dijo y en qué momento, para llegar a la práctica sabiendo qué repasar.</p></li>
+      </ul>
+    </section>
+
+    <section class="em-block shell" aria-labelledby="em-como">
+      <h2 id="em-como">Empieza en tres pasos</h2>
+      <ol class="em-steps">
+        <li><strong>Crea tu cuenta Campus.</strong> Es gratis.</li>
+        <li><strong>Conecta tu universidad.</strong> Inicias sesión en la página de tu universidad, como siempre. Campus actúa con tus mismos permisos.</li>
+        <li><strong>Pregúntale a tu IA.</strong> «¿Qué tengo que entregar esta semana?»</li>
+      </ol>
+      <p><a class="button" href="/app/copilot/" data-em-cta="steps">Crear mi cuenta</a></p>
+    </section>
+
+    <section id="plus" class="em-block em-plus shell" aria-labelledby="em-plus-title">
+      <h2 id="em-plus-title">Gratis y Plus, sin letra chica</h2>
+      <div class="em-plans">
+        <div class="em-plan">
+          <h3>Gratis</h3>
+          <p class="em-price"><strong>S/0</strong></p>
+          <p>Reseñas de profesores, tu panel y 25 consultas de bienvenida para probar.</p>
+        </div>
+        <div class="em-plan em-plan--plus">
+          <h3>Plus</h3>
+          <p class="em-price"><strong>S/10</strong> por mes para los primeros 25 fundadores; S/15 después</p>
+          <ul>
+            <li>Una semana gratis al pagar.</li>
+            <li>Tu mes de 30 días queda guardado y empieza cuando tú pulsas «Empezar mi mes».</li>
+            <li>Sin renovación automática.</li>
+            <li>Si cambias de idea antes de empezar tu mes, te devolvemos el pago.</li>
+          </ul>
+          <p><a class="button" href="/app/plus/" data-em-cta="plus">Ver Plus</a></p>
+        </div>
+      </div>
+      <p class="em-note">La suscripción de tu IA, si la requiere, se paga aparte. Más detalle en <a href="/terminos/">términos</a> y en <a href="/cancelaciones-y-devoluciones/">cancelaciones y devoluciones</a>.</p>
+    </section>
+
+    <section class="em-block shell em-trust" aria-labelledby="em-confianza">
+      <h2 id="em-confianza">Quién está detrás</h2>
+      <p>Campus es un proyecto independiente, hecho por un estudiante. No es un producto oficial de la UPC ni de Blackboard, y no hace tus tareas por ti. <a href="/no-afiliacion/">Léelo completo</a>.</p>
+      <p>¿Dudas? Escríbenos desde <a href="/contacto/">contacto</a>.</p>
+    </section>
+  </main>
+</Base>
