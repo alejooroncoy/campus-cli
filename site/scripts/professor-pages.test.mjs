@@ -233,6 +233,29 @@ test('con varios programas la ficha muestra pestañas, y todo el texto sigue en 
  assert.match(html,/data-program="Postgrado"/);assert.match(html,/data-program="EPE"/);
 });
 
+test('las pestañas cuentan el ciclo más reciente y quien solo figura en un examen no cuenta como dictado',async()=>{
+ const {bannerCoursesSection}=await import('../src/lib/professor-pages.mjs');
+ const courses=[
+  {source:'banner',term:'202620',code:'A1',name:'Curso A',role:'principal'},
+  {source:'banner',term:'202620',code:'A2',name:'Programación Orientada a Objetos',role:'puntual'},
+  {source:'banner',term:'202620',code:'A3',name:'Curso C',role:'secundario'},
+  {source:'banner',term:'202620',code:'A6',name:'Curso F'},
+  {source:'banner',term:'202610',code:'A4',name:'Curso D'},
+  {source:'banner',term:'202510',code:'A5',name:'Curso E'},
+  {source:'banner',term:'202690',code:'2PMK1',name:'Curso Posgrado'},
+ ];
+ const html=bannerCoursesSection(courses);
+ assert.match(html,/Pregrado <span>2 en 2026-2<\/span>/);
+ assert.match(html,/Postgrado <span>1<\/span>/);
+ // Los cursos con rol aparte van plegados con su explicación, siguen en el HTML y no en la lista principal.
+ assert.match(html,/Otras participaciones en Banner \(2\)/);
+ assert.equal((html.match(/prof-public__course-role/g)||[]).length,2);
+ assert.match(html,/solo la lista en reuniones de un día[^<]*No confirma que dicte el curso/);
+ assert.match(html,/docente secundaria\. No confirma/);
+ const main=html.slice(html.indexOf('Ciclo 2026-2</h3>'),html.indexOf('prof-public__other-roles'));
+ assert.ok(main.includes('Curso A')&&main.includes('Curso F')&&!main.includes('Programación Orientada a Objetos'));
+});
+
 test('con un solo programa no hay pestañas',async()=>{
  const {bannerCoursesSection}=await import('../src/lib/professor-pages.mjs');
  const html=bannerCoursesSection([{source:'banner',term:'202620',code:'1ASI0771',name:'Diseño y Patrones de Software'}]);
@@ -526,7 +549,7 @@ test('Ulima: cursos de Transparencia Ulima por ciclo y grado, con la carrera leg
  assert.match(html,/Profesor · Ulima/);assert.doesNotMatch(html,/Profesor · UPC|1ASI0771|Diseño y Patrones|Banner/);
  // Pregrado tiene más cursos: va primero; Posgrado es su propia pestaña.
  assert.deepEqual(teachingPrograms(base.teachingCourses.slice(0,-1)),['Pregrado','Posgrado']);
- assert.match(html,/<label for="program-tab-0">Pregrado <span>\d+<\/span><\/label><label for="program-tab-1">Posgrado <span>1<\/span><\/label>/);
+ assert.match(html,/<label for="program-tab-0">Pregrado <span>\d+( en [\d-]+)?<\/span><\/label><label for="program-tab-1">Posgrado <span>1<\/span><\/label>/);
  const pregrado=html.slice(html.indexOf('data-program="Pregrado"'),html.indexOf('data-program="Posgrado"'));
  // Ciclos del más reciente al más antiguo: 2026-2 > 2026-1 > 2026-0 (el más antiguo, bajo «Ciclos anteriores»).
  const order=['Ciclo 2026-2</h3>','Ciclo 2026-1</h3>','Ciclos anteriores','Ciclo 2026-0</h3>'].map(text=>pregrado.indexOf(text));
@@ -666,4 +689,18 @@ test('el directorio de la UPC se puede filtrar por carrera y la conserva al pagi
  let asked;const response=await run('/profes/upc/?career=ingenieria-civil',{fetchData:async url=>{asked=new URL(url).searchParams.get('career');return Response.json({query:'',career:{slug:'ingenieria-civil',name:'Ingeniería Civil'},careerOptions,page:1,pages:1,total:1,professors});}});
  assert.equal(asked,'ingenieria-civil');assert.match(await response.text(),/noindex/);
  let bad;await run('/profes/upc/?career=Ingenieria%20Civil',{fetchData:async url=>{bad=new URL(url).searchParams.has('career');return Response.json({query:'',page:1,pages:1,total:0,professors:[]});}});assert.equal(bad,false);
+});
+
+test('los programas del encabezado y de la descripción no cuentan participaciones secundarias o de un día',async()=>{
+ const {profileSEO,profileBody}=await import('../src/lib/professor-pages.mjs');
+ const input={...data,stats:{reviewCount:0,ratingCount:0,averageRating:null},professor:{id:9,slug:'solo-pregrado',name:'Solo Pregrado'},courses:[],reviews:[],externalRatings:[],catalogReviews:null,
+  teachingCourses:[{source:'banner',term:'202620',code:'1ASI0771',name:'Diseño y Patrones',role:'principal'},{source:'banner',term:'202690',code:'2PMK1423',name:'Dirección de Ventas',role:'puntual'}]};
+ const seo=profileSEO(input);
+ assert.match(seo.description,/docente de UPC en Pregrado\./);
+ assert.doesNotMatch(seo.description,/Postgrado/);
+ {
+  const html=profileBody(input);
+  const header=html.slice(html.indexOf('aria-label="Programas en los que enseña"'),html.indexOf('prof-public__summary'));
+  assert.ok(header.includes('Pregrado')&&!header.includes('Postgrado'));
+ }
 });
