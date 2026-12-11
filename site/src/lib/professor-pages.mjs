@@ -470,7 +470,7 @@ export function profileSEO(data){
  // Banner y los sílabos son de la UPC; la Ulima tiene su portal de transparencia. Cada ficha solo cuenta los suyos.
  const teaching=teachingCoursesOf(data)??[];
  const courses=new Set(teaching.filter(c=>!isSecondaryRole(c)).map(c=>c.code||c.name)).size||(data.courses??[]).length;
- const programs=teachingPrograms(teaching);
+ const programs=teachingPrograms((teaching??[]).filter(c=>!isSecondaryRole(c)));
  const opinions=`${comments} ${comments===1?'opinión':'opiniones'}`;
  let title=`${name} (${short}): ${rating?`${rating}/10`:'reseñas'}${comments?` · ${opinions}`:' y cursos'} | Campus`;
  if(title.length>70)title=title.replace(' | Campus','');
@@ -524,7 +524,7 @@ export function profileBody(data){
  const teaching=teachingCoursesOf(data);
  return `<div class="prof-public__profile" data-professor-profile data-university="${e(university.slug)}">
  <nav class="prof-public__crumbs" aria-label="Ruta de navegación">${link(directoryPath(university.slug),`${icon('arrow-left')} Profesores ${e(university.shortName)}`)}<span>/</span><span>${e(p.name)}</span></nav>
- <header class="prof-public__profile-header"><div><p class="prof-public__eyebrow">Profesor · ${e(university.shortName)}</p><h1>${e(p.name)}</h1><p class="prof-public__muted">Experiencias de estudiantes para elegir mejor.</p>${(()=>{const programs=teachingPrograms(teaching);return programs.length?`<ul class="prof-public__programs" aria-label="Programas en los que enseña">${programs.map(name=>`<li>${e(name)}</li>`).join('')}</ul>`:'';})()}<div class="prof-public__summary"><span>${score.average===null?icon('star'):`${starRow(score.average)} <strong>${e(displayScore(score.average))}/10</strong>`}${score.average===null?'Sin puntuaciones públicas':'promedio conjunto de fuentes'}</span><span>${score.sourceCount} ${score.sourceCount===1?'fuente':'fuentes'} con puntuaciones</span></div></div><div class="prof-public__header-actions">${link(writingURL(p.slug,university.slug),`${icon('file-text')} Escribir una reseña`,'button prof-public__button-secondary')}<span class="prof-public__help">Tu nombre no se muestra.</span></div></header>
+ <header class="prof-public__profile-header"><div><p class="prof-public__eyebrow">Profesor · ${e(university.shortName)}</p><h1>${e(p.name)}</h1><p class="prof-public__muted">Experiencias de estudiantes para elegir mejor.</p>${(()=>{const programs=teachingPrograms((teaching??[]).filter(c=>!isSecondaryRole(c)));return programs.length?`<ul class="prof-public__programs" aria-label="Programas en los que enseña">${programs.map(name=>`<li>${e(name)}</li>`).join('')}</ul>`:'';})()}<div class="prof-public__summary"><span>${score.average===null?icon('star'):`${starRow(score.average)} <strong>${e(displayScore(score.average))}/10</strong>`}${score.average===null?'Sin puntuaciones públicas':'promedio conjunto de fuentes'}</span><span>${score.sourceCount} ${score.sourceCount===1?'fuente':'fuentes'} con puntuaciones</span></div></div><div class="prof-public__header-actions">${link(writingURL(p.slug,university.slug),`${icon('file-text')} Escribir una reseña`,'button prof-public__button-secondary')}<span class="prof-public__help">Tu nombre no se muestra.</span></div></header>
  ${askPanel(data)}
  <nav class="prof-public__section-nav" aria-label="En esta ficha">${link('#resenas','Opiniones y puntuaciones')}${link('#cursos','Cursos')}</nav>
  <div class="prof-public__columns"><div class="prof-public__feed">${profileReadingContext(data,ratings)}${profileReviewsSection(data,ratings)}${passPanel(data)}</div>

@@ -690,3 +690,17 @@ test('el directorio de la UPC se puede filtrar por carrera y la conserva al pagi
  assert.equal(asked,'ingenieria-civil');assert.match(await response.text(),/noindex/);
  let bad;await run('/profes/upc/?career=Ingenieria%20Civil',{fetchData:async url=>{bad=new URL(url).searchParams.has('career');return Response.json({query:'',page:1,pages:1,total:0,professors:[]});}});assert.equal(bad,false);
 });
+
+test('los programas del encabezado y de la descripción no cuentan participaciones secundarias o de un día',async()=>{
+ const {profileSEO,profileBody}=await import('../src/lib/professor-pages.mjs');
+ const input={...data,stats:{reviewCount:0,ratingCount:0,averageRating:null},professor:{id:9,slug:'solo-pregrado',name:'Solo Pregrado'},courses:[],reviews:[],externalRatings:[],catalogReviews:null,
+  teachingCourses:[{source:'banner',term:'202620',code:'1ASI0771',name:'Diseño y Patrones',role:'principal'},{source:'banner',term:'202690',code:'2PMK1423',name:'Dirección de Ventas',role:'puntual'}]};
+ const seo=profileSEO(input);
+ assert.match(seo.description,/docente de UPC en Pregrado\./);
+ assert.doesNotMatch(seo.description,/Postgrado/);
+ {
+  const html=profileBody(input);
+  const header=html.slice(html.indexOf('aria-label="Programas en los que enseña"'),html.indexOf('prof-public__summary'));
+  assert.ok(header.includes('Pregrado')&&!header.includes('Postgrado'));
+ }
+});
