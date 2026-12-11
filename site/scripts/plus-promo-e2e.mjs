@@ -38,6 +38,8 @@ assert.equal(copyOf(freeSession, promoConfig, {...freeState, enabled:false}), nu
 assert.equal(copyOf(freeSession, promoConfig, {...freeState, eligible:false}), null, 'Sin universidad confirmada /app/plus/ no cobra: no se le ofrece');
 assert.equal(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'payment_review'}]}), null, 'Un pago en revisión no recibe otra invitación a pagar');
 assert.equal(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'quoted', paymentMethod:'flow'}]}), null, 'Un QR abierto se retoma en /app/plus/, no con otra oferta');
+assert.equal(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'quoted'}]}), null, 'Una cotización anterior por transferencia no recibe la promesa de la semana gratis');
+assert.equal(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'quoted', manualActivation:true}]}), offer, 'Una cotización con mes guardado sí puede ver la oferta');
 assert.equal(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'expired', paymentMethod:'flow'}]}), offer, 'Un QR vencido no impide volver a ofrecerla');
 const saved = owner => ({getItem:() => dismissValue(owner, NOW - 1000)});
 assert.equal(promoDismissed(saved('a'), 'a', NOW), true);

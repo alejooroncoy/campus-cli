@@ -6,7 +6,7 @@ import { formatSoles, type PlusPricing } from './plus-pricing.ts';
 export type PromoConfig = PlusPricing & { ordersAvailable?: boolean };
 export type PromoState = {
   firstMonthCents?: number; blocked?: boolean; unavailable?: boolean; enabled?: boolean; eligible?: boolean; currentPlan?: string;
-  orders?: { status?: string; paymentMethod?: string }[]; savedMonths?: { id: string }[];
+  orders?: { status?: string; paymentMethod?: string; manualActivation?: boolean }[]; savedMonths?: { id: string }[];
 };
 export type PromoOffer = { copy: string; price: string; amountCents: number; };
 
@@ -23,6 +23,8 @@ export function promoOffer(session: Pick<CampusSession, 'authenticated' | 'plan'
   if (state.eligible === false || state.currentPlan === 'plus') return null;
   // Con un pago en revisión o un QR abierto, la oferta confundiría: /app/plus/ ya le muestra ese pago.
   if ((state.orders ?? []).some(order => order.status === 'payment_review' || (order.status === 'quoted' && order.paymentMethod === 'flow'))) return null;
+  // Una cotización anterior (transferencia sin mes guardado) conserva sus condiciones: la oferta no puede prometerle la semana gratis.
+  if ((state.orders ?? []).some(order => order.status === 'quoted' && !order.manualActivation)) return null;
   if (!config.manualActivation || state.savedMonths?.length || !Number.isSafeInteger(state.firstMonthCents) || state.firstMonthCents! <= 0) return null;
   const price = formatSoles(state.firstMonthCents!);
   return { copy: `Paga ${price}, recibe una semana gratis y activa tu mes cuando quieras`, price, amountCents: state.firstMonthCents! };
