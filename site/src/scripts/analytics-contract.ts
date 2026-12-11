@@ -56,6 +56,7 @@ const routePages = new Map<string, string>(Object.entries({
   '/upc-compra-ucal/': 'ucal',
   '/ucal/avisos/': 'ucal_announcements',
   '/campito/': 'campito',
+  '/empezar/': 'start',
   '/sorteos/': 'review_raffle',
   '/sorteos/bases/': 'review_raffle',
   '/app/': 'app',

@@ -1,0 +1,28 @@
+/* /empezar: una sola pantalla para cerrar, pensada para el celular. Usa los tokens de styles.css. */
+/* El degradado vive en el body para que el encabezado, que es transparente, no deje un corte arriba. */
+body.site-compact { background: linear-gradient(180deg, var(--sky-pale) 0, var(--canvas) 640px) no-repeat, var(--canvas); }
+.em { color: var(--ink); }
+.em-screen { max-width: 460px; margin: 0 auto; padding: 36px 22px 44px; }
+.em h1 { margin: 0 0 22px; color: var(--ink); font-size: clamp(34px, 9vw, 46px); line-height: 1.06; letter-spacing: -1.5px; text-wrap: balance; }
+.em h1 em { font-style: normal; color: #087fa4; }
+
+.em-chat { margin: 0 0 22px; padding: 16px; display: grid; gap: 10px; border-radius: 18px; background: var(--paper); border: 1px solid var(--line); box-shadow: 0 18px 40px -26px rgba(16, 42, 58, .35); }
+.em-chat figcaption { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); }
+.em-bubble { margin: 0; padding: 11px 14px; border-radius: 14px; font-size: 15px; line-height: 1.5; }
+.em-bubble--ask { justify-self: end; max-width: 88%; background: var(--night); color: #fff; font-weight: 600; border-bottom-right-radius: 4px; }
+.em-bubble--answer { justify-self: start; max-width: 94%; background: var(--mint); color: var(--ink); border-bottom-left-radius: 4px; }
+.em-bubble--answer p { margin: 0 0 6px; }
+.em-bubble--answer ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.em-bubble--answer li { display: grid; gap: 2px; }
+.em-src { justify-self: start; padding: 1px 8px; border-radius: 999px; background: rgba(8, 127, 91, .14); color: var(--green); font-size: 11px; font-weight: 700; letter-spacing: .3px; }
+
+.em-checks { margin: 0 0 24px; padding: 0; list-style: none; display: grid; gap: 10px; }
+.em-checks li { position: relative; padding-left: 30px; font-size: 16px; line-height: 1.45; }
+.em-checks li::before { content: ""; position: absolute; left: 0; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 12px no-repeat; }
+
+.em-button { display: block; width: 100%; padding: 17px 20px; border-radius: 14px; background: var(--night); color: #fff; font-size: 18px; font-weight: 800; text-align: center; text-decoration: none; box-shadow: 0 12px 28px -14px rgba(17, 38, 51, .7); }
+.em-button:hover, .em-button:focus-visible { background: #1d3d50; }
+.em-fine { margin: 14px 2px 0; color: var(--muted); font-size: 12.5px; line-height: 1.6; text-align: center; }
+.em-fine a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+
+@media (min-width: 760px) { .em-screen { padding-block: 72px 80px; } }

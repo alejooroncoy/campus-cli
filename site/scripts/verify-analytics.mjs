@@ -197,7 +197,7 @@ for (const [path, page] of [
   ['/biblioteca/', 'library'], ['/biblioteca/trabajo-privado/', 'library_item'],
   ['/app/biblioteca/', 'library_app'], ['/opiniones-campus/', 'campus_reviews'],
   ['/about/', 'about'], ['/contacto/', 'contact'], ['/terminos/', 'terms'],
-  ['/no-afiliacion/', 'independence'], ['/app/asistente?code=private', 'assistant'],
+  ['/no-afiliacion/', 'independence'], ['/empezar/', 'start'], ['/app/asistente?code=private', 'assistant'],
 ]) {
   assert.equal(analyticsPage(path), page, path);
   assert.deepEqual(safeAnalyticsProperties({ page, target: page, url: path }), { page, target: page });

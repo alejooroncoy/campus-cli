@@ -1,0 +1,55 @@
+---
+import Base from '../../layouts/Base.astro';
+
+/**
+ * Entrada para quien llega desde el perfil de Instagram o Facebook.
+ *
+ * Una sola pantalla, un solo botón: su único objetivo es cerrar. No nombra
+ * ninguna universidad porque Campus ya no es solo para una. Los términos de
+ * Plus son los de la portada y /terminos/, y no se muestran cupos de fundador
+ * vendidos porque esa cifra no se publica.
+ */
+const url = 'https://campuscli.com/empezar/';
+const title = 'Empieza con Campus: tu universidad, conectada a tu IA';
+const description = 'Campus conecta tu Aula Virtual con tu IA: pregúntale por tus tareas, notas y fechas desde ChatGPT, Claude o Gemini y responde con tus datos. Empieza gratis; Plus con una semana gratis y un mes guardado.';
+const schemas = [
+  { '@context': 'https://schema.org', '@type': 'WebPage', '@id': url + '#webpage', url, name: title, description, inLanguage: 'es-PE',
+    breadcrumb: { '@id': url + '#breadcrumb' } },
+  { '@context': 'https://schema.org', '@type': 'BreadcrumbList', '@id': url + '#breadcrumb',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Inicio', item: 'https://campuscli.com/' },
+      { '@type': 'ListItem', position: 2, name: 'Empezar', item: url } ] },
+];
+---
+<Base title={title} description={description} canonical={url} schemas={schemas} compact
+  ogTitle="Tu universidad, en tu IA"
+  headerAction={{ label: 'Empezar gratis', href: '/app/copilot/' }}>
+  <link slot="head" rel="stylesheet" href="/empezar.css?v=2" />
+  <main id="inicio" class="em">
+    <section class="em-screen" aria-labelledby="em-title">
+      <h1 id="em-title">Tu universidad, <em>en tu IA.</em></h1>
+
+      <figure class="em-chat" aria-label="Ejemplo de conversación">
+        <figcaption>Ejemplo</figcaption>
+        <p class="em-bubble em-bubble--ask">¿Qué tengo que tener en cuenta para mi entrega del viernes?</p>
+        <div class="em-bubble em-bubble--answer">
+          <p>Para el <strong>Informe de avance</strong>:</p>
+          <ul>
+            <li><span class="em-src">Blackboard</span> Máximo 8 páginas, formato APA 7.</li>
+            <li><span class="em-src">Clase · min 42</span> El profe pidió incluir costos reales del caso.</li>
+            <li><span class="em-src">Rúbrica</span> Te falta el anexo de riesgos.</li>
+          </ul>
+        </div>
+      </figure>
+
+      <ul class="em-checks">
+        <li>Lee tu Blackboard y tus clases</li>
+        <li>Funciona con ChatGPT, Claude o Gemini</li>
+        <li>Lo conectas en un minuto</li>
+      </ul>
+
+      <a class="em-button" href="/app/copilot/" data-em-cta="start">Empezar gratis</a>
+      <p class="em-fine">Gratis para empezar. Plus cuesta S/10 al mes para los primeros 25 fundadores, que conservan esa tarifa, y S/15 para el resto. Pagas, tienes una semana gratis, tu mes empieza cuando quieras y no se renueva solo. <a href="/terminos/">Términos</a></p>
+    </section>
+  </main>
+</Base>
