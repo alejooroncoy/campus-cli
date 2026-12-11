@@ -281,7 +281,7 @@ function courseItemHTML(course){
  const careers=[...new Set((course.academicPrograms??[course.academicProgram]).map(academicProgramLabel).filter(Boolean))];
  // La Ulima no publica códigos: repetir «Código no publicado» en cada curso no aporta.
  const code=course.code?`${e(course.code)} · `:course.source===ULIMA_SOURCE?'':'Código no publicado · ';
- return `<li data-teaching-source="${e(course.source??'banner')}" data-source-term="${e(course.term??'')}"><strong>${e(course.name)}</strong>${careers.length?`<small class="prof-public__course-careers">${careers.map(e).join(' · ')}</small>`:''}<small>${code}${course.status==='upcoming'?'Inicio de clases: próximamente':course.period.label?`Ciclo ${e(course.period.label)}`:'Ciclo no publicado'}${course.period.program?` · ${e(course.period.program)}`:''}</small>${teachingSourceLinks(course)}</li>`;
+ return `<li data-teaching-source="${e(course.source??'banner')}" data-source-term="${e(course.term??'')}"><strong>${e(course.name)}</strong>${careers.length?`<small class="prof-public__course-careers">${careers.map(e).join(' · ')}</small>`:''}<small>${code}${course.status==='upcoming'?'Inicio de clases: próximamente':course.period.label?`Ciclo ${e(course.period.label)}`:'Ciclo no publicado'}${course.period.program?` · ${e(course.period.program)}`:''}</small>${course.scheduleClash===true?`<small class="prof-public__course-warning">Horario cruzado con otro curso en Banner. Puede ser otra persona con el mismo nombre; por confirmar.</small>`:''}${teachingSourceLinks(course)}</li>`;
 }
 function termGroupHTML([label,items]){
  const sorted=[...items].sort((a,b)=>String(a.name).localeCompare(String(b.name),'es')),shown=sorted.slice(0,VISIBLE_COURSES),rest=sorted.slice(VISIBLE_COURSES);
@@ -314,7 +314,14 @@ export function bannerCoursesSection(teachingCourses,catalogCourses=[],role=null
  let content='';
  if(names.length===1)content=programPanelHTML(programs.get(names[0]));
  else if(names.length>1){
-  const count=name=>[...programs.get(name).values()].reduce((sum,list)=>sum+new Set(list.map(c=>`${c.code}|${c.name}`)).size,0);
+  const distinct=list=>new Set(list.map(c=>`${c.code}|${c.name}`)).size;
+  // Con varios ciclos, el número es el del ciclo más reciente: sumar todos los ciclos parecía el total de hoy.
+  const count=name=>{
+   const groups=programs.get(name),dated=[...groups].filter(([,list])=>list[0]?.period.sortKey&&list[0].period.sortKey!=='9999');
+   if(dated.length<2)return String([...groups.values()].reduce((sum,list)=>sum+distinct(list),0));
+   const [label,list]=dated.reduce((best,item)=>String(item[1][0].period.sortKey).localeCompare(String(best[1][0].period.sortKey))>0?item:best);
+   return `${distinct(list)} en ${e(label)}`;
+  };
   content=`<div class="prof-public__tabs" data-program-tabs>${names.map((name,i)=>`<input class="prof-public__tab-input" type="radio" name="program-tab" id="program-tab-${i}"${i===0?' checked':''}>`).join('')}<div class="prof-public__tab-list" role="group" aria-label="Programa">${names.map((name,i)=>`<label for="program-tab-${i}">${e(name)} <span>${count(name)}</span></label>`).join('')}</div><div class="prof-public__tab-panels">${names.map(name=>`<div class="prof-public__tab-panel" data-program="${e(name)}">${programPanelHTML(programs.get(name))}</div>`).join('')}</div></div>`;
  }
  const other=(catalogCourses??[]).filter(course=>!((course.code&&used.has(String(course.code).toLowerCase()))||(!course.code&&(teachingCourses??[]).some(b=>normalizeLabel(b.name)===normalizeLabel(course.name)))));

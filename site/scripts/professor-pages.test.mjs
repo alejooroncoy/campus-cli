@@ -233,6 +233,23 @@ test('con varios programas la ficha muestra pestañas, y todo el texto sigue en 
  assert.match(html,/data-program="Postgrado"/);assert.match(html,/data-program="EPE"/);
 });
 
+test('las pestañas cuentan el ciclo más reciente y se marca el horario cruzado',async()=>{
+ const {bannerCoursesSection}=await import('../src/lib/professor-pages.mjs');
+ const courses=[
+  {source:'banner',term:'202620',code:'A1',name:'Curso A'},
+  {source:'banner',term:'202620',code:'A2',name:'Curso B',scheduleClash:true},
+  {source:'banner',term:'202620',code:'A3',name:'Curso C',scheduleClash:false},
+  {source:'banner',term:'202610',code:'A4',name:'Curso D'},
+  {source:'banner',term:'202510',code:'A5',name:'Curso E'},
+  {source:'banner',term:'202690',code:'2PMK1',name:'Curso Posgrado'},
+ ];
+ const html=bannerCoursesSection(courses);
+ assert.match(html,/Pregrado <span>3 en 2026-2<\/span>/);
+ assert.match(html,/Postgrado <span>1<\/span>/);
+ assert.equal((html.match(/prof-public__course-warning/g)||[]).length,1);
+ assert.match(html,/Curso B<\/strong>[^]*?Horario cruzado con otro curso en Banner/);
+});
+
 test('con un solo programa no hay pestañas',async()=>{
  const {bannerCoursesSection}=await import('../src/lib/professor-pages.mjs');
  const html=bannerCoursesSection([{source:'banner',term:'202620',code:'1ASI0771',name:'Diseño y Patrones de Software'}]);
@@ -526,7 +543,7 @@ test('Ulima: cursos de Transparencia Ulima por ciclo y grado, con la carrera leg
  assert.match(html,/Profesor · Ulima/);assert.doesNotMatch(html,/Profesor · UPC|1ASI0771|Diseño y Patrones|Banner/);
  // Pregrado tiene más cursos: va primero; Posgrado es su propia pestaña.
  assert.deepEqual(teachingPrograms(base.teachingCourses.slice(0,-1)),['Pregrado','Posgrado']);
- assert.match(html,/<label for="program-tab-0">Pregrado <span>\d+<\/span><\/label><label for="program-tab-1">Posgrado <span>1<\/span><\/label>/);
+ assert.match(html,/<label for="program-tab-0">Pregrado <span>\d+( en [\d-]+)?<\/span><\/label><label for="program-tab-1">Posgrado <span>1<\/span><\/label>/);
  const pregrado=html.slice(html.indexOf('data-program="Pregrado"'),html.indexOf('data-program="Posgrado"'));
  // Ciclos del más reciente al más antiguo: 2026-2 > 2026-1 > 2026-0 (el más antiguo, bajo «Ciclos anteriores»).
  const order=['Ciclo 2026-2</h3>','Ciclo 2026-1</h3>','Ciclos anteriores','Ciclo 2026-0</h3>'].map(text=>pregrado.indexOf(text));
