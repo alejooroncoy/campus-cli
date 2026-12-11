@@ -11,8 +11,8 @@
 .em-bubble--answer { justify-self: start; max-width: 94%; background: var(--mint); color: var(--ink); border-bottom-left-radius: 4px; }
 .em-bubble--answer p { margin: 0 0 6px; }
 .em-bubble--answer ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
-.em-bubble--answer li { display: flex; justify-content: space-between; gap: 12px; }
-.em-bubble--answer li span { color: var(--muted); white-space: nowrap; }
+.em-bubble--answer li { display: grid; gap: 2px; }
+.em-src { justify-self: start; padding: 1px 8px; border-radius: 999px; background: rgba(8, 127, 91, .14); color: var(--green); font-size: 11px; font-weight: 700; letter-spacing: .3px; }
 
 .em-checks { margin: 0 0 24px; padding: 0; list-style: none; display: grid; gap: 10px; }
 .em-checks li { position: relative; padding-left: 30px; font-size: 16px; line-height: 1.45; }
