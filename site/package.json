@@ -31,7 +31,7 @@
     "test:first-question": "node scripts/first-question-e2e.mjs",
     "test:account-required": "node scripts/account-required-e2e.mjs",
     "test:plus-flow-direct": "node scripts/plus-flow-direct-e2e.mjs",
-    "test:plus-reserve": "node --test scripts/plus-reservation.test.mjs && node scripts/plus-reserve-e2e.mjs",
+    "test:plus-reserve": "node --test scripts/plus-reservation.test.mjs && node scripts/plus-saved-month-e2e.mjs",
     "test:home-header": "node scripts/home-header-e2e.mjs",
     "test:sidebar-guest-note": "node scripts/verify-sidebar-guest-note.mjs",
     "test:guest-sample": "node scripts/guest-sample-e2e.mjs",
@@ -40,9 +40,10 @@
     "test:guest-signup": "node scripts/guest-signup-e2e.mjs",
     "test:product-reviews": "node --test scripts/product-reviews.test.mjs",
     "test:ucal-waitlist": "node --test scripts/ucal-waitlist.test.mjs",
-    "test:plus-finales": "node scripts/plus-finales-e2e.mjs",
+    "test:plus-finales": "node --test scripts/plus-pricing.test.mjs",
     "test:plus-promo": "node scripts/plus-promo-e2e.mjs",
-    "test:verano-epe": "node scripts/verano-epe-e2e.mjs && node scripts/verano-seo-e2e.mjs"
+    "test:verano-epe": "node scripts/verano-epe-e2e.mjs && node scripts/verano-seo-e2e.mjs",
+    "test:plus-saved-month": "node --test scripts/plus-pricing.test.mjs scripts/plus-reservation.test.mjs && node scripts/plus-saved-month-e2e.mjs"
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.116",
