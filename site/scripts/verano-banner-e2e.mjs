@@ -44,12 +44,14 @@ try {
       const boton = page.getByRole('link', {name:'Comprar mi mes de Plus'});
       const layout = await boton.evaluate(element => {
         const bounds = element.getBoundingClientRect();
-        const price = document.querySelector('[data-reserva-precio]').getBoundingClientRect();
+        const priceElement = document.querySelector('[data-reserva-precio]');
+        const price = priceElement.getBoundingClientRect();
         const example = document.querySelector('.v-demo').getBoundingClientRect();
         return { height:bounds.height, fits:bounds.right <= innerWidth,
+          priceFits:priceElement.scrollWidth <= priceElement.clientWidth + 1,
           nextToPrice:bounds.left >= price.right && bounds.top < price.bottom, beforeExample:bounds.bottom <= example.top };
       });
-      assert.ok(layout.height >= 48 && layout.fits && layout.nextToPrice && layout.beforeExample, JSON.stringify(layout));
+      assert.ok(layout.height >= 48 && layout.fits && layout.priceFits && layout.nextToPrice && layout.beforeExample, JSON.stringify(layout));
 
       if (variante === 'control') {
         // Diez píxeles del botón no cuentan como una vista, aunque se deje ahí.
