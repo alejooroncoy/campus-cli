@@ -78,3 +78,7 @@
 .plus-history__note{color:#963f32!important}
 @media(max-width:600px){.plus-actions{display:grid;justify-items:stretch}.plus-link-button{justify-self:center}}
 .plus-page .plus-history-block h2{font-size:20px}
+.plus-benefits{display:grid;gap:12px;padding:16px;border:1px solid #d2e1e7;border-radius:14px;background:#f7fafb}
+.plus-benefits h3{margin:0;font-size:16px;color:#102a3a}
+.plus-benefits ul{margin:0;padding-left:20px;display:grid;gap:10px;font-size:15px;line-height:1.5;color:#35566a}
+.plus-benefits strong{color:#102a3a}
