@@ -5,9 +5,10 @@ import { turnitinServiceEnabled } from "../../../../feature-flags.mjs";
 import AppShell from '../../../layouts/AppShell.astro';
 import { commerceSupportHref } from '../../../lib/commerce-policy.mjs';
 import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
+import PlusBenefits from '../../../components/PlusBenefits.astro';
 ---
 <AppShell title="Mi suscripción" active="suscripcion">
-  <link rel="stylesheet" href="/campus-plus.css?v=7" />
+  <link rel="stylesheet" href="/campus-plus.css?v=8" />
   <div class="plus-page" data-plus-root>
     <section class="app-page-heading app-page-heading--compact"><p class="app-kicker">CAMPUS PLUS</p><h1>Mi suscripción</h1><p>Encuentra lo que explicó el profe y pregunta desde tu celular.</p><p data-plus-price data-regular="S/10 fundadores · S/15 después" hidden></p></section>
     <p class="plus-message" role="status" aria-live="polite" aria-atomic="true" aria-busy="true" data-plus-message data-loading="true"><span class="app-sr-only">Comprobando tu cuenta…</span><span class="app-skeleton plus-message__skeleton" aria-hidden="true"></span></p>
@@ -32,6 +33,7 @@ import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
       <h2>Primero, entra a tu cuenta Campus.</h2>
       <p data-plus-guest-reservation hidden></p>
       <p data-plus-price data-regular="S/10 fundadores · S/15 después" hidden></p>
+      <PlusBenefits />
       <p>Una semana gratis al pagar. Tu mes queda guardado hasta que decidas activarlo.</p><p data-plus-guest-payment>Paga con Yape o Plin, sin cobro automático.</p>
       <a class="app-button" data-astro-reload data-plus-login href="/api/app/auth/start?return=%2Fapp%2Fplus%2F">Crear cuenta o entrar</a>
       <p class="plus-muted">Crear tu cuenta no realiza ningún cobro.</p>
@@ -40,6 +42,7 @@ import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
       <h2 data-plus-ready-title>Compra tu mes y actívalo cuando quieras.</h2><p data-plus-manual-offer hidden>Al confirmar tu pago tienes una semana gratis. Tu mes pagado queda guardado, sin vencer, hasta que pulses «Empezar mi mes». Si lo activas durante la semana gratis, conservas los días que te quedan.</p>
       <p data-plus-ready-copy hidden>Te llevamos a Flow, donde verás el monto y el QR para pagar con Yape o Plin. Tu mes se activa cuando Flow confirma el pago. <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
       <p data-plus-ready-reservation hidden><span data-plus-reservation-copy></span> <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
+      <PlusBenefits />
       <ol class="plus-overview" data-plus-manual-overview><li><span>1</span><div><strong>Consulta tu precio</strong><p>Verás el monto y a quién pagar.</p></div></li><li><span>2</span><div><strong>Paga con Yape o Plin</strong><p>Haz el pago desde tu aplicación.</p></div></li><li><span>3</span><div><strong>Envía aquí tu comprobante</strong><p>Revisaremos el abono para activar Plus.</p></div></li></ol>
       <div class="plus-actions">
         <button class="app-button" type="button" data-plus-checkout-qr hidden>Pagar con QR de Yape o Plin</button>
