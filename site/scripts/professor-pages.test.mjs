@@ -233,21 +233,27 @@ test('con varios programas la ficha muestra pestañas, y todo el texto sigue en 
  assert.match(html,/data-program="Postgrado"/);assert.match(html,/data-program="EPE"/);
 });
 
-test('las pestañas cuentan el ciclo más reciente y se marca el horario cruzado',async()=>{
+test('las pestañas cuentan el ciclo más reciente y quien solo figura en un examen no cuenta como dictado',async()=>{
  const {bannerCoursesSection}=await import('../src/lib/professor-pages.mjs');
  const courses=[
-  {source:'banner',term:'202620',code:'A1',name:'Curso A'},
-  {source:'banner',term:'202620',code:'A2',name:'Curso B',scheduleClash:true},
-  {source:'banner',term:'202620',code:'A3',name:'Curso C',scheduleClash:false},
+  {source:'banner',term:'202620',code:'A1',name:'Curso A',role:'principal'},
+  {source:'banner',term:'202620',code:'A2',name:'Programación Orientada a Objetos',role:'puntual'},
+  {source:'banner',term:'202620',code:'A3',name:'Curso C',role:'secundario'},
+  {source:'banner',term:'202620',code:'A6',name:'Curso F'},
   {source:'banner',term:'202610',code:'A4',name:'Curso D'},
   {source:'banner',term:'202510',code:'A5',name:'Curso E'},
   {source:'banner',term:'202690',code:'2PMK1',name:'Curso Posgrado'},
  ];
  const html=bannerCoursesSection(courses);
- assert.match(html,/Pregrado <span>3 en 2026-2<\/span>/);
+ assert.match(html,/Pregrado <span>2 en 2026-2<\/span>/);
  assert.match(html,/Postgrado <span>1<\/span>/);
- assert.equal((html.match(/prof-public__course-warning/g)||[]).length,1);
- assert.match(html,/Curso B<\/strong>[^]*?Horario cruzado con otro curso en Banner/);
+ // Los cursos con rol aparte van plegados con su explicación, siguen en el HTML y no en la lista principal.
+ assert.match(html,/Otras participaciones en Banner \(2\)/);
+ assert.equal((html.match(/prof-public__course-role/g)||[]).length,2);
+ assert.match(html,/solo la lista en reuniones de un día[^<]*No confirma que dicte el curso/);
+ assert.match(html,/docente secundaria\. No confirma/);
+ const main=html.slice(html.indexOf('Ciclo 2026-2</h3>'),html.indexOf('prof-public__other-roles'));
+ assert.ok(main.includes('Curso A')&&main.includes('Curso F')&&!main.includes('Programación Orientada a Objetos'));
 });
 
 test('con un solo programa no hay pestañas',async()=>{

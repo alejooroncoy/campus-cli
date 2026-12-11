@@ -277,16 +277,23 @@ export function courseNameLabel(value){
  const text=String(value??'').replace(/\s+/g,' ').trim();
  return text?titleCaseLabel(text):'';
 }
+/** Banner lista a docentes no principales; ni el rol ni una reunión de un día prueban que dicten el curso. */
+const isSecondaryRole=course=>course.role==='secundario'||course.role==='puntual';
+const roleNote=course=>course.role==='puntual'
+ ?'<small class="prof-public__course-role">Banner solo la lista en reuniones de un día (por ejemplo, un examen). No confirma que dicte el curso.</small>'
+ :course.role==='secundario'?'<small class="prof-public__course-role">Banner la lista como docente secundaria. No confirma que dicte el curso.</small>':'';
 function courseItemHTML(course){
  const careers=[...new Set((course.academicPrograms??[course.academicProgram]).map(academicProgramLabel).filter(Boolean))];
  // La Ulima no publica códigos: repetir «Código no publicado» en cada curso no aporta.
  const code=course.code?`${e(course.code)} · `:course.source===ULIMA_SOURCE?'':'Código no publicado · ';
- return `<li data-teaching-source="${e(course.source??'banner')}" data-source-term="${e(course.term??'')}"><strong>${e(course.name)}</strong>${careers.length?`<small class="prof-public__course-careers">${careers.map(e).join(' · ')}</small>`:''}<small>${code}${course.status==='upcoming'?'Inicio de clases: próximamente':course.period.label?`Ciclo ${e(course.period.label)}`:'Ciclo no publicado'}${course.period.program?` · ${e(course.period.program)}`:''}</small>${course.scheduleClash===true?`<small class="prof-public__course-warning">Horario cruzado con otro curso en Banner. Puede ser otra persona con el mismo nombre; por confirmar.</small>`:''}${teachingSourceLinks(course)}</li>`;
+ return `<li data-teaching-source="${e(course.source??'banner')}" data-source-term="${e(course.term??'')}"><strong>${e(course.name)}</strong>${careers.length?`<small class="prof-public__course-careers">${careers.map(e).join(' · ')}</small>`:''}<small>${code}${course.status==='upcoming'?'Inicio de clases: próximamente':course.period.label?`Ciclo ${e(course.period.label)}`:'Ciclo no publicado'}${course.period.program?` · ${e(course.period.program)}`:''}</small>${roleNote(course)}${teachingSourceLinks(course)}</li>`;
 }
 function termGroupHTML([label,items]){
- const sorted=[...items].sort((a,b)=>String(a.name).localeCompare(String(b.name),'es')),shown=sorted.slice(0,VISIBLE_COURSES),rest=sorted.slice(VISIBLE_COURSES);
+ const principal=items.filter(c=>!isSecondaryRole(c)),other=items.filter(isSecondaryRole);
+ const sorted=[...principal].sort((a,b)=>String(a.name).localeCompare(String(b.name),'es')),shown=sorted.slice(0,VISIBLE_COURSES),rest=sorted.slice(VISIBLE_COURSES);
  const restHTML=rest.length?`<details class="prof-public__catalog-details"><summary>Ver ${rest.length} ${rest.length===1?'curso más':'cursos más'}${icon('arrow-down')}</summary><ul class="prof-public__courses">${rest.map(courseItemHTML).join('')}</ul></details>`:'';
- return `<div class="prof-public__banner-term"><h3>${icon('calendar-days')} ${label==='Oferta próxima'?'Oferta próxima':`Ciclo ${e(label)}`}</h3><ul class="prof-public__courses">${shown.map(courseItemHTML).join('')}</ul>${restHTML}</div>`;
+ const otherHTML=other.length?`<details class="prof-public__catalog-details prof-public__other-roles"><summary>Otras participaciones en Banner (${other.length})${icon('arrow-down')}</summary><p class="prof-public__help">Banner la lista en estas secciones sin ser la docente principal. Es lo que figura en la fuente, no una confirmación de que dicte el curso.</p><ul class="prof-public__courses">${[...other].sort((a,b)=>String(a.name).localeCompare(String(b.name),'es')).map(courseItemHTML).join('')}</ul></details>`:'';
+ return `<div class="prof-public__banner-term"><h3>${icon('calendar-days')} ${label==='Oferta próxima'?'Oferta próxima':`Ciclo ${e(label)}`}</h3>${shown.length?`<ul class="prof-public__courses">${shown.map(courseItemHTML).join('')}</ul>`:''}${restHTML}${otherHTML}</div>`;
 }
 function programPanelHTML(groups){
  const ordered=[...groups].sort(([,a],[,b])=>String(b[0]?.period.sortKey??'').localeCompare(String(a[0]?.period.sortKey??'')));
@@ -314,7 +321,7 @@ export function bannerCoursesSection(teachingCourses,catalogCourses=[],role=null
  let content='';
  if(names.length===1)content=programPanelHTML(programs.get(names[0]));
  else if(names.length>1){
-  const distinct=list=>new Set(list.map(c=>`${c.code}|${c.name}`)).size;
+  const distinct=list=>new Set(list.filter(c=>!isSecondaryRole(c)).map(c=>`${c.code}|${c.name}`)).size;
   // Con varios ciclos, el número es el del ciclo más reciente: sumar todos los ciclos parecía el total de hoy.
   const count=name=>{
    const groups=programs.get(name),dated=[...groups].filter(([,list])=>list[0]?.period.sortKey&&list[0].period.sortKey!=='9999');
@@ -437,7 +444,7 @@ function profileReviewsSection(data,ratings){
 const joinList=list=>list.length<2?list.join(''):`${list.slice(0,-1).join(', ')} y ${list.at(-1)}`;
 const fit=(text,max)=>text.length<=max?text:`${text.slice(0,max-1).replace(/\s+\S*$/,'')}…`;
 function profileCourseNames(data){
- const teaching=teachingCoursesOf(data)??[];
+ const teaching=(teachingCoursesOf(data)??[]).filter(course=>!isSecondaryRole(course));
  return [...new Set([...teaching,...catalogCoursesOf(data)].map(course=>String(course.name??'').trim()).filter(Boolean))];
 }
 function profileReadingContext(data,ratings){
@@ -462,7 +469,7 @@ export function profileSEO(data){
  const average=combinedRating(data,ratings).average,rating=average==null?'':displayScore(average);
  // Banner y los sílabos son de la UPC; la Ulima tiene su portal de transparencia. Cada ficha solo cuenta los suyos.
  const teaching=teachingCoursesOf(data)??[];
- const courses=new Set(teaching.map(c=>c.code||c.name)).size||(data.courses??[]).length;
+ const courses=new Set(teaching.filter(c=>!isSecondaryRole(c)).map(c=>c.code||c.name)).size||(data.courses??[]).length;
  const programs=teachingPrograms(teaching);
  const opinions=`${comments} ${comments===1?'opinión':'opiniones'}`;
  let title=`${name} (${short}): ${rating?`${rating}/10`:'reseñas'}${comments?` · ${opinions}`:' y cursos'} | Campus`;

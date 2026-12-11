@@ -220,4 +220,4 @@ body:has([data-professor-profile])>.site-header.is-scrolled{position:relative;to
 @media(prefers-reduced-motion:reduce){.prof-public a.prof-public__course-compare{transition:none}}
 .prof-public__directory-empty{grid-column:1/-1;padding-block:24px;max-width:660px}.prof-public__directory .prof-public__directory-empty h2{font-size:1.3rem;margin-bottom:12px}.prof-public__directory .prof-public__directory-empty p{font-size:1rem;line-height:1.6;margin-bottom:20px}.prof-public__directory-empty .button{max-width:100%;white-space:normal;text-align:center}.prof-public__add-professor{font-size:.9rem;line-height:1.6;color:var(--muted);margin:20px 0}.prof-public__add-professor a{font-weight:650}
 
-.prof-public__course-warning{display:block;margin-top:4px;color:#8a4b00;font-size:.8rem;line-height:1.4}
+.prof-public__course-role{display:block;margin-top:4px;color:#8a4b00;font-size:.8rem;line-height:1.4}
