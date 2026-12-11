@@ -43,10 +43,10 @@ import Base from "../../layouts/Base.astro";
 
         <div class="resena__manual" data-university-create-panel hidden>
           <input id="resena-universidad-nueva" type="text" maxlength="160" autocomplete="off" placeholder="Nombre completo de tu universidad" aria-describedby="resena-universidad-nueva-hint" data-university-create-input />
-          <p id="resena-universidad-nueva-hint" class="resena__hint">Puedes agregarla aunque todavía no esté en Campus.</p>
+          <p id="resena-universidad-nueva-hint" class="resena__hint">Toca «Usar esta universidad» para registrarla; escribir el nombre solo no basta.</p>
           <p class="resena__hint resena__manual-error" data-university-create-error role="alert" hidden></p>
           <div class="resena__manual-actions">
-            <button type="button" class="resena__button resena__button--light" data-university-create-confirm>Usar esta universidad</button>
+            <button type="button" class="resena__button" data-university-create-confirm>Usar esta universidad</button>
             <button type="button" class="resena__text-button" data-university-create-cancel>Volver a buscar</button>
           </div>
         </div>
@@ -71,10 +71,10 @@ import Base from "../../layouts/Base.astro";
         <p class="resena__hint" data-professor-university-hint>Elige primero tu universidad.</p>
         <div class="resena__manual" data-professor-create-panel hidden>
           <input id="resena-profe-nuevo" type="text" maxlength="80" autocomplete="off" placeholder="Ej. Rosa Quispe" aria-describedby="resena-profe-nuevo-hint" data-professor-create-input />
-          <p id="resena-profe-nuevo-hint" class="resena__hint">Escribe su nombre y apellido. Podrás dejar tu reseña aquí mismo.</p>
+          <p id="resena-profe-nuevo-hint" class="resena__hint">Escribe su nombre y apellido. Toca «Usar este profesor» para registrarlo; escribir el nombre solo no basta.</p>
           <p class="resena__hint resena__manual-error" data-professor-create-error role="alert" hidden></p>
           <div class="resena__manual-actions">
-            <button type="button" class="resena__button resena__button--light" data-professor-create-confirm>Usar este profesor</button>
+            <button type="button" class="resena__button" data-professor-create-confirm>Usar este profesor</button>
             <button type="button" class="resena__text-button" data-professor-create-cancel>Volver a buscar</button>
           </div>
         </div>
@@ -173,7 +173,7 @@ import Base from "../../layouts/Base.astro";
   .resena__google svg{flex-shrink:0}
   .resena__google:disabled{opacity:.65;cursor:progress}
   .resena__auth .resena__legal a{text-decoration:underline;text-underline-offset:3px}
-  .resena__field{display:flex;flex-direction:column;gap:8px;border:0;margin:0;padding:0;min-width:0}
+  .resena__field{display:flex;flex-direction:column;gap:10px;border:0;margin:0;padding:0;min-width:0}
   .resena__field>label,.resena__field-head>label{font-size:.875rem;font-weight:650}
   .resena__optional{color:var(--r-muted);font-weight:400;font-size:.8rem;margin-left:6px}
   .resena input[type=text],.resena textarea,.resena select{width:100%;min-height:50px;box-sizing:border-box;border:1px solid var(--r-line);border-radius:12px;padding:13px 14px;font:inherit;font-size:1rem;line-height:1.4;color:var(--r-ink);background:#fff}
@@ -198,8 +198,8 @@ import Base from "../../layouts/Base.astro";
   .resena__add-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 12px;border:1px solid var(--r-line);border-radius:10px;background:#fff;color:var(--r-accent);font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
   .resena__add-button:hover{background:#edf7fd}
   .resena__add-button:disabled{opacity:.55;cursor:wait}
-  .resena__manual{display:flex;flex-direction:column;gap:10px}
-  .resena__manual-actions{display:flex;flex-direction:column;gap:2px}
+  .resena__manual{display:flex;flex-direction:column;gap:12px;margin-top:6px;padding:16px;border:1px solid var(--r-line);border-radius:14px;background:#f7fafb}
+  .resena__manual-actions{display:flex;flex-direction:column;gap:6px}
   .resena__manual-actions .resena__text-button{align-self:center}
   .resena__manual .resena__manual-error{color:#8a2323}
   .resena input[aria-invalid=true]{border-color:#a33737}
