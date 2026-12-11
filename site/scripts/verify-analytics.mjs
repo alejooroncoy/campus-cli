@@ -140,6 +140,27 @@ for (const search of [
   const page = webPageProperties('/', 'https://campuscli.com', '', 400, search);
   assert.ok(!('utm_source' in page) && !('utm_campaign' in page));
 }
+// The review invite has its own exact WhatsApp tuple, including at the transport boundary.
+const reviewSearch = '?utm_source=whatsapp&utm_medium=messaging&utm_campaign=resenas_utilidad';
+const reviewLabels = { utm_source: 'whatsapp', utm_medium: 'messaging', utm_campaign: 'resenas_utilidad' };
+const reviewView = webPageProperties('/escribir-mi-resena/', 'https://campuscli.com', '', 390, reviewSearch + '&email=private@example.test');
+assert.deepEqual(Object.fromEntries(Object.entries(reviewView).filter(([key]) => key.startsWith('utm_'))), reviewLabels);
+assert.equal(reviewView.$current_url, 'https://campuscli.com/escribir-mi-resena/');
+assert.equal(JSON.stringify(reviewView).includes('private'), false);
+assert.deepEqual(safeWebProperties({ ...reviewLabels, utm_content: 'private@example.test' }), reviewLabels);
+assert.deepEqual(safeWebProperties({ ...reviewLabels, utm_medium: 'social' }), {});
+assert.deepEqual(safeWebProperties({ ...whatsappLabels, utm_medium: 'messaging' }), {});
+for (const search of [
+  reviewSearch + '&utm_campaign=resenas_utilidad',
+  reviewSearch + '&utm_source=whatsapp',
+  reviewSearch + '&utm_medium=messaging',
+  reviewSearch + '&utm_content=private@example.test',
+  reviewSearch.replace('messaging', 'social'),
+  reviewSearch.replace('resenas_utilidad', 'mismo_prompt'),
+]) {
+  const page = webPageProperties('/escribir-mi-resena/', 'https://campuscli.com', '', 390, search);
+  assert.ok(!Object.keys(page).some(key => key.startsWith('utm_')), search);
+}
 assert.deepEqual(metaCampaign('?utm_source=meta&utm_campaign=123456789012345&email=private@example.org'), {utm_source:'meta',utm_campaign:'123456789012345'});
 for(const source of ['facebook','instagram','fb','ig'])assert.deepEqual(metaCampaign(`?utm_source=${source}&utm_campaign=123456789012345`),{utm_source:'meta',utm_campaign:'123456789012345'});
 for (const search of ['?utm_source=meta&utm_campaign=private-name', '?utm_source=meta&utm_campaign=123456&utm_campaign=999999', '?utm_source=other&utm_campaign=123456', '?utm_source=meta&utm_campaign=private%40example.org']) assert.deepEqual(metaCampaign(search), {});
