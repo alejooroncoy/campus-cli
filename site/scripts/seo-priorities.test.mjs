@@ -87,7 +87,10 @@ test('substantive UPC profiles outside the editorial list link to real course co
   const $=load(profileBody(data));
   const context=$('.prof-public__reading-context');
   assert.equal(context.length,1);
-  assert.equal(context.find('a[href="/profes/upc/?course=1MA1234"]').text(),'Cálculo <avanzado>');
+  const link=context.find('a[href="/profes/upc/?course=1MA1234"]');
+  assert.equal(link.text().trim(),'Comparar profesores');
+  assert.equal(link.attr('aria-label'),'Comparar profesores de Cálculo <avanzado>');
+  assert.equal(context.find('.prof-public__course-guide-name strong').first().text(),'Cálculo <avanzado>');
   assert.equal(context.find('a[onclick], avanzado').length,0);
   assert.equal(context.find('a[href*="onclick"]').length,0);
   assert.equal(load(profileBody({...data,reviews:[]}))('.prof-public__reading-context').length,0);
