@@ -78,7 +78,7 @@ import PlusBenefits from '../../../components/PlusBenefits.astro';
       <div class="plus-actions"><a class="app-button" data-plus-flow-link hidden>Ir a pagar por QR</a><button class="app-button" type="button" data-plus-flow-resume hidden>Terminar mi pago</button><button class="plus-link-button" type="button" data-plus-refresh>Actualizar estado</button></div>
     </section>
     <section class="app-panel" data-plus-view="pending" hidden>
-      <p class="app-kicker">COMPROBANTE RECIBIDO</p><h2>Tu pago está en revisión.</h2><p>Recibimos tu comprobante. Al confirmar el abono tendrás la semana gratis y tu mes guardado; no hace falta pagar ni enviarlo otra vez.</p>
+      <p class="app-kicker">COMPROBANTE RECIBIDO</p><h2>Tu pago está en revisión.</h2><p data-plus-pending-copy>Recibimos tu comprobante. Al confirmar el abono se activa tu Plus; no hace falta pagar ni enviarlo otra vez.</p>
       <button type="button" class="app-button app-button--secondary" data-plus-refresh>Actualizar estado</button>
     </section>
     <section class="app-panel" data-plus-view="active" hidden>
