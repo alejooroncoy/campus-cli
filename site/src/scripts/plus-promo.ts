@@ -1,6 +1,5 @@
 import { track } from './analytics';
 import { getCampusSession, type CampusSession } from './campus-session';
-import { msUntilPromoEnd } from './plus-pricing.ts';
 import { PROMO_DISMISS_KEY, PROMO_DISMISS_MS, dismissValue, promoDismissed, promoOffer, type PromoConfig, type PromoOffer, type PromoState } from './plus-promo-rules.ts';
 
 // La oferta del primer mes dentro de la app. Antes solo se llegaba a /app/plus/ desde un enlace en
@@ -33,7 +32,6 @@ async function loadOffer(session: CampusSession): Promise<PromoOffer | null> {
   return entry.offer;
 }
 
-let endTimer: ReturnType<typeof setTimeout> | undefined;
 let run = 0;
 let viewTracked = false;
 // Por si el navegador no deja guardar: la pausa vale al menos mientras la página siga abierta.
@@ -42,7 +40,6 @@ const dismissedInMemory = new Map<string, number>();
 // data-state dice qué decidió el script (offer, dismissed o none): el banner empieza oculto y sin él no se
 // distingue «no corresponde» de «todavía no respondió».
 function hide(banner: HTMLElement | null, planBtn: HTMLAnchorElement | null): void {
-  clearTimeout(endTimer); endTimer = undefined;
   if (banner) { banner.hidden = true; banner.dataset.state = 'none'; }
   if (planBtn) {
     delete planBtn.dataset.promoLabel;
@@ -61,15 +58,10 @@ export async function initPlusPromo(known?: CampusSession): Promise<void> {
   try { session = known ?? await getCampusSession(); } catch { if (current === run) hide(banner, planBtn); return; }
   const offer = await loadOffer(session);
   if (current !== run) return;
-  // Una oferta guardada en caché puede haber vencido mientras tanto: el reloj manda.
-  const left = offer ? msUntilPromoEnd(offer.endsAt) : 0;
-  if (!offer || left === 0) { hide(banner, planBtn); return; }
-  // Si la página sigue abierta cuando termina la oferta, se retira sola (banner y tarjeta de plan).
-  clearTimeout(endTimer);
-  endTimer = left === null ? undefined : setTimeout(() => hide(document.querySelector('[data-plus-promo]'), document.querySelector('[data-app-plan-card-btn]')), left);
+  if (!offer) { hide(banner, planBtn); return; }
 
   if (planBtn) {
-    planBtn.dataset.promoLabel = `Plus a ${offer.price} el primer mes`;
+    planBtn.dataset.promoLabel = `Tu mes de Plus por ${offer.price}`;
     const label = planBtn.querySelector('span');
     if (label) label.textContent = planBtn.dataset.promoLabel;
   }
@@ -84,7 +76,7 @@ export async function initPlusPromo(known?: CampusSession): Promise<void> {
   const text = banner.querySelector<HTMLElement>('[data-plus-promo-copy]');
   if (text) text.textContent = `${offer.copy}.`;
   const cta = banner.querySelector<HTMLElement>('[data-plus-promo-cta]');
-  if (cta) cta.textContent = `Quiero Plus por ${offer.price}`;
+  if (cta) cta.textContent = `Comprar mi mes por ${offer.price}`;
   const close = banner.querySelector<HTMLButtonElement>('[data-plus-promo-dismiss]');
   if (close) close.onclick = () => {
     banner.hidden = true; banner.dataset.state = 'dismissed';

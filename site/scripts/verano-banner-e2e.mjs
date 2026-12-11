@@ -40,8 +40,8 @@ try {
       if (variante !== 'control') await titulo.scrollIntoViewIfNeeded();
       await page.waitForFunction(esperado => document.querySelector('[data-reserva-gancho]')?.textContent?.trim() === esperado, texto);
       assert.equal((await page.locator('[data-reserva-pregunta]').textContent()).trim(), pregunta);
-      assert.match(await page.locator('[data-reserva-boton]').getAttribute('href'), new RegExp(`^/app/plus/\\?reservar=${programa}&`));
-      const boton = page.getByRole('link', {name:'Reservar mi Campito de verano'});
+      assert.match(await page.locator('[data-reserva-boton]').getAttribute('href'), /^\/app\/plus\/\?utm_source=/);
+      const boton = page.getByRole('link', {name:'Comprar mi mes de Plus'});
       const layout = await boton.evaluate(element => {
         const bounds = element.getBoundingClientRect();
         const price = document.querySelector('[data-reserva-precio]').getBoundingClientRect();

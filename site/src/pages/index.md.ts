@@ -18,7 +18,7 @@ export const GET: APIRoute = () => {
   const markdown = [
     "# Campus UPC: profesores, notas y Blackboard con IA",
     "",
-    "> Campus para UPC: Campus Free (gratis) y Campus Plus. CLI gratis en tu PC con cuenta Campus. Campus Plus: S/10 al mes, con 10 consultas hospedadas de prueba.",
+    "> Campus para UPC: Campus Free (gratis) y Campus Plus. CLI gratis en tu PC con cuenta Campus. Campus Plus: S/10 al mes para los primeros 25 fundadores; S/15 después, con 10 consultas hospedadas de prueba.",
     "",
     "Fuente: https://campuscli.com/",
     "Blackboard UPC: https://campuscli.com/blackboard-upc/",
