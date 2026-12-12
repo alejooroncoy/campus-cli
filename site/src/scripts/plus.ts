@@ -20,9 +20,13 @@ const date=(value:string)=>new Date(value).toLocaleDateString('es-PE',{day:'nume
 const phaseFromDate=(until:string):SubscriptionState=>{const left=new Date(until).getTime()-Date.now();return left<=0?'expired':left<=7*86400000?'expiring':'active';};
 const orderStatus:Record<string,string>={active:'Pagado',payment_review:'En revisión',rejected:'Observado'};
 let cleanup=()=>{};
+let activeRoot:HTMLElement|undefined;
 function mount(){
+  const candidate=document.querySelector<HTMLElement>('[data-plus-root]');
+  if(candidate===activeRoot)return;
   cleanup();
-  const candidate=document.querySelector<HTMLElement>('[data-plus-root]');if(!candidate)return;
+  if(!candidate)return;
+  activeRoot=candidate;
   const root=candidate;
   const survey=mountPlusSurvey(root);
   let wanted:ReservationProgram|null=null;try{wanted=requestedProgram(location.search,sessionStorage);}catch{wanted=requestedProgram(location.search);}
@@ -313,4 +317,4 @@ function mount(){
   void load();
   cleanup=()=>{survey.dispose();disposed=true;if(timer)clearInterval(timer);if(surveyTimer)clearTimeout(surveyTimer);if(fallbackTimer)clearTimeout(fallbackTimer);window.removeEventListener('campus:session-updated',changed);window.removeEventListener('pageshow',restored);};
 }
-document.addEventListener('astro:page-load',mount);document.addEventListener('astro:before-swap',()=>cleanup());mount();
+document.addEventListener('astro:page-load',mount);document.addEventListener('astro:before-swap',()=>{cleanup();activeRoot=undefined;});mount();

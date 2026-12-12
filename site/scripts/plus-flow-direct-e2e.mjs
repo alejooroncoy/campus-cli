@@ -29,7 +29,7 @@ const rejected = {id:'22222222-2222-4222-8222-222222222222', accountId:1, kind:'
   expiresAt:new Date().toISOString(), createdAt:new Date().toISOString(), activeUntil:null, note:'El monto no coincide.'};
 async function scenario(width, orders, interrupt = '') {
   const context = await browser.newContext({viewport:{width, height:900}, serviceWorkers:'block'});
-  const page = await context.newPage(), errors = [], result = {flowOpened:false, checkouts:0, attempts:0};
+  const page = await context.newPage(), errors = [], result = {flowOpened:false, checkouts:0, attempts:0, configs:0};
   page.on('pageerror', error => errors.push(error.message));
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
@@ -37,6 +37,7 @@ async function scenario(width, orders, interrupt = '') {
     if (url.origin !== base) return route.abort();
     if (!url.pathname.startsWith('/api/app/')) return route.continue();
     const path = url.pathname.replace(/\/$/, ''), method = route.request().method();
+    if (path === '/api/app/plus/config') result.configs++;
     if (path === interrupt && ++result.attempts === 1) return route.abort('connectionreset');
     const json = (data, status = 200) => route.fulfill({status, contentType:'application/json', body:JSON.stringify(data)});
     if (path === '/api/app/session') return json({authenticated:true, email:'fixture@example.test', analyticsId:'fixture-analytics', plan:'free', aiReady:true, universityConfirmed:true,
@@ -72,6 +73,7 @@ try {
       // La oferta dice adónde lleva el botón y la encuesta no compite con el primer clic.
       const ready = page.locator('[data-plus-view=ready]:visible');
       await ready.waitFor();
+      assert.equal(result.configs,1,'Loading Plus should request its configuration once');
       assert.match(await ready.locator('[data-plus-ready-copy]').innerText(), /Te llevamos a Flow/);
       assert.equal(await page.locator('[data-plus-survey]').isHidden(), true);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
