@@ -23,9 +23,10 @@ export async function localCampusAccount(): Promise<{ id: string; name?: string;
     if (await auth(provider, { serverUrl: url, scope: 'campus.read', fetchFn: request }) !== 'AUTHORIZED') throw new Error(LOGIN_REQUIRED);
     response = await read();
   }
-  if (!response.ok) throw new Error(LOGIN_REQUIRED);
+  if (response.status === 401 || response.status === 403) throw new Error(LOGIN_REQUIRED);
+  if (!response.ok) throw new Error('Campus no pudo verificar tu cuenta. Intenta nuevamente en unos momentos.');
   const { account } = await response.json();
-  if (typeof account?.id !== 'string' || !account.id) throw new Error(LOGIN_REQUIRED);
+  if (typeof account?.id !== 'string' || !account.id) throw new Error('Campus devolvió una respuesta de cuenta inválida.');
   return account;
 }
 
@@ -41,9 +42,12 @@ export async function requireLocalCampusConnection(): Promise<void> {
   if (session && (session.campusAccountId !== account.id || session.campusRelayUrl !== url.href
     || session.universityId !== saved.sessionUpload.universityId)) throw new Error(LOGIN_REQUIRED);
   if (!isSessionValid(session)) {
-    if (await renewRelaySession({ force: true }) !== 'renewed') throw new Error(LOGIN_REQUIRED);
+    const result = await renewRelaySession({ force: true });
+    if (result !== 'renewed' && result !== 'fresh') throw new Error(LOGIN_REQUIRED);
     const renewed = loadSession();
-    if (!isSessionValid(renewed) || renewed?.campusAccountId !== account.id || renewed.campusRelayUrl !== url.href) throw new Error(LOGIN_REQUIRED);
+    if (result === 'fresh' && !isSessionValid(renewed)) throw new Error('La sesión universitaria se está renovando. Intenta nuevamente en unos momentos.');
+    if (!isSessionValid(renewed) || renewed?.campusAccountId !== account.id || renewed.campusRelayUrl !== url.href
+      || renewed.universityId !== saved.sessionUpload.universityId) throw new Error(LOGIN_REQUIRED);
   }
 }
 

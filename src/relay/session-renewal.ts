@@ -48,11 +48,16 @@ function due(credentials: RelayCredentials | undefined, now: number, force = fal
 }
 
 /** Un solo proceso a la vez renueva: el perfil de Chromium y el archivo de credenciales no admiten escritores concurrentes. */
-async function withRenewalLock<T>(store: RelayCredentialStore, run: () => Promise<T>): Promise<T | undefined> {
+async function withRenewalLock<T>(store: RelayCredentialStore, wait: boolean, run: () => Promise<T>): Promise<T | undefined> {
   const target = `${store.file}.renew`;
   fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
   let release: (() => Promise<void>) | undefined;
-  try { release = await lockfile.lock(target, { realpath: false, stale: 3 * 60_000, retries: 0 }); }
+  try {
+    release = await lockfile.lock(target, {
+      realpath: false, stale: 3 * 60_000,
+      retries: wait ? { retries: 30, minTimeout: 100, maxTimeout: 500 } : 0,
+    });
+  }
   catch (error) { if ((error as NodeJS.ErrnoException).code === 'ELOCKED') return undefined; throw error; }
   try { return await run(); } finally { await release().catch(() => undefined); }
 }
@@ -73,12 +78,18 @@ export async function renewRelaySession(options: RenewalOptions = {}): Promise<R
   try {
     const url = options.url ?? relayUrl();
     store = options.store ?? new RelayCredentialStore(url);
-    const first = due(store.load(), now, options.force);
+    const initial = store.load();
+    const first = due(initial, now, options.force);
     if (first === 'not-enrolled' || first === 'fresh') return first;
     if (first === 'unauthorized') return 'unavailable';
-    const outcome = await withRenewalLock(store, async (): Promise<RenewalResult> => {
+    const outcome = await withRenewalLock(store, !!options.force, async (): Promise<RenewalResult> => {
       // Otro proceso pudo renovar mientras esperábamos el candado.
       const current = store!.load();
+      if (options.force && current?.sessionUpload && initial?.sessionUpload) {
+        if (current.client.client_id !== initial.client.client_id
+          || current.sessionUpload.authorizedAt !== initial.sessionUpload.authorizedAt) return 'unavailable';
+        if (current.sessionUpload.expiresAt > now && current.sessionUpload.expiresAt > initial.sessionUpload.expiresAt) return 'fresh';
+      }
       const again = due(current, now, options.force);
       if (again !== 'due') return again === 'unauthorized' ? 'unavailable' : again;
       const upload = current!.sessionUpload!;
