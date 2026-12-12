@@ -182,9 +182,15 @@ async function loadUniversities(optionsEl: HTMLDataListElement | null) {
 const mobileKeyboardViewport = createKeyboardViewportState();
 let stopMobileKeyboard: (() => void) | undefined;
 
-let stopSessionDisplay: (() => void) | undefined;
+let activeBody: HTMLElement | undefined;
+let pageListeners: AbortController | undefined;
 function initPage() {
-  stopSessionDisplay?.();
+  // Both the regular load fallback and Astro can initialize the same document.
+  if (activeBody === document.body) return;
+  activeBody = document.body;
+  pageListeners?.abort();
+  pageListeners = new AbortController();
+  const { signal } = pageListeners;
   stopMobileKeyboard?.();
   stopMobileKeyboard = watchMobileKeyboard(mobileKeyboardViewport);
   updateNavHighlights();
@@ -331,8 +337,7 @@ function initPage() {
     }
   };
   const updated = (event: Event) => renderSession((event as CustomEvent<CampusSession>).detail);
-  window.addEventListener("campus:session-updated", updated);
-  stopSessionDisplay = () => window.removeEventListener("campus:session-updated", updated);
+  window.addEventListener("campus:session-updated", updated, { signal });
   const showSessionError = () => {
     const preview = readUICache();
     if (preview?.authenticated) applyAccountUI({ ...preview, accessUnavailable: true, remaining: undefined });
@@ -445,7 +450,7 @@ function initPage() {
         userMenu.hidden = true;
         userTrigger.setAttribute("aria-expanded", "false");
       }
-    });
+    }, { signal });
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !userMenu.hidden) {
@@ -453,7 +458,7 @@ function initPage() {
         userTrigger.setAttribute("aria-expanded", "false");
         userTrigger.focus();
       }
-    });
+    }, { signal });
   }
 
   document.querySelectorAll<HTMLElement>("[data-app-logout], [data-app-sidebar-logout]").forEach(btn => {
