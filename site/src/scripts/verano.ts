@@ -177,7 +177,19 @@ document.addEventListener('click', async (e) => {
   } catch { /* sin portapapeles: el NRC se ve igual */ }
 });
 
+// Un enlace con ?q= abre la página ya filtrada (para mandarle a alguien su curso).
+const buscado = new URLSearchParams(location.search).get('q');
+const campo = form?.querySelector<HTMLInputElement>('input[name="q"]');
+if (buscado && campo) campo.value = buscado;
+
 aplicar();
+
+// Con un solo resultado se abren sus secciones y se baja hasta él.
+const hallados = cursos.filter((c) => !c.hidden);
+if (buscado && hallados.length === 1) {
+  hallados[0].setAttribute('open', '');
+  hallados[0].scrollIntoView({ block: 'center' });
+}
 
 // Deslizar hacia abajo para cerrar la hoja de filtros (celular).
 // Se arrastra desde la barrita o desde cualquier parte si la hoja ya está arriba del todo.
