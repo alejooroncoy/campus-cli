@@ -49,3 +49,20 @@ docs/*.md
 
 # Maquetas locales del rediseño de la home: no se publican.
 /site/public/maqueta/
+
+# Material de cursos y capturas de trabajo suelto en la raíz (datos de alumnos, notas, notas de Coursera/Blackboard).
+/Part [0-9]*_transcript.txt
+/info.md
+/*.png
+/c[0-9]_*.txt
+/clean_view_feedback.txt
+/latest_view_feedback*.txt
+/marketing_feedback_full.txt
+/marketing_landing_now.txt
+/strategy_*.txt
+/google_adwords_benchmarks_reading.*
+/wordstream_full_content.txt
+/specialization_grades_summary.json
+/pitch-talki.html
+/.codex-attachments/
+/.playwright-mcp/
