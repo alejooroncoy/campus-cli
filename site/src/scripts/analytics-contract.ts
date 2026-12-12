@@ -38,7 +38,7 @@ export const events = new Set([
 // exposición ($feature_flag_called) y como propiedad $feature/<flag> de los eventos.
 export const experiments: Record<string, readonly string[]> = {
   'campito-hero-angle': ['control', 'ponte-al-dia', 'trabajo'],
-  'verano-banner-gancho': ['control', 'materiales', 'entregas'],
+  'verano-banner-beneficio-plus': ['control', 'test'],
   // Muro del asistente sin cuenta: el actual contra uno que enseña una respuesta de ejemplo antes de pedir la cuenta.
   'guest-wall-preview': ['control', 'preview'],
 };

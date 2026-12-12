@@ -20,26 +20,29 @@ const server = createServer(async (req, res) => {
 await new Promise(done => server.listen(0, '127.0.0.1', done));
 const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({headless:true});
-const ganchos = {
-  control: ['«Esto entra en el parcial». ¿Lo escuchaste?', '¿Qué dijo el profe que entra en el parcial?'],
-  materiales: ['Deja de buscar qué subirle a tu IA.', 'Explícame lo que toca esta semana.'],
-  entregas: ['¿Qué tienes que entregar esta semana?', '¿Qué me falta entregar?'],
+const textos = {
+  control: 'Campito guarda lo que dijo el profe. Pregúntaselo a tu IA, que también lee tu Blackboard.',
+  test: 'Con Plus, Campito guarda lo que dijo el profe para que puedas repasar con tu IA.',
 };
 const eventosBoton = () => JSON.parse(sessionStorage.getItem('campus-analytics-debug') ?? '[]')
   .filter(item => item.properties.location === 'verano_banner');
 try {
   for (const [ruta, programa] of [['/upc/verano-2027/', 'pregrado'], ['/upc/verano-2027/epe/', 'epe']]) {
-    for (const [variante, [texto, pregunta]] of Object.entries(ganchos)) {
-      const context = await browser.newContext({viewport:{width:variante === 'entregas' ? 320 : 390, height:844}, serviceWorkers:'block'});
+    for (const { variante, width } of [
+      { variante: 'control', width: 390 }, { variante: 'test', width: 320 },
+      { variante: 'test', width: 390 }, { variante: 'test', width: 1280 },
+    ]) {
+      const context = await browser.newContext({viewport:{width,height:844}, serviceWorkers:'block'});
       const page = await context.newPage(), errores = [];
       page.on('pageerror', error => errores.push(error.message));
       await page.route(url => !url.href.startsWith(base), route => route.abort());
-      await page.clock.setFixedTime(new Date('2026-12-09T13:00:00Z'));
       await page.goto(`${base}${ruta}?variante=${variante}`);
-      const titulo = page.locator('[data-reserva-gancho]');
-      if (variante !== 'control') await titulo.scrollIntoViewIfNeeded();
-      await page.waitForFunction(esperado => document.querySelector('[data-reserva-gancho]')?.textContent?.trim() === esperado, texto);
-      assert.equal((await page.locator('[data-reserva-pregunta]').textContent()).trim(), pregunta);
+      const cuerpo = page.locator('[data-reserva-cuerpo]');
+      if (variante === 'test') await cuerpo.scrollIntoViewIfNeeded();
+      const texto = width < 761 ? textos[variante] : textos.control;
+      await page.waitForFunction(esperado => document.querySelector('[data-reserva-cuerpo]')?.textContent?.trim() === esperado, texto);
+      assert.equal((await page.locator('[data-reserva-gancho]').textContent()).trim(), '«Esto entra en el parcial». ¿Lo escuchaste?');
+      assert.equal((await page.locator('[data-reserva-pregunta]').textContent()).trim(), '¿Qué dijo el profe que entra en el parcial?');
       assert.match(await page.locator('[data-reserva-boton]').getAttribute('href'), /^\/app\/plus\/\?utm_source=/);
       const boton = page.getByRole('link', {name:'Comprar mi mes de Plus'});
       const layout = await boton.evaluate(element => {
@@ -51,7 +54,8 @@ try {
           priceFits:priceElement.scrollWidth <= priceElement.clientWidth + 1,
           nextToPrice:bounds.left >= price.right && bounds.top < price.bottom, beforeExample:bounds.bottom <= example.top };
       });
-      assert.ok(layout.height >= 48 && layout.fits && layout.priceFits && layout.nextToPrice && layout.beforeExample, JSON.stringify(layout));
+      assert.ok(layout.height >= 48 && layout.fits && layout.priceFits, JSON.stringify(layout));
+      if (width < 761) assert.ok(layout.nextToPrice && layout.beforeExample, JSON.stringify(layout));
 
       if (variante === 'control') {
         // Diez píxeles del botón no cuentan como una vista, aunque se deje ahí.
