@@ -175,6 +175,20 @@ try{
   assert.equal(whatsappView.properties.$current_url, 'https://campus.analytics.test/');
   assert.equal(JSON.stringify(whatsappView).includes('private'), false);
 
+  await page.goto('https://campus.analytics.test/escribir-mi-resena/?utm_source=whatsapp&utm_medium=messaging&utm_campaign=resenas_utilidad&email=private@example.org');
+  const reviewDeadline = Date.now() + 10000;
+  let reviewView;
+  while (!(reviewView = events.find(event => event.event === '$pageview' && event.properties.$pathname === '/escribir-mi-resena/'))) {
+    if (Date.now() > reviewDeadline) throw Error('Missing review invite pageview');
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  assert.equal(reviewView.properties.utm_source, 'whatsapp');
+  assert.equal(reviewView.properties.utm_medium, 'messaging');
+  assert.equal(reviewView.properties.utm_campaign, 'resenas_utilidad');
+  assert.equal(reviewView.properties.$current_url, 'https://campus.analytics.test/escribir-mi-resena/');
+  assert.equal(JSON.stringify(reviewView).includes('private'), false);
+  assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
+
   const internalTab = await context.newPage();
   await internalTab.route('**/*', route => {
     const path = new URL(route.request().url()).pathname;

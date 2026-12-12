@@ -47,18 +47,18 @@ export function partnerUniversity(search: string): string | undefined {
   const source = partnerCampaign(search).utm_source;
   return source ? partnerSources[source] : undefined;
 }
-const whatsappCampaignLabels = {
-  utm_source: 'whatsapp',
-  utm_medium: 'social',
-  utm_campaign: 'mismo_prompt',
-};
+// Keep exact campaign/medium pairs; never forward arbitrary query labels.
+const whatsappCampaigns = [
+  { utm_source: 'whatsapp', utm_medium: 'social', utm_campaign: 'mismo_prompt' },
+  { utm_source: 'whatsapp', utm_medium: 'messaging', utm_campaign: 'resenas_utilidad' },
+] as const;
 function whatsappCampaign(search: string): Record<string, string> {
   const query = new URLSearchParams(search);
-  const matches = Object.entries(whatsappCampaignLabels).every(([key, value]) => {
+  if (query.has('utm_content')) return {};
+  return whatsappCampaigns.find(labels => Object.entries(labels).every(([key, value]) => {
     const values = query.getAll(key);
     return values.length === 1 && values[0] === value;
-  });
-  return matches && !query.has('utm_content') ? whatsappCampaignLabels : {};
+  })) ?? {};
 }
 const origin = (value: unknown): string | undefined => {
   if (typeof value !== 'string') return;
@@ -79,8 +79,9 @@ export function safeWebProperties(input: Record<string, unknown>): Record<string
   } else if (typeof input.utm_source === 'string' && Object.hasOwn(partnerSources, input.utm_source)
     && input.utm_medium === 'partner' && input.utm_campaign === 'partner') {
     safe.utm_source = input.utm_source; safe.utm_medium = 'partner'; safe.utm_campaign = 'partner';
-  } else if (Object.entries(whatsappCampaignLabels).every(([key, value]) => input[key] === value)) {
-    Object.assign(safe, whatsappCampaignLabels);
+  } else {
+    const labels = whatsappCampaigns.find(campaign => Object.entries(campaign).every(([key, value]) => input[key] === value));
+    if (labels) Object.assign(safe, labels);
   }
   const base = origin(input.$current_url);
   if (base && isAnalyticsPath(input.$pathname)) {
