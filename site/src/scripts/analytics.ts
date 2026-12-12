@@ -466,5 +466,4 @@ export function setupAnalytics(): void {
 }
 
 // Install before the lazy analytics SDK finishes, so startup errors queue too.
-if (browser && typeof window.addEventListener === 'function') startBrowserErrorTracking(window,
-  (error, source, details) => captureException(error, source, {}, details));
+if (browser && typeof window.addEventListener === 'function') startBrowserErrorTracking(window, track);
