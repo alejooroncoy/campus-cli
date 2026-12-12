@@ -80,6 +80,9 @@ assert.equal(extensionProps.exception_origin, 'extension');
 assert.equal(JSON.stringify(extensionProps).includes('abcdefghijklmnop'), false);
 const thirdParty = new TypeError(); thirdParty.stack = 'TypeError\n    at x (https://cdn.example/lib.js:1:2)';
 assert.equal(browserException(thirdParty, 'unhandled_rejection', 'https://campus.analytics.test').exception_origin, 'cross_origin');
+thirdParty.stack += '\n    at wrap (chrome-extension://abcdefghijklmnop/w.js:3:4)';
+assert.equal(browserException(thirdParty, 'window_error', 'https://campus.analytics.test',
+  { filename: 'chrome-extension://abcdefghijklmnop/w.js' }).exception_origin, 'cross_origin');
 // ReferenceError: solo el identificador que falta, con las redacciones de Chromium, Firefox y Safari.
 const missingFingerprints = new Set();
 for (const message of ['requestIdleCallback is not defined', "Can't find variable: requestIdleCallback"]) {
@@ -187,11 +190,21 @@ try {
   });
   await page.goto('https://campus.analytics.test/app/asistente/?code=private-oauth');
   await page.waitForFunction(() => typeof window.runErrors === 'function');
+  await page.evaluate(() => {
+    for (let i = 0; i < 20; i++) {
+      const reason = new TypeError('private extension message');
+      reason.stack = 'TypeError\n    at run (chrome-extension://private/background.js:3:4)';
+      dispatchEvent(new PromiseRejectionEvent('unhandledrejection', { promise: Promise.resolve(), reason }));
+    }
+  });
   await page.evaluate(() => window.runErrors());
   let timer;
   try { await Promise.race([received, new Promise((_, reject) => { timer = setTimeout(() => reject(Error('Missing exception sources: ' + JSON.stringify(events))), 15_000); })]); }
   finally { clearTimeout(timer); }
   const exceptions = events.filter(e => e.event === '$exception');
+  const extensions = events.filter(e => e.event === 'campus_browser_extension_error');
+  assert.equal(extensions.length, 1, 'A noisy extension emits one diagnostic per document');
+  assert.equal(JSON.stringify(extensions).includes('private'), false);
   assert.equal(exceptions.length, 4, 'Each handled, stack-less or unhandled failure is captured once');
   assert.equal(events.filter(e => e.event === 'campus_flow_failed').length, 1, 'Preserve the existing product event');
   for (const { properties: props } of exceptions) {

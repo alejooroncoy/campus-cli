@@ -49,7 +49,7 @@ function stackFrom(error: unknown, origin: string): { frames: Frame[]; origin: s
     } catch { /* Ignore malformed frames. */ }
   }
   // Las extensiones envuelven fetch o addEventListener y aparecen en stacks propios: solo cuentan si no hay frames de la página.
-  const where = firstParty ? 'first_party' : extension ? 'extension' : crossOrigin ? 'cross_origin' : 'unavailable';
+  const where = firstParty ? 'first_party' : crossOrigin ? 'cross_origin' : extension ? 'extension' : 'unavailable';
   return { frames: frames.reverse(), origin: where }; // PostHog expects oldest to newest.
 }
 
@@ -73,7 +73,7 @@ export function browserException(error: unknown, source: string, origin: string,
       || details?.message === 'ResizeObserver loop limit exceeded') code = 'resize_observer_loop';
     if (typeof details?.filename === 'string' && details.filename) {
       const url = new URL(details.filename);
-      if (extensionProtocols.has(url.protocol)) sourceOrigin = 'extension';
+      if (extensionProtocols.has(url.protocol) && sourceOrigin === 'unavailable') sourceOrigin = 'extension';
       else if (['https:', 'http:'].includes(url.protocol)) sourceOrigin = url.origin === origin ? 'first_party' : 'cross_origin';
       if (!frames.length && url.origin === origin && allowedQuery(url) && asset.test(url.pathname)
         && coordinate(details.lineno) && coordinate(details.colno)) {
@@ -135,12 +135,17 @@ export function startBrowserErrorTracking(target: Window, track: (event: string,
     target.addEventListener('pagehide', () => { hiddenAt = performance.now(); }, true);
     target.addEventListener('pageshow', () => { hiddenAt = -Infinity; }, true);
   }
+  let extensionReported = false;
   function send(properties: Record<string, unknown>, exit = false) {
     try {
-      if (exit) track('campus_meta_webview_exit_error', {});
+      // A single injected script can reject thousands of promises. Never export its URL or ID.
+      if (properties.exception_origin === 'extension') {
+        if (extensionReported) return;
+        extensionReported = true;
+        track('campus_browser_extension_error', {});
+      } else if (exit) track('campus_meta_webview_exit_error', {});
       else track('$exception', properties);
-    }
-    catch { /* Error reporting must never create another unhandled error. */ }
+    } catch { /* Error reporting must never create another unhandled error. */ }
   }
   target.addEventListener('error', event => {
     // Resource load errors have no ErrorEvent; don't inspect DOM targets.

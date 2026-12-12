@@ -170,10 +170,20 @@ function mount(){
     // Con Plus por rol, un mes vencido no se muestra: diría «volvió a Campus Free» a quien sigue en Plus.
     panel.hidden=!subscription||(phase==='expired'&&state.currentPlan==='plus')||Boolean(savedCredit)&&phase==='reserved';
   }
+  // Reintentar una lectura si se cortó la red. Nunca repetir una orden ni la activación de un mes.
+  async function readWithRetry<T>(read:()=>Promise<T>):Promise<T>{
+    try{return await read();}
+    catch(error){
+      if(!(error instanceof TypeError)||disposed||!navigator.onLine)throw error;
+      await new Promise(resolve=>setTimeout(resolve,400));
+      if(disposed)throw error;
+      return read();
+    }
+  }
   async function load(quiet=false){
     if(!quiet)message('Comprobando tu cuenta…',false,true);
     try{
-      const [session,config]=await Promise.all([getCampusSession(true),api('config')]);if(disposed)return;
+      const [session,config]=await Promise.all([readWithRetry(()=>getCampusSession(true)),readWithRetry(()=>api('config'))]);if(disposed)return;
       surveySession=session;find('saved').hidden=true;savedCredit=undefined;
       manualActivation=config.manualActivation===true;reserve=manualActivation?null:openProgram(wanted,config);
       find('qa').hidden=true;
@@ -187,7 +197,7 @@ function mount(){
       }
       if(!config.ordersAvailable){show('unavailable');message('No pudimos comprobar los pagos de Plus. No realices un pago nuevo.',true);return;}
       if(wanted)try{history.replaceState(history.state,'',keepInUrl(wanted,location.href,sessionStorage));}catch{/* Sin almacenamiento sigue en memoria. */}
-      const state:State=await api('state');if(disposed)return;
+      const state:State=await readWithRetry(()=>api('state'));if(disposed)return;
       // La oferta es solo para la primera activación: el servidor dice cuánto costará la próxima orden de esta cuenta.
       const openPrice=state.orders.find(order=>order.status==='quoted'||order.status==='payment_review');
       showPlusPrice(root,{...config,firstMonthCents:(state as {firstMonthCents?:number}).firstMonthCents??config.firstMonthCents,...(openPrice?{manualActivation:openPrice.manualActivation===true,monthlyPriceCents:openPrice.renewalCents}:{})});

@@ -27,9 +27,9 @@ const browser = await chromium.launch({headless:true});
 // Un pago observado (comprobante rechazado): la persona puede haber pagado ya, así que reintentar nunca salta a Flow sin mostrar el monto.
 const rejected = {id:'22222222-2222-4222-8222-222222222222', accountId:1, kind:'activation', cohort:'founder', status:'rejected', amountCents:1000, renewalCents:1000,
   expiresAt:new Date().toISOString(), createdAt:new Date().toISOString(), activeUntil:null, note:'El monto no coincide.'};
-async function scenario(width, orders) {
+async function scenario(width, orders, interrupt = '') {
   const context = await browser.newContext({viewport:{width, height:900}, serviceWorkers:'block'});
-  const page = await context.newPage(), errors = [], result = {flowOpened:false, checkouts:0};
+  const page = await context.newPage(), errors = [], result = {flowOpened:false, checkouts:0, attempts:0};
   page.on('pageerror', error => errors.push(error.message));
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
@@ -37,6 +37,7 @@ async function scenario(width, orders) {
     if (url.origin !== base) return route.abort();
     if (!url.pathname.startsWith('/api/app/')) return route.continue();
     const path = url.pathname.replace(/\/$/, ''), method = route.request().method();
+    if (path === interrupt && ++result.attempts === 1) return route.abort('connectionreset');
     const json = (data, status = 200) => route.fulfill({status, contentType:'application/json', body:JSON.stringify(data)});
     if (path === '/api/app/session') return json({authenticated:true, email:'fixture@example.test', analyticsId:'fixture-analytics', plan:'free', aiReady:true, universityConfirmed:true,
       university:{id:1, name:'Universidad Peruana de Ciencias Aplicadas', shortName:'UPC'}, profesAvailable:true, usage:{remaining:10, limit:10, period:'trial'}});
@@ -54,6 +55,17 @@ async function scenario(width, orders) {
   return {context, page, errors, result};
 }
 try {
+  for (const path of ['/api/app/plus/config','/api/app/plus/state','/api/app/plus/checkout']) {
+    const {context,page,result} = await scenario(390,[],path);
+    await page.locator('[data-plus-view=ready]:visible').waitFor({timeout:5000});
+    if (path.endsWith('/checkout')) {
+      await page.getByRole('button',{name:'Pagar con Yape o Plin',exact:true}).click();
+      await page.locator('[data-plus-message][data-error=true]').waitFor({timeout:5000});
+      assert.equal(result.attempts,1,'A failed order must never be posted twice');
+    } else assert.equal(result.attempts,2,'A transient read failure gets one retry');
+    assert.equal(result.checkouts,0);
+    await context.close();
+  }
   for (const width of [390, 1280]) {
     {
       const {context, page, errors, result} = await scenario(width, []);
