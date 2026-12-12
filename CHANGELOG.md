@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.6.2] — 2026-12-12
+
+### Fixed
+- Mi UPC reconoce el código de alumno cuando Blackboard solo lo devuelve en el correo institucional. Se comprueba que los identificadores coincidan y se mantiene la verificación de Microsoft.
+- Una renovación simultánea ya no invalida la sesión que otro proceso acaba de guardar. Los fallos temporales al consultar el perfil dejan de pedir un nuevo inicio de sesión.
+- Cuando Mi UPC indica que la malla o la situación académica están temporalmente indisponibles, Campus lo informa y evita repetir la consulta o mostrar registros vacíos.
+
+---
+
 ## [3.6.1] — 2026-12-07
 
 ### Fixed
