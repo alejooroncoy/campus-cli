@@ -84,20 +84,34 @@ export class RelayCredentialStore {
 
 export class RelayAuthProvider implements OAuthClientProvider {
   private verifier?: string;
-  /** `expectedClientId` ata este proveedor a un login concreto: si las credenciales cambian, no guarda tokens del anterior. */
-  constructor(readonly store: RelayCredentialStore, private readonly expectedClientId?: string) {}
+  private readonly expectedClientId?: string;
+  private expectedAccessToken?: string;
+  constructor(readonly store: RelayCredentialStore, expectedClientId?: string) {
+    const current = store.load();
+    this.expectedClientId = expectedClientId ?? current?.client.client_id;
+    this.expectedAccessToken = current?.tokens?.access_token;
+  }
+  private stillCurrent(current: RelayCredentials | undefined): current is RelayCredentials {
+    return !!current && current.client.client_id === this.expectedClientId
+      && current.tokens?.access_token === this.expectedAccessToken;
+  }
   get redirectUrl(): string { return this.store.load()?.redirectUrl ?? 'http://127.0.0.1/callback'; }
   get clientMetadata() {
     return { client_name: 'campus-cli', redirect_uris: [this.redirectUrl], grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'], token_endpoint_auth_method: 'none' as const, scope: 'campus.read' };
   }
   clientInformation() { return this.store.load()?.client; }
-  tokens() { return this.store.load()?.tokens; }
+  tokens() {
+    const current = this.store.load();
+    if (current?.client.client_id !== this.expectedClientId) throw new Error(LOGIN_REQUIRED);
+    this.expectedAccessToken = current?.tokens?.access_token;
+    return current?.tokens;
+  }
   saveTokens(tokens: OAuthTokens) {
     const current = this.store.load();
-    if (!current) throw new Error(LOGIN_REQUIRED);
-    if (this.expectedClientId !== undefined && current.client.client_id !== this.expectedClientId) throw new Error(LOGIN_REQUIRED);
+    if (!this.stillCurrent(current)) throw new Error(LOGIN_REQUIRED);
     this.store.save({ ...current, tokens });
+    this.expectedAccessToken = tokens.access_token;
   }
   redirectToAuthorization(_url: URL): void { throw new Error(LOGIN_REQUIRED); }
   saveCodeVerifier(verifier: string) { this.verifier = verifier; }
@@ -106,12 +120,12 @@ export class RelayAuthProvider implements OAuthClientProvider {
     return this.verifier;
   }
   invalidateCredentials(scope: 'all' | 'client' | 'tokens' | 'verifier' | 'discovery') {
-    if (scope === 'all' || scope === 'client') this.store.clear();
-    if (scope === 'tokens') {
-      const current = this.store.load();
-      if (current) this.store.save({ ...current, tokens: undefined });
-    }
     if (scope === 'verifier' || scope === 'all') this.verifier = undefined;
+    // A delayed OAuth error must not undo a concurrent refresh or login.
+    const current = this.store.load();
+    if (!this.stillCurrent(current)) return;
+    if (scope === 'all' || scope === 'client') this.store.clear();
+    if (scope === 'tokens') this.store.save({ ...current, tokens: undefined });
   }
 }
 

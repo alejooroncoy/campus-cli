@@ -56,8 +56,22 @@ async function fixture(t: any) {
       cookies: [{ name: 'JSESSIONID', value: 'fixture', domain: 'aulavirtual.upc.edu.pe', path: '/' }],
     }));
   };
-  return { home, env, url, requests, store, saveConnection, revoke: () => { accountStatus = 403; } };
+  return { home, env, url, requests, store, saveConnection, revoke: () => { accountStatus = 403; }, outage: () => { accountStatus = 502; } };
 }
+
+test('a temporary Campus failure does not ask the student to sign in again', async t => {
+  const f = await fixture(t);
+  f.saveConnection();
+  f.outage();
+  const before = f.store.load();
+  await assert.rejects(exec(process.execPath, [...entry, 'whoami'], { env: f.env, timeout: 20_000 }), (error: any) => {
+    assert.match(error.stderr, /Intenta nuevamente/);
+    assert.doesNotMatch(error.stderr, /campus login/);
+    return true;
+  });
+  assert.deepEqual(f.store.load(), before);
+  assert.deepEqual(f.requests, ['/v1/account']);
+});
 
 test('local tools can be discovered, but data queries require the Campus account and vault connection', async t => {
   const f = await fixture(t);
