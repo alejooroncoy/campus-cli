@@ -27,42 +27,18 @@ const href = `/app/plus/?utm_source=${origen}&utm_medium=web&utm_campaign=mes-gu
 </section>
 <script>
   import { experimentVariant } from '../scripts/analytics.ts';
-  // Test A/B/C del ángulo (verano-banner-gancho): lo dicho en clase («control», el que ya viene en la página),
-  // no buscar qué subirle a la IA, o las entregas. La variante se pide antes de que el titular entre en pantalla.
-  // La visibilidad real del botón se mide aparte.
-  const ANGULOS: Record<string, Record<'gancho' | 'pregunta' | 'clave' | 'respuesta' | 'cuerpo' | 'resumen', string>> = {
-    materiales: {
-      gancho: 'Deja de buscar qué subirle a tu IA.',
-      pregunta: 'Explícame lo que toca esta semana.',
-      clave: 'Revisé tu Blackboard:',
-      respuesta: 'hay una lectura y una práctica. Empecemos por la lectura.',
-      cuerpo: 'Tu IA encuentra tus materiales en Blackboard. Con Campito, también sabe qué se dijo en clase.',
-      resumen: 'Ejemplo: le pides a tu IA que explique lo de esta semana y ella busca los materiales en tu Blackboard.',
-    },
-    entregas: {
-      gancho: '¿Qué tienes que entregar esta semana?',
-      pregunta: '¿Qué me falta entregar?',
-      clave: 'Dos cosas:',
-      respuesta: 'la práctica vence el jueves y el avance, el domingo.',
-      cuerpo: 'Tu IA lee Blackboard y te dice qué falta. Campito añade lo que pidió el profe en clase.',
-      resumen: 'Ejemplo: le preguntas a tu IA qué te falta entregar y responde con las fechas de tu Blackboard.',
-    },
-  };
-  const gancho = document.querySelector<HTMLElement>('[data-reserva-gancho]');
-  if (gancho) {
+  // Pedir el flag antes de que el texto sea visible para minimizar el cambio en pantalla.
+  const cuerpo = document.querySelector<HTMLElement>('[data-reserva-cuerpo]');
+  if (cuerpo && matchMedia('(max-width: 760px)').matches) {
     const cerca = new IntersectionObserver((entradas) => {
       if (!entradas.some((entrada) => entrada.isIntersecting)) return;
       cerca.disconnect();
-      void experimentVariant('verano-banner-gancho').then((variante) => {
-        const angulo = ANGULOS[variante];
-        const seccion = gancho.closest('[data-reserva]');
-        if (!angulo || !seccion) return;
-        for (const parte of ['gancho', 'pregunta', 'clave', 'respuesta', 'cuerpo'] as const) {
-          const nodo = seccion.querySelector(`[data-reserva-${parte}]`); if (nodo) nodo.textContent = angulo[parte];
+      void experimentVariant('verano-banner-beneficio-plus').then((variante) => {
+        if (variante === 'test') {
+          cuerpo.textContent = 'Con Plus, Campito guarda lo que dijo el profe para que puedas repasar con tu IA.';
         }
-        seccion.querySelector('.v-demo')?.setAttribute('aria-label', angulo.resumen);
       });
     }, { rootMargin: '300px' });
-    cerca.observe(gancho);
+    cerca.observe(cuerpo);
   }
 </script>
