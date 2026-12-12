@@ -3,6 +3,7 @@ import { PROFESSOR_UNIVERSITY_SLUGS } from '../lib/professor-universities.mjs';
 // Explicit event/property contracts: never export text, URLs with parameters,
 // academic content, file names, email, OAuth codes or receipts.
 export const events = new Set([
+  'campus_meta_webview_exit_error', 'campus_browser_extension_error',
   'campus_proactive_notice_opened','campus_proactive_context_copied','campus_proactive_preferences_saved','campus_proactive_deleted',
   'campus_calendar_feed_created','campus_calendar_feed_opened','campus_calendar_feed_reset','campus_calendar_feed_removed',
   // Compartir los apuntes de una clase de Campito: crear el enlace, mandarlo (cómo, nunca a quién) y desactivarlo.

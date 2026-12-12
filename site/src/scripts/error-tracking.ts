@@ -49,7 +49,7 @@ function stackFrom(error: unknown, origin: string): { frames: Frame[]; origin: s
     } catch { /* Ignore malformed frames. */ }
   }
   // Las extensiones envuelven fetch o addEventListener y aparecen en stacks propios: solo cuentan si no hay frames de la página.
-  const where = firstParty ? 'first_party' : extension ? 'extension' : crossOrigin ? 'cross_origin' : 'unavailable';
+  const where = firstParty ? 'first_party' : crossOrigin ? 'cross_origin' : extension ? 'extension' : 'unavailable';
   return { frames: frames.reverse(), origin: where }; // PostHog expects oldest to newest.
 }
 
@@ -73,7 +73,7 @@ export function browserException(error: unknown, source: string, origin: string,
       || details?.message === 'ResizeObserver loop limit exceeded') code = 'resize_observer_loop';
     if (typeof details?.filename === 'string' && details.filename) {
       const url = new URL(details.filename);
-      if (extensionProtocols.has(url.protocol)) sourceOrigin = 'extension';
+      if (extensionProtocols.has(url.protocol) && sourceOrigin === 'unavailable') sourceOrigin = 'extension';
       else if (['https:', 'http:'].includes(url.protocol)) sourceOrigin = url.origin === origin ? 'first_party' : 'cross_origin';
       if (!frames.length && url.origin === origin && allowedQuery(url) && asset.test(url.pathname)
         && coordinate(details.lineno) && coordinate(details.colno)) {
@@ -118,10 +118,54 @@ export function safeExceptionProperties(input: Record<string, unknown>): Record<
   };
 }
 
-export function startBrowserErrorTracking(target: Window, report: (error: unknown, source: string, details?: BrowserErrorDetails) => void): void {
+// A custom error can be redacted to "Error". Keep it in Error Tracking.
+function plainError(error: unknown): boolean {
+  try { return error instanceof Error && Object.getPrototypeOf(error) === Error.prototype && error.name === 'Error'; }
+  catch { return false; }
+}
+
+export function startBrowserErrorTracking(target: Window, track: (event: string, properties: Record<string, unknown>) => void): void {
+  // En los navegadores de Meta para Android aparecen errores anónimos justo al salir.
+  // Solo separamos el diagnóstico si pagehide confirma la salida en la misma ventana de 100 ms.
+  const ua = target.navigator?.userAgent ?? '';
+  const metaAndroid = /\bAndroid\b/i.test(ua) && /\b(?:FB_IAB\/|Instagram\b)/i.test(ua);
+  const exitWindowMs = 100;
+  let hiddenAt = -Infinity;
+  if (metaAndroid) {
+    target.addEventListener('pagehide', () => { hiddenAt = performance.now(); }, true);
+    target.addEventListener('pageshow', () => { hiddenAt = -Infinity; }, true);
+  }
+  let extensionReported = false;
+  function send(properties: Record<string, unknown>, exit = false) {
+    try {
+      // A single injected script can reject thousands of promises. Never export its URL or ID.
+      if (properties.exception_origin === 'extension') {
+        if (extensionReported) return;
+        extensionReported = true;
+        track('campus_browser_extension_error', {});
+      } else if (exit) track('campus_meta_webview_exit_error', {});
+      else track('$exception', properties);
+    } catch { /* Error reporting must never create another unhandled error. */ }
+  }
   target.addEventListener('error', event => {
     // Resource load errors have no ErrorEvent; don't inspect DOM targets.
-    if ('error' in event && (event.error || event.message)) report(event.error, 'window_error', event);
+    if (!('error' in event) || !(event.error || event.message)) return;
+    const props = browserException(event.error, 'window_error', target.location.origin, event);
+    if (!metaAndroid || props.exception_origin !== 'unavailable' || props.exception_code !== 'exception'
+      || !plainError(event.error)) return send(props);
+
+    const started = performance.now();
+    if (started - hiddenAt <= exitWindowMs) return send(props, true);
+    // Keep only sanitized properties while waiting. A delayed timer alone is not evidence of exit.
+    const onHide = () => {
+      clearTimeout(timer);
+      send(props, performance.now() - started <= exitWindowMs);
+    };
+    const timer = setTimeout(() => {
+      target.removeEventListener('pagehide', onHide, true);
+      send(props);
+    }, exitWindowMs);
+    target.addEventListener('pagehide', onHide, { once: true, capture: true });
   });
-  target.addEventListener('unhandledrejection', event => report(event.reason, 'unhandled_rejection'));
+  target.addEventListener('unhandledrejection', event => send(browserException(event.reason, 'unhandled_rejection', target.location.origin)));
 }
