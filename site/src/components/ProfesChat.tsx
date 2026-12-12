@@ -7,6 +7,7 @@ import {raffleConsent,raffleReviewComplete,raffleRequirement,type RaffleCampaign
 import AgentFeedback from './AgentFeedback';
 import { consumeConversationHandoff } from '../scripts/account-onboarding';
 import { analyticsHeaders, track } from '../scripts/analytics';
+import { readQuestionReply } from '../scripts/question-stream';
 import { canRetryQuestion, expectedQuestionRedirect, isExpectedQuestionOutcome, questionErrorCode, questionFailure } from '../scripts/question-retry';
 import {universitySetupHref} from "../scripts/university-onboarding";
 import GuestUniversity from './GuestUniversity';
@@ -633,51 +634,18 @@ function profesTransport(
       }
       if (!response.ok) throw questionFailure(typeof data?.error === "string" ? data.error : "No pudimos completar la consulta.", data?.code);
       if (!response.body) throw new Error("Campus no devolvió una respuesta.");
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let pending = "";
-      let answer = "";
-      let usage: CampusSession["usage"];
-      let convId: string | undefined;
-      let convTitle: string | undefined;
-      let miupcReconnectRequired = false;
-      let upcReconnectRequired=false;
-      let miupcConnectionRestored=false;
-      const readEvent = (line: string) => {
-        const event = JSON.parse(line) as { type: string; activity?: string; answer?: string; usage?: CampusSession["usage"]; error?: string; conversationId?: string; title?: string; miupcReconnectRequired?: boolean; upcReconnectRequired?:boolean; miupcConnectionRestored?:boolean };
-        if (event.type === "status" && event.activity && activityLabels[event.activity]) {onActivity(event.activity);track('campus_agent_activity',{trace_id:traceId,activity:event.activity,duration_ms:Math.round(performance.now()-started)});}
-        if (event.type === "answer") {
-          answer = event.answer ?? "";
-          usage = event.usage;
-          miupcReconnectRequired = event.miupcReconnectRequired === true;
-          upcReconnectRequired=event.upcReconnectRequired===true;
-          miupcConnectionRestored=event.miupcConnectionRestored===true;
-          if (event.conversationId) {
-            convId = event.conversationId;
-            convTitle = event.title;
-          }
-        }
-        if (event.type === "error") throw questionFailure(event.error ?? "No pudimos completar la consulta.", (event as { code?: string }).code);
-      };
-      while (true) {
-        const { done, value } = await reader.read();
-        pending += decoder.decode(value, { stream: !done });
-        let newline: number;
-        while ((newline = pending.indexOf("\n")) !== -1) {
-          const line = pending.slice(0, newline).trim();
-          pending = pending.slice(newline + 1);
-          if (line) readEvent(line);
-        }
-        if (done) break;
-      }
-      if (pending.trim()) readEvent(pending.trim());
-      if (!answer.trim()) throw new Error("Campus no devolvió una respuesta.");
+      const { answer, usage, conversationId: convId, title: convTitle, miupcReconnectRequired,
+        upcReconnectRequired, miupcConnectionRestored } = await readQuestionReply(response.body, question, activity => {
+        if (!activityLabels[activity]) return;
+        onActivity(activity);
+        track('campus_agent_activity', { trace_id: traceId, activity, duration_ms: Math.round(performance.now() - started) });
+      }, abortSignal);
       track('campus_answer_displayed', { trace_id:traceId,remaining: usage?.remaining, limit: usage?.limit,duration_ms:Math.round(performance.now()-started) });
       if(traceId)onTurn(traceId);
       if(usage)onUsage(usage);
       if (convId) onConversationCreated(convId, convTitle);
-      if (miupcReconnectRequired || upcReconnectRequired) onMiupcReconnect(convId ?? activeConvId,upcReconnectRequired);
-      else if(miupcConnectionRestored)onMiupcRestored();
+      if (miupcReconnectRequired === true || upcReconnectRequired === true) onMiupcReconnect(convId ?? activeConvId, upcReconnectRequired === true);
+      else if (miupcConnectionRestored === true) onMiupcRestored();
 
       // The existing Profes API returns one completed answer; adapt it to AI SDK UI's
       // message protocol without pretending that the agent streams partial tokens.
