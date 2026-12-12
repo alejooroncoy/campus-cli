@@ -22,7 +22,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({headless:true});
 const id = '22222222-2222-4222-8222-222222222222';
 
-async function scenario(name, {arm, guestSample, rejectMessage, run}) {
+async function scenario(name, {arm, guestSample, rejectMessage, lostAnswer, run}) {
   const context = await browser.newContext({viewport:{width:390, height:900}, serviceWorkers:'block'});
   if (arm) await context.addInitScript(value => localStorage.setItem('campus-guest-sample-arm-v1', value), arm);
   const page = await context.newPage(), errors = [], messages = [];
@@ -35,10 +35,17 @@ async function scenario(name, {arm, guestSample, rejectMessage, run}) {
     const json = data => route.fulfill({contentType:'application/json', body:JSON.stringify(data)});
     if (path === '/api/app/session') return json({authenticated:false, plan:'anon', aiReady:true, universityConfirmed:false, ...(guestSample ? {guestSample} : {}), usage:{remaining:5, limit:5, period:'trial'}});
     if (path === '/api/app/profes/conversations') return json({conversations:[]});
-    if (path === '/api/app/profes/conversation') return json({messages:[], hasMore:false});
+    if (path === '/api/app/profes/conversation') {
+      const saved = lostAnswer && messages.length === 1 && url.searchParams.get('id') === id;
+      return json({conversationId:id, messages:saved ? [
+        {role:'user', content:messages[0].message}, {role:'assistant', content:'Respuesta guardada.'},
+      ] : [], hasMore:false});
+    }
     if (path === '/api/app/auth/start') return route.fulfill({contentType:'text/html', body:'<!doctype html><title>login</title>'});
     if (path === '/api/app/profes/message') {
       messages.push(JSON.parse(route.request().postData() ?? '{}'));
+      if (lostAnswer) return route.fulfill({contentType:'application/x-ndjson',
+        body:JSON.stringify({type:'status', activity:'connecting', sampleConversationId:id})+'\n'});
       if (rejectMessage) return route.fulfill({status:401, contentType:'application/json', body:JSON.stringify({code:'LOGIN_REQUIRED_GUEST_LIMIT', error:'Crea tu cuenta Campus.'})});
       return route.fulfill({contentType:'application/x-ndjson', body:JSON.stringify({type:'answer', answer:'Respuesta pública de muestra.', conversationId:id, usage:{remaining:0, limit:1, period:'sample'}})+'\n'});
     }
@@ -81,6 +88,17 @@ try {
       await page.getByRole('heading', {name:'Tu ciclo, más claro con Campito.'}).waitFor();
       assert.equal(await page.getByRole('group', {name:'Ideas para empezar'}).count(), 0);
       assert.equal(await page.getByRole('textbox', {name:'Escribe tu pregunta a Campito'}).count(), 0);
+    },
+  });
+  await scenario('a lost sample reads the saved answer without repeating the question', {
+    arm:'sample', guestSample:{available:true, remaining:1, limit:1}, lostAnswer:true,
+    run: async ({page, messages}) => {
+      await page.getByRole('textbox', {name:'Escribe tu pregunta a Campito'}).fill('¿Quién enseña Cálculo?');
+      await page.getByRole('button', {name:'Enviar pregunta', exact:true}).click();
+      await page.getByText('Respuesta guardada.', {exact:true}).waitFor();
+      await page.locator('[data-guest-sample-cta]').waitFor();
+      assert.equal(messages.length, 1);
+      assert.equal(new URL(page.url()).pathname, '/app/asistente/c/' + id + '/');
     },
   });
   await scenario('a sample rejected with 401 (spent in another tab) keeps the question for the login handoff', {
