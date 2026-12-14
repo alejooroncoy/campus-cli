@@ -1,7 +1,7 @@
 import { track } from './analytics';
 import { getCampusSession } from './campus-session';
 import { promoOffer, type PromoConfig, type PromoState } from './plus-promo-rules.ts';
-import { welcomeReturnPath } from './university-onboarding';
+import { universitySetupHref, welcomeReturnPath, WELCOME_PATH } from './university-onboarding';
 
 // Bienvenida tras crear la cuenta: muestra la oferta de Plus una vez y deja seguir a donde iba el alumno.
 // Quien se registra desde una página pública (fichas de profes, verano) vuelve ahí, donde la oferta no aparece.
@@ -23,18 +23,16 @@ async function init(): Promise<void> {
   let session;
   try { session = await getCampusSession(); } catch { leave(); return; }
   if (!session.authenticated) { leave(); return; }
-  // campus-app.ts lleva primero al paso de universidad y vuelve aquí con el mismo destino.
-  if (!session.universityConfirmed) return;
+  // Primero el paso de universidad, que vuelve aquí con el mismo destino.
+  if (!session.universityConfirmed) { location.replace(universitySetupHref(WELCOME_PATH, location.search)); return; }
   let offer = null;
   try {
     const [config, state] = await Promise.all([api<PromoConfig>('config'), api<PromoState>('state')]);
     offer = promoOffer(session, config, state);
   } catch { /* Sin el servidor de pagos no se anuncia nada: se sigue. */ }
   if (!offer) { leave(); return; }
-  const copy = panel.querySelector<HTMLElement>('[data-welcome-copy]');
-  if (copy) copy.textContent = `${offer.copy}.`;
-  const cta = panel.querySelector<HTMLElement>('[data-welcome-cta]');
-  if (cta) cta.textContent = `Ver Campus Plus por ${offer.price}`;
+  // El precio es el que cobraría el checkout, no el general de la oferta.
+  panel.querySelectorAll<HTMLElement>('[data-welcome-price]').forEach(node => { node.textContent = offer.price; });
   document.querySelector<HTMLElement>('[data-welcome-loading]')?.remove();
   panel.hidden = false;
   track('campus_plus_offer_viewed', { location: 'welcome', amount_cents: offer.amountCents });

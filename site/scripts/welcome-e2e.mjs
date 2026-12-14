@@ -53,10 +53,12 @@ try {
       const {context, page, errors} = await open(width, welcome);
       const panel = page.locator('[data-welcome]');
       await panel.waitFor({state:'visible', timeout:15000});
-      assert.match(await panel.innerText(), /Paga S\/10, recibe una semana gratis y activa tu mes cuando quieras\./, `${width}px: oferta con el precio del servidor`);
+      assert.match(await panel.innerText(), /Pagas S\/10 con Yape o Plin\./, `${width}px: precio del servidor`);
+      assert.match(await panel.innerText(), /semana de Plus gratis/);
+      assert.equal(await page.locator('.app-sidebar, .app-topbar, [data-plus-promo]').count(), 0, 'Pantalla sola, sin el menú de la app');
+      assert.equal(await page.getByRole('link', {name:'Ahora no', exact:true}).getAttribute('href'), profile);
       assert.equal(await page.getByRole('link', {name:'Ver Campus Plus por S/10'}).getAttribute('href'), '/app/plus/');
       assert.equal(await page.getByRole('link', {name:'Ahora no, seguir'}).getAttribute('href'), profile, 'Seguir vuelve a donde iba');
-      assert.equal(await page.locator('[data-plus-promo]').isVisible(), false, 'Sin la franja repetida encima');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${width}px sin desborde horizontal`);
       assert.deepEqual(errors, []);
       await context.close();
@@ -71,6 +73,13 @@ try {
       await page.waitForURL(url => url.pathname === profile, {timeout:15000});
       await context.close();
       if (width === 390) console.log(`  ${label}: sigue de largo al destino`);
+    }
+    {
+      // Con otro precio de checkout se anuncia ese, en la línea de tiempo y en el botón.
+      const {context, page} = await open(width, welcome, {state:{...freeState, firstMonthCents:1500}});
+      await page.getByRole('link', {name:'Ver Campus Plus por S/15'}).waitFor({timeout:15000});
+      assert.match(await page.locator('[data-welcome]').innerText(), /Pagas S\/15/);
+      await context.close();
     }
     {
       // Un destino ajeno no se sigue: va al asistente.
