@@ -51,6 +51,24 @@ const checkHalo = async (page, label) => {
 };
 
 try {
+  // Si no llega el CSS, el SVG vuelve al flujo y cambiar su viewBox puede
+  // redimensionar el mismo contenedor que dispara ResizeObserver.
+  const unstyled = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await unstyled.addInitScript(() => {
+    window.resizeErrors = 0;
+    window.addEventListener('error', e => { if (e.message?.startsWith('ResizeObserver loop')) window.resizeErrors++; });
+  });
+  await unstyled.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== base || url.pathname === '/campus-home.css') return route.abort();
+    if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { authenticated: false } });
+    return route.continue();
+  });
+  await unstyled.goto(base + '/');
+  await unstyled.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  check(await unstyled.evaluate(() => window.resizeErrors) === 0, 'Sin CSS la portada no debe generar un bucle de tamaño');
+  await unstyled.close();
+
   // En el ancho intermedio el halo de Campito invade visualmente el formulario.
   // Se comprueba el destino real de los clics, sin forzarlos ni saltarse las capas.
   for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {

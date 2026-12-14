@@ -763,6 +763,9 @@ export default function ProfesChat() {
   const pageCache = useRef(createConversationCache(fetchConversationPage));
   const conversationSnapshots = useRef(new Map<string, { messages: UIMessage[]; hasMore: boolean; cursor: string | null; top: number }>());
   const navigationVersion = useRef(0);
+  // Atrás y Adelante ya cambiaron la URL. Conserva el último destino mientras
+  // termina la consulta, sin cancelar ni repetir una petición que puede consumir saldo.
+  const pendingHistory = useRef<string | null | undefined>(undefined);
   const [loadingConversation, setLoadingConversation] = useState(() => Boolean(conversationIdFromPath()));
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
@@ -815,7 +818,7 @@ export default function ProfesChat() {
     setCurrentConversationId(id);
     const search = window.location.search;
     const targetPath = `/app/asistente/c/${id}/`;
-    if (window.location.pathname !== targetPath) {
+    if (pendingHistory.current === undefined && window.location.pathname !== targetPath) {
       window.history.pushState({ ...window.history.state, campusConversation: id }, "", `${targetPath}${search}`);
     }
     setConversations(prev => {
@@ -859,10 +862,34 @@ export default function ProfesChat() {
     ()=>{clearMiupcReconnectNotices();setMiupcReconnectRequired(false);setUpcReconnectRequired(false);},
     traceId=>setFeedbackTrace(traceId),
   ), [handleConversationCreated,handleMiupcReconnect]);
-  const { messages, setMessages, sendMessage, regenerate, status, error, stop } = useChat({ transport, onError: failure => { if (!isExpectedQuestionOutcome(failure)) track('campus_flow_failed', { step: 'question', error_kind: questionErrorCode(failure) === 'APP_UNAVAILABLE' ? 'unavailable' : 'rejected', error_code: questionErrorCodeLabel(failure) }); } });
+  const { messages, setMessages, sendMessage, regenerate, clearError, status, error, stop } = useChat({ transport, onError: failure => { if (!isExpectedQuestionOutcome(failure)) track('campus_flow_failed', { step: 'question', error_kind: questionErrorCode(failure) === 'APP_UNAVAILABLE' ? 'unavailable' : 'rejected', error_code: questionErrorCodeLabel(failure) }); } });
   const messagesHandler = useRef(setMessages);
   messagesHandler.current = setMessages;
   const busy = status === "submitted" || status === "streaming";
+  // El SDK comparte el error entre chats. Un reintento solo corresponde al
+  // mensaje que falló, incluso si el usuario navega antes del próximo render.
+  const lastMessage = messages.at(-1);
+  const retryMessageId = canRetryQuestion(error) && lastMessage?.role === 'user'
+    && access === 'ready' && (usage?.remaining ?? 0) > 0 && !busy && !loadingConversation ? lastMessage.id : null;
+  const retryVersion = navigationVersion.current;
+  async function retryQuestion() {
+    if (!retryMessageId || sendingQuestion.current || retryVersion !== navigationVersion.current) return;
+    sendingQuestion.current = true;
+    try {
+      track('campus_question_retried', { step: 'question' });
+      setActivitySteps(['connecting']);
+      setActivityExpanded(false);
+      await regenerate({ messageId: retryMessageId });
+    } catch {
+      // regenerate puede rechazar antes de ejecutar el transporte y su onError.
+      if (retryVersion === navigationVersion.current) {
+        clearError();
+        setActivitySteps([]);
+        setHistoryError("No pudimos reintentar la consulta. Vuelve a abrir la conversación.");
+        track('campus_flow_failed', { step: 'question', error_kind: 'rejected', error_code: 'OTHER' });
+      }
+    } finally { sendingQuestion.current = false; }
+  }
   const conversationEndRef = useRef<HTMLDivElement>(null);
   const scrollToLatestAfterLoad = useRef(false);
   const restoreScrollAfterLoad = useRef<number | null>(null);
@@ -1206,6 +1233,7 @@ export default function ProfesChat() {
     setFeedbackTrace(null);
     if (busy) return;
     navigationVersion.current++;
+    clearError();
     saveCurrentConversation();
     setLoadingConversation(false);
     setLoadingOlderMessages(false);
@@ -1242,6 +1270,7 @@ export default function ProfesChat() {
     try {
       const page = snapshot ? null : cached ?? await pageCache.current.get(id);
       if (navigationVersion.current !== version) return;
+      clearError();
       setInput(conversationDrafts.current.get(id));
       setCurrentConversationId(id);
       setHasOlderMessages(snapshot?.hasMore ?? page!.hasMore);
@@ -1265,11 +1294,16 @@ export default function ProfesChat() {
     }
   }
   navigateConversation.current = id => {
+    pendingHistory.current = undefined;
     if (id !== currentConversationIdRef.current) {
+      if (busy) { pendingHistory.current = id; return; }
       if (id) void selectConversation(id, false);
       else startNewConversation(false);
     }
   };
+  useLayoutEffect(() => {
+    if (!busy && pendingHistory.current !== undefined) navigateConversation.current(pendingHistory.current);
+  }, [busy]);
 
   async function loadOlderMessages() {
     const id = currentConversationId;
@@ -1357,6 +1391,8 @@ export default function ProfesChat() {
       conversationSnapshots.current.delete(id);
       setConversations(prev => prev.filter(c => c.id !== id));
       if (currentConversationIdRef.current === id) {
+        navigationVersion.current++;
+        clearError();
         setCurrentConversationId(null);
         setMessages([]);
         setHasOlderMessages(false);
@@ -1707,7 +1743,12 @@ export default function ProfesChat() {
             />
             <div className="app-profes-ai__composer-footer">
               {busy ? (
-                <button type="button" onClick={()=>{track('campus_agent_interrupted',{step:'question'});stop();}} aria-label="Detener respuesta" title="Detener respuesta" className="app-profes-ai__send app-profes-ai__send--stop"><span aria-hidden="true" /></button>
+                <button type="button" onClick={event=>{
+                  // React puede convertir este botón en Enviar antes de que termine el clic.
+                  event.preventDefault();
+                  track('campus_agent_interrupted',{step:'question'});
+                  void stop();
+                }} aria-label="Detener respuesta" title="Detener respuesta" className="app-profes-ai__send app-profes-ai__send--stop"><span aria-hidden="true" /></button>
               ) : (
                 <button
                   type="submit"
@@ -1728,11 +1769,7 @@ export default function ProfesChat() {
       {(error || (historyError && !historyOpen)) ? <div className="app-profes-ai__recovery">
         <p className="app-profes-ai__error" role="alert">{error?.message ?? historyError}</p>
         <a href="https://wa.me/51946189585" className="app-text-link" target="_blank" rel="noopener noreferrer">Escribir a soporte por WhatsApp</a>
-        {canRetryQuestion(error) && messages.at(-1)?.role === 'user' && access === 'ready' && (usage?.remaining ?? 0) > 0 && !busy ? <button type="button" className="app-profes-ai__retry" onClick={() => {
-          track('campus_question_retried', { step: 'question' });
-          setActivitySteps(['connecting']); setActivityExpanded(false);
-          void regenerate();
-        }}>Reintentar consulta</button> : null}
+        {retryMessageId ? <button type="button" className="app-profes-ai__retry" onClick={retryQuestion}>Reintentar consulta</button> : null}
       </div> : null}
       {showStarters ? (
         <div className="app-profes-ai__starters">
