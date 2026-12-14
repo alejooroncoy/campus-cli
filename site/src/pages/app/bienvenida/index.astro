@@ -1,0 +1,24 @@
+---
+import AppShell from '../../../layouts/AppShell.astro';
+import PlusBenefits from '../../../components/PlusBenefits.astro';
+---
+<AppShell title="Tu cuenta está lista" active="suscripcion">
+  <link rel="stylesheet" href="/campus-plus.css?v=8" />
+  {/* Se ve una vez, al crear la cuenta. Sin universidad confirmada campus-app.ts pasa antes por ese paso
+      y vuelve aquí. Sin oferta para la cuenta, welcome.ts sigue directo a donde iba el alumno. */}
+  <div class="plus-page welcome-page">
+    <p class="plus-message" role="status" aria-live="polite" aria-busy="true" data-welcome-loading><span class="app-sr-only">Preparando tu cuenta…</span><span class="app-skeleton plus-message__skeleton" aria-hidden="true"></span></p>
+    <section class="app-panel" data-welcome hidden aria-labelledby="welcome-title">
+      <p class="app-kicker">TU CUENTA ESTÁ LISTA</p>
+      <h1 id="welcome-title">Haz que tu IA sepa de tu curso.</h1>
+      <p data-welcome-copy></p>
+      <div class="plus-actions">
+        <a class="app-button" href="/app/plus/" data-welcome-cta>Ver Campus Plus</a>
+        <a class="app-button app-button--secondary" href="/app/asistente/" data-welcome-skip>Ahora no, seguir</a>
+      </div>
+      <PlusBenefits />
+      <p class="plus-muted">Pagas con Yape o Plin y no se renueva solo. Puedes activarlo después desde Mi suscripción.</p>
+    </section>
+  </div>
+  <script src="../../../scripts/welcome.ts"></script>
+</AppShell>
