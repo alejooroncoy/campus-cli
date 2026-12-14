@@ -4,7 +4,9 @@ import { chromium } from 'playwright';
 import { gunzipSync } from 'node:zlib';
 
 const contractBundle = await build({ entryPoints: ['src/scripts/error-tracking.ts'], bundle: true, format: 'esm', write: false });
-const { browserException } = await import(`data:text/javascript;base64,${Buffer.from(contractBundle.outputFiles[0].text).toString('base64')}`);
+const { browserException, safeExceptionProperties } = await import(`data:text/javascript;base64,${Buffer.from(contractBundle.outputFiles[0].text).toString('base64')}`);
+const unsafe = safeExceptionProperties({exception_visibility:'private',exception_family:'private',exception_meta_android:'private'});
+assert.equal(JSON.stringify(unsafe).includes('private'),false);
 const fingerprints = [];
 for (const stack of [
   'TypeError: private message\n    at fail (https://campus.analytics.test/_astro/app.js:12:8)',
@@ -154,11 +156,25 @@ try {
     assert.equal(log[2].properties.exception_origin, 'first_party');
     assert.equal(log[3].properties.exception_origin, 'cross_origin');
     assert.equal(log[5].properties.exception_source, 'unhandled_rejection');
+    assert.equal(log[5].properties.exception_family, 'plain');
+    assert.equal(log[4].properties.exception_family, 'custom');
+    assert.equal(log[5].properties.exception_meta_android, metaAndroid);
+    assert.equal(log[0].properties.exception_visibility, 'visible');
+    assert.equal(log[2].properties.exception_visibility, undefined);
     assert.deepEqual(log.map(item => item.event), [
       ...Array(6).fill('$exception'), metaAndroid ? 'campus_meta_webview_exit_error' : '$exception', '$exception',
     ]);
     assert.equal(log[6].properties.page, 'verano');
     assert.equal(JSON.stringify(log).includes('private'), false);
+    const exit = await tab.evaluate(() => {
+      dispatchEvent(new PageTransitionEvent('pagehide'));
+      dispatchEvent(new ErrorEvent('error', {message:'Script error.'}));
+      return JSON.parse(sessionStorage.getItem('campus-analytics-debug')).at(-1);
+    });
+    assert.equal(exit.event, '$exception');
+    assert.equal(exit.properties.exception_visibility, 'pagehide');
+    assert.equal(exit.properties.exception_code, 'opaque_script');
+    assert.equal(exit.properties.exception_family, 'absent');
     await tab.close();
   }
   const context = await browser.newContext({ serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' });

@@ -110,6 +110,11 @@ export function safeExceptionProperties(input: Record<string, unknown>): Record<
   const label = source === 'handled_flow' ? 'CampusWebFlowFailure' : name;
   return {
     exception_type: name, exception_source: source, exception_frames: frames,
+    ...(['plain', 'custom', 'dom', 'absent'].includes(input.exception_family as string)
+      ? { exception_family: input.exception_family } : {}),
+    ...(['visible', 'hidden', 'pagehide'].includes(input.exception_visibility as string)
+      ? { exception_visibility: input.exception_visibility } : {}),
+    ...(typeof input.exception_meta_android === 'boolean' ? { exception_meta_android: input.exception_meta_android } : {}),
     exception_origin: sourceOrigin, exception_code: code, ...(missing ? { exception_missing: missing } : {}),
     $exception_list: [{ type: label, value: source === 'handled_flow' ? `${safe.step ?? 'other'}:${safe.error_kind ?? 'unknown'}${safe.error_code ? `:${safe.error_code}` : ''}` : name,
       ...(frames.length ? { stacktrace: { frames } } : {}),
@@ -131,9 +136,21 @@ export function startBrowserErrorTracking(target: Window, track: (event: string,
   const metaAndroid = /\bAndroid\b/i.test(ua) && /\b(?:FB_IAB\/|Instagram\b)/i.test(ua);
   const exitWindowMs = 100;
   let hiddenAt = -Infinity;
-  if (metaAndroid) {
-    target.addEventListener('pagehide', () => { hiddenAt = performance.now(); }, true);
-    target.addEventListener('pageshow', () => { hiddenAt = -Infinity; }, true);
+  target.addEventListener('pagehide', () => { hiddenAt = performance.now(); }, true);
+  target.addEventListener('pageshow', () => { hiddenAt = -Infinity; }, true);
+  function details(error: unknown, source: string, event?: BrowserErrorDetails) {
+    const props = browserException(error, source, target.location.origin, event);
+    // Sin traza se perdía la distinción entre un Error común, un rechazo del
+    // SDK y un error nativo. El contexto no interviene en la agrupación.
+    if (props.exception_origin === 'unavailable') {
+      props.exception_meta_android = metaAndroid;
+      props.exception_visibility = Number.isFinite(hiddenAt) ? 'pagehide' : target.document?.visibilityState;
+      try {
+        props.exception_family = error == null ? 'absent' : plainError(error) ? 'plain'
+          : error instanceof DOMException ? 'dom' : 'custom';
+      } catch { /* An opaque rejection can be a revoked proxy. */ }
+    }
+    return props;
   }
   let extensionReported = false;
   function send(properties: Record<string, unknown>, exit = false) {
@@ -150,7 +167,7 @@ export function startBrowserErrorTracking(target: Window, track: (event: string,
   target.addEventListener('error', event => {
     // Resource load errors have no ErrorEvent; don't inspect DOM targets.
     if (!('error' in event) || !(event.error || event.message)) return;
-    const props = browserException(event.error, 'window_error', target.location.origin, event);
+    const props = details(event.error, 'window_error', event);
     if (!metaAndroid || props.exception_origin !== 'unavailable' || props.exception_code !== 'exception'
       || !plainError(event.error)) return send(props);
 
@@ -167,5 +184,5 @@ export function startBrowserErrorTracking(target: Window, track: (event: string,
     }, exitWindowMs);
     target.addEventListener('pagehide', onHide, { once: true, capture: true });
   });
-  target.addEventListener('unhandledrejection', event => send(browserException(event.reason, 'unhandled_rejection', target.location.origin)));
+  target.addEventListener('unhandledrejection', event => send(details(event.reason, 'unhandled_rejection')));
 }
