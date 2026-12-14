@@ -60,6 +60,12 @@ try {
       assert.equal(await page.getByRole('link', {name:'Ver Campus Plus por S/10'}).getAttribute('href'), '/app/plus/');
       assert.equal(await page.getByRole('link', {name:'Ahora no, seguir'}).getAttribute('href'), profile, 'Seguir vuelve a donde iba');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${width}px sin desborde horizontal`);
+      // Ir a Plus y volver con «Atrás» deja la bienvenida visible, no cargando.
+      await page.getByRole('link', {name:'Ver Campus Plus por S/10'}).click();
+      await page.waitForURL(url => url.pathname === '/app/plus/', {timeout:15000});
+      await page.goBack();
+      await panel.waitFor({state:'visible', timeout:15000});
+      assert.equal(await page.locator('[data-welcome-loading]').count(), 0);
       assert.deepEqual(errors, []);
       await context.close();
     }
