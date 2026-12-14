@@ -115,6 +115,8 @@ export function safeExceptionProperties(input: Record<string, unknown>): Record<
     ...(['visible', 'hidden', 'pagehide'].includes(input.exception_visibility as string)
       ? { exception_visibility: input.exception_visibility } : {}),
     ...(typeof input.exception_meta_android === 'boolean' ? { exception_meta_android: input.exception_meta_android } : {}),
+    ...(code === 'opaque_script' && ['first_party', 'cross_origin', 'extension'].includes(input.exception_script_origin as string)
+      ? { exception_script_origin: input.exception_script_origin } : {}),
     exception_origin: sourceOrigin, exception_code: code, ...(missing ? { exception_missing: missing } : {}),
     $exception_list: [{ type: label, value: source === 'handled_flow' ? `${safe.step ?? 'other'}:${safe.error_kind ?? 'unknown'}${safe.error_code ? `:${safe.error_code}` : ''}` : name,
       ...(frames.length ? { stacktrace: { frames } } : {}),
@@ -157,6 +159,20 @@ export function startBrowserErrorTracking(target: Window, track: (event: string,
     // Sin traza se perdía la distinción entre un Error común, un rechazo del
     // SDK y un error nativo. El contexto no interviene en la agrupación.
     if (props.exception_origin === 'unavailable') {
+      // "Script error." oculta filename. Durante la ejecución de un script
+      // clásico todavía podemos clasificar su elemento sin enviar la URL.
+      if (props.exception_code === 'opaque_script') {
+        try {
+          const script = target.document.currentScript;
+          if (script instanceof HTMLScriptElement && script.src) {
+            const url = new URL(script.src);
+            if (extensionProtocols.has(url.protocol)) props.exception_script_origin = 'extension';
+            else if (['https:', 'http:'].includes(url.protocol)) {
+              props.exception_script_origin = url.origin === target.location.origin ? 'first_party' : 'cross_origin';
+            }
+          }
+        } catch { /* El error original se conserva aunque no se pueda leer el origen. */ }
+      }
       props.exception_meta_android = metaAndroid;
       props.exception_visibility = Number.isFinite(hiddenAt) ? 'pagehide' : target.document?.visibilityState;
       try {
