@@ -129,6 +129,20 @@ function plainError(error: unknown): boolean {
   catch { return false; }
 }
 
+// El logger inyectado por Meta puede perder su puente Java antes de pagehide.
+// https://phabricator.wikimedia.org/T442518. Nunca exportar el mensaje ni el script.
+function metaBridgeFailure(event: ErrorEvent): boolean {
+  try {
+    if (event.error.message !== 'Error invoking postMessage: Java object is gone') return false;
+    const script = 'iabjs://navigation_performance_logger_android';
+    if (event.filename && event.filename !== script) return false;
+    const lines = (event.error.stack as string | undefined)?.split('\n').slice(1) ?? [];
+    // Exigir evidencia positiva del script y descartar trazas mixtas.
+    return (event.filename === script || lines.length > 0) && lines.every(line =>
+      line.length <= maxFrameLine && /^\s+at (?:[\w.]+ \()?iabjs:\/\/navigation_performance_logger_android:\d+:\d+\)?$/.test(line));
+  } catch { return false; }
+}
+
 export function startBrowserErrorTracking(target: Window, track: (event: string, properties: Record<string, unknown>) => void): void {
   // En los navegadores de Meta para Android aparecen errores anónimos justo al salir.
   // Solo separamos el diagnóstico si pagehide confirma la salida en la misma ventana de 100 ms.
@@ -153,14 +167,15 @@ export function startBrowserErrorTracking(target: Window, track: (event: string,
     return props;
   }
   let extensionReported = false;
-  function send(properties: Record<string, unknown>, exit = false) {
+  function send(properties: Record<string, unknown>, diagnostic?: 'exit' | 'bridge') {
     try {
       // A single injected script can reject thousands of promises. Never export its URL or ID.
       if (properties.exception_origin === 'extension') {
         if (extensionReported) return;
         extensionReported = true;
         track('campus_browser_extension_error', {});
-      } else if (exit) track('campus_meta_webview_exit_error', {});
+      } else if (diagnostic === 'bridge') track('campus_meta_webview_bridge_error', {});
+      else if (diagnostic === 'exit') track('campus_meta_webview_exit_error', {});
       else track('$exception', properties);
     } catch { /* Error reporting must never create another unhandled error. */ }
   }
@@ -170,13 +185,14 @@ export function startBrowserErrorTracking(target: Window, track: (event: string,
     const props = details(event.error, 'window_error', event);
     if (!metaAndroid || props.exception_origin !== 'unavailable' || props.exception_code !== 'exception'
       || !plainError(event.error)) return send(props);
+    if (metaBridgeFailure(event)) return send(props, 'bridge');
 
     const started = performance.now();
-    if (started - hiddenAt <= exitWindowMs) return send(props, true);
+    if (started - hiddenAt <= exitWindowMs) return send(props, 'exit');
     // Keep only sanitized properties while waiting. A delayed timer alone is not evidence of exit.
     const onHide = () => {
       clearTimeout(timer);
-      send(props, performance.now() - started <= exitWindowMs);
+      send(props, performance.now() - started <= exitWindowMs ? 'exit' : undefined);
     };
     const timer = setTimeout(() => {
       target.removeEventListener('pagehide', onHide, true);
