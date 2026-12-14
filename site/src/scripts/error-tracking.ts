@@ -125,6 +125,33 @@ export function safeExceptionProperties(input: Record<string, unknown>): Record<
   };
 }
 
+// Older clients saved extension errors in two retry queues. Restored events
+// bypass the browser listeners, so compact them before either queue can flush.
+export function migrateQueuedExtensionErrors<T>(queue: T[], messageOf: (item: T) => Record<string, unknown> | undefined): T[] {
+  const seen = new Set<string>();
+  const migrated = queue.filter(item => {
+    const message = messageOf(item);
+    if (message?.event !== '$exception') return true;
+    const props = message.properties as Record<string, unknown> | undefined;
+    if (props?.exception_origin !== 'extension' || !Array.isArray(props.exception_frames) || props.exception_frames.length
+      || (props.exception_source !== 'unhandled_rejection' && props.exception_source !== 'window_error')) return true;
+
+    const context = JSON.stringify([message.distinct_id ?? props.distinct_id, props.$session_id, props.$window_id, props.page]);
+    if (seen.has(context)) return false;
+    seen.add(context);
+    // Keep the original UUID, time and attribution. Never replay exception data as diagnostic properties.
+    message.event = 'campus_browser_extension_error';
+    const diagnostic = safeAnalyticsProperties(props);
+    for (const key of ['client_shell', 'token', '$lib_custom_api_host', 'distinct_id', '$session_id', '$window_id',
+      '$process_person_profile', '$geoip_disable']) {
+      if (Object.hasOwn(props, key)) diagnostic[key] = props[key];
+    }
+    message.properties = diagnostic;
+    return true;
+  });
+  return seen.size ? migrated : queue;
+}
+
 // A custom error can be redacted to "Error". Keep it in Error Tracking.
 function plainError(error: unknown): boolean {
   try { return error instanceof Error && Object.getPrototypeOf(error) === Error.prototype && error.name === 'Error'; }

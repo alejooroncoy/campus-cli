@@ -283,6 +283,42 @@ try {
   assert.equal(runtime.$exception_list[0].type, 'TypeError');
   assert.ok(runtime.$exception_list[0].stacktrace.frames.some(frame => frame.filename === '/_astro/error-fixture.js'));
   assert.equal(runtime.$exception_handled, false);
+  // Older tabs persisted extension failures before the SDK loaded or after
+  // a failed upload. Neither retry path goes through the live error listener.
+  const legacy = { page: 'verano', ...safeExceptionProperties({
+    page: 'verano', exception_type: 'TypeError', exception_origin: 'extension',
+    exception_source: 'unhandled_rejection', exception_code: 'exception', exception_frames: [],
+  }) };
+  assert.equal(legacy.$exception_fingerprint, 'campus-web:12bc7c09');
+  const saved = await page.evaluate(({legacy, runtime}) => {
+    const key = 'ph_campus_analytics_v2_phc_' + 'A'.repeat(43);
+    const state = JSON.parse(localStorage.getItem(key));
+    const old = { event: '$exception', properties: legacy };
+    const pending = Array(20).fill(old);
+    sessionStorage.setItem('campus-analytics-pending-v1', JSON.stringify([...pending,
+      { event: '$exception', properties: { ...legacy, exception_origin: 'unavailable' } }]));
+    const sdkItem = properties => ({ message: { event: '$exception', uuid: crypto.randomUUID(),
+      timestamp: new Date().toISOString(), distinct_id: 'old-visitor',
+      properties: { ...properties, distinct_id: 'old-visitor', $session_id: 'old-session', $window_id: 'old-tab' } } });
+    const control = sdkItem(runtime);
+    state.queue = [...pending.map(() => sdkItem(legacy)), control];
+    localStorage.setItem(key, JSON.stringify(state));
+    return { diagnostic: state.queue[0].message.uuid, control: control.message.uuid };
+  }, { legacy, runtime });
+  events.length = 0;
+  await page.reload();
+  const deadline = Date.now() + 5000;
+  while (!events.some(e => e.uuid === saved.control) || !events.some(e => e.properties.exception_origin === 'unavailable')) {
+    if (Date.now() > deadline) throw Error('Missing retried application errors');
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  assert.equal(events.some(e => e.properties.$exception_fingerprint === legacy.$exception_fingerprint), false);
+  assert.equal(events.filter(e => e.event === '$exception').length, 2);
+  assert.equal(events.find(e => e.uuid === saved.control).properties.$exception_fingerprint, runtime.$exception_fingerprint);
+  const diagnostics = events.filter(e => e.event === 'campus_browser_extension_error');
+  assert.equal(diagnostics.length, 2, 'Keep one diagnostic for each distinct historical context');
+  assert.equal(diagnostics.find(e => e.uuid === saved.diagnostic).properties.$session_id, 'old-session');
+  assert.ok(diagnostics.every(e => e.properties.page === 'verano' && !Object.keys(e.properties).some(k => k.includes('exception'))));
   assert.deepEqual(unexpected, []);
   console.log('Real browser and SDK: runtime, rejected promise and handled flow become native issues with shared identity/session and no private text. All ingestion intercepted locally.');
 } finally { await browser.close(); }

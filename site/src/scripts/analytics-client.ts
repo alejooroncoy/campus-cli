@@ -21,6 +21,7 @@ export interface AnalyticsClient {
 
 interface Options {
   host: string;
+  migrateQueue?(queue: PostHogQueueItem[]): PostHogQueueItem[];
   before_send(event: CaptureEvent): CaptureEvent | null;
 }
 
@@ -187,6 +188,11 @@ export function createAnalyticsClient(key: string, options: Options): AnalyticsC
       ...event.properties, distinct_id: sdk.getDistinctId(), $window_id: getWindowId(),
     } }),
   });
+  const saved = sdk.getPersistedProperty<PostHogQueueItem[]>(PostHogPersistedProperty.Queue);
+  if (options.migrateQueue && Array.isArray(saved) && saved.length) {
+    const migrated = options.migrateQueue(saved);
+    if (migrated !== saved) sdk.setPersistedProperty(PostHogPersistedProperty.Queue, migrated);
+  }
   window.addEventListener('pagehide', () => sdk.setPageExiting(true));
   window.addEventListener('pageshow', () => sdk.setPageExiting(false));
   document.addEventListener('visibilitychange', () => {
