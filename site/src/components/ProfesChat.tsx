@@ -763,6 +763,9 @@ export default function ProfesChat() {
   const pageCache = useRef(createConversationCache(fetchConversationPage));
   const conversationSnapshots = useRef(new Map<string, { messages: UIMessage[]; hasMore: boolean; cursor: string | null; top: number }>());
   const navigationVersion = useRef(0);
+  // Atrás y Adelante ya cambiaron la URL. Conserva el último destino mientras
+  // termina la consulta, sin cancelar ni repetir una petición que puede consumir saldo.
+  const pendingHistory = useRef<string | null | undefined>(undefined);
   const [loadingConversation, setLoadingConversation] = useState(() => Boolean(conversationIdFromPath()));
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
@@ -815,7 +818,7 @@ export default function ProfesChat() {
     setCurrentConversationId(id);
     const search = window.location.search;
     const targetPath = `/app/asistente/c/${id}/`;
-    if (window.location.pathname !== targetPath) {
+    if (pendingHistory.current === undefined && window.location.pathname !== targetPath) {
       window.history.pushState({ ...window.history.state, campusConversation: id }, "", `${targetPath}${search}`);
     }
     setConversations(prev => {
@@ -1291,11 +1294,16 @@ export default function ProfesChat() {
     }
   }
   navigateConversation.current = id => {
+    pendingHistory.current = undefined;
     if (id !== currentConversationIdRef.current) {
+      if (busy) { pendingHistory.current = id; return; }
       if (id) void selectConversation(id, false);
       else startNewConversation(false);
     }
   };
+  useLayoutEffect(() => {
+    if (!busy && pendingHistory.current !== undefined) navigateConversation.current(pendingHistory.current);
+  }, [busy]);
 
   async function loadOlderMessages() {
     const id = currentConversationId;
@@ -1735,7 +1743,12 @@ export default function ProfesChat() {
             />
             <div className="app-profes-ai__composer-footer">
               {busy ? (
-                <button type="button" onClick={()=>{track('campus_agent_interrupted',{step:'question'});stop();}} aria-label="Detener respuesta" title="Detener respuesta" className="app-profes-ai__send app-profes-ai__send--stop"><span aria-hidden="true" /></button>
+                <button type="button" onClick={event=>{
+                  // React puede convertir este botón en Enviar antes de que termine el clic.
+                  event.preventDefault();
+                  track('campus_agent_interrupted',{step:'question'});
+                  void stop();
+                }} aria-label="Detener respuesta" title="Detener respuesta" className="app-profes-ai__send app-profes-ai__send--stop"><span aria-hidden="true" /></button>
               ) : (
                 <button
                   type="submit"
