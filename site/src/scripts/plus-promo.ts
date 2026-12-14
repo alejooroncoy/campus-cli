@@ -52,8 +52,8 @@ export async function initPlusPromo(known?: CampusSession): Promise<void> {
   const current = ++run;
   const banner = document.querySelector<HTMLElement>('[data-plus-promo]');
   const planBtn = document.querySelector<HTMLAnchorElement>('[data-app-plan-card-btn]');
-  // En la propia página de Plus la oferta ya está en pantalla.
-  if (location.pathname.startsWith('/app/plus/')) { hide(banner, planBtn); return; }
+  // En la propia página de Plus y en la bienvenida la oferta ya está en pantalla.
+  if (location.pathname.startsWith('/app/plus/') || location.pathname.startsWith('/app/bienvenida/')) { hide(banner, planBtn); return; }
   let session: CampusSession;
   try { session = known ?? await getCampusSession(); } catch { if (current === run) hide(banner, planBtn); return; }
   const offer = await loadOffer(session);

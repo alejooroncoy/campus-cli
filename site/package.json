@@ -43,7 +43,8 @@
     "test:plus-finales": "node --test scripts/plus-pricing.test.mjs",
     "test:plus-promo": "node scripts/plus-promo-e2e.mjs",
     "test:verano-epe": "node scripts/verano-epe-e2e.mjs && node scripts/verano-seo-e2e.mjs",
-    "test:plus-saved-month": "node --test scripts/plus-pricing.test.mjs scripts/plus-reservation.test.mjs && node scripts/plus-saved-month-e2e.mjs"
+    "test:plus-saved-month": "node --test scripts/plus-pricing.test.mjs scripts/plus-reservation.test.mjs && node scripts/plus-saved-month-e2e.mjs",
+    "test:welcome": "node scripts/welcome-e2e.mjs"
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.116",
