@@ -1286,7 +1286,15 @@ export default function ProfesChat() {
       setHistoryOpen(false);
       if (!snapshot && page?.hasMore && page.nextBeforeId) void pageCache.current.get(id, page.nextBeforeId).catch(() => {});
     } catch {
-      if (navigationVersion.current === version) setHistoryError("No pudimos cargar la conversación seleccionada. Inténtalo de nuevo.");
+      if (navigationVersion.current !== version) return;
+      // Atrás/Adelante ya cambió la URL, pero la vista y su borrador siguen en
+      // el chat anterior. Restablece esa dirección sin añadir otra entrada.
+      if (conversationIdFromPath() !== currentConversationId) {
+        const path = currentConversationId ? `/app/asistente/c/${currentConversationId}/` : "/app/asistente/";
+        window.history.replaceState({ ...window.history.state, campusConversation: currentConversationId },
+          "", path + window.location.search + window.location.hash);
+      }
+      setHistoryError("No pudimos cargar la conversación seleccionada. Inténtalo de nuevo.");
     } finally {
       if (navigationVersion.current === version) {
         setLoadingConversation(false);
@@ -1295,7 +1303,8 @@ export default function ProfesChat() {
   }
   navigateConversation.current = id => {
     pendingHistory.current = undefined;
-    if (id !== currentConversationIdRef.current) {
+    // Volver al chat visible también invalida una carga intermedia pendiente.
+    if (id !== currentConversationIdRef.current || loadingConversation) {
       if (busy) { pendingHistory.current = id; return; }
       if (id) void selectConversation(id, false);
       else startNewConversation(false);

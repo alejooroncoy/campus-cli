@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 
 const contractBundle = await build({ entryPoints: ['src/scripts/error-tracking.ts'], bundle: true, format: 'esm', write: false });
 const { browserException, safeExceptionProperties } = await import(`data:text/javascript;base64,${Buffer.from(contractBundle.outputFiles[0].text).toString('base64')}`);
-const unsafe = safeExceptionProperties({exception_visibility:'private',exception_family:'private',exception_meta_android:'private'});
+const unsafe = safeExceptionProperties({exception_visibility:'private',exception_family:'private',exception_meta_android:'private',exception_script_origin:'private'});
 assert.equal(JSON.stringify(unsafe).includes('private'),false);
 const fingerprints = [];
 for (const stack of [
@@ -175,6 +175,50 @@ try {
     assert.equal(exit.properties.exception_visibility, 'pagehide');
     assert.equal(exit.properties.exception_code, 'opaque_script');
     assert.equal(exit.properties.exception_family, 'absent');
+    assert.equal(exit.properties.exception_script_origin, undefined);
+    // A real cross-origin classic script redacts the error and filename. Its
+    // element is only available synchronously, while the error listener runs.
+    await tab.route('https://example.invalid/**', route => route.fulfill({
+      contentType: 'application/javascript', body: "throw new Error('private message')",
+    }));
+    await tab.addScriptTag({ url: 'https://example.invalid/private.js?token=private' });
+    const opaqueScript = await tab.evaluate(() => JSON.parse(sessionStorage.getItem('campus-analytics-debug')).at(-1));
+    assert.equal(opaqueScript.event, '$exception');
+    assert.equal(opaqueScript.properties.exception_script_origin, 'cross_origin');
+    assert.equal(opaqueScript.properties.$exception_fingerprint, exit.properties.$exception_fingerprint);
+    assert.doesNotMatch(JSON.stringify(opaqueScript), /private|example\.invalid/);
+    // Exercise a real Chromium ErrorEvent with the source URL used by the injected
+    // Android logger. The test never loads third-party code or sends telemetry.
+    await tab.evaluate(() => {
+      dispatchEvent(new PageTransitionEvent('pageshow'));
+      sessionStorage.removeItem('campus-analytics-debug');
+    });
+    await tab.addScriptTag({ content: `setTimeout(function sendBeforeUnloadMessage() {
+      throw new Error('Error invoking postMessage: Java object is gone');
+    }, 0);
+    //# sourceURL=iabjs://navigation_performance_logger_android` });
+    await tab.waitForFunction(() => sessionStorage.getItem('campus-analytics-debug'));
+    const bridge = await tab.evaluate(async () => {
+      const script = 'iabjs://navigation_performance_logger_android';
+      const native = 'Error invoking postMessage: Java object is gone';
+      function emit(filename, message, stack) {
+        const error = new Error(message);
+        error.stack = 'Error: ' + message + '\n    at sendDataToNative (' + stack + ':1:3)';
+        dispatchEvent(new ErrorEvent('error', { error, filename }));
+      }
+      emit('', native, script);
+      emit(script, native, location.origin + '/_astro/app.js');
+      emit(location.origin + '/_astro/app.js', native, script);
+      emit(script, 'private', script);
+      emit(script + '.invalid', native, script + '.invalid');
+      emit('', script, '<anonymous>');
+      await new Promise(resolve => setTimeout(resolve, 160));
+      return JSON.parse(sessionStorage.getItem('campus-analytics-debug'));
+    });
+    const diagnostic = metaAndroid ? 'campus_meta_webview_bridge_error' : '$exception';
+    assert.deepEqual(bridge.map(item => item.event), [diagnostic, diagnostic, ...Array(5).fill('$exception')]);
+    assert.deepEqual(bridge.slice(2, 4).map(item => item.properties.exception_origin), ['first_party', 'first_party']);
+    assert.doesNotMatch(JSON.stringify(bridge), /private|iabjs|Java object|navigation_performance_logger_android/);
     await tab.close();
   }
   const context = await browser.newContext({ serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' });

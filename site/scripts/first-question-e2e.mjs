@@ -31,6 +31,9 @@ async function fixture(width,scenario,run,options={}) {
  const state={authenticated:true,remaining:25,unavailable:false,fail:false,catalogFail:false,universityWrites:[],...options};
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url());if(url.origin!==base)return route.abort();
+  if(url.pathname.startsWith('/app/asistente/c/')&&route.request().isNavigationRequest()){
+   return route.fulfill({contentType:'text/html',path:resolve(root,'app/asistente/index.html')});
+  }
   if(!url.pathname.startsWith('/api/app/'))return route.continue();
   const path=url.pathname.replace(/\/$/,'');
   const json=data=>route.fulfill({contentType:'application/json',body:JSON.stringify(data)});
@@ -50,6 +53,7 @@ async function fixture(width,scenario,run,options={}) {
    return json({universityConfirmed:true,university:state.savedUniversity});
   }
   if(path==='/api/app/profes/conversations')return json({conversations:state.history??[]});
+  if(path==='/api/app/profes/conversation'&&state.loadChat)return state.loadChat(url.searchParams.get('id'),route,json);
   if(path==='/api/app/profes/conversation'&&state.history)return json({
    messages:[{id:'older',role:'user',content:'Pregunta de otro chat'}],hasMore:false,
   });
@@ -340,6 +344,48 @@ try {
   assert.equal(requests.length,1);
   assert.equal(await page.getByText('Fallo sintético',{exact:true}).count(),0);
  },{fail:true,savedUniversity:university});
+ for(const outcome of ['forward','offline']){
+  await fixture(1440,'slow history after reload: '+outcome,async({page,state,requests})=>{
+   const earlier='33333333-3333-4333-8333-333333333333';
+   const chatPath=key=>'/app/asistente/c/'+key+'/';
+   let hold,finish;
+   state.loadChat=async(key,route,json)=>{
+    if(key===earlier&&hold){
+     await hold;
+     if(outcome==='offline')return route.fulfill({status:503,json:{}});
+    }
+    return json({messages:[{id:key,role:'user',content:key===earlier?'Mensaje anterior':'Mensaje actual'}],hasMore:false});
+   };
+   await page.goto(base+chatPath(earlier));
+   await page.getByText('Mensaje anterior',{exact:true}).waitFor();
+   await page.getByRole('button',{name:/Consulta guardada/}).first().click();
+   const current=page.getByText('Mensaje actual',{exact:true});
+   await current.waitFor();
+   // Empty the in-memory cache, leaving both entries in browser history.
+   await page.reload();
+   await current.waitFor();
+   const field=page.locator('#profes-message');
+   await field.fill('Borrador actual');
+   hold=new Promise(resolve=>{finish=resolve;});
+   try {
+    const loading=page.waitForRequest(r=>r.url().includes('conversation?id='+earlier));
+    await page.goBack();
+    await loading;
+    if(outcome==='forward')await page.goForward();
+    const loaded=page.waitForResponse(r=>r.url().includes('conversation?id='+earlier));
+    finish();
+    await (await loaded).finished();
+    if(outcome==='offline')await page.getByText(/No pudimos cargar la conversación seleccionada/).first().waitFor();
+    await page.waitForFunction(()=>document.querySelector('#profes-message')?.disabled===false);
+    assert.equal(new URL(page.url()).pathname,chatPath(id));
+    assert.equal(await current.count(),1);
+    assert.equal(await field.inputValue(),'Borrador actual');
+    await page.getByRole('button',{name:'Enviar pregunta',exact:true}).click();
+    await page.getByText('Respuesta sintética para comprobar el inicio.',{exact:true}).waitFor();
+    assert.deepEqual(requests.map(r=>r.conversationId),[id]);
+   } finally {finish();}
+  },{savedUniversity:university,history:[{id,title:'Consulta guardada',updatedAt:new Date().toISOString()}]});
+ }
  for(const outcome of ['error','success','stop','forward']){
   await fixture(1440,'history while waiting for an answer: '+outcome,async({page,state,requests})=>{
    let finish;

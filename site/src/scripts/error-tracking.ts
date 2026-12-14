@@ -115,6 +115,8 @@ export function safeExceptionProperties(input: Record<string, unknown>): Record<
     ...(['visible', 'hidden', 'pagehide'].includes(input.exception_visibility as string)
       ? { exception_visibility: input.exception_visibility } : {}),
     ...(typeof input.exception_meta_android === 'boolean' ? { exception_meta_android: input.exception_meta_android } : {}),
+    ...(code === 'opaque_script' && ['first_party', 'cross_origin', 'extension'].includes(input.exception_script_origin as string)
+      ? { exception_script_origin: input.exception_script_origin } : {}),
     exception_origin: sourceOrigin, exception_code: code, ...(missing ? { exception_missing: missing } : {}),
     $exception_list: [{ type: label, value: source === 'handled_flow' ? `${safe.step ?? 'other'}:${safe.error_kind ?? 'unknown'}${safe.error_code ? `:${safe.error_code}` : ''}` : name,
       ...(frames.length ? { stacktrace: { frames } } : {}),
@@ -127,6 +129,20 @@ export function safeExceptionProperties(input: Record<string, unknown>): Record<
 function plainError(error: unknown): boolean {
   try { return error instanceof Error && Object.getPrototypeOf(error) === Error.prototype && error.name === 'Error'; }
   catch { return false; }
+}
+
+// El logger inyectado por Meta puede perder su puente Java antes de pagehide.
+// https://phabricator.wikimedia.org/T442518. Nunca exportar el mensaje ni el script.
+function metaBridgeFailure(event: ErrorEvent): boolean {
+  try {
+    if (event.error.message !== 'Error invoking postMessage: Java object is gone') return false;
+    const script = 'iabjs://navigation_performance_logger_android';
+    if (event.filename && event.filename !== script) return false;
+    const lines = (event.error.stack as string | undefined)?.split('\n').slice(1) ?? [];
+    // Exigir evidencia positiva del script y descartar trazas mixtas.
+    return (event.filename === script || lines.length > 0) && lines.every(line =>
+      line.length <= maxFrameLine && /^\s+at (?:[\w.]+ \()?iabjs:\/\/navigation_performance_logger_android:\d+:\d+\)?$/.test(line));
+  } catch { return false; }
 }
 
 export function startBrowserErrorTracking(target: Window, track: (event: string, properties: Record<string, unknown>) => void): void {
@@ -143,6 +159,20 @@ export function startBrowserErrorTracking(target: Window, track: (event: string,
     // Sin traza se perdía la distinción entre un Error común, un rechazo del
     // SDK y un error nativo. El contexto no interviene en la agrupación.
     if (props.exception_origin === 'unavailable') {
+      // "Script error." oculta filename. Durante la ejecución de un script
+      // clásico todavía podemos clasificar su elemento sin enviar la URL.
+      if (props.exception_code === 'opaque_script') {
+        try {
+          const script = target.document.currentScript;
+          if (script instanceof HTMLScriptElement && script.src) {
+            const url = new URL(script.src);
+            if (extensionProtocols.has(url.protocol)) props.exception_script_origin = 'extension';
+            else if (['https:', 'http:'].includes(url.protocol)) {
+              props.exception_script_origin = url.origin === target.location.origin ? 'first_party' : 'cross_origin';
+            }
+          }
+        } catch { /* El error original se conserva aunque no se pueda leer el origen. */ }
+      }
       props.exception_meta_android = metaAndroid;
       props.exception_visibility = Number.isFinite(hiddenAt) ? 'pagehide' : target.document?.visibilityState;
       try {
@@ -153,14 +183,15 @@ export function startBrowserErrorTracking(target: Window, track: (event: string,
     return props;
   }
   let extensionReported = false;
-  function send(properties: Record<string, unknown>, exit = false) {
+  function send(properties: Record<string, unknown>, diagnostic?: 'exit' | 'bridge') {
     try {
       // A single injected script can reject thousands of promises. Never export its URL or ID.
       if (properties.exception_origin === 'extension') {
         if (extensionReported) return;
         extensionReported = true;
         track('campus_browser_extension_error', {});
-      } else if (exit) track('campus_meta_webview_exit_error', {});
+      } else if (diagnostic === 'bridge') track('campus_meta_webview_bridge_error', {});
+      else if (diagnostic === 'exit') track('campus_meta_webview_exit_error', {});
       else track('$exception', properties);
     } catch { /* Error reporting must never create another unhandled error. */ }
   }
@@ -170,13 +201,14 @@ export function startBrowserErrorTracking(target: Window, track: (event: string,
     const props = details(event.error, 'window_error', event);
     if (!metaAndroid || props.exception_origin !== 'unavailable' || props.exception_code !== 'exception'
       || !plainError(event.error)) return send(props);
+    if (metaBridgeFailure(event)) return send(props, 'bridge');
 
     const started = performance.now();
-    if (started - hiddenAt <= exitWindowMs) return send(props, true);
+    if (started - hiddenAt <= exitWindowMs) return send(props, 'exit');
     // Keep only sanitized properties while waiting. A delayed timer alone is not evidence of exit.
     const onHide = () => {
       clearTimeout(timer);
-      send(props, performance.now() - started <= exitWindowMs);
+      send(props, performance.now() - started <= exitWindowMs ? 'exit' : undefined);
     };
     const timer = setTimeout(() => {
       target.removeEventListener('pagehide', onHide, true);
