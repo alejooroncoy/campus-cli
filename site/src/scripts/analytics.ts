@@ -9,7 +9,7 @@ import type { AnalyticsClient } from './analytics-client';
 import { webEvents, safeWebProperties, webPageProperties, ScrollDepth } from './web-analytics.ts';
 import { startWebVitals } from './performance-analytics.ts';
 import { safeSurveyProperties, surveyEvents, surveyPersonProperties, PLUS_QA_SURVEY_ID, plusSurveyIdForAudience, plusSurveyQaRequested, classesSurveyIdForAudience, classFeedbackSurveyIdForAudience, REVIEW_FEEDBACK_SURVEY_ID } from './plus-survey-contract.ts';
-import { browserException, safeExceptionProperties, startBrowserErrorTracking, type BrowserErrorDetails } from './error-tracking.ts';
+import { browserException, migrateQueuedExtensionErrors, safeExceptionProperties, startBrowserErrorTracking, type BrowserErrorDetails } from './error-tracking.ts';
 import { webVisitorCookie } from './web-visitor-link.ts';
 
 const allowedEvent = (event: string) => event === '$exception' || events.has(event) || webEvents.has(event) || surveyEvents.has(event);
@@ -60,7 +60,8 @@ let queue: Event[] = [];
 if (browser && !local && key && host) {
   try {
     const pending = JSON.parse(sessionStorage.getItem(pendingKey) ?? '[]');
-    if (Array.isArray(pending)) queue = pending.slice(-100).filter(item => allowedEvent(item?.event))
+    if (Array.isArray(pending)) queue = migrateQueuedExtensionErrors(pending.slice(-100), item => item)
+      .filter(item => allowedEvent(item?.event))
       .map(item => ({ event: item.event, properties: eventProperties(item.event, item.properties ?? {}) }));
   } catch { /* Storage may be disabled. */ }
 }
@@ -125,6 +126,7 @@ if (browser && !local && key && host) {
   clientReady = import('./analytics-client').then(({ createAnalyticsClient }) => {
     client = createAnalyticsClient(key, {
       host,
+      migrateQueue: saved => migrateQueuedExtensionErrors(saved, item => item?.message),
       before_send: event => {
         if (!event || (!allowedEvent(event.event) && event.event !== '$identify')) return null;
         const original = event.properties ?? {};
