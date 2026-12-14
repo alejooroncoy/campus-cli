@@ -859,10 +859,34 @@ export default function ProfesChat() {
     ()=>{clearMiupcReconnectNotices();setMiupcReconnectRequired(false);setUpcReconnectRequired(false);},
     traceId=>setFeedbackTrace(traceId),
   ), [handleConversationCreated,handleMiupcReconnect]);
-  const { messages, setMessages, sendMessage, regenerate, status, error, stop } = useChat({ transport, onError: failure => { if (!isExpectedQuestionOutcome(failure)) track('campus_flow_failed', { step: 'question', error_kind: questionErrorCode(failure) === 'APP_UNAVAILABLE' ? 'unavailable' : 'rejected', error_code: questionErrorCodeLabel(failure) }); } });
+  const { messages, setMessages, sendMessage, regenerate, clearError, status, error, stop } = useChat({ transport, onError: failure => { if (!isExpectedQuestionOutcome(failure)) track('campus_flow_failed', { step: 'question', error_kind: questionErrorCode(failure) === 'APP_UNAVAILABLE' ? 'unavailable' : 'rejected', error_code: questionErrorCodeLabel(failure) }); } });
   const messagesHandler = useRef(setMessages);
   messagesHandler.current = setMessages;
   const busy = status === "submitted" || status === "streaming";
+  // El SDK comparte el error entre chats. Un reintento solo corresponde al
+  // mensaje que falló, incluso si el usuario navega antes del próximo render.
+  const lastMessage = messages.at(-1);
+  const retryMessageId = canRetryQuestion(error) && lastMessage?.role === 'user'
+    && access === 'ready' && (usage?.remaining ?? 0) > 0 && !busy && !loadingConversation ? lastMessage.id : null;
+  const retryVersion = navigationVersion.current;
+  async function retryQuestion() {
+    if (!retryMessageId || sendingQuestion.current || retryVersion !== navigationVersion.current) return;
+    sendingQuestion.current = true;
+    try {
+      track('campus_question_retried', { step: 'question' });
+      setActivitySteps(['connecting']);
+      setActivityExpanded(false);
+      await regenerate({ messageId: retryMessageId });
+    } catch {
+      // regenerate puede rechazar antes de ejecutar el transporte y su onError.
+      if (retryVersion === navigationVersion.current) {
+        clearError();
+        setActivitySteps([]);
+        setHistoryError("No pudimos reintentar la consulta. Vuelve a abrir la conversación.");
+        track('campus_flow_failed', { step: 'question', error_kind: 'rejected', error_code: 'OTHER' });
+      }
+    } finally { sendingQuestion.current = false; }
+  }
   const conversationEndRef = useRef<HTMLDivElement>(null);
   const scrollToLatestAfterLoad = useRef(false);
   const restoreScrollAfterLoad = useRef<number | null>(null);
@@ -1206,6 +1230,7 @@ export default function ProfesChat() {
     setFeedbackTrace(null);
     if (busy) return;
     navigationVersion.current++;
+    clearError();
     saveCurrentConversation();
     setLoadingConversation(false);
     setLoadingOlderMessages(false);
@@ -1242,6 +1267,7 @@ export default function ProfesChat() {
     try {
       const page = snapshot ? null : cached ?? await pageCache.current.get(id);
       if (navigationVersion.current !== version) return;
+      clearError();
       setInput(conversationDrafts.current.get(id));
       setCurrentConversationId(id);
       setHasOlderMessages(snapshot?.hasMore ?? page!.hasMore);
@@ -1357,6 +1383,8 @@ export default function ProfesChat() {
       conversationSnapshots.current.delete(id);
       setConversations(prev => prev.filter(c => c.id !== id));
       if (currentConversationIdRef.current === id) {
+        navigationVersion.current++;
+        clearError();
         setCurrentConversationId(null);
         setMessages([]);
         setHasOlderMessages(false);
@@ -1728,11 +1756,7 @@ export default function ProfesChat() {
       {(error || (historyError && !historyOpen)) ? <div className="app-profes-ai__recovery">
         <p className="app-profes-ai__error" role="alert">{error?.message ?? historyError}</p>
         <a href="https://wa.me/51946189585" className="app-text-link" target="_blank" rel="noopener noreferrer">Escribir a soporte por WhatsApp</a>
-        {canRetryQuestion(error) && messages.at(-1)?.role === 'user' && access === 'ready' && (usage?.remaining ?? 0) > 0 && !busy ? <button type="button" className="app-profes-ai__retry" onClick={() => {
-          track('campus_question_retried', { step: 'question' });
-          setActivitySteps(['connecting']); setActivityExpanded(false);
-          void regenerate();
-        }}>Reintentar consulta</button> : null}
+        {retryMessageId ? <button type="button" className="app-profes-ai__retry" onClick={retryQuestion}>Reintentar consulta</button> : null}
       </div> : null}
       {showStarters ? (
         <div className="app-profes-ai__starters">

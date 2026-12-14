@@ -53,6 +53,9 @@ function layoutBox(el: HTMLElement, flow: HTMLElement): { x: number; y: number; 
  */
 function drawLinks(flow: HTMLElement, svg: SVGSVGElement, campu: HTMLElement, calm: boolean): void {
   if (!flow.offsetWidth || !campu.offsetWidth) return;
+  // Sin campus-home.css el SVG participa en el tamaño de flow. Cambiar el
+  // viewBox redimensionaría el contenedor que observa ResizeObserver.
+  if (getComputedStyle(svg).position !== 'absolute') return;
   svg.setAttribute('viewBox', `0 0 ${flow.offsetWidth} ${flow.offsetHeight}`);
   svg.replaceChildren();
   // En celular el flujo va en columna y las líneas se ocultan por CSS.

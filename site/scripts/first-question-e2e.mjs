@@ -49,7 +49,10 @@ async function fixture(width,scenario,run,options={}) {
    state.savedUniversity=input.universityName?{id:null,name:input.universityName,shortName:null}:[university,otherUniversity,...addedUniversities].find(u=>u.id===input.universityId);
    return json({universityConfirmed:true,university:state.savedUniversity});
   }
-  if(path==='/api/app/profes/conversations')return json({conversations:[]});
+  if(path==='/api/app/profes/conversations')return json({conversations:state.history??[]});
+  if(path==='/api/app/profes/conversation'&&state.history)return json({
+   messages:[{id:'older',role:'user',content:'Pregunta de otro chat'}],hasMore:false,
+  });
   if(path==='/api/app/profes/message'){
    requests.push(route.request().postDataJSON());
    // Hold the response long enough to exercise repeated taps during an active turn.
@@ -310,5 +313,32 @@ try {
   assert.equal(requests.length,2);assert.equal(requests[1].message,samples[2][1]);
   assert.equal((await events()).filter(item=>item.event==='campus_agent_example_started').length,1);
  },{fail:true});
+ await fixture(1440,'a retry cannot follow a user to another chat',async({page,requests})=>{
+  await page.goto(base+'/app/asistente/');
+  const field=page.locator('#profes-message');
+  await field.fill('Mi pregunta original');
+  await page.getByRole('button',{name:'Enviar pregunta',exact:true}).click();
+  const retry=page.getByRole('button',{name:'Reintentar consulta',exact:true});
+  await retry.waitFor();
+  await page.getByRole('button',{name:/Consulta guardada/}).first().click();
+  await page.getByText('Pregunta de otro chat',{exact:true}).waitFor();
+  assert.equal(await retry.count(),0,'AI_FAILED applies only to the question that failed');
+  assert.equal(await page.getByText('Fallo sintético',{exact:true}).count(),0);
+  assert.equal(requests.length,1);
+ },{fail:true,savedUniversity:university,history:[{id,title:'Consulta guardada',updatedAt:new Date().toISOString()}]});
+ await fixture(1440,'starting a new chat invalidates a pending retry before React renders',async({page,requests})=>{
+  await page.goto(base+'/app/asistente/');
+  await page.locator('#profes-message').fill('Pregunta que falló');
+  await page.getByRole('button',{name:'Enviar pregunta',exact:true}).click();
+  const retry=page.getByRole('button',{name:'Reintentar consulta',exact:true});
+  await retry.evaluate(button=>{
+   document.querySelector('.app-profes-sidebar-new').click();
+   button.click();
+  });
+  await retry.waitFor({state:'detached'});
+  await page.waitForTimeout(150);
+  assert.equal(requests.length,1);
+  assert.equal(await page.getByText('Fallo sintético',{exact:true}).count(),0);
+ },{fail:true,savedUniversity:university});
  console.log('First-question activation E2E passed.');
 } finally {await browser.close();await new Promise(resolve=>server.close(resolve));}
