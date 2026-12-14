@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.6.3] — 2026-12-13
+
+### Fixed
+- Volver a autorizar el acceso hospedado conserva el permiso de ejecución local cuando Campus verifica la misma cuenta y universidad. Se mantienen los vencimientos originales y las renovaciones concurrentes.
+- Un cierre de sesión, una autorización nueva o un cambio de cuenta o universidad impiden reutilizar ese permiso local.
+
+---
+
 ## [3.6.2] — 2026-12-12
 
 ### Fixed

@@ -55,7 +55,7 @@ let universityLookup = false;
 // Motivo con el que el relay de prueba rechaza la subida cuando responde con un error.
 let rejectionReason = '';
 
-async function relay(t: any, status = 201, hostedUniversity?: string, tokenScope?: string, accountUniversity?: string) {
+async function relay(t: any, status = 201, hostedUniversity?: string, tokenScope?: string, accountUniversity?: string, accountStatus = 200) {
   const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'campus-local-login-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   let base = '', pkce = '';
@@ -75,7 +75,7 @@ async function relay(t: any, status = 201, hostedUniversity?: string, tokenScope
       assert.equal(createHash('sha256').update(params.get('code_verifier')!).digest('base64url'), pkce);
       return reply({ access_token: 'identity-only', refresh_token: 'identity-refresh', token_type: 'Bearer', scope: tokenScope ?? (hostedUniversity ? 'campus.read' : 'campus.identity') });
     }
-    if (url.pathname === '/v1/account') { assert.equal(req.headers.authorization, 'Bearer identity-only'); return reply({ account: { id: 'google:test', universityId: accountUniversity ?? hostedUniversity ?? 'upc-pe' } }); }
+    if (url.pathname === '/v1/account') { assert.equal(req.headers.authorization, 'Bearer identity-only'); return reply({ account: { id: 'google:test', universityId: accountUniversity ?? hostedUniversity ?? 'upc-pe' } }, accountStatus); }
     if (url.pathname === '/v1/cli/login' && req.method === 'GET') return reply({ localLogin: true, ...(universityLookup ? { universityLookup: true } : {}), universities: ['upc-pe', 'upn-pe', 'ulima-pe', ...catalogExtra.map(item => item.code)] });
     if (url.pathname === '/v1/universities' && req.method === 'GET') return reply({ version: 'test', universities: catalogExtra });
     if (url.pathname.startsWith('/v1/universities/') && req.method === 'GET') {
@@ -309,4 +309,32 @@ test('local login carries browser User-Agent into the upload and the account-bou
   assert.equal(f.received[0].userAgent, 'Verified browser UA');
   assert.equal(f.received[0].userId, undefined, 'relay must establish the student independently');
   assert.equal(local.userId, '_42_1'); assert.equal(local.userAgent, 'Verified browser UA');
+});
+
+test('hosted authorization preserves the existing local enrollment only for the verified account and university',async t=>{
+  for(const scenario of ['same','renewal','other-account','other-university','logout','new-consent']){
+    const f=await relay(t,201,'upc-pe');
+    const upload={accountId:scenario==='other-account'?'google:other':'google:test',universityId:scenario==='other-university'?'upn-pe':'upc-pe',
+      localExecution:true as const,expiresAt:Date.now()+60_000,authorizedAt:Date.now()-60_000,nextAttemptAt:Date.now()+30_000};
+    f.store.save({redirectUrl:'http://127.0.0.1:1/callback',client:{client_id:'old-client'},tokens:{access_token:'old-token',token_type:'Bearer'},sessionUpload:upload});
+    await loginHosted({...f,openBrowser:async url=>{
+      if(scenario==='renewal')f.store.save({...f.store.load()!,sessionUpload:{...upload,expiresAt:upload.expiresAt+60_000}});
+      if(scenario==='logout')f.store.clear();
+      if(scenario==='new-consent')f.store.save({...f.store.load()!,sessionUpload:{...upload,authorizedAt:upload.authorizedAt+1}});
+      await f.openBrowser(url);
+    }});
+    assert.equal(f.store.load()?.tokens?.scope,'campus.read');
+    if(scenario==='same'||scenario==='renewal')assert.deepEqual(f.store.load()?.sessionUpload,scenario==='renewal'?{...upload,expiresAt:upload.expiresAt+60_000}:upload);
+    else assert.equal(f.store.load()?.sessionUpload,undefined,scenario);
+    assert.equal(f.received.length,0);
+  }
+});
+
+test('an unavailable identity check leaves the prior local and hosted authorization intact',async t=>{
+  const f=await relay(t,201,'upc-pe',undefined,undefined,503);
+  const original={redirectUrl:'http://127.0.0.1:1/callback',client:{client_id:'old-client'},tokens:{access_token:'old-token',token_type:'Bearer'},
+    sessionUpload:{accountId:'google:test',universityId:'upc-pe',localExecution:true as const,expiresAt:Date.now()+60_000,authorizedAt:Date.now()-60_000}};
+  f.store.save(original);
+  await assert.rejects(loginHosted({...f}),/verificar/);
+  assert.deepEqual(f.store.load(),original);
 });
