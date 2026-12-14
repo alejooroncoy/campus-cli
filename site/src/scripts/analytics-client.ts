@@ -66,6 +66,15 @@ class NavigationSafePostHog extends PostHog {
   private exitRequests = new Set<string>();
   private pageExiting = false;
 
+  override setPersistedProperty<T>(key: PostHogPersistedProperty, value: T | null): void {
+    // El SDK actualiza su caché antes de escribir. Si se agota la cuota o se
+    // revoca el acceso durante la sesión, el envío puede continuar en memoria.
+    try { super.setPersistedProperty(key, value); }
+    catch (error) {
+      if (!(error instanceof DOMException && (error.name === 'QuotaExceededError' || error.name === 'SecurityError'))) throw error;
+    }
+  }
+
   setPageExiting(value: boolean): void {
     this.pageExiting = value;
     if (value) this.flushOnExit();

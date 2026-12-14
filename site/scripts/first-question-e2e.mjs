@@ -56,7 +56,7 @@ async function fixture(width,scenario,run,options={}) {
   if(path==='/api/app/profes/message'){
    requests.push(route.request().postDataJSON());
    // Hold the response long enough to exercise repeated taps during an active turn.
-   await new Promise(resolve=>setTimeout(resolve,100));
+   await (state.hold ?? new Promise(resolve=>setTimeout(resolve,100)));
    if(state.fail)return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Fallo sintético',code:'AI_FAILED'})});
    return route.fulfill({contentType:'application/x-ndjson',headers:{'X-Campus-Trace-Id':'22222222-2222-4222-8222-222222222222'},body:JSON.stringify({type:'answer',answer:'Respuesta sintética para comprobar el inicio.',conversationId:'11111111-1111-4111-8111-111111111111',title:'Fixture',usage:{remaining:24,limit:25,period:'trial'}})+'\n'});
   }
@@ -340,5 +340,43 @@ try {
   assert.equal(requests.length,1);
   assert.equal(await page.getByText('Fallo sintético',{exact:true}).count(),0);
  },{fail:true,savedUniversity:university});
+ for(const outcome of ['error','success','stop','forward']){
+  await fixture(1440,'history while waiting for an answer: '+outcome,async({page,state,requests})=>{
+   let finish;
+   state.hold=new Promise(resolve=>{finish=resolve;});
+   try {
+    await page.goto(base+'/app/asistente/');
+    const field=page.locator('#profes-message');
+    await field.fill('Borrador inicial');
+    await page.getByRole('button',{name:/Consulta guardada/}).first().click();
+    const previous=page.getByText('Pregunta de otro chat',{exact:true});
+    await previous.waitFor();
+    await field.fill('Pregunta en curso');
+    const posted=page.waitForRequest(r=>r.url().endsWith('/api/app/profes/message'));
+    await page.getByRole('button',{name:'Enviar pregunta',exact:true}).click();
+    await posted;
+    const stop=page.getByRole('button',{name:'Detener respuesta',exact:true});
+    await stop.waitFor();
+    await page.goBack();
+    if(outcome==='forward')await page.goForward();
+    if(outcome==='stop')await stop.click();
+    finish();
+    await stop.waitFor({state:'detached'});
+    if(outcome!=='forward'){
+     assert.equal(new URL(page.url()).pathname,'/app/asistente/');
+     assert.equal(await previous.count(),0);
+     assert.equal(await field.inputValue(),'Borrador inicial');
+     assert.equal(await page.getByRole('button',{name:'Reintentar consulta'}).count(),0);
+     if(outcome==='success')await page.goForward();
+    }
+    if(outcome==='success'||outcome==='forward'){
+     await page.getByText('Respuesta sintética para comprobar el inicio.',{exact:true}).waitFor();
+     assert.equal(new URL(page.url()).pathname,'/app/asistente/c/'+id+'/');
+    }
+    assert.equal(requests.length,1);
+    assert.equal(requests[0].conversationId,id);
+   } finally {finish();}
+  },{fail:outcome==='error',savedUniversity:university,history:[{id,title:'Consulta guardada',updatedAt:new Date().toISOString()}]});
+ }
  console.log('First-question activation E2E passed.');
 } finally {await browser.close();await new Promise(resolve=>server.close(resolve));}
