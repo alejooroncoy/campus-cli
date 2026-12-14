@@ -27,7 +27,13 @@ import PlusBenefits from '../../../components/PlusBenefits.astro';
         <div><dt>Renovación</dt><dd data-plus-sub-renewal></dd></div>
       </dl>
       <p class="plus-muted" data-plus-sub-rule></p>
-      <div class="plus-actions" data-plus-sub-actions hidden><button class="app-button" type="button" data-plus-renew hidden>Renovar 30 días</button><button class="app-button app-button--secondary" type="button" data-plus-renew-card hidden>Renovar con tarjeta</button><a class="app-button" data-plus-sub-connect href="/app/copilot/">Conectar Campus a tu IA</a><a class="app-text-link" href="/app/asistente/">Hablar con {CHARACTER_NAME}</a></div>
+      <div class="plus-actions" data-plus-sub-actions hidden>
+        <button class="app-button" type="button" data-plus-renew-qr hidden>Renovar con QR de Yape o Plin</button>
+        <button class="app-button" type="button" data-plus-renew hidden>Renovar 30 días</button>
+        <button class="app-button app-button--secondary" type="button" data-plus-renew-card hidden>Renovar con tarjeta</button>
+        <a class="app-button" data-plus-sub-connect href="/app/copilot/">Conectar Campus a tu IA</a>
+        <a class="app-text-link" href="/app/asistente/">Hablar con {CHARACTER_NAME}</a>
+      </div>
     </section>
     <section class="app-panel" data-plus-view="guest" hidden>
       <h2>Primero, entra a tu cuenta Campus.</h2>
@@ -74,7 +80,7 @@ import PlusBenefits from '../../../components/PlusBenefits.astro';
       <div class="plus-order-summary"><div><p class="app-kicker" data-plus-flow-kicker>PAGO CON QR</p><h2 id="plus-flow-title" data-plus-flow-title tabindex="-1">Paga con Yape o Plin.</h2><p class="plus-price"><strong data-plus-flow-amount></strong><span>por un mes de Plus</span></p></div><p class="plus-muted"><span data-plus-flow-renewal></span> <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p></div>
       <p data-plus-flow-reservation hidden></p>
       <p data-plus-flow-copy>En Flow verás el QR para pagar con Yape o Plin. Plus se activa cuando Flow confirma el pago.</p>
-      <p class="plus-muted" data-plus-flow-fallback hidden>Si el QR no abre, vuelve a Campus cuando venza la orden para elegir la transferencia.</p>
+      <p class="plus-muted" data-plus-flow-fallback hidden>Si ya pagaste, actualiza el estado y evita pagar dos veces. Si el QR no abre y aún no pagaste, podrás elegir la transferencia cuando venza la orden.</p>
       <div class="plus-actions"><a class="app-button" data-plus-flow-link hidden>Ir a pagar por QR</a><button class="app-button" type="button" data-plus-flow-resume hidden>Terminar mi pago</button><button class="plus-link-button" type="button" data-plus-refresh>Actualizar estado</button></div>
     </section>
     <section class="app-panel" data-plus-view="pending" hidden>

@@ -14,7 +14,7 @@ const FLOW_FALLBACK_MS=8000;
 
 type Order = {program?:string;startsAt?:string;id:string;accountId:number;kind:string;cohort:string;status:string;amountCents:number;renewalCents:number;expiresAt:string;createdAt:string;activeUntil:string|null;note:string;manualActivation?:boolean;isTest?:boolean;paymentMethod?:'flow';flowCard?:true};
 type SubscriptionState='none'|'reserved'|'active'|'expiring'|'expired';
-type State = {orders:Order[];currentPlan:string;subscription:{activeUntil:string;renewalCents:number;isTest?:boolean}|null;subscriptionState?:SubscriptionState;renewableFrom?:string|null;planByRole?:boolean;admin:boolean;enabled:boolean;eligible:boolean;blocked:boolean;unavailable:boolean;flowAvailable?:boolean;cardAvailable?:boolean;reservationQrAvailable?:boolean;reservation?:ReservationState;savedMonths?:{id:string}[]};
+type State = {orders:Order[];currentPlan:string;subscription:{activeUntil:string;renewalCents:number;isTest?:boolean}|null;subscriptionState?:SubscriptionState;renewableFrom?:string|null;planByRole?:boolean;admin:boolean;enabled:boolean;eligible:boolean;blocked:boolean;unavailable:boolean;flowAvailable?:boolean;cardAvailable?:boolean;reservationQrAvailable?:boolean;savedMonthQrAvailable?:boolean;reservation?:ReservationState;savedMonths?:{id:string}[]};
 const date=(value:string)=>new Date(value).toLocaleDateString('es-PE',{day:'numeric',month:'long',year:'numeric'});
 /** Same rule as the server, used only while an older server does not send subscriptionState. */
 const phaseFromDate=(until:string):SubscriptionState=>{const left=new Date(until).getTime()-Date.now();return left<=0?'expired':left<=7*86400000?'expiring':'active';};
@@ -60,7 +60,7 @@ function mount(){
     text('flow-kicker',resuming?'PAGO SIN TERMINAR':order.flowCard?'PAGO ÚNICO':'PAGO CON QR');
     text('flow-title',resuming?'Termina tu pago.':order.flowCard?'Paga con tarjeta.':'Paga con Yape o Plin.');
     text('flow-link',order.flowCard?'Ir a pagar con tarjeta':'Ir a pagar por QR');
-    find('flow-fallback').hidden=!order.startsAt||order.flowCard===true;
+    find('flow-fallback').hidden=(!order.startsAt&&!order.manualActivation)||order.flowCard===true;
     const instructions=order.flowCard
       ? 'Ingresa tu tarjeta en Flow. Es un pago único, sin renovación automática.'
       : 'En Flow verás el QR para pagar con Yape o Plin.';
@@ -92,7 +92,7 @@ function mount(){
   }
   function failure(error:unknown){if(disposed)return;message(error instanceof Error?error.message:'No pudimos conectar con Campus. Vuelve a intentarlo sin volver a pagar.',true);track('campus_flow_failed',{step:'plus',plus_step:lastView,error_kind:error instanceof TypeError?'network':'rejected'});}
   function expired(){const ended=quote!==null&&Date.now()>=new Date(quote.expiresAt).getTime();find<HTMLButtonElement>('submit').disabled=busy||ended;find('requote').hidden=!ended;if(ended&&!expiryTracked){expiryTracked=true;track('campus_plus_quote_expired',{plus_step:'payment'});}if(ended)message('Tu reserva de precio venció. Vuelve a comprobarlo antes de pagar. Si ya pagaste, contacta a soporte.',true);return ended;}
-  const checkoutButtons=root.querySelectorAll<HTMLButtonElement>('[data-plus-checkout],[data-plus-checkout-card],[data-plus-checkout-qr],[data-plus-renew],[data-plus-renew-card],[data-plus-retry],[data-plus-flow-resume]');
+  const checkoutButtons=root.querySelectorAll<HTMLButtonElement>('[data-plus-checkout],[data-plus-checkout-card],[data-plus-checkout-qr],[data-plus-renew],[data-plus-renew-qr],[data-plus-renew-card],[data-plus-retry],[data-plus-flow-resume]');
   /** Las reservas y el pago con tarjeta muestran el monto antes de abrir Flow. */
   async function checkout(origin:'offer'|'other'|'resume'='other',payment?:'card'|'qr'|'transfer'){
     const resume=origin==='resume',direct=origin==='offer'&&lastView==='ready'&&readyQr&&!reserve&&!payment&&!manualActivation;
@@ -153,6 +153,7 @@ function mount(){
     facts.hidden=phase==='none'||phase==='expired';
     text('sub-rule',phase==='reserved'?(savedCredit?'Tú eliges cuándo empiezan tus 30 días. No necesitas pagar otra vez.':state.reservation?.startsAt?reservedCopy(state.reservation):'Tu mes de verano todavía no empieza. No se renueva solo.'):byRole&&(phase==='active'||phase==='expiring')?'Tu acceso a Campus Plus viene de tu tipo de cuenta y no vence con este mes. No necesitas renovar y no te enviaremos avisos de vencimiento.'
       :phase==='active'?`No se renueva solo. ${state.renewableFrom?`Podrás renovar desde el ${date(state.renewableFrom)} y los días se suman a los que te quedan. `:''}${notice}`
+      :phase==='expiring'&&manualActivation?(lastView==='pending'?'Tu renovación está en revisión.':`Ya puedes renovar. Al confirmar el pago tendrás una semana gratis y podrás activar tus 30 días cuando quieras. ${notice}`)
       :phase==='expiring'&&lastView==='pending'?`Tu renovación está en revisión; los 30 días se suman cuando la confirmemos. ${notice}`
       :phase==='expiring'?`Ya puedes renovar: los 30 días nuevos se suman a los que te quedan. Si no renuevas, vuelves a Campus Free. ${notice}`
       :phase==='expired'?`Tu Plus venció el ${date(subscription!.activeUntil)} y tu cuenta volvió a Campus Free.`:'Todavía no tienes un mes de Plus pagado.');
@@ -225,8 +226,8 @@ function mount(){
       if(quoted)manualActivation=quoted.manualActivation===true;
       if(quoted)reserve=asProgram(quoted.program);
       // Renewing is offered only from the active branch below; any other state starts without it.
-      find('renew').hidden=true;find('renew-card').hidden=true;
-      if(savedCredit){find('renew').hidden=true;find('renew-card').hidden=true;}
+      const offerQr=!quoted&&(manualActivation ? state.savedMonthQrAvailable===true : Boolean(reserve)&&state.reservationQrAvailable===true);
+      find('renew').hidden=true;find('renew-qr').hidden=true;find('renew-card').hidden=true;
       if(!pendingFlow){flowLink.removeAttribute('href');flowLink.hidden=true;}
       if(pending){text('pending-copy',pending.manualActivation?'Recibimos tu comprobante. Al confirmar el abono tendrás la semana gratis y tu mes guardado; no hace falta pagar ni enviarlo otra vez.':pending.startsAt?'Recibimos tu comprobante. Al confirmar el abono tu reserva queda pagada y tu mes empieza en la fecha de inicio; no hace falta pagar ni enviarlo otra vez.':'Recibimos tu comprobante. Al confirmar el abono se activa tu Plus; no hace falta pagar ni enviarlo otra vez.');show('pending');message();track('campus_plus_status_viewed',{plus_status:'payment_review',is_test:pending.isTest===true});}
       else if(pendingFlow){
@@ -244,7 +245,10 @@ function mount(){
         const testActive=state.subscription?.isTest===true&&phaseFromDate(state.subscription.activeUntil)!=='expired';
         show('active');message();text('active-until',testActive?`Acceso de prueba hasta el ${date(state.subscription!.activeUntil)}. No se registró ningún pago.`:state.subscription&&!state.subscription.isTest&&paidPhase!=='expired'?`Tu mes está activo hasta el ${date(state.subscription.activeUntil)}.`:'Tu cuenta tiene acceso a Campus Plus.');
         find('renew').hidden=state.planByRole===true||!state.enabled||!state.eligible||!state.subscription||paidPhase!=='expiring';
-        find('renew-card').hidden=find('renew').hidden||!state.cardAvailable;
+        find('renew-qr').hidden=find('renew').hidden||!offerQr;
+        find('renew').classList.toggle('app-button--secondary',offerQr);
+        text('renew',quoted?'Retomar instrucciones de pago':offerQr?'Transferir y subir comprobante':'Renovar 30 días');
+        find('renew-card').hidden=find('renew').hidden||!state.cardAvailable||Boolean(quoted);
         track('campus_plus_status_viewed',{plus_status:'active'});
       }else if(!state.enabled){show('unavailable');message('La activación de Plus está pausada. No realices un pago nuevo.',true);}
       else if(!state.eligible){show('university');message();}
@@ -260,13 +264,12 @@ function mount(){
         if(reserve)text('reservation-copy',offerCopy(reserve,config));
         // The three steps are for a first payment; someone renewing already knows them.
         const offerCard=state.cardAvailable===true&&!quoted;
-        const offerReservationQr=state.reservationQrAvailable===true&&Boolean(reserve)&&!quoted;
-        find('manual-overview').hidden = Boolean(reserve) || qr || offerCard || Boolean(state.subscription&&!state.subscription.isTest);
+        find('manual-overview').hidden = Boolean(reserve) || qr || offerQr || offerCard || Boolean(state.subscription&&!state.subscription.isTest);
         find('checkout-card').hidden=!offerCard;
-        find('checkout-qr').hidden=!offerReservationQr;
+        find('checkout-qr').hidden=!offerQr;
         const manualButton=find('checkout');
-        manualButton.classList.toggle('app-button--secondary',offerReservationQr);
-        manualButton.textContent=quoted?'Retomar instrucciones de pago':offerReservationQr?'Transferir y subir comprobante':offerCard?'Pagar con Yape o Plin':reserve?'Revisar mi reserva':state.subscription?'Renovar mi mes':qr?'Pagar con Yape o Plin':'Ver precio y cómo pagar';
+        manualButton.classList.toggle('app-button--secondary',offerQr);
+        manualButton.textContent=quoted?'Retomar instrucciones de pago':offerQr?'Transferir y subir comprobante':offerCard?'Pagar con Yape o Plin':reserve?'Revisar mi reserva':state.subscription?'Renovar mi mes':qr?'Pagar con Yape o Plin':'Ver precio y cómo pagar';
         show('ready');message();
       }
       // The test notice describes the panel on screen, never a past test the student is not looking at.
@@ -277,12 +280,16 @@ function mount(){
       find('sub-connect').classList.toggle('app-button--secondary',!find('renew').hidden);
     }catch(error){if(!disposed){show('unavailable');failure(error);}}
   }
-  find<HTMLButtonElement>('checkout').onclick=()=>void checkout('offer',find('checkout-qr').hidden?undefined:'transfer');find<HTMLButtonElement>('renew').onclick=()=>void checkout();find<HTMLButtonElement>('retry').onclick=()=>void checkout();
+  find<HTMLButtonElement>('checkout').onclick=()=>void checkout('offer',find('checkout-qr').hidden?undefined:'transfer');
+  find<HTMLButtonElement>('renew').onclick=()=>void checkout('other',find('renew-qr').hidden?undefined:'transfer');
+  find<HTMLButtonElement>('renew-qr').onclick=()=>void checkout('other','qr');
+  find<HTMLButtonElement>('retry').onclick=()=>void checkout();
   find<HTMLButtonElement>('checkout-card').onclick=()=>void checkout('offer','card');
   find<HTMLButtonElement>('checkout-qr').onclick=()=>void checkout('offer','qr');
   find<HTMLButtonElement>('renew-card').onclick=()=>void checkout('other','card');
   flowResume.onclick=()=>void checkout('resume');
-  find<HTMLButtonElement>('requote').onclick=()=>void checkout();
+  // Al vencer una transferencia, vuelve a ofrecer los métodos disponibles antes de abrir otra orden.
+  find<HTMLButtonElement>('requote').onclick=()=>{if(!busy){quote=null;void load();}};
   find<HTMLButtonElement>('start-month').onclick=async()=>{
     if(!savedCredit||busy)return;const button=find<HTMLButtonElement>('start-month');busy=true;button.disabled=true;
     try{await api('start-month',{creditId:savedCredit});await load();message('Tu mes de Plus ya está activo.');window.dispatchEvent(new Event('campus:session-invalidated'));}
