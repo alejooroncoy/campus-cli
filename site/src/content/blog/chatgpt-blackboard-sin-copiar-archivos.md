@@ -55,14 +55,9 @@ Un trabajo final típico no es un solo documento. Suele tener enunciado, rúbric
 
 El resultado no es que la IA se equivoque: es que responde bien a una pregunta incompleta, porque nunca vio la mitad del material.
 
-1. Buscar el curso en Blackboard
-2. Ubicar la carpeta correcta
-3. Descargar el archivo
-4. Confirmar que es la versión vigente
-5. Subirlo a ChatGPT o Claude
-6. Recién preguntar
+Con Campus conectado, le dices al agente qué curso y qué entregable, y él busca, descarga y compara lo necesario. La primera vez te pide permiso:
 
-1. Le dices al agente qué curso y qué entregable, y él busca, descarga y compara todo lo necesario por ti
+![Claude pidiendo permiso para usar la herramienta de tareas de Campus, con los botones Decline, Always allow y Allow once](/assets/blog/claude/04-permiso.webp)
 
 ## Caso práctico: pedirle una revisión exhaustiva de tu proyecto
 

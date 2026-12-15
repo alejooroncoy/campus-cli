@@ -116,14 +116,16 @@ Lo que pasa es que **estaban en dos documentos distintos**. Tres en un PDF de 55
 
 Y esa rúbrica, cuando la abres, no es vaga. Son ocho criterios con su peso exacto:
 
-- Product Design (diagramas de arquitectura, clases y base de datos): 15 %
-- Prototyping (user flows y wireframes): 12.5 %
-- Product Backlog con User Stories: 15 %
-- Software Development Configuration: 7.5 %
-- RESTful API desplegada y documentada: 15 %
-- Testing Suite: 15 %
-- Evolution (mejora continua sobre entregas anteriores): 10 %
-- Communication (comunicación escrita y estructura pedida): 10 %
+| Criterio | Peso |
+| --- | ---: |
+| Product Design (diagramas de arquitectura, clases y base de datos) | **15 %** |
+| Prototyping (user flows y wireframes) | **12.5 %** |
+| Product Backlog con User Stories | **15 %** |
+| Software Development Configuration | **7.5 %** |
+| RESTful API desplegada y documentada | **15 %** |
+| Testing Suite | **15 %** |
+| Evolution (mejora continua sobre entregas anteriores) | **10 %** |
+| Communication (comunicación escrita y estructura pedida) | **10 %** |
 
 Cada criterio con tres niveles descritos en detalle. La columna satisfactoria no es una descripción: es una lista de condiciones que se pueden verificar una por una.
 
