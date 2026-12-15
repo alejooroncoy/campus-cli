@@ -4,6 +4,12 @@
   <p>Esta guía conecta tu Aula Virtual UPC con el CLI de Codex de OpenAI mediante Model Context Protocol. Al terminar podrás preguntarle por tus cursos, tareas, notas y materiales sin abrir Blackboard.</p>
   <a class="button" href="/app/">Entrar a Campus</a>
 
+  <ol class="doc-steps doc-steps--3" aria-label="Resumen de los 3 pasos">
+    <li><span class="doc-steps__icon"><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#user"></use></svg></span><span class="doc-steps__text"><a href="#pasos"><strong>Inicia sesión</strong></a>Una vez, con tu cuenta UPC.</span></li>
+    <li><span class="doc-steps__icon"><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#key-round"></use></svg></span><span class="doc-steps__text"><a href="#configuracion"><strong>Registra el servidor</strong></a>Pega la configuración en OpenAI Codex CLI.</span></li>
+    <li><span class="doc-steps__icon"><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#check"></use></svg></span><span class="doc-steps__text"><a href="#verificar"><strong>Verifica</strong></a>Pregunta por tus tareas de la semana.</span></li>
+  </ol>
+
   <div class="card">
     <p><strong>¿Usas ChatGPT o Claude en el navegador, o en el móvil?</strong> Esta guía configura el puente MCP de terminal. Para usar una conexión remota sin instalar el CLI, sigue <a class="prose-link" href="/blackboard-chatgpt/">la guía para el navegador y el móvil</a>. El servidor local consulta Blackboard desde tu equipo y usa tu cuenta Campus para verificar la conexión.</p>
   </div>
@@ -26,11 +32,12 @@ args = ["campus-cli@3", "mcp"]</code></pre>
   <h2 id="verificar">3. Verifica la conexión</h2>
   <p>Inicia <code>codex</code> y pide la lista de herramientas disponibles: deben figurar las <code>blackboard_*</code>.</p>
   <p>Luego prueba con una pregunta real:</p>
-  <div class="card"><ul>
-    <li>«¿Qué tareas tengo pendientes esta semana?»</li>
-    <li>«¿Cuál es mi nota actual en cada curso?»</li>
-    <li>«Descarga los PDFs de la última semana de clase y resúmelos.»</li>
-  </ul></div>
+  <figure class="doc-chat" aria-label="Preguntas de prueba">
+    <figcaption><span class="doc-chat__dot"></span>Tu asistente <em>con Campus conectado</em></figcaption>
+    <p class="doc-chat__msg">¿Qué tareas tengo pendientes esta semana?</p>
+    <p class="doc-chat__msg">¿Cuál es mi nota actual en cada curso?</p>
+    <p class="doc-chat__msg">Descarga los PDFs de la última semana de clase y resúmelos.</p>
+  </figure>
 
   <h2 id="problemas">Si algo no funciona</h2>
   <p>Si Codex no carga el servidor, revisa la sintaxis TOML de <code>~/.codex/config.toml</code> y comprueba la ruta de Node.js. Comprueba también que <code>npx campus-cli@3 mcp</code> arranque sin error directamente en la terminal — si ahí falla, el problema no está en OpenAI Codex CLI.</p>
@@ -45,7 +52,7 @@ args = ["campus-cli@3", "mcp"]</code></pre>
   <h3>¿Qué hago si las herramientas no aparecen?</h3><p>Reinicia el cliente, comprueba el formato de su archivo de configuración y verifica que <code>npx campus-cli@3 mcp</code> arranque después de iniciar sesión.</p>
 
   <h2 id="otros">Otros clientes</h2>
-  <ul><li><a href="/blackboard-mcp/claude-desktop/">Claude Desktop</a></li><li><a href="/blackboard-mcp/claude-code/">Claude Code</a></li><li><a href="/blackboard-mcp/cursor/">Cursor</a></li><li><a href="/blackboard-mcp/github-copilot/">GitHub Copilot en VS Code</a></li><li><a href="/blackboard-mcp/windsurf/">Windsurf</a></li></ul>
+  <ul class="doc-chips"><li><a href="/blackboard-mcp/claude-desktop/">Claude Desktop</a></li><li><a href="/blackboard-mcp/claude-code/">Claude Code</a></li><li><a href="/blackboard-mcp/cursor/">Cursor</a></li><li><a href="/blackboard-mcp/github-copilot/">GitHub Copilot en VS Code</a></li><li><a href="/blackboard-mcp/windsurf/">Windsurf</a></li></ul>
 
   <aside class="related" aria-labelledby="related-title">
     <h2 id="related-title">Sigue explorando</h2>
