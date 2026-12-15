@@ -2,16 +2,31 @@
   <nav class="crumbs" aria-label="Ruta de navegación"><ol><li><a href="/">Inicio</a></li><li><a href="/blog/">Recursos y guías</a></li><li aria-current="page">Blackboard MCP</li></ol></nav>
   <h1>Blackboard MCP para estudiantes</h1>
   <p>Campus es un servidor MCP para Blackboard Learn. Con tu cuenta universitaria, un asistente compatible puede consultar tus cursos, tareas, fechas, notas y materiales.</p>
-  <a class="button" href="#configuracion-local">Configurar MCP local</a> <a class="prose-link" href="#como-funciona">Conectar por internet</a>
+  <div class="doc-cta" role="group" aria-label="Elige cómo conectar Blackboard MCP">
+    <div class="doc-cta__option">
+      <a class="button" href="#configuracion-local">Configurar MCP local</a>
+      <span>Gratis, desde tu PC con Claude Desktop, Cursor o Codex.</span>
+    </div>
+    <div class="doc-cta__option">
+      <a class="button button--outline" href="#como-funciona">Conectar por internet</a>
+      <span>Desde el navegador o el celular, sin instalar nada.</span>
+    </div>
+  </div>
   <p class="doc-entry-note"><strong>Guías de conexión:</strong> <a class="prose-link" href="/blog/conectar-blackboard-claude-campus/">Conectar con Claude</a> · <a class="prose-link" href="/blackboard-mcp/claude-desktop/">Configurar Claude Desktop</a> · <a class="prose-link" href="/blog/conectar-blackboard-gemini-campus/">Conectar con Gemini</a>.</p>
-  <p>Elige el servidor local para consultar desde tu PC con Claude Desktop, Cursor o Codex. Usa el servidor remoto si tu asistente admite MCP con OAuth y quieres conectarte desde el navegador o el celular.</p>
+  <p class="doc-entry-note">El servidor remoto requiere que tu asistente admita MCP con OAuth.</p>
   <p>Si buscas el acceso al Aula Virtual o ejemplos de tareas y notas, empieza por <a class="prose-link" href="/blackboard-upc/">la guía de ingreso al Aula Virtual UPC</a>.</p>
-  <h2 id="que-puedes-hacer">¿Qué puedes hacer?</h2><div class="card"><ul><li>Ver tus cursos y próximos vencimientos.</li><li>Consultar calificaciones con el contexto de cada actividad.</li><li>Revisar anuncios y materiales publicados.</li><li>Preguntar en lenguaje natural desde ChatGPT, Claude u otro cliente MCP.</li></ul></div>
+  <h2 id="que-puedes-hacer">¿Qué puedes hacer?</h2>
+  <ul class="doc-tiles">
+    <li><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#calendar-days"></use></svg><strong>Tareas y fechas</strong><span>Qué vence y cuándo.</span></li>
+    <li><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#graduation-cap"></use></svg><strong>Notas</strong><span>Con puntaje máximo.</span></li>
+    <li><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#megaphone"></use></svg><strong>Anuncios</strong><span>Lo último del profe.</span></li>
+    <li><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#book-open"></use></svg><strong>Materiales</strong><span>Archivos y consignas.</span></li>
+  </ul>
   <h2 id="configuracion-local">Cómo instalar Blackboard MCP en tu equipo</h2>
-  <p>Necesitas Node.js 22.13 o superior, una cuenta Campus y acceso a tu Aula Virtual. Instala el paquete y completa el ingreso institucional en el navegador.</p>
+  <p>Necesitas Node.js 22.13 o superior y tu Aula Virtual. Instala y entra con tu cuenta institucional:</p>
   <pre class="code"><code>npm install -g campus-cli@latest
 campus login</code></pre>
-  <p>En un cliente MCP de escritorio que use un archivo JSON con <code>mcpServers</code>, registra Campus así:</p>
+  <p>Registra Campus en tu cliente (archivo JSON con <code>mcpServers</code>):</p>
   <pre class="code"><code>{
   "mcpServers": {
     "campus": {
@@ -20,32 +35,40 @@ campus login</code></pre>
     }
   }
 }</code></pre>
-  <p>Reinicia el cliente y comprueba que aparezcan las herramientas <code>blackboard_*</code>. Por ejemplo, pide listar tus cursos con <code>blackboard_list_courses</code>. Consulta <a class="prose-link" href="#clientes">las guías por cliente</a> si tu aplicación usa otro formato.</p>
-  <p>Las consultas locales se ejecutan en tu equipo y son gratuitas con tu cuenta Campus. Si quieres usar el servicio hospedado desde un cliente de escritorio, configura los argumentos <code>["hosted", "mcp"]</code>. <a class="prose-link" href="https://github.com/alejooroncoy/campus-cli#readme">Código y documentación en GitHub</a>.</p>
+  <p>Reinicia el cliente y pide listar tus cursos: deberían aparecer las herramientas <code>blackboard_*</code>. Las consultas locales son gratuitas y corren en tu equipo. ¿Otro formato? Mira <a class="prose-link" href="#clientes">las guías por cliente</a> o el <a class="prose-link" href="https://github.com/alejooroncoy/campus-cli#readme">código en GitHub</a>.</p>
   <h2 id="como-funciona">Cómo conectar Blackboard con el servidor MCP remoto</h2>
   <p>Copia la URL del servidor remoto al configurar tu asistente.</p><pre class="code"><code>https://mcp.campuscli.com/mcp</code></pre>
   <p>El servicio remoto ofrece 10 consultas de prueba. Campus Plus amplía el acceso hospedado. Comprueba que tu asistente admita MCP remoto con OAuth y revisa <a class="prose-link" href="/#planes">los planes de Campus</a>.</p>
-  <ol>
-    <li>Entra a <a class="prose-link" href="/app/copilot/">Conectar Campus a tu IA en Campus</a> con tu cuenta.</li>
-    <li>Elige tu asistente y sigue la guía de conexión. Comprueba también los requisitos de su plan.</li>
-    <li>Autoriza Campus y conecta tu cuenta universitaria cuando se solicite. Puedes revocar esa conexión.</li>
-    <li>Prueba una pregunta concreta, como «¿Qué tareas tengo pendientes esta semana?» y contrasta la respuesta con las actividades publicadas.</li>
+  <ol class="doc-steps">
+    <li><span class="doc-steps__icon"><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#user"></use></svg></span><span class="doc-steps__text">Entra a <a class="prose-link" href="/app/copilot/">Conectar Campus a tu IA en Campus</a> con tu cuenta.</span></li>
+    <li><span class="doc-steps__icon"><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#sparkles"></use></svg></span><span class="doc-steps__text">Elige tu asistente y sigue la guía de conexión. Comprueba también los requisitos de su plan.</span></li>
+    <li><span class="doc-steps__icon"><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#shield-check"></use></svg></span><span class="doc-steps__text">Autoriza Campus y conecta tu cuenta universitaria cuando se solicite. Puedes revocar esa conexión.</span></li>
+    <li><span class="doc-steps__icon"><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#message-circle"></use></svg></span><span class="doc-steps__text">Prueba una pregunta concreta, como «¿Qué tareas tengo pendientes esta semana?» y contrasta la respuesta con las actividades publicadas.</span></li>
   </ol>
   <p>Campus consulta la información disponible en tu sesión. Si una fecha o un material todavía no está publicado, no puede confirmarlo. El Aula Virtual continúa siendo la fuente oficial.</p>
-  <h2 id="seguridad">Dónde se consulta tu información</h2><p>El inicio de sesión local abre el navegador de tu equipo. Tras tu consentimiento, Campus verifica las cookies universitarias y las guarda cifradas en el vault. El modo local conserva una copia verificada para consultar Blackboard desde tu equipo. El modo hospedado usa la sesión del vault para consultar Blackboard desde el servicio de Campus.</p>
-  <h2 id="investigacion">También para tu tesis</h2><p>Con Campus Plus, conecta tu cuenta personal de Mendeley y pide guardar las referencias que elijas en tu biblioteca o en un grupo con acceso de escritura.</p><p>La <strong>lectura de fuentes es experimental</strong>: busca publicaciones con los proveedores académicos conectados y analiza el texto completo cuando esté accesible, usando páginas o secciones leídas para contrastar método, resultados y limitaciones. Si solo se lee un resumen o parte del documento, ese alcance debe quedar claro. <a class="prose-link" href="/campus-cli/#investigacion">Conoce las funciones para tesis y sus límites</a>.</p>
+  <h2 id="seguridad">Dónde se consulta tu información</h2><details class="doc-more"><summary>Ver cómo se guarda tu sesión</summary><p>El inicio de sesión local abre el navegador de tu equipo. Tras tu consentimiento, Campus verifica las cookies universitarias y las guarda cifradas en el vault. El modo local conserva una copia verificada para consultar Blackboard desde tu equipo. El modo hospedado usa la sesión del vault para consultar Blackboard desde el servicio de Campus.</p></details>
+  <h2 id="investigacion">También para tu tesis</h2><details class="doc-more"><summary>Ver qué incluye</summary><p>Con Campus Plus, conecta tu cuenta personal de Mendeley y pide guardar las referencias que elijas en tu biblioteca o en un grupo con acceso de escritura.</p><p>La <strong>lectura de fuentes es experimental</strong>: busca publicaciones con los proveedores académicos conectados y analiza el texto completo cuando esté accesible, usando páginas o secciones leídas para contrastar método, resultados y limitaciones. Si solo se lee un resumen o parte del documento, ese alcance debe quedar claro. <a class="prose-link" href="/campus-cli/#investigacion">Conoce las funciones para tesis y sus límites</a>.</p></details>
   <h2 id="hecho-para-estudiantes-upc">Preguntas para empezar con tus cursos</h2>
-  <ul><li>«Lista las tareas publicadas de esta semana con su curso y fecha de entrega.»</li><li>«Muéstrame la nota y el puntaje máximo de cada actividad del curso.»</li><li>«Busca la consigna y la rúbrica publicadas de mi trabajo final.»</li></ul>
+  <figure class="doc-chat" aria-label="Ejemplos de preguntas para tu asistente">
+    <figcaption><span class="doc-chat__dot"></span>Tu asistente <em>con Campus conectado</em></figcaption>
+    <p class="doc-chat__msg">Lista las tareas publicadas de esta semana con su curso y fecha de entrega.</p>
+    <p class="doc-chat__msg">Muéstrame la nota y el puntaje máximo de cada actividad del curso.</p>
+    <p class="doc-chat__msg">Busca la consigna y la rúbrica publicadas de mi trabajo final.</p>
+  </figure>
   <p>Para organizar tus pendientes, sigue <a class="prose-link" href="/blog/organizar-tu-semana-blackboard/">la rutina semanal de Blackboard</a>. Si estás preparando tu matrícula, también puedes consultar <a class="prose-link" href="/profes/upc/">opiniones de profesores UPC</a> y <a class="prose-link" href="/herramientas/promedio-ponderado/">calcular tu promedio ponderado por créditos</a>.</p>
-  <h2 id="clientes">Cómo conectarlo, según tu asistente</h2>
-  <p>Si tu asistente admite MCP remoto con autorización, puedes conectarlo al servidor alojado sin instalar la CLI. Empieza por <a class="prose-link" href="/blackboard-chatgpt/">la guía de Blackboard en ChatGPT</a>, <a class="prose-link" href="/blog/conectar-blackboard-claude-campus/">la guía de Claude</a> o <a class="prose-link" href="/blog/conectar-blackboard-gemini-campus/">la guía de Gemini</a>.</p>
-  <p>Estas guías muestran cómo registrar el servidor MCP local en cada cliente de escritorio.</p>
-  <ul>
+  <h2 id="clientes">Elige tu asistente</h2>
+  <ul class="doc-clients">
+    <li><a href="/blog/conectar-blackboard-claude-campus/"><img src="/assets/claude-mark.svg" alt="" width="40" height="40" loading="lazy"><strong>Claude</strong><span>Conector remoto</span></a></li>
+    <li><a href="/blackboard-chatgpt/"><img src="/assets/openai-mark.svg" alt="" width="40" height="40" loading="lazy"><strong>ChatGPT</strong><span>Conector remoto</span></a></li>
+    <li><a href="/blog/conectar-blackboard-gemini-campus/"><img src="/assets/gemini-mark.png" alt="" width="40" height="40" loading="lazy"><strong>Gemini</strong><span>Conector remoto</span></a></li>
+  </ul>
+  <p class="doc-chips-title">Servidor local en tu PC</p>
+  <ul class="doc-chips">
     <li><a href="/blackboard-mcp/claude-desktop/">Claude Desktop</a></li>
     <li><a href="/blackboard-mcp/claude-code/">Claude Code</a></li>
     <li><a href="/blackboard-mcp/cursor/">Cursor</a></li>
-    <li><a href="/blackboard-mcp/github-copilot/">GitHub Copilot en VS Code</a></li>
-    <li><a href="/blackboard-mcp/codex/">OpenAI Codex CLI</a></li>
+    <li><a href="/blackboard-mcp/github-copilot/">GitHub Copilot</a></li>
+    <li><a href="/blackboard-mcp/codex/">Codex CLI</a></li>
     <li><a href="/blackboard-mcp/windsurf/">Windsurf</a></li>
   </ul>
   <p>Y si todavía estás decidiendo, <a class="prose-link" href="/blackboard-mcp/alternativas/">la comparativa de servidores MCP para Blackboard</a> explica qué opciones existen y en qué se diferencian.</p>
