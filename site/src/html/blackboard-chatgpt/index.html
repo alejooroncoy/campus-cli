@@ -3,12 +3,19 @@
   <p class="eyebrow">Campus · Sin instalar nada</p>
   <h1>Tu Aula Virtual UPC dentro de ChatGPT, sin instalar nada.</h1>
   <p>Conecta tu IA a Blackboard UPC y pregunta por tus entregas, notas o materiales. Campus consulta la información disponible de tus cursos con tu autorización, desde el navegador o el celular.</p>
+  <p><a class="button" href="/app/copilot/">Conectar Campus a tu IA</a></p>
+  <ol class="doc-steps doc-steps--3" aria-label="Resumen de los 3 pasos">
+    <li><span class="doc-steps__icon"><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#user"></use></svg></span><span class="doc-steps__text"><a href="#como-empezar"><strong>Entra a Campus</strong></a>Inicia sesión o crea tu cuenta.</span></li>
+    <li><span class="doc-steps__icon"><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#key-round"></use></svg></span><span class="doc-steps__text"><a href="#como-empezar"><strong>Conecta tu IA</strong></a>Autoriza el conector remoto.</span></li>
+    <li><span class="doc-steps__icon"><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#message-circle"></use></svg></span><span class="doc-steps__text"><a href="#que-puedes-preguntar"><strong>Pregunta</strong></a>Por tus tareas, notas o materiales.</span></li>
+  </ol>
   <h2 id="chatgpt-gratis-upc">¿Puedo tener ChatGPT gratis estando en la UPC?</h2>
   <p>Sí. Puedes usar el plan gratuito de ChatGPT con tu propia cuenta; no necesitas ser estudiante de la UPC para acceder a ese plan. ChatGPT Plus es una suscripción distinta y no está incluida en Campus. Si buscas un beneficio institucional, confirma su disponibilidad y condiciones con la universidad.</p>
+  <details class="doc-more"><summary>Ver más sobre el plan gratuito</summary>
   <p>Consulta la <a class="prose-link" href="https://help.openai.com/en/articles/9275245-chatgpt-free-tier-faq" target="_blank" rel="noopener noreferrer">información oficial del plan gratuito de ChatGPT</a>. Para conectar tu Aula Virtual mediante Campus, revisa por separado el plan Campus Plus y la compatibilidad del conector con tu cuenta de IA.</p>
+  </details>
   <p class="doc-entry-note"><strong>Con Campus Plus:</strong> conector alojado y consultas ilimitadas por MCP. La disponibilidad en tu IA depende de su cuenta y plan.</p>
   <p>Para entrar al portal oficial o conocer qué puedes consultar, revisa <a class="prose-link" href="/blackboard-upc/">la guía de Blackboard UPC: acceso, tareas y notas</a>.</p>
-  <p><a class="button" href="/app/copilot/">Conectar Campus a tu IA</a></p>
 
   <h2 id="para-quien">Para quién es esto</h2>
   <p>Puedes usar el conector alojado desde tu IA o ejecutar el CLI en tu equipo. Esta comparación te ayuda a elegir.</p>
@@ -53,23 +60,36 @@
   <p>La conexión remota usa el servicio hospedado de Campus. Verifica que tu plan del asistente admita la conexión MCP por internet.</p>
 
   <h2 id="seguridad">Qué pasa con tu contraseña</h2>
+  <ul class="doc-tiles doc-tiles--3">
+    <li><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#lock-keyhole"></use></svg><strong>Tu contraseña no pasa por Campus</strong><span>Entras en la página de tu universidad.</span></li>
+    <li><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#shield-check"></use></svg><strong>Solo consultas autorizadas</strong><span>Cursos, tareas y notas; nunca credenciales.</span></li>
+    <li><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#power"></use></svg><strong>Desconectas cuando quieras</strong><span>Campus deja de poder consultar tu campus.</span></li>
+  </ul>
+  <details class="doc-more"><summary>Ver el detalle</summary>
   <p>No la tocamos. El inicio de sesión ocurre en la página de la propia universidad, con el mismo formulario de Microsoft de siempre, y tu contraseña nunca pasa por Campus ni por ChatGPT.</p>
   <p>Lo que viaja después son consultas concretas y ya autorizadas: tus cursos, tus tareas, tus notas. ChatGPT recibe permiso para preguntar, nunca tus credenciales. Puedes desconectar cuando quieras y Campus deja de poder consultar tu campus.</p>
   <p>El <a class="prose-link" href="https://github.com/alejooroncoy/campus-cli" target="_blank" rel="noreferrer">repositorio de Campus CLI</a> explica cómo se autoriza y usa la sesión para las consultas locales.</p>
 
+  </details>
+
   <h2 id="que-puedes-preguntar">Qué puedes preguntar</h2>
-  <ul>
-    <li>¿Qué tengo que entregar esta semana y qué pesa más en la nota?</li>
-    <li>¿Cuál es mi promedio en este curso y qué me falta para subirlo?</li>
-    <li>¿Qué dice el enunciado del trabajo final? Compáralo con lo que llevo escrito.</li>
-    <li>¿Hay anuncios nuevos que cambien alguna fecha?</li>
-    <li>Resume el material de la semana 8 de este curso.</li>
-  </ul>
-  <p>Esa penúltima es la que más cambia las cosas: <a class="prose-link" href="/blog/revisar-tu-entrega-contra-el-enunciado/">revisar tu avance contra el enunciado y la rúbrica antes de entregar</a>.</p>
+  <figure class="doc-chat" aria-label="Ejemplos de preguntas">
+    <figcaption><span class="doc-chat__dot"></span>ChatGPT <em>con Campus conectado</em></figcaption>
+    <p class="doc-chat__msg">¿Qué tengo que entregar esta semana y qué pesa más en la nota?</p>
+    <p class="doc-chat__msg">¿Cuál es mi promedio en este curso y qué me falta para subirlo?</p>
+    <p class="doc-chat__msg">¿Qué dice el enunciado del trabajo final? Compáralo con lo que llevo escrito.</p>
+    <p class="doc-chat__msg">¿Hay anuncios nuevos que cambien alguna fecha?</p>
+    <p class="doc-chat__msg">Resume el material de la semana 8 de este curso.</p>
+  </figure>
+  <p>Esa tercera es la que más cambia las cosas: <a class="prose-link" href="/blog/revisar-tu-entrega-contra-el-enunciado/">revisar tu avance contra el enunciado y la rúbrica antes de entregar</a>.</p>
 
   <h2 id="como-empezar">Cómo empezar</h2>
   <p>Empieza desde la app web con tu cuenta Campus. Free incluye reseñas, panel y 25 consultas de bienvenida en la web y 10 de prueba en el conector MCP; Plus suma 100 consultas diarias en la web y consultas ilimitadas por MCP.</p>
-  <ol><li>Entra a Campus e inicia sesión o crea tu cuenta.</li><li>Abre “Conectar Campus con mi IA” y sigue los pasos de tu asistente.</li><li>Autoriza tu cuenta y pregunta por tus cursos, tareas o materiales.</li></ol>
+  <ol class="doc-steps doc-steps--3">
+    <li><span class="doc-steps__icon"><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#user"></use></svg></span><span class="doc-steps__text">Entra a Campus e inicia sesión o crea tu cuenta.</span></li>
+    <li><span class="doc-steps__icon"><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#sparkles"></use></svg></span><span class="doc-steps__text">Abre “Conectar Campus con mi IA” y sigue los pasos de tu asistente.</span></li>
+    <li><span class="doc-steps__icon"><svg class="site-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#message-circle"></use></svg></span><span class="doc-steps__text">Autoriza tu cuenta y pregunta por tus cursos, tareas o materiales.</span></li>
+  </ol>
   <p>Campus Plus cuesta S/10 al mes para los primeros 25 fundadores; S/15 después, sin cobro automático. <a class="prose-link" href="/#planes">Ver los planes y sus condiciones</a>.</p>
   <p><a class="button" href="/app/copilot/">Conectar Campus a tu IA</a></p>
 

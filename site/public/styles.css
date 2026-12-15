@@ -1797,3 +1797,21 @@ details p { max-width: 580px; padding: 0 22px 22px; margin: 0; color: var(--mute
 .doc-page .doc-more[open] summary::after{content:"\2212"}
 .doc-page .doc-more p{max-width:none}
 @media(max-width:760px){.doc-page .doc-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.doc-page .doc-steps{grid-template-columns:1fr}.doc-page .doc-clients{grid-template-columns:1fr}.doc-page .doc-clients a{flex-direction:row;justify-content:flex-start;text-align:left;gap:14px;padding:16px}.doc-page .doc-clients img{margin:0}.doc-page .doc-clients a strong+span{margin-left:auto}.doc-page .doc-chat__msg{max-width:96%}}
+
+/* Capturas reales dentro de las páginas de guía */
+.doc-page .doc-shots{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:18px;align-items:start;margin:22px 0 28px}
+.doc-page .doc-shots figure{margin:0;display:flex;flex-direction:column;gap:10px}
+.doc-page .doc-shots img{display:block;width:100%;height:auto;border:1px solid #d5e3e7;border-radius:14px;box-shadow:0 14px 34px rgba(16,42,58,.08);background:#fff}
+.doc-page .doc-shots figcaption{color:#506d7f;font-size:14.5px;line-height:1.45}
+.doc-page .doc-shots figcaption strong{color:var(--green)}
+@media(max-width:700px){.doc-page .doc-shots{grid-template-columns:1fr}}
+
+/* Guías de cliente: resumen en 3 pasos */
+.doc-page .doc-steps--3{grid-template-columns:repeat(3,minmax(0,1fr));margin:28px 0}
+.doc-page .doc-steps--3 li{padding:18px}
+.doc-page .doc-steps__text a{display:block;margin-bottom:4px;text-decoration:none}
+.doc-page .doc-steps__text strong{color:var(--ink);font-size:17px}
+.doc-page .doc-steps__text a:hover strong{color:var(--green)}
+@media(max-width:760px){.doc-page .doc-steps--3{grid-template-columns:1fr}}
+.doc-page .doc-tiles--3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:760px){.doc-page .doc-tiles--3{grid-template-columns:1fr}}
