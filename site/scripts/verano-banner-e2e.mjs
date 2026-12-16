@@ -28,15 +28,41 @@ const eventosBoton = () => JSON.parse(sessionStorage.getItem('campus-analytics-d
   .filter(item => item.properties.location === 'verano_banner');
 try {
   for (const [ruta, programa] of [['/upc/verano-2027/', 'pregrado'], ['/upc/verano-2027/epe/', 'epe']]) {
-    for (const { variante, width } of [
-      { variante: 'control', width: 390 }, { variante: 'test', width: 320 },
-      { variante: 'test', width: 390 }, { variante: 'test', width: 1280 },
+    for (const { variante, width, cents, remaining, cupos } of [
+      { variante: 'control', width: 390, cents: 1000, remaining: 18, cupos: 'Quedan 18 de los 25 cupos a este precio.' },
+      { variante: 'test', width: 320, cents: 1000, remaining: 1, cupos: 'Queda 1 cupo de los 25 a este precio.' },
+      { variante: 'test', width: 390, cents: 1500, remaining: 0, cupos: 'Se completaron los 25 cupos de fundador.' },
+      { variante: 'test', width: 1280, cents: 1000 },
+      { variante: 'test', width: 320 },
     ]) {
       const context = await browser.newContext({viewport:{width,height:844}, serviceWorkers:'block'});
       const page = await context.newPage(), errores = [];
       page.on('pageerror', error => errores.push(error.message));
       await page.route(url => !url.href.startsWith(base), route => route.abort());
+      const configPath = '/api/app/plus/config/';
+      await page.route(base + configPath, route => cents === undefined
+        ? route.fulfill({ status: 503 })
+        : route.fulfill({ json: { enabled: true, firstMonthCents: cents, monthlyPriceCents: 1500,
+            ...(remaining === undefined ? {} : { founderSlots: { limit: 25, remaining } }) } }));
+      const configResponse = page.waitForResponse(base + configPath);
       await page.goto(`${base}${ruta}?variante=${variante}`);
+      await configResponse;
+      const precio = page.locator('[data-reserva-precio]');
+      if (cents === undefined) {
+        assert.ok(await precio.getByText('Precio al continuar').isVisible());
+        assert.equal(await precio.locator('strong:visible').count(), 0);
+      } else {
+        const monto = precio.locator('strong:visible');
+        await monto.waitFor();
+        assert.equal(await precio.locator('[data-reserva-precio-vigente]').textContent(), `S/${cents / 100} al mes`);
+      }
+      const contador = page.locator('[data-reserva-cuenta]');
+      if (cupos) {
+        await contador.waitFor();
+        assert.equal(await contador.textContent(), cupos);
+      } else {
+        assert.equal(await contador.isVisible(), false);
+      }
       const cuerpo = page.locator('[data-reserva-cuerpo]');
       if (variante === 'test') await cuerpo.scrollIntoViewIfNeeded();
       const texto = width < 761 ? textos[variante] : textos.control;
@@ -80,7 +106,7 @@ try {
       await context.close();
     }
   }
-  console.log('verano-banner-e2e: variantes, diseño móvil y vista → clic en Pregrado y EPE, OK');
+  console.log('verano-banner-e2e: precio, cupos, variantes, diseño móvil y vista → clic en Pregrado y EPE, OK');
 } finally {
   await browser.close();
   server.close();
