@@ -10,8 +10,27 @@ import Base from '../../layouts/Base.astro';
  * vendidos porque esa cifra no se publica.
  */
 const url = 'https://campuscli.com/empezar/';
+// Directo a crear la cuenta: el panel de conexión, sin sesión, se sentía como no haber avanzado.
+const signup = '/api/app/auth/start/?return=%2Fapp%2Fcopilot%2F';
 const title = 'Empieza con Campus: tu universidad, conectada a tu IA';
 const description = 'Campus conecta tu Aula Virtual con tu IA: pregúntale por tus tareas, notas y fechas desde ChatGPT, Claude o Gemini y responde con tus datos. Empieza gratis; Plus con una semana gratis y un mes guardado.';
+// El hero enseña las funciones sin obligar a bajar: un ejemplo por momento, que rota solo.
+const momentos = [
+  { id: 'entrega', campito: 'campito-tarea-v1-256', tab: 'Tu entrega', ask: '¿Qué tengo que tener en cuenta para mi entrega del viernes?',
+    lead: 'Para el Informe de avance:',
+    lines: [['Blackboard', 'Máximo 8 páginas, formato APA 7.'], ['Clase · min 42', 'El profe pidió incluir costos reales del caso.'], ['Rúbrica', 'Te falta el anexo de riesgos.']] },
+  { id: 'clase', campito: 'campito-clase-v1-256', tab: 'En clase', ask: '¿De qué me perdí? Me distraje un rato.',
+    lead: 'Mientras no estabas:',
+    lines: [['Min 48', 'Explicó el VAN: si sale negativo, el proyecto pierde valor.'], ['Min 51', 'Dijo «esto viene en el parcial».']],
+    note: 'En vivo en UClass de la UPC. Primera clase gratis, luego con Plus.' },
+  { id: 'examen', campito: 'campito-cuaderno-v1-256', tab: 'Examen', ask: '¿Qué dijo sobre flujo de caja para la PC1?',
+    lead: 'Del minuto 22 al 35 de la semana 3:',
+    lines: [['Grabación', 'Cómo armarlo y el error más común al proyectar ingresos.'], ['Sílabo', 'Entra en la PC1.']],
+    note: 'Las grabaciones son parte de Plus.' },
+  { id: 'semana', campito: 'campu-wave-v2-480', tab: 'Tu semana', ask: '¿Qué tengo pendiente esta semana?',
+    lead: 'Dos entregas y una PC:',
+    lines: [['Jueves', 'Entrega de Estadística, 11:59 p. m.'], ['Sábado', 'PC1 de Finanzas.'], ['Foro', 'Participación en Ética.']] },
+];
 const schemas = [
   { '@context': 'https://schema.org', '@type': 'WebPage', '@id': url + '#webpage', url, name: title, description, inLanguage: 'es-PE',
     breadcrumb: { '@id': url + '#breadcrumb' } },
@@ -23,33 +42,42 @@ const schemas = [
 ---
 <Base title={title} description={description} canonical={url} schemas={schemas} compact
   ogTitle="Tu universidad, en tu IA"
-  headerAction={{ label: 'Empezar gratis', href: '/app/copilot/' }}>
-  <link slot="head" rel="stylesheet" href="/empezar.css?v=2" />
+  headerAction={{ label: 'Ya tengo cuenta', href: '/app/copilot/' }}>
+  <link slot="head" rel="stylesheet" href="/empezar.css?v=10" />
   <main id="inicio" class="em">
     <section class="em-screen" aria-labelledby="em-title">
-      <h1 id="em-title">Tu universidad, <em>en tu IA.</em></h1>
+      <header class="em-intro">
+        <h1 id="em-title">Tu universidad, <em>en tu IA.</em></h1>
+        <p class="em-lead">Lee tu Blackboard y lo que dijo el profe. Tú solo preguntas.</p>
+      </header>
 
-      <figure class="em-chat" aria-label="Ejemplo de conversación">
-        <figcaption>Ejemplo</figcaption>
-        <p class="em-bubble em-bubble--ask">¿Qué tengo que tener en cuenta para mi entrega del viernes?</p>
-        <div class="em-bubble em-bubble--answer">
-          <p>Para el <strong>Informe de avance</strong>:</p>
-          <ul>
-            <li><span class="em-src">Blackboard</span> Máximo 8 páginas, formato APA 7.</li>
-            <li><span class="em-src">Clase · min 42</span> El profe pidió incluir costos reales del caso.</li>
-            <li><span class="em-src">Rúbrica</span> Te falta el anexo de riesgos.</li>
-          </ul>
+      <div class="em-action">
+        <a class="em-button" href={signup} data-em-cta="start">Empezar gratis con Google</a>
+        <p class="em-webview" data-em-webview hidden>¿Estás en Instagram o Facebook? Si Google no te deja entrar, abre el menú ⋯ y elige abrir en el navegador.</p>
+        <p class="em-under">10 consultas gratis en ChatGPT, Claude o Gemini. Sin tarjeta.</p>
+        <p class="em-fine">Plus: S/10 al mes para los primeros 25 fundadores, que conservan esa tarifa, y S/15 para el resto. Pagas, tienes una semana gratis, tu mes empieza cuando quieras y no se renueva solo. <a href="/terminos/">Términos</a></p>
+      </div>
+
+      <div class="em-demo" data-em-demo>
+        {momentos.map((m, i) => <img class:list={['em-campito', { 'is-on': i === 0 }]} data-em-campito={m.id} src={`/assets/campu/${m.campito}.webp`} alt="" width="128" height="128" />)}
+        <div class="em-tabs" role="group" aria-label="Elige un ejemplo">
+          {momentos.map((m, i) => <button type="button" data-em-tab={m.id} aria-pressed={i === 0 ? 'true' : 'false'}>{m.tab}</button>)}
         </div>
-      </figure>
-
-      <ul class="em-checks">
-        <li>Lee tu Blackboard y tus clases</li>
-        <li>Funciona con ChatGPT, Claude o Gemini</li>
-        <li>Lo conectas en un minuto</li>
-      </ul>
-
-      <a class="em-button" href="/app/copilot/" data-em-cta="start">Empezar gratis</a>
-      <p class="em-fine">Gratis para empezar. Plus cuesta S/10 al mes para los primeros 25 fundadores, que conservan esa tarifa, y S/15 para el resto. Pagas, tienes una semana gratis, tu mes empieza cuando quieras y no se renueva solo. <a href="/terminos/">Términos</a></p>
+        <div class="em-chat">
+          {momentos.map((m, i) => (
+            <div class:list={['em-panel', { 'is-on': i === 0 }]} data-em-panel={m.id}>
+              <p class="em-bubble em-bubble--ask">{m.ask}</p>
+              <div class="em-bubble em-bubble--answer">
+                <p><strong>{m.lead}</strong></p>
+                <ul>{m.lines.map(([src, text]) => <li><span class="em-src">{src}</span> {text}</li>)}</ul>
+              </div>
+              {m.note && <p class="em-note">{m.note}</p>}
+            </div>
+          ))}
+        </div>
+        <p class="em-example">Ejemplos con contenido ficticio.</p>
+      </div>
     </section>
   </main>
+  <script is:inline src="/empezar.js?v=3" defer></script>
 </Base>
