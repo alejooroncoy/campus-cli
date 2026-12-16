@@ -11,12 +11,12 @@ const href = `/app/plus/?utm_source=${origen}&utm_medium=web&utm_campaign=mes-gu
     <img src="/assets/campu/campito-clase-v1-256.webp" alt="" width="84" height="84" loading="lazy" />
     <div class="v-reserva-accion">
       <p class="v-reserva-precio" data-reserva-precio>
-        <span><strong data-reserva-monto>S/10</strong> fundadores</span>
-        <span><strong>S/15</strong> después</span>
+        <span data-reserva-precio-vigente hidden><strong data-reserva-monto></strong> por 30 días</span>
+        <span data-reserva-precio-pendiente>Precio al continuar</span>
       </p>
       <a class="v-boton" href={href} data-reserva-boton data-verano-programa={programa} data-analytics-section="verano_banner">Comprar mi mes de Plus</a>
     </div>
-    <p class="v-reserva-cuenta" data-reserva-cuenta>Precio fundador para los primeros 25.</p>
+    <p class="v-reserva-cuenta" data-reserva-cuenta hidden></p>
     <p class="v-reserva-nota" data-reserva-nota>Una semana gratis al confirmar tu pago. <span data-reserva-periodo>Después activa tus 30 días cuando quieras.</span> Tu mes guardado no vence.</p>
   </div>
   <div class="v-demo" role="img" aria-label="Ejemplo: le preguntas a tu IA qué entra en el parcial y responde con el minuto de la clase en que lo dijo el profe.">
@@ -27,6 +27,46 @@ const href = `/app/plus/?utm_source=${origen}&utm_medium=web&utm_campaign=mes-gu
 </section>
 <script>
   import { experimentVariant } from '../scripts/analytics.ts';
+  import { formatSoles, type PlusPricing } from '../scripts/plus-pricing.ts';
+
+  type Oferta = PlusPricing & { enabled?: boolean; founderSlots?: { limit: number; remaining: number } };
+
+  async function cargarOferta(reserva: HTMLElement) {
+    const monto = reserva.querySelector<HTMLElement>('[data-reserva-monto]');
+    const precio = reserva.querySelector<HTMLElement>('[data-reserva-precio-vigente]');
+    const pendiente = reserva.querySelector<HTMLElement>('[data-reserva-precio-pendiente]');
+    const cuenta = reserva.querySelector<HTMLElement>('[data-reserva-cuenta]');
+    if (!monto || !precio || !pendiente || !cuenta) return;
+
+    try {
+      const response = await fetch('/api/app/plus/config/', { signal: AbortSignal.timeout(5000) });
+      if (!response.ok) return;
+      const { enabled, firstMonthCents, founderSlots } = await response.json() as Oferta;
+      if (enabled !== true || typeof firstMonthCents !== 'number' || !Number.isSafeInteger(firstMonthCents) || firstMonthCents <= 0) return;
+
+      monto.textContent = formatSoles(firstMonthCents);
+      precio.hidden = false;
+      pendiente.hidden = true;
+      if (!founderSlots) return;
+
+      const { limit, remaining } = founderSlots;
+      if (!Number.isSafeInteger(limit) || !Number.isSafeInteger(remaining) || limit < 1 || remaining < 0 || remaining > limit) return;
+      if (remaining === 0) {
+        cuenta.textContent = `Se completaron los ${limit} cupos de fundador.`;
+      } else {
+        cuenta.textContent = remaining === 1
+          ? `Queda 1 cupo de los ${limit} a este precio.`
+          : `Quedan ${remaining} de los ${limit} cupos a este precio.`;
+      }
+      cuenta.hidden = false;
+    } catch {
+      // El checkout puede comprobar el importe si la consulta pública falla.
+    }
+  }
+
+  const reserva = document.querySelector<HTMLElement>('[data-reserva]');
+  if (reserva) void cargarOferta(reserva);
+
   // Pedir el flag antes de que el texto sea visible para minimizar el cambio en pantalla.
   const cuerpo = document.querySelector<HTMLElement>('[data-reserva-cuerpo]');
   if (cuerpo && matchMedia('(max-width: 760px)').matches) {
