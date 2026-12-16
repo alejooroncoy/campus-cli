@@ -63,6 +63,13 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     await page.locator('[data-calculate]').click();
     assert.equal(await page.locator('[data-result] strong').innerText(), '16.80');
     assert.equal(await page.locator('[data-tool-result-cta]').isVisible(), true);
+    const gradesLink = page.getByRole('link', { name: 'Consultar mis notas con Campus' });
+    const gradesDestination = new URL(await gradesLink.getAttribute('href'), origin);
+    assert.equal(gradesDestination.pathname, '/app/asistente/');
+    assert.deepEqual([...gradesDestination.searchParams], [
+      ['pregunta', '¿Qué notas tengo publicadas en mis cursos de Blackboard?'],
+    ]);
+    assert.equal(await gradesLink.getAttribute('rel'), 'nofollow');
     await inputs.nth(0).locator('input').nth(1).fill('0');
     assert.equal(await page.locator('[data-tool-result-cta]').isVisible(), false, 'An edited result must not keep a stale next step');
     await page.locator('[data-calculate]').click();
