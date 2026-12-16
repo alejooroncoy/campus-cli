@@ -54,7 +54,7 @@ try {
       } else {
         const monto = precio.locator('strong:visible');
         await monto.waitFor();
-        assert.equal(await monto.textContent(), `S/${cents / 100}`);
+        assert.equal(await precio.locator('[data-reserva-precio-vigente]').textContent(), `S/${cents / 100} al mes`);
       }
       const contador = page.locator('[data-reserva-cuenta]');
       if (cupos) {
