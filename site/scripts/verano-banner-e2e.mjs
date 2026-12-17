@@ -20,10 +20,6 @@ const server = createServer(async (req, res) => {
 await new Promise(done => server.listen(0, '127.0.0.1', done));
 const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({headless:true});
-const textos = {
-  control: 'Campito guarda lo que dijo el profe. Pregúntaselo a tu IA, que también lee tu Blackboard.',
-  test: 'Con Plus, Campito guarda lo que dijo el profe para que puedas repasar con tu IA.',
-};
 const eventosBoton = () => JSON.parse(sessionStorage.getItem('campus-analytics-debug') ?? '[]')
   .filter(item => item.properties.location === 'verano_banner');
 try {
@@ -63,14 +59,13 @@ try {
       } else {
         assert.equal(await contador.isVisible(), false);
       }
-      const cuerpo = page.locator('[data-reserva-cuerpo]');
-      if (variante === 'test') await cuerpo.scrollIntoViewIfNeeded();
-      const texto = width < 761 ? textos[variante] : textos.control;
-      await page.waitForFunction(esperado => document.querySelector('[data-reserva-cuerpo]')?.textContent?.trim() === esperado, texto);
+      const boton = page.locator('[data-reserva-boton]');
+      if (variante === 'test') await boton.scrollIntoViewIfNeeded();
+      const texto = width < 761 && variante === 'test' ? 'Repasa con IA · Plus' : 'Comprar mi mes de Plus';
+      await page.waitForFunction(esperado => document.querySelector('[data-reserva-boton]')?.textContent?.trim() === esperado, texto);
       assert.equal((await page.locator('[data-reserva-gancho]').textContent()).trim(), '«Esto entra en el parcial». ¿Lo escuchaste?');
       assert.equal((await page.locator('[data-reserva-pregunta]').textContent()).trim(), '¿Qué dijo el profe que entra en el parcial?');
       assert.match(await page.locator('[data-reserva-boton]').getAttribute('href'), /^\/app\/plus\/\?utm_source=/);
-      const boton = page.getByRole('link', {name:'Comprar mi mes de Plus'});
       const layout = await boton.evaluate(element => {
         const bounds = element.getBoundingClientRect();
         const priceElement = document.querySelector('[data-reserva-precio]');
