@@ -40,6 +40,7 @@ export const events = new Set([
 export const experiments: Record<string, readonly string[]> = {
   'campito-hero-angle': ['control', 'ponte-al-dia', 'trabajo'],
   'verano-banner-beneficio-plus': ['control', 'test'],
+  'verano-boton-beneficio-plus': ['control', 'test'],
   // Muro del asistente sin cuenta: el actual contra uno que enseña una respuesta de ejemplo antes de pedir la cuenta.
   'guest-wall-preview': ['control', 'preview'],
 };
