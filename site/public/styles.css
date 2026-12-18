@@ -1815,3 +1815,21 @@ details p { max-width: 580px; padding: 0 22px 22px; margin: 0; color: var(--mute
 @media(max-width:760px){.doc-page .doc-steps--3{grid-template-columns:1fr}}
 .doc-page .doc-tiles--3{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:760px){.doc-page .doc-tiles--3{grid-template-columns:1fr}}
+
+/* CLI: ventana de terminal y tarjetas de comandos */
+.doc-page .doc-terminal{margin:24px 0}
+.doc-page .doc-terminal__bar{display:flex;align-items:center;gap:7px;margin:0;padding:11px 16px;border-radius:8px 8px 0 0;background:#24363d;color:#9fb9c3;font-size:13px}
+.doc-page .doc-terminal__bar span{width:11px;height:11px;border-radius:50%;background:#4d646e}
+.doc-page .doc-terminal pre{margin:0;border-radius:0 0 8px 8px}
+.doc-page .doc-tiles--2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.doc-page .doc-tiles code{font-size:14px;font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+@media(max-width:760px){.doc-page .doc-tiles--2{grid-template-columns:1fr}}
+
+/* Blog: listas numeradas como pasos y tablas */
+.article>ol{list-style:none;counter-reset:paso;padding:0}
+.article>ol>li{position:relative;counter-increment:paso;margin:0 0 10px;padding:14px 16px 14px 56px;border:1px solid #d5e3e7;border-radius:12px;background:#fff}
+.article>ol>li::before{content:counter(paso);position:absolute;left:14px;top:15px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--sky-pale);color:#0e7da0;font-size:14px;font-weight:700}
+.article>table{width:100%;margin:0 0 24px;border-collapse:collapse;border:1px solid #d5e3e7;background:#fff;font-size:16px}
+.article>table th,.article>table td{padding:11px 14px;border-bottom:1px solid #e3edf0;text-align:left;color:#3d5a6b}
+.article>table th{background:#eef6f8;color:var(--ink);font-size:14px}
+.article>table td:last-child,.article>table th:last-child{text-align:right;white-space:nowrap}
