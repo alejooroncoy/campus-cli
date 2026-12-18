@@ -4,7 +4,7 @@ import {resolve,extname} from 'node:path';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 const root=resolve('dist');
-const server=createServer(async(req,res)=>{try{let file=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!file.startsWith(root+'/'))throw Error();if((await stat(file)).isDirectory())file=resolve(file,'index.html');res.writeHead(200,{'content-type':({'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'})[extname(file)]??'application/octet-stream'});res.end(await readFile(file));}catch{res.writeHead(404);res.end();}});
+const server=createServer(async(req,res)=>{try{let file=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(file!==root&&!file.startsWith(root+'/'))throw Error();if((await stat(file)).isDirectory())file=resolve(file,'index.html');res.writeHead(200,{'content-type':({'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'})[extname(file)]??'application/octet-stream'});res.end(await readFile(file));}catch{res.writeHead(404);res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base=`http://127.0.0.1:${server.address().port}`,now=Date.parse('2026-12-09T15:00:00Z'),day=86400000;
 const browser=await chromium.launch({headless:true});
@@ -124,7 +124,8 @@ try{
   console.log(`${width}px: S/10 y S/15, revisión de pago, semana vigente/vencida, activación y reintento.`);
  }
  const page=await browser.newPage();await page.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
- await page.goto(base+'/');
+ const home=await page.goto(base+'/');
+ assert.equal(home?.status(),200,'la ruta de la portada sirve el HTML de la prueba');
  const plans=page.locator('#planes');
  assert.match(await plans.innerText(),/En Perú, paga con Yape, Plin o tarjeta\. Fuera de Perú, paga con tarjeta\. Sin renovación automática\./);
  for(const copy of await page.locator('.trial-line').allTextContents())assert.doesNotMatch(copy,/sin tarjeta/i);
