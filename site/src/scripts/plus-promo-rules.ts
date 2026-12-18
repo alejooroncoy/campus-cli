@@ -1,10 +1,11 @@
 import type { CampusSession } from './campus-session';
-import { formatSoles, type PlusPricing } from './plus-pricing.ts';
+import { formatMoney, type PlusCurrency, type PlusPricing } from './plus-pricing.ts';
 
 // Reglas de la oferta del primer mes dentro de la app, sin DOM: se prueban en Node.
 
 export type PromoConfig = PlusPricing & { ordersAvailable?: boolean };
 export type PromoState = {
+  currency?: PlusCurrency;
   firstMonthCents?: number; blocked?: boolean; unavailable?: boolean; enabled?: boolean; eligible?: boolean; currentPlan?: string;
   orders?: { status?: string; paymentMethod?: string; manualActivation?: boolean }[]; savedMonths?: { id: string }[];
 };
@@ -26,7 +27,7 @@ export function promoOffer(session: Pick<CampusSession, 'authenticated' | 'plan'
   // Una cotización anterior (transferencia sin mes guardado) conserva sus condiciones: la oferta no puede prometerle la semana gratis.
   if ((state.orders ?? []).some(order => order.status === 'quoted' && !order.manualActivation)) return null;
   if (!config.manualActivation || state.savedMonths?.length || !Number.isSafeInteger(state.firstMonthCents) || state.firstMonthCents! <= 0) return null;
-  const price = formatSoles(state.firstMonthCents!);
+  const price = formatMoney(state.firstMonthCents!, state.currency ?? config.currency ?? 'PEN');
   return { copy: `Paga ${price}, recibe una semana gratis y activa tu mes cuando quieras`, price, amountCents: state.firstMonthCents! };
 }
 

@@ -233,7 +233,15 @@ function initPage() {
     if (profileAuthenticated) profileAuthenticated.hidden = true;
     if (universityInput && !universityInput.value && selected) universityInput.value = universityLabel(selected);
     const declared = document.querySelector<HTMLInputElement>('[data-app-university-not-listed]');
+    const countryWrap = document.querySelector<HTMLElement>('[data-app-university-country-wrap]');
+    const countrySelect = document.querySelector<HTMLSelectElement>('[data-app-university-country]');
     if (declared && selected) declared.checked = selected.id === null;
+    if (countrySelect && selected?.country) countrySelect.value = selected.country === 'PE' ? 'PE' : 'ZZ';
+    if (countryWrap && declared) countryWrap.hidden = !declared.checked;
+    if (declared && countryWrap && !declared.dataset.countryBound) {
+      declared.dataset.countryBound = 'true';
+      declared.addEventListener('change', () => { countryWrap.hidden = !declared.checked; });
+    }
     if (selected) setUniversityStatus('Conservamos tu elección. Guarda para continuar.');
     if (!universityChoices.length && universitiesLoading) universitiesLoading.hidden = false;
     void loadUniversities(universityOptions).then(() => { if (universitiesLoading) universitiesLoading.hidden = true; })
@@ -399,7 +407,8 @@ function initPage() {
     if (universityForm.dataset.saving === 'true') return;
     const matches = universitySearchMatches(universityChoices, universityInput?.value ?? '');
     const declared = document.querySelector<HTMLInputElement>('[data-app-university-not-listed]')?.checked;
-    const choice = declared ? declaredUniversity(universityInput?.value) : matches[0];
+    const declaredCountry = document.querySelector<HTMLSelectElement>('[data-app-university-country]')?.value;
+    const choice = declared ? declaredUniversity(universityInput?.value, declaredCountry) : matches[0];
     if (!choice || !declared && matches.length !== 1) {
       setUniversityStatus(matches.length > 1 ? 'UP identifica a dos universidades. Elige Universidad de Palermo (Argentina) o Universidad del Pacífico (Perú).' : "Elige una universidad de las sugerencias.");
       universityInput?.focus();
