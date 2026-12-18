@@ -260,21 +260,56 @@ function mount(){
       }else{
         const manualQuote=state.orders.some(order=>order.status==='quoted'&&!order.paymentMethod);
         const qr = Boolean(state.flowAvailable && !manualQuote && transferAllowed);readyQr=qr;
+        const effectiveCurrency = openPrice?.currency ?? state.currency ?? 'PEN';
+        const effectiveCents = openPrice?.amountCents ?? state.firstMonthCents ?? config.firstMonthCents ?? (effectiveCurrency==='USD'?500:1500);
+        const priceText = money(effectiveCents, effectiveCurrency);
+        text('ready-amount', priceText);
+        const headingPrice = root.querySelector<HTMLElement>('.app-page-heading [data-plus-price]');
+        if (headingPrice) headingPrice.hidden = true;
         find('ready-copy').hidden = manualActivation || !qr || Boolean(reserve);
         find('manual-offer').hidden=!manualActivation;
         find('ready-reservation').hidden = !reserve;
-        text('ready-title',manualActivation?'Compra tu mes y actívalo cuando quieras.':reserve?'Reserva tu Campito.':state.subscription&&!state.subscription.isTest?'Renueva tu mes.':'Así activas tu mes.');
+        text('ready-title',manualActivation?'Actívalo cuando quieras.':reserve?'Reserva tu Campito.':state.subscription&&!state.subscription.isTest?'Renueva tu mes.':'Así activas tu mes.');
         if(reserve)text('reservation-copy',offerCopy(reserve,config));
         // The three steps are for a first payment; someone renewing already knows them.
         const offerCard=state.cardAvailable===true&&!quoted;
         find('manual-overview').hidden = !transferAllowed || Boolean(reserve) || qr || offerQr || offerCard || Boolean(state.subscription&&!state.subscription.isTest);
-        find('checkout-card').hidden=!offerCard;
-        find('checkout-card').classList.toggle('app-button--secondary',transferAllowed);
-        find('checkout-qr').hidden=!offerQr;
-        const manualButton=find('checkout');
-        manualButton.hidden=!transferAllowed&&!quoted;
-        manualButton.classList.toggle('app-button--secondary',offerQr);
-        manualButton.textContent=quoted?'Retomar instrucciones de pago':offerQr?'Transferir y subir comprobante':offerCard?'Pagar con Yape o Plin':reserve?'Revisar mi reserva':state.subscription?'Renovar mi mes':qr?'Pagar con Yape o Plin':'Ver precio y cómo pagar';
+        const qrButton = find<HTMLButtonElement>('checkout-qr');
+        const cardButton = find<HTMLButtonElement>('checkout-card');
+        const manualButton = find<HTMLButtonElement>('checkout');
+        const altWrap = find<HTMLElement>('alt-actions');
+        const ctaStack = cardButton.closest<HTMLElement>('.plus-cta-stack') ?? altWrap.parentElement!;
+
+        qrButton.hidden = !offerQr;
+        qrButton.textContent = `Pagar ${priceText} con Yape o Plin`;
+
+        const cardIsPrimary = offerCard && !offerQr;
+        cardButton.hidden = !offerCard;
+        cardButton.textContent = cardIsPrimary ? `Pagar ${priceText} con tarjeta` : 'Tarjeta';
+        cardButton.classList.toggle('plus-cta-primary', cardIsPrimary);
+        cardButton.classList.toggle('app-button', cardIsPrimary);
+        cardButton.classList.toggle('plus-alt-link', !cardIsPrimary);
+        if (cardIsPrimary) {
+          ctaStack.insertBefore(cardButton, altWrap);
+        } else if (offerCard) {
+          altWrap.insertBefore(cardButton, manualButton);
+        }
+
+        const showManual = transferAllowed || Boolean(quoted);
+        const manualIsPrimary = showManual && !offerQr && !cardIsPrimary;
+        manualButton.hidden = !showManual;
+        manualButton.classList.toggle('plus-alt-link', !manualIsPrimary);
+        manualButton.classList.toggle('plus-alt-link--primary', manualIsPrimary);
+        manualButton.textContent = quoted ? 'Retomar instrucciones de pago'
+          : manualIsPrimary ? `Pagar ${priceText} con Yape o Plin`
+          : 'Subir comprobante';
+        const hasAlt = (offerCard && !cardIsPrimary) || (showManual && !manualIsPrimary);
+        altWrap.hidden = !hasAlt;
+        if (manualIsPrimary) {
+          ctaStack.insertBefore(manualButton, altWrap);
+        } else {
+          altWrap.appendChild(manualButton);
+        }
         show('ready');
         if (!transferAllowed && !offerCard && !quoted) {
           message('El pago con tarjeta en dólares aún no está disponible para tu cuenta.', true);

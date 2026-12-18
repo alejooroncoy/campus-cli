@@ -38,12 +38,12 @@ try{
  for(const width of [390,1280]){
   for(const price of [1000,1500]){
    const s=await scenario(width,{price});const ready=s.page.locator('[data-plus-view=ready]:visible');await ready.waitFor({timeout:5000}).catch(async e=>{console.log({errors:s.errors,body:(await s.page.locator('[data-plus-root]').innerText()).slice(0,1500)});throw e;});
-   assert.match(await ready.innerText(),/una semana gratis/i);assert.match(await ready.innerText(),/cuando quieras/);
-   assert.match(await s.page.locator('[data-plus-root] > section:first-child [data-plus-price]').innerText(),new RegExp(`S/${price/100} por mes`));
-   assert.ok(await ready.getByRole('button',{name:'Transferir y subir comprobante'}).isVisible());
-   assert.ok(await ready.getByRole('button',{name:'Pagar con tarjeta'}).isVisible());
+   assert.match(await ready.innerText(),/7 días gratis/i);assert.match(await ready.innerText(),/cuando quieras/);
+   assert.equal(await ready.locator('[data-plus-ready-amount]').innerText(),`S/${price/100}`);
+   assert.ok(await ready.getByRole('button',{name:'Subir comprobante'}).isVisible());
+   assert.ok(await ready.getByRole('button',{name:'Tarjeta'}).isVisible());
    assert.equal(await s.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-   await ready.getByRole('button',{name:'Pagar con QR de Yape o Plin'}).click();
+   await ready.getByRole('button',{name:`Pagar S/${price/100} con Yape o Plin`}).click();
    const payment=s.page.locator('[data-plus-view=flow]:visible');await payment.waitFor();
    assert.equal(new URL(s.page.url()).origin,base,'el monto se revisa antes de salir a Flow');
    assert.equal(await payment.locator('[data-plus-flow-amount]').innerText(),`S/${price/100}`);
@@ -61,7 +61,7 @@ try{
   const fallback=await scenario(width,{failQr:true});
   await fallback.page.locator('[data-plus-checkout-qr]').click();
   await fallback.page.getByText(/No pudimos abrir el QR/).waitFor();
-  await fallback.page.getByRole('button',{name:'Transferir y subir comprobante'}).click();
+  await fallback.page.getByRole('button',{name:'Subir comprobante'}).click();
   await fallback.page.locator('[data-plus-form]:visible').waitFor();
   assert.deepEqual(fallback.sent,[{payment:'qr'},{payment:'transfer'}]);
   await fallback.page.clock.setFixedTime(now+31*60000);

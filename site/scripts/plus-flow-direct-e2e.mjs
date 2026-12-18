@@ -60,7 +60,7 @@ try {
     const {context,page,result} = await scenario(390,[],path);
     await page.locator('[data-plus-view=ready]:visible').waitFor({timeout:5000});
     if (path.endsWith('/checkout')) {
-      await page.getByRole('button',{name:'Pagar con Yape o Plin',exact:true}).click();
+      await page.getByRole('button',{name:/^Pagar S\/\d+ con Yape o Plin$/}).click();
       await page.locator('[data-plus-message][data-error=true]').waitFor({timeout:5000});
       assert.equal(result.attempts,1,'A failed order must never be posted twice');
     } else assert.equal(result.attempts,2,'A transient read failure gets one retry');
@@ -78,7 +78,7 @@ try {
       assert.equal(await page.locator('[data-plus-survey]').isHidden(), true);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       // Pulsar pagar abre Flow directamente: el QR está allí, no en una pantalla intermedia.
-      await page.getByRole('button', {name:'Pagar con Yape o Plin', exact:true}).click();
+      await page.getByRole('button', {name:/^Pagar S\/\d+ con Yape o Plin$/}).click();
       await page.waitForURL(url => url.hostname === 'sandbox.flow.cl');
       assert.equal(result.flowOpened, true);
       assert.equal(result.checkouts, 1);
