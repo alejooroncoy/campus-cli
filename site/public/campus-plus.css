@@ -87,7 +87,11 @@
 .plus-history__note{color:#963f32!important}
 @media(max-width:600px){.plus-actions{display:grid;justify-items:stretch}.plus-link-button{justify-self:center}}
 .plus-page .plus-history-block h2{font-size:20px}
-.plus-benefits{display:grid;gap:0;padding:16px 18px;border:1px solid #d2e1e7;border-radius:14px;background:#f7fafb}
+.plus-benefits{display:grid;gap:14px;padding:16px 18px;border:1px solid #d2e1e7;border-radius:14px;background:#f7fafb}
+.plus-example{display:grid;gap:4px;padding:12px 14px;border:1px solid #d9e9ef;border-radius:10px;background:#fff}
+.plus-example__label{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#08718e}
+.plus-example__q{font-size:14px;font-weight:700;color:#102a3a;line-height:1.4}
+.plus-example__a{font-size:13px;color:#506d7f;line-height:1.45}
 .plus-benefits ul{margin:0;padding:0;list-style:none;display:grid;gap:10px;font-size:15px;line-height:1.45;color:#102a3a;font-weight:500}
 .plus-benefits li{display:flex;align-items:center;gap:10px}
 .plus-check{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:#e2f6ec;color:#1a7a4a;font-size:13px;font-weight:700;line-height:1}

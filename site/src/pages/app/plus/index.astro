@@ -8,7 +8,7 @@ import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
 import PlusBenefits from '../../../components/PlusBenefits.astro';
 ---
 <AppShell title="Mi suscripción" active="suscripcion">
-  <link rel="stylesheet" href="/campus-plus.css?v=11" />
+  <link rel="stylesheet" href="/campus-plus.css?v=12" />
   <div class="plus-page" data-plus-root>
     <section class="app-page-heading app-page-heading--compact"><p class="app-kicker">CAMPUS PLUS</p><h1>Mi suscripción</h1><p data-plus-price data-regular="S/15 al mes en Perú · US$5 fuera" hidden></p></section>
     <p class="plus-message" role="status" aria-live="polite" aria-atomic="true" aria-busy="true" data-plus-message data-loading="true"><span class="app-sr-only">Comprobando tu cuenta…</span><span class="app-skeleton plus-message__skeleton" aria-hidden="true"></span></p>
@@ -44,7 +44,7 @@ import PlusBenefits from '../../../components/PlusBenefits.astro';
       <PlusBenefits />
       <p>Una semana gratis al pagar. Tu mes queda guardado hasta que decidas activarlo.</p><p data-plus-guest-payment>Paga con Yape o Plin, sin cobro automático.</p>
       <a class="app-button" data-astro-reload data-plus-login href="/api/app/auth/start?return=%2Fapp%2Fplus%2F">Crear cuenta o entrar</a>
-      <p class="plus-muted">Crear tu cuenta no realiza ningún cobro.</p>
+      <p class="plus-muted">Entras con Google y vuelves directo a tu pago. Sin cobro automático.</p>
     </section>
     <section class="app-panel plus-ready-card" data-plus-view="ready" hidden>
       <div class="plus-ready-head">

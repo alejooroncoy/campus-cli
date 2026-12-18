@@ -8,7 +8,7 @@ import { asProgram, keepInUrl, offerCopy, openProgram, plusReturnPath, requested
 import { universitySetupHref } from './university-onboarding';
 
 /** La encuesta «¿qué te frena?» espera a que la persona haya mirado la oferta sin decidir; nunca compite con el primer clic. */
-const PLUS_SURVEY_DELAY_MS=20000;
+const PLUS_SURVEY_DELAY_MS=5000;
 /** Si Flow no abrió en este tiempo, se muestra la vista con el enlace para continuar. */
 const FLOW_FALLBACK_MS=8000;
 
