@@ -18,15 +18,15 @@
 @media(max-width:380px){.plus-survey__choices{grid-template-columns:1fr}}
 
 /* Payment instructions: one amount, a clear recipient, then the receipt. */
-.plus-page{max-width:1120px;min-width:0}
-.plus-layout{display:grid;gap:20px;align-items:start}
+.plus-page{max-width:1120px;min-width:0;width:100%;box-sizing:border-box}
+.plus-layout{display:grid;gap:20px;align-items:start;min-width:0}
 .plus-layout__main{display:grid;gap:20px;min-width:0}
 .plus-layout__aside{display:grid;gap:20px;min-width:0}
 .plus-layout__aside:has([data-whatsapp-reminders][hidden]){display:none}
 .plus-ready-card{max-width:none;gap:14px}
 @media(min-width:960px){
-  .plus-layout:has([data-whatsapp-reminders]:not([hidden])){grid-template-columns:minmax(0,1.15fr) minmax(300px,0.85fr)}
-  .plus-layout__aside .wa-card{grid-template-columns:1fr;gap:18px;align-items:start}
+  .plus-layout:has([data-whatsapp-reminders]:not([hidden])):not(:has([data-plus-view="payment"]:not([hidden]))){grid-template-columns:minmax(0,1.15fr) minmax(300px,0.85fr)}
+  .plus-layout:not(:has([data-plus-view="payment"]:not([hidden]))) .plus-layout__aside .wa-card{grid-template-columns:1fr;gap:18px;align-items:start}
 }
 .plus-page .app-page-heading>p{max-width:68ch}
 .plus-page .app-button:not(.app-button--secondary){background:#173344;border-color:#173344;color:#fff}
@@ -54,9 +54,9 @@
 .plus-file-feedback{font-size:14px;color:#276342;line-height:1.5}
 .plus-file-feedback[data-error=true]{color:#963f32}
 .plus-page [data-plus-submit]{width:100%;justify-content:center}
-@media(min-width:900px){.plus-overview{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}.plus-order-summary{grid-template-columns:1fr 1fr;align-items:end;gap:32px}.plus-order-summary>p{max-width:34ch;justify-self:end}}
-@media(min-width:1100px){.plus-steps{grid-template-columns:1fr 1fr;gap:32px}}
-@media(max-width:600px){.plus-page .app-panel{padding:20px}.plus-price strong{font-size:40px}.plus-overview{gap:16px}.plus-steps{gap:28px}.plus-steps>li+li{border-top:1px solid #d2e1e7;padding-top:24px}.plus-payment dd{display:block}.plus-payment button{display:block}.plus-page .plus-support{line-height:1.7}}
+@media(min-width:780px){.plus-overview{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}.plus-order-summary{grid-template-columns:1fr 1fr;align-items:end;gap:32px}.plus-order-summary>p{max-width:34ch;justify-self:end}.plus-steps{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}}
+@media(max-width:779px){.plus-page .app-panel{padding:20px}.plus-price strong{font-size:40px}.plus-overview{gap:16px}.plus-steps{grid-template-columns:1fr;gap:24px}.plus-steps>li+li{border-top:1px solid #d2e1e7;padding-top:22px}.plus-order-summary{grid-template-columns:1fr;gap:8px;padding-bottom:18px}.plus-payment dd{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px}.plus-payment button{display:inline-flex;align-items:center}.plus-page .plus-support{line-height:1.7}}
+@media(max-width:360px){.plus-payment dd{display:grid;gap:2px}}
 
 /* Mi suscripción: estado, fechas y pagos en un solo lugar. */
 .plus-subscription__head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
