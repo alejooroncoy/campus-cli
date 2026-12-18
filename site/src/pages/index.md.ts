@@ -16,9 +16,9 @@ import { htmlToMarkdown } from "../lib/html-to-markdown";
  */
 export const GET: APIRoute = () => {
   const markdown = [
-    "# Campus UPC: profesores, notas y Blackboard con IA",
+    "# Campus Plus: el Blackboard de tu universidad con IA",
     "",
-    "> Campus para UPC: Campus Free (gratis) y Campus Plus. CLI gratis en tu PC con cuenta Campus. Campus Plus: S/10 al mes para los primeros 25 fundadores; S/15 después, con 10 consultas hospedadas de prueba.",
+    "> Conecta el Blackboard de tu universidad con tu IA: Campus Free (CLI gratis en tu PC + 10 consultas hospedadas de prueba) y Campus Plus por S/15 al mes en Perú o US$5 al mes en otros países.",
     "",
     "Fuente: https://campuscli.com/",
     "Blackboard UPC: https://campuscli.com/blackboard-upc/",

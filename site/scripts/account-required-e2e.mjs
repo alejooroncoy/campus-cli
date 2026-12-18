@@ -53,8 +53,8 @@ try {
     const plusPlan = page.locator('[data-plan-column="plus"]');
     await freePlan.waitFor();
     assert.match(await freePlan.innerText(), /S\/0[\s\S]*en tu PC/);
-    // La columna publica el precio de fundador y la semana gratis; el reloj ya no cambia el precio.
-    assert.match(await plusPlan.innerText(), /S\/10[\s\S]*primeros 25 fundadores; S\/15 después/);
+    // La columna publica el precio universal y la semana gratis; el reloj ya no cambia el precio.
+    assert.match(await plusPlan.innerText(), /S\/15[\s\S]*al mes en Perú · US\$5 fuera/);
     assert.equal(await page.locator('[data-free-plan-action]').getAttribute('href'), '/blackboard-cli/');
     assert.equal(await page.locator('#planes .cp-plan-table__trial').innerText(), '10 de prueba');
     const free = (await freePlan.boundingBox()).y;

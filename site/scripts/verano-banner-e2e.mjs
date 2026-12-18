@@ -24,10 +24,10 @@ const eventosBoton = () => JSON.parse(sessionStorage.getItem('campus-analytics-d
   .filter(item => item.properties.location === 'verano_banner');
 try {
   for (const [ruta, programa] of [['/upc/verano-2027/', 'pregrado'], ['/upc/verano-2027/epe/', 'epe']]) {
-    for (const { variante, width, cents, remaining, cupos } of [
-      { variante: 'control', width: 390, cents: 1000, remaining: 18, cupos: 'Quedan 18 de los 25 cupos a este precio.' },
-      { variante: 'test', width: 320, cents: 1000, remaining: 1, cupos: 'Queda 1 cupo de los 25 a este precio.' },
-      { variante: 'test', width: 390, cents: 1500, remaining: 0, cupos: 'Se completaron los 25 cupos de fundador.' },
+    for (const { variante, width, cents, remaining } of [
+      { variante: 'control', width: 390, cents: 1500, remaining: 18 },
+      { variante: 'test', width: 320, cents: 1500, remaining: 1 },
+      { variante: 'test', width: 390, cents: 1500, remaining: 0 },
       { variante: 'test', width: 1280, cents: 1000 },
       { variante: 'test', width: 320 },
     ]) {
@@ -53,12 +53,7 @@ try {
         assert.equal(await precio.locator('[data-reserva-precio-vigente]').textContent(), `S/${cents / 100} al mes`);
       }
       const contador = page.locator('[data-reserva-cuenta]');
-      if (cupos) {
-        await contador.waitFor();
-        assert.equal(await contador.textContent(), cupos);
-      } else {
-        assert.equal(await contador.isVisible(), false);
-      }
+      assert.equal(await contador.isVisible(), false);
       const boton = page.locator('[data-reserva-boton]');
       if (variante === 'test') await boton.scrollIntoViewIfNeeded();
       const texto = width < 761 && variante === 'test' ? 'Repasa con IA · Plus' : 'Comprar mi mes de Plus';

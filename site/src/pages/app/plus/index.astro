@@ -10,7 +10,7 @@ import PlusBenefits from '../../../components/PlusBenefits.astro';
 <AppShell title="Mi suscripción" active="suscripcion">
   <link rel="stylesheet" href="/campus-plus.css?v=8" />
   <div class="plus-page" data-plus-root>
-    <section class="app-page-heading app-page-heading--compact"><p class="app-kicker">CAMPUS PLUS</p><h1>Mi suscripción</h1><p>Encuentra lo que explicó el profe y pregunta desde tu celular.</p><p data-plus-price data-regular="S/10 fundadores · S/15 después" hidden></p></section>
+    <section class="app-page-heading app-page-heading--compact"><p class="app-kicker">CAMPUS PLUS</p><h1>Mi suscripción</h1><p>Encuentra lo que explicó el profe y pregunta desde tu celular.</p><p data-plus-price data-regular="S/15 al mes en Perú · US$5 fuera" hidden></p></section>
     <p class="plus-message" role="status" aria-live="polite" aria-atomic="true" aria-busy="true" data-plus-message data-loading="true"><span class="app-sr-only">Comprobando tu cuenta…</span><span class="app-skeleton plus-message__skeleton" aria-hidden="true"></span></p>
     <p class="plus-qa" role="note" data-plus-qa hidden><strong>Modo de prueba.</strong> Esta activación no tiene pago real, dura 24 horas y no realiza ningún cobro.</p>
     <section class="app-panel" data-plus-saved hidden aria-labelledby="plus-saved-title">
@@ -38,7 +38,7 @@ import PlusBenefits from '../../../components/PlusBenefits.astro';
     <section class="app-panel" data-plus-view="guest" hidden>
       <h2>Primero, entra a tu cuenta Campus.</h2>
       <p data-plus-guest-reservation hidden></p>
-      <p data-plus-price data-regular="S/10 fundadores · S/15 después" hidden></p>
+      <p data-plus-price data-regular="S/15 al mes en Perú · US$5 fuera" hidden></p>
       <PlusBenefits />
       <p>Una semana gratis al pagar. Tu mes queda guardado hasta que decidas activarlo.</p><p data-plus-guest-payment>Paga con Yape o Plin, sin cobro automático.</p>
       <a class="app-button" data-astro-reload data-plus-login href="/api/app/auth/start?return=%2Fapp%2Fplus%2F">Crear cuenta o entrar</a>
@@ -58,7 +58,7 @@ import PlusBenefits from '../../../components/PlusBenefits.astro';
       <p class="plus-muted">Pulsar no cobra nada. Cada pago guarda un mes de 30 días, sin renovación automática.</p>
       <p class="plus-account" data-plus-account></p>
     </section>
-    <section class="app-panel" data-plus-view="university" hidden><h2>Confirma tu universidad.</h2><p>Campus Plus está disponible para estudiantes de la UPC, la UPN, la Universidad de Lima y la Universidad de Palermo. Elige tu universidad en tu perfil antes de pagar.</p><a class="app-button" data-plus-university-link href="/app/perfil/?universidad=pendiente&amp;return=%2Fapp%2Fplus%2F">Elegir mi universidad</a></section>
+    <section class="app-panel" data-plus-view="university" hidden><h2>Confirma tu universidad.</h2><p>Elige tu universidad en tu perfil antes de pagar para confirmar la moneda y tu acceso.</p><a class="app-button" data-plus-university-link href="/app/perfil/?universidad=pendiente&amp;return=%2Fapp%2Fplus%2F">Elegir mi universidad</a></section>
     <section class="app-panel" data-plus-view="payment" hidden aria-labelledby="plus-pay-title">
       <div class="plus-order-summary"><div><p class="app-kicker" data-plus-offer></p><h2 id="plus-pay-title" data-plus-payment-title tabindex="-1">Tu pago de este mes</h2><p class="plus-price"><strong data-plus-amount></strong><span>por un mes de Plus</span></p></div><p class="plus-muted" data-plus-renewal></p></div>
       <p data-plus-payment-manual hidden>Al confirmarse este pago tendrás una semana gratis y podrás activar tu mes cuando quieras.</p>
