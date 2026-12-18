@@ -341,7 +341,18 @@ function initPage() {
     }
 
     if (profileGuest && new URLSearchParams(location.search).get("login") === "error") {
-      say("No se pudo completar el inicio de sesión. Inténtalo de nuevo.");
+      const reason = new URLSearchParams(location.search).get("reason");
+      const inApp = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Snapchat|TikTok|BytedanceWebview|musical_ly|Twitter|LinkedInApp/i.test(navigator.userAgent);
+      const hint = inApp ? " Si abriste este enlace desde Facebook o Instagram, ábrelo en Chrome o Safari." : "";
+      if (reason === "missing_cookie") {
+        say(`Tu navegador no conservó la sesión al volver de Google. Revisa que las cookies estén activas e inténtalo de nuevo.${hint}`);
+      } else if (reason === "state_invalid") {
+        say(`El intento de inicio de sesión caducó o ya fue usado. Pulsa el botón de arriba para volver a entrar.${hint}`);
+      } else if (reason === "provider_denied") {
+        say("Cancelaste el inicio de sesión. Puedes volver a intentarlo cuando quieras.");
+      } else {
+        say(`No se pudo completar el inicio de sesión. Inténtalo de nuevo.${hint}`);
+      }
     }
   };
   const updated = (event: Event) => renderSession((event as CustomEvent<CampusSession>).detail);
