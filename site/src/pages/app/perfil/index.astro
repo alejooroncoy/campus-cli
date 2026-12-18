@@ -50,9 +50,9 @@ const sections = [
       <input id="app-university" name="university" list="app-university-options" autocomplete="off" placeholder="Busca tu universidad…" required />
       <datalist id="app-university-options" data-app-university-options></datalist>
       <label class="app-university-declared"><input type="checkbox" data-app-university-not-listed /> Mi universidad no aparece en la lista</label>
-      <div class="app-university-country" data-app-university-country-wrap hidden>
-        <label for="app-university-country">¿En qué país está tu universidad?</label>
-        <select id="app-university-country" data-app-university-country>
+      <div class="app-university-country" data-app-university-country-wrap hidden style="display:grid;gap:6px;margin-top:8px;">
+        <label for="app-university-country" style="font-size:14px;font-weight:600;color:#102a3a;">¿En qué país está tu universidad?</label>
+        <select id="app-university-country" data-app-university-country style="width:100%;min-height:46px;padding:10px 14px;border:1px solid #c9dce4;border-radius:12px;background:#fff;color:#102a3a;font:inherit;font-size:15px;">
           <option value="PE">Perú (S/15 al mes)</option>
           <option value="ZZ">Otro país (US$5 al mes)</option>
         </select>

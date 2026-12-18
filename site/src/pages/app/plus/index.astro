@@ -8,9 +8,9 @@ import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
 import PlusBenefits from '../../../components/PlusBenefits.astro';
 ---
 <AppShell title="Mi suscripción" active="suscripcion">
-  <link rel="stylesheet" href="/campus-plus.css?v=8" />
+  <link rel="stylesheet" href="/campus-plus.css?v=9" />
   <div class="plus-page" data-plus-root>
-    <section class="app-page-heading app-page-heading--compact"><p class="app-kicker">CAMPUS PLUS</p><h1>Mi suscripción</h1><p>Encuentra lo que explicó el profe y pregunta desde tu celular.</p><p data-plus-price data-regular="S/15 al mes en Perú · US$5 fuera" hidden></p></section>
+    <section class="app-page-heading app-page-heading--compact"><p class="app-kicker">CAMPUS PLUS</p><h1>Mi suscripción</h1><p data-plus-price data-regular="S/15 al mes en Perú · US$5 fuera" hidden></p></section>
     <p class="plus-message" role="status" aria-live="polite" aria-atomic="true" aria-busy="true" data-plus-message data-loading="true"><span class="app-sr-only">Comprobando tu cuenta…</span><span class="app-skeleton plus-message__skeleton" aria-hidden="true"></span></p>
     <p class="plus-qa" role="note" data-plus-qa hidden><strong>Modo de prueba.</strong> Esta activación no tiene pago real, dura 24 horas y no realiza ningún cobro.</p>
     <section class="app-panel" data-plus-saved hidden aria-labelledby="plus-saved-title">
@@ -44,18 +44,26 @@ import PlusBenefits from '../../../components/PlusBenefits.astro';
       <a class="app-button" data-astro-reload data-plus-login href="/api/app/auth/start?return=%2Fapp%2Fplus%2F">Crear cuenta o entrar</a>
       <p class="plus-muted">Crear tu cuenta no realiza ningún cobro.</p>
     </section>
-    <section class="app-panel" data-plus-view="ready" hidden>
-      <h2 data-plus-ready-title>Compra tu mes y actívalo cuando quieras.</h2><p data-plus-manual-offer hidden>Al confirmar tu pago tienes una semana gratis. Tu mes pagado queda guardado, sin vencer, hasta que pulses «Empezar mi mes». Si lo activas durante la semana gratis, conservas los días que te quedan.</p>
-      <p data-plus-ready-copy hidden>Te llevamos a Flow, donde verás el monto y el QR para pagar con Yape o Plin. Tu mes se activa cuando Flow confirma el pago. <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
+    <section class="app-panel plus-ready-card" data-plus-view="ready" hidden>
+      <div class="plus-ready-head">
+        <div class="plus-ready-price"><strong data-plus-ready-amount>S/15</strong><span>/ mes</span></div>
+        <span class="plus-pill">7 días gratis · Sin cobro automático</span>
+      </div>
+      <h2 data-plus-ready-title class="plus-ready-title">Actívalo cuando quieras.</h2>
+      <p data-plus-manual-offer class="plus-muted" hidden>Tu mes pagado queda guardado y no vence hasta que pulses «Empezar mi mes».</p>
+      <p data-plus-ready-copy hidden>Te llevamos a Flow para pagar con QR de Yape o Plin. <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
       <p data-plus-ready-reservation hidden><span data-plus-reservation-copy></span> <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
       <PlusBenefits />
       <ol class="plus-overview" data-plus-manual-overview><li><span>1</span><div><strong>Consulta tu precio</strong><p>Verás el monto y a quién pagar.</p></div></li><li><span>2</span><div><strong>Paga con Yape o Plin</strong><p>Haz el pago desde tu aplicación.</p></div></li><li><span>3</span><div><strong>Envía aquí tu comprobante</strong><p>Revisaremos el abono para activar Plus.</p></div></li></ol>
-      <div class="plus-actions">
-        <button class="app-button" type="button" data-plus-checkout-qr hidden>Pagar con QR de Yape o Plin</button>
-        <button class="app-button" type="button" data-plus-checkout>Ver precio y cómo pagar</button>
-        <button class="app-button app-button--secondary" type="button" data-plus-checkout-card hidden>Pagar con tarjeta</button>
+      <div class="plus-cta-stack">
+        <button class="app-button plus-cta-primary" type="button" data-plus-checkout-qr hidden>Pagar con Yape o Plin</button>
+        <button class="app-button plus-cta-primary" type="button" data-plus-checkout-card hidden>Pagar con tarjeta</button>
+        <div class="plus-alt-actions" data-plus-alt-actions>
+          <span class="plus-alt-label" data-plus-alt-label>O paga con:</span>
+          <button class="plus-alt-link" type="button" data-plus-checkout>Subir comprobante</button>
+        </div>
       </div>
-      <p class="plus-muted">Pulsar no cobra nada. Cada pago guarda un mes de 30 días, sin renovación automática.</p>
+      <p class="plus-muted plus-ready-fine">Cada pago es por 30 días, sin renovación automática.</p>
       <p class="plus-account" data-plus-account></p>
     </section>
     <section class="app-panel" data-plus-view="university" hidden><h2>Confirma tu universidad.</h2><p>Elige tu universidad en tu perfil antes de pagar para confirmar la moneda y tu acceso.</p><a class="app-button" data-plus-university-link href="/app/perfil/?universidad=pendiente&amp;return=%2Fapp%2Fplus%2F">Elegir mi universidad</a></section>
