@@ -20,31 +20,52 @@ const server = createServer(async (req, res) => {
 await new Promise(done => server.listen(0, '127.0.0.1', done));
 const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({headless:true});
-const textos = {
-  control: 'Campito guarda lo que dijo el profe. Pregúntaselo a tu IA, que también lee tu Blackboard.',
-  test: 'Con Plus, Campito guarda lo que dijo el profe para que puedas repasar con tu IA.',
-};
 const eventosBoton = () => JSON.parse(sessionStorage.getItem('campus-analytics-debug') ?? '[]')
   .filter(item => item.properties.location === 'verano_banner');
 try {
   for (const [ruta, programa] of [['/upc/verano-2027/', 'pregrado'], ['/upc/verano-2027/epe/', 'epe']]) {
-    for (const { variante, width } of [
-      { variante: 'control', width: 390 }, { variante: 'test', width: 320 },
-      { variante: 'test', width: 390 }, { variante: 'test', width: 1280 },
+    for (const { variante, width, cents, remaining, cupos } of [
+      { variante: 'control', width: 390, cents: 1000, remaining: 18, cupos: 'Quedan 18 de los 25 cupos a este precio.' },
+      { variante: 'test', width: 320, cents: 1000, remaining: 1, cupos: 'Queda 1 cupo de los 25 a este precio.' },
+      { variante: 'test', width: 390, cents: 1500, remaining: 0, cupos: 'Se completaron los 25 cupos de fundador.' },
+      { variante: 'test', width: 1280, cents: 1000 },
+      { variante: 'test', width: 320 },
     ]) {
       const context = await browser.newContext({viewport:{width,height:844}, serviceWorkers:'block'});
       const page = await context.newPage(), errores = [];
       page.on('pageerror', error => errores.push(error.message));
       await page.route(url => !url.href.startsWith(base), route => route.abort());
+      const configPath = '/api/app/plus/config/';
+      await page.route(base + configPath, route => cents === undefined
+        ? route.fulfill({ status: 503 })
+        : route.fulfill({ json: { enabled: true, firstMonthCents: cents, monthlyPriceCents: 1500,
+            ...(remaining === undefined ? {} : { founderSlots: { limit: 25, remaining } }) } }));
+      const configResponse = page.waitForResponse(base + configPath);
       await page.goto(`${base}${ruta}?variante=${variante}`);
-      const cuerpo = page.locator('[data-reserva-cuerpo]');
-      if (variante === 'test') await cuerpo.scrollIntoViewIfNeeded();
-      const texto = width < 761 ? textos[variante] : textos.control;
-      await page.waitForFunction(esperado => document.querySelector('[data-reserva-cuerpo]')?.textContent?.trim() === esperado, texto);
+      await configResponse;
+      const precio = page.locator('[data-reserva-precio]');
+      if (cents === undefined) {
+        assert.ok(await precio.getByText('Precio al continuar').isVisible());
+        assert.equal(await precio.locator('strong:visible').count(), 0);
+      } else {
+        const monto = precio.locator('strong:visible');
+        await monto.waitFor();
+        assert.equal(await precio.locator('[data-reserva-precio-vigente]').textContent(), `S/${cents / 100} al mes`);
+      }
+      const contador = page.locator('[data-reserva-cuenta]');
+      if (cupos) {
+        await contador.waitFor();
+        assert.equal(await contador.textContent(), cupos);
+      } else {
+        assert.equal(await contador.isVisible(), false);
+      }
+      const boton = page.locator('[data-reserva-boton]');
+      if (variante === 'test') await boton.scrollIntoViewIfNeeded();
+      const texto = width < 761 && variante === 'test' ? 'Repasa con IA · Plus' : 'Comprar mi mes de Plus';
+      await page.waitForFunction(esperado => document.querySelector('[data-reserva-boton]')?.textContent?.trim() === esperado, texto);
       assert.equal((await page.locator('[data-reserva-gancho]').textContent()).trim(), '«Esto entra en el parcial». ¿Lo escuchaste?');
       assert.equal((await page.locator('[data-reserva-pregunta]').textContent()).trim(), '¿Qué dijo el profe que entra en el parcial?');
       assert.match(await page.locator('[data-reserva-boton]').getAttribute('href'), /^\/app\/plus\/\?utm_source=/);
-      const boton = page.getByRole('link', {name:'Comprar mi mes de Plus'});
       const layout = await boton.evaluate(element => {
         const bounds = element.getBoundingClientRect();
         const priceElement = document.querySelector('[data-reserva-precio]');
@@ -80,7 +101,7 @@ try {
       await context.close();
     }
   }
-  console.log('verano-banner-e2e: variantes, diseño móvil y vista → clic en Pregrado y EPE, OK');
+  console.log('verano-banner-e2e: precio, cupos, variantes, diseño móvil y vista → clic en Pregrado y EPE, OK');
 } finally {
   await browser.close();
   server.close();
