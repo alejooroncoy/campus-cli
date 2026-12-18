@@ -7,9 +7,9 @@ export type PromoConfig = PlusPricing & { ordersAvailable?: boolean };
 export type PromoState = {
   currency?: PlusCurrency;
   firstMonthCents?: number; blocked?: boolean; unavailable?: boolean; enabled?: boolean; eligible?: boolean; currentPlan?: string;
-  orders?: { status?: string; paymentMethod?: string; manualActivation?: boolean }[]; savedMonths?: { id: string }[];
+  orders?: { status?: string; paymentMethod?: string; manualActivation?: boolean; amountCents?: number; currency?: PlusCurrency; expiresAt?: string }[]; savedMonths?: { id: string }[];
 };
-export type PromoOffer = { copy: string; price: string; amountCents: number; };
+export type PromoOffer = { copy: string; price: string; amountCents: number; ctaLabel?: string; kind?: 'offer' | 'pending_checkout' };
 
 export const PROMO_DISMISS_KEY = 'campus-plus-promo-dismissed';
 export const PROMO_DISMISS_MS = 3 * 24 * 60 * 60 * 1000;
@@ -29,6 +29,26 @@ export function promoOffer(session: Pick<CampusSession, 'authenticated' | 'plan'
   if (!config.manualActivation || state.savedMonths?.length || !Number.isSafeInteger(state.firstMonthCents) || state.firstMonthCents! <= 0) return null;
   const price = formatMoney(state.firstMonthCents!, state.currency ?? config.currency ?? 'PEN');
   return { copy: `Paga ${price}, recibe una semana gratis y activa tu mes cuando quieras`, price, amountCents: state.firstMonthCents! };
+}
+
+/** Recordatorio para quien ya abrió un pago en Flow y no lo terminó, sin bajar el precio ni ofrecer otro método. */
+export function pendingCheckoutReminder(session: Pick<CampusSession, 'authenticated' | 'plan' | 'accessBlocked' | 'accessUnavailable'>,
+  config: PromoConfig, state: PromoState, now = Date.now()): PromoOffer | null {
+  if (!session.authenticated || session.plan !== 'free' || session.accessBlocked || session.accessUnavailable) return null;
+  if (state.blocked || state.unavailable || state.currentPlan === 'plus') return null;
+  const open = (state.orders ?? []).find(order =>
+    order.status === 'quoted' && order.paymentMethod === 'flow'
+    && (!order.expiresAt || Date.parse(order.expiresAt) > now));
+  if (!open) return null;
+  const amount = Number.isSafeInteger(open.amountCents) && open.amountCents! > 0 ? open.amountCents! : state.firstMonthCents ?? 0;
+  const price = amount > 0 ? formatMoney(amount, open.currency ?? state.currency ?? config.currency ?? 'PEN') : '';
+  return {
+    copy: price ? `Tienes un pago pendiente de ${price}. Termínalo aquí cuando quieras` : 'Tienes un pago pendiente de Campus Plus. Termínalo aquí cuando quieras',
+    price,
+    amountCents: amount,
+    ctaLabel: 'Terminar mi pago',
+    kind: 'pending_checkout',
+  };
 }
 
 /** La pausa es por cuenta: en una compu compartida, ocultarla no se la oculta a la siguiente persona. */
