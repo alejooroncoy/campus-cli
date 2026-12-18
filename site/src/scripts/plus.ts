@@ -18,6 +18,7 @@ type State = {orders:Order[];currentPlan:string;currency?:PlusCurrency;firstMont
 const date=(value:string)=>new Date(value).toLocaleDateString('es-PE',{day:'numeric',month:'long',year:'numeric'});
 /** Same rule as the server, used only while an older server does not send subscriptionState. */
 const phaseFromDate=(until:string):SubscriptionState=>{const left=new Date(until).getTime()-Date.now();return left<=0?'expired':left<=7*86400000?'expiring':'active';};
+const hasSavedMonth=(order:Order)=>order.manualActivation===true&&order.isTest!==true;
 const orderStatus:Record<string,string>={active:'Pagado',payment_review:'En revisión',rejected:'Observado'};
 let cleanup=()=>{};
 let activeRoot:HTMLElement|undefined;
@@ -64,7 +65,7 @@ function mount(){
     const instructions=order.flowCard
       ? 'Ingresa tu tarjeta en Flow. Es un pago único, sin renovación automática.'
       : 'En Flow verás el QR para pagar con Yape o Plin.';
-    text('flow-copy',order.manualActivation?'Al confirmarse el pago tienes una semana gratis. Tu mes queda guardado hasta que pulses «Empezar mi mes». '+instructions:resuming?'Flow todavía no confirma este pago. Si ya pagaste, actualiza el estado; si no, termínalo aquí. No se cobra dos veces.':order.startsAt?instructions:instructions+' Plus se activa cuando Flow confirma el pago.');
+    text('flow-copy',order.isTest?'Este es un pago de prueba: no guarda un mes ni incluye la semana gratis.':hasSavedMonth(order)?'Al confirmarse el pago tienes una semana gratis. Tu mes queda guardado hasta que pulses «Empezar mi mes». '+instructions:resuming?'Flow todavía no confirma este pago. Si ya pagaste, actualiza el estado; si no, termínalo aquí. No se cobra dos veces.':order.startsAt?instructions:instructions+' Plus se activa cuando Flow confirma el pago.');
   };
   /** Medir la salida a Flow: sin esto no se distingue quien abandonó en Campus de quien abandonó en Flow. */
   let navigating=false,readyQr=false,flowOrder:Order|undefined,fallbackTimer:ReturnType<typeof setTimeout>|undefined;
@@ -121,7 +122,7 @@ function mount(){
       text('copy','Copiar número');
       text('offer',quote!.manualActivation?'TU MES GUARDADO':quote!.startsAt?'RESERVA CONFIRMADA':'CAMPUS PLUS');
       text('payment-title',quote!.startsAt?'Tu pago de la reserva':'Tu pago de este mes');
-      find('payment-manual').hidden=!quote!.manualActivation;
+      find('payment-manual').hidden=!hasSavedMonth(quote!);
       renderStart('payment-reservation',asProgram(quote!.program),quote!.startsAt);
       text('amount',money(quote!.amountCents,quote!.currency));text('pay-amount',money(quote!.amountCents,quote!.currency));text('renewal',`Después, ${money(quote!.renewalCents,quote!.currency)} al mes. Solo si decides renovar; sin cobros automáticos.`);
       text('expiry',`Precio reservado hasta las ${new Date(quote!.expiresAt).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'})}. Si vence antes de pagar, vuelve a comprobar tu precio.`);
@@ -196,7 +197,7 @@ function mount(){
       readyQr=false;
       if(!session.authenticated){
         showPlusPrice(root,config,true);
-        text('guest-payment',config.cardAvailable?'Paga con tarjeta, Yape o Plin. El pago es único.':'Paga con Yape o Plin, sin cobro automático.');
+        find('guest-trial').hidden=!(manualActivation&&config.trialDays===7);
         renderStart('guest-reservation',reserve,reserve?config.reservation?.programs?.[reserve]?.startsAt:null);
         pendingPayment=false;show('guest');message();return;
       }
@@ -230,7 +231,7 @@ function mount(){
       const offerQr=!quoted&&transferAllowed&&(manualActivation ? state.savedMonthQrAvailable===true : Boolean(reserve)&&state.reservationQrAvailable===true);
       find('renew').hidden=true;find('renew-qr').hidden=true;find('renew-card').hidden=true;
       if(!pendingFlow){flowLink.removeAttribute('href');flowLink.hidden=true;}
-      if(pending){text('pending-copy',pending.manualActivation?'Recibimos tu comprobante. Al confirmar el abono tendrás la semana gratis y tu mes guardado; no hace falta pagar ni enviarlo otra vez.':pending.startsAt?'Recibimos tu comprobante. Al confirmar el abono tu reserva queda pagada y tu mes empieza en la fecha de inicio; no hace falta pagar ni enviarlo otra vez.':'Recibimos tu comprobante. Al confirmar el abono se activa tu Plus; no hace falta pagar ni enviarlo otra vez.');show('pending');message();track('campus_plus_status_viewed',{plus_status:'payment_review',is_test:pending.isTest===true});}
+      if(pending){text('pending-copy',hasSavedMonth(pending)?'Recibimos tu comprobante. Al confirmar el abono tendrás la semana gratis y tu mes guardado; no hace falta pagar ni enviarlo otra vez.':pending.startsAt?'Recibimos tu comprobante. Al confirmar el abono tu reserva queda pagada y tu mes empieza en la fecha de inicio; no hace falta pagar ni enviarlo otra vez.':'Recibimos tu comprobante. Al confirmar el abono se activa tu Plus; no hace falta pagar ni enviarlo otra vez.');show('pending');message();track('campus_plus_status_viewed',{plus_status:'payment_review',is_test:pending.isTest===true});}
       else if(pendingFlow){
         flowPrice(pendingFlow);flowCopy(true,pendingFlow);flowResume.hidden=!flowLink.hidden;show('flow');message();
       }
@@ -267,7 +268,10 @@ function mount(){
         const headingPrice = root.querySelector<HTMLElement>('.app-page-heading [data-plus-price]');
         if (headingPrice) headingPrice.hidden = true;
         find('ready-copy').hidden = manualActivation || !qr || Boolean(reserve);
-        find('manual-offer').hidden=!manualActivation;
+        const showTrial=quoted ? hasSavedMonth(quoted) : manualActivation&&config.trialDays===7;
+        find('ready-trial').hidden=!showTrial;
+        text('ready-trial',showTrial?'7 días gratis':'');
+        find('manual-offer').hidden=!showTrial;
         find('ready-reservation').hidden = !reserve;
         text('ready-title',manualActivation?'Actívalo cuando quieras.':reserve?'Reserva tu Campito.':state.subscription&&!state.subscription.isTest?'Renueva tu mes.':'Así activas tu mes.');
         if(reserve)text('reservation-copy',offerCopy(reserve,config));

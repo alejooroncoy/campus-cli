@@ -42,17 +42,18 @@ import PlusBenefits from '../../../components/PlusBenefits.astro';
       <p data-plus-guest-reservation hidden></p>
       <p data-plus-price data-regular="S/15 al mes en Perú · US$5 fuera" hidden></p>
       <PlusBenefits />
-      <p>Una semana gratis al pagar. Tu mes queda guardado hasta que decidas activarlo.</p><p data-plus-guest-payment>Paga con Yape o Plin, sin cobro automático.</p>
+      <p data-plus-guest-trial hidden>Tu semana gratis empieza al confirmar el pago. Puedes activar tus 30 días cuando quieras.</p>
+      <p>En Perú, paga con Yape, Plin o tarjeta. Fuera de Perú, paga con tarjeta. Sin renovación automática.</p>
       <a class="app-button" data-astro-reload data-plus-login href="/api/app/auth/start?return=%2Fapp%2Fplus%2F">Crear cuenta o entrar</a>
       <p class="plus-muted">Crear tu cuenta no realiza ningún cobro.</p>
     </section>
     <section class="app-panel plus-ready-card" data-plus-view="ready" hidden>
       <div class="plus-ready-head">
         <div class="plus-ready-price"><strong data-plus-ready-amount>S/15</strong><span>/ mes</span></div>
-        <span class="plus-pill">7 días gratis · Sin cobro automático</span>
+        <span class="plus-pill" data-plus-ready-trial hidden></span>
       </div>
       <h2 data-plus-ready-title class="plus-ready-title">Actívalo cuando quieras.</h2>
-      <p data-plus-manual-offer class="plus-muted" hidden>Tu mes pagado queda guardado y no vence hasta que pulses «Empezar mi mes».</p>
+      <p data-plus-manual-offer class="plus-muted" hidden>La semana gratis empieza al confirmar el pago. Tus 30 días quedan guardados sin vencer hasta que pulses «Empezar mi mes».</p>
       <p data-plus-ready-copy hidden>Te llevamos a Flow para pagar con QR de Yape o Plin. <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
       <p data-plus-ready-reservation hidden><span data-plus-reservation-copy></span> <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
       <PlusBenefits />
