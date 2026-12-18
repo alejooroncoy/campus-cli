@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /api/
 
 # Astro emits an index that points at the numbered sitemaps. The old site
 # published a single sitemap.xml, and that URL kept being advertised here long
