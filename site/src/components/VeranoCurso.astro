@@ -60,7 +60,7 @@ const sinExplora = !listadoEnExplora(curso.code);
         </div>
         <div class="vs-datos">
           <span>{modalidad(s.modalidad)}{s.sedes.length ? ` · ${s.sedes.map(sede).join(', ')}` : ''}</span>
-          <div class="vs-profesores" aria-label="Profesores y opiniones">{s.profesores.length ? s.profesores.map(name => <VeranoProfesor name={name} />) : <span>Profesor por asignar</span>}</div>
+          <div class="vs-profesores" aria-label="Profesores y opiniones">{s.profesores.length ? s.profesores.map((name, i) => <VeranoProfesor name={name} principal={s.profesores.length > 1 && i === 0} />) : <span>Profesor por asignar</span>}</div>
           {s.estado
             ? <span class="vs-sin-cupo" title="Banner la tiene cerrada y la esconde en su buscador; puede abrirse hasta la matrícula"><svg class="vs-i" aria-hidden="true"><use href="#vi-seat" /></svg>{estadoSeccion(s.estado)}</span>
             : s.cupos != null && <span><svg class="vs-i" aria-hidden="true"><use href="#vi-seat" /></svg>{s.cupos} cupos</span>}
