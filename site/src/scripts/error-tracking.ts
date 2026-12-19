@@ -226,6 +226,8 @@ export function startBrowserErrorTracking(target: Window, track: (event: string,
     // Resource load errors have no ErrorEvent; don't inspect DOM targets.
     if (!('error' in event) || !(event.error || event.message)) return;
     const props = details(event.error, 'window_error', event);
+    if (metaAndroid && props.exception_origin === 'unavailable' && props.exception_code === 'opaque_script'
+      && props.exception_family === 'absent' && props.exception_visibility === 'hidden') return send(props, 'exit');
     if (!metaAndroid || props.exception_origin !== 'unavailable' || props.exception_code !== 'exception'
       || !plainError(event.error)) return send(props);
     if (metaBridgeFailure(event)) return send(props, 'bridge');
