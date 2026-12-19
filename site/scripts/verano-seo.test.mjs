@@ -38,3 +38,25 @@ for(const [route,program] of [['upc/verano-2027',data],['upc/verano-2027/epe',da
     }
   });
 }
+
+const upcNotice = 'https://cerbero.upc.edu.pe/apps/gmailingpregrado/Repositorio/Adjunto/13972/Cursos_Verano_2027_UPC.html';
+const noticeRoutes = [
+  'upc/verano-2027',
+  'upc/verano-2027/epe',
+  ...data.carreras.map(({slug}) => `upc/verano-2027/${slug}`),
+];
+
+test('El aviso de modalidad precede a los filtros en Pregrado, EPE y todas las carreras', async () => {
+  for (const route of noticeRoutes) {
+    const html = await readFile(new URL(`../dist/${route}/index.html`, import.meta.url), 'utf8');
+    const $ = load(html);
+    const notice = $('.v-franja-modalidad');
+    assert.equal(notice.length, 1, route);
+    assert.match(notice.text(), /Verano 2027: clases remotas/, route);
+    assert.match(notice.text(), /docente.*actividades presenciales.*Banner/s, route);
+    assert.ok(notice.text().trim().split(/\s+/).length <= 24, route + ': aviso breve');
+    assert.equal(notice.find('a').attr('href'), upcNotice, route);
+    assert.deepEqual($('main').find('.v-franja-modalidad, [data-filtros]').map((_, el) =>
+      $(el).is('.v-franja-modalidad') ? 'aviso' : 'filtros').get(), ['aviso', 'filtros'], route);
+  }
+});
