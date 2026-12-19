@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {load} from 'cheerio';
 import data from '../src/data/upc-verano-2027.json' with {type:'json'};
 import profiles from '../src/data/upc-verano-profes.json' with {type:'json'};
+import referencia from '../src/data/upc-verano-explora.json' with {type:'json'};
 
 for(const [route,program] of [['upc/verano-2027',data],['upc/verano-2027/epe',data.epe]]){
   test(`${route}: all public sections, NRCs and profile links survive without JavaScript`,async()=>{
@@ -17,6 +18,22 @@ for(const [route,program] of [['upc/verano-2027',data],['upc/verano-2027/epe',da
     const courses=Object.values(program.cursos),sections=courses.flatMap(course=>course.sections);
     assert.equal($('[data-curso]').length,courses.length);
     assert.equal($('[data-seccion]').length,sections.length);
+    const listado = new Set(referencia.codigosPorPrograma[program===data ? 'pregrado' : 'epe']);
+    const fuera = courses.filter(({code}) => !listado.has(code) && !listado.has(referencia.equivalencias[code]));
+    assert.equal($('.vc-explora').length, fuera.length);
+    if (fuera.length) {
+      const notice = $('.v-franja-explora');
+      assert.equal(notice.find('a').attr('href'), referencia.fuente);
+      assert.match(notice.text(), /en la lista UPC/);
+      assert.ok(notice.text().trim().split(/\s+/).length <= 22);
+    }
+    assert.doesNotMatch($('.verano').text(), /Aún no en Explora/);
+    for (const {code} of fuera) {
+      const card = $('[data-seccion][data-codigo="' + code + '"]').first().closest('[data-curso]');
+      assert.equal(card.find('.vc-explora').text(), 'No figura en lista UPC', code);
+      assert.equal(card.find('.vc-todas--explora a').attr('href'), referencia.fuente, code);
+    }
+
     for(const course of courses)for(const section of course.sections){
       const row=$(`[data-seccion][data-crn="${section.crn}"][data-codigo="${course.code}"]`);
       assert.equal(row.length,1,`Unique public NRC ${course.code}/${section.crn}`);
