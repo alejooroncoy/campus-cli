@@ -87,7 +87,13 @@
 .plus-history__note{color:#963f32!important}
 @media(max-width:600px){.plus-actions{display:grid;justify-items:stretch}.plus-link-button{justify-self:center}}
 .plus-page .plus-history-block h2{font-size:20px}
+body:has([data-plus-root]) .app-campito-pill{display:none!important}
 .plus-benefits{display:grid;gap:14px;padding:16px 18px;border:1px solid #d2e1e7;border-radius:14px;background:#f7fafb}
+.plus-quote{margin:0;padding:12px 14px;border-left:3px solid #1a7a4a;border-radius:0 10px 10px 0;background:#fff;display:grid;gap:6px}
+.plus-quote p{margin:0;font-size:13.5px;line-height:1.5;color:#102a3a}
+.plus-quote footer{font-size:12px;color:#506d7f}
+.plus-quote footer strong{color:#102a3a}
+.plus-quote footer a{color:#087fa4;text-decoration:underline;text-underline-offset:2px}
 .plus-example{display:grid;gap:4px;padding:12px 14px;border:1px solid #d9e9ef;border-radius:10px;background:#fff}
 .plus-example__label{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#08718e}
 .plus-example__q{font-size:14px;font-weight:700;color:#102a3a;line-height:1.4}
@@ -112,4 +118,18 @@
 .plus-alt-link--primary{width:100%;min-height:50px;border-radius:12px;background:#173344;color:#fff;text-decoration:none;font-size:16px;font-weight:700;padding:12px 18px}
 .plus-alt-link--primary:hover{background:#23485c;color:#fff}
 .plus-ready-fine{text-align:center;font-size:13px!important}
+.plus-mobile-hint{display:none}
 @media(max-width:600px){.plus-ready-price strong{font-size:40px}}
+@media(max-width:639px){
+  .plus-ready-card>.plus-ready-head{order:1}
+  .plus-ready-card>.plus-ready-title{order:2}
+  .plus-ready-card>.plus-cta-stack{order:3;margin-top:2px}
+  .plus-ready-card>.plus-ready-fine{order:4}
+  .plus-ready-card>.plus-benefits{order:5}
+  .plus-ready-card>[data-plus-manual-offer],
+  .plus-ready-card>[data-plus-ready-copy],
+  .plus-ready-card>[data-plus-ready-reservation],
+  .plus-ready-card>.plus-overview{order:6}
+  .plus-ready-card>.plus-account{order:7}
+  .plus-mobile-hint{display:block;text-align:center;font-size:13px;line-height:1.4;color:#506d7f}
+}
