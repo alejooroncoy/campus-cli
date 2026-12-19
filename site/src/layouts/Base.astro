@@ -94,7 +94,7 @@ const {
     <meta name="twitter:description" content={ogDescription} />
     <meta name="twitter:image" content={ogImage} />
     <meta name="twitter:image:alt" content={ogImageAlt} />
-    <link rel="stylesheet" href="/styles.min.css" />
+    <link rel="stylesheet" href="/styles.min.css" crossorigin="anonymous" />
     <slot name="head" />
     {schemas.map((schema) => (
       <script type="application/ld+json" set:html={JSON.stringify(schema)} />
