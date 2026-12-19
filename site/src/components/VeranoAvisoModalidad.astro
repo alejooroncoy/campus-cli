@@ -1,11 +1,7 @@
 ---
-// Comunicado de la UPC del 3 de diciembre de 2026: el verano 2027-0 se dicta en modalidad virtual síncrona.
-// La programación sale de Banner y no se reescribe a mano: la frase sobre secciones presenciales
-// desaparece sola cuando Banner ya no tiene ninguna.
-import { verano } from '../lib/verano';
-const presenciales = Object.values(verano.cursos).reduce((n, c) => n + c.sections.filter((s) => s.modalidad === 'presencial').length, 0);
+const avisoUPC = 'https://cerbero.upc.edu.pe/apps/gmailingpregrado/Repositorio/Adjunto/13972/Cursos_Verano_2027_UPC.html';
 ---
 <aside class="v-franja-aviso v-franja-modalidad" aria-label="Aviso de la UPC sobre la modalidad">
   <span class="v-aviso-i" aria-hidden="true">!</span>
-  <p><strong>Aviso de la UPC:</strong> el 3 de diciembre la UPC comunicó por Correo UPC que los cursos del período de verano 2027-0 se dictan en <strong>modalidad virtual síncrona</strong>, sin cambiar la modalidad de tu carrera, tu plan de estudios ni el reconocimiento de tus créditos. Si una actividad requiere presencialidad, la coordina el docente.{presenciales > 0 && <> Banner todavía muestra {presenciales} secciones como presenciales: esta página copia lo que Banner publica, así que confirma la modalidad de tu sección en Banner o con tu docente antes de matricularte.</>}</p>
+  <p><strong>Verano 2027: clases remotas.</strong> La UPC anunció esta medida por el Fenómeno El Niño. Si alguna actividad requiere asistencia presencial, la coordinará tu docente. Las etiquetas de modalidad y sede reflejan lo que publica Banner. Confirma tu sección en Mi UPC. <a href={avisoUPC}>Ver el aviso y la lista referencial de la UPC</a>.</p>
 </aside>

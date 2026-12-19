@@ -54,7 +54,9 @@ try {
   check(await epe.page.locator('[data-seccion]').evaluateAll(l => l.every(li => li.dataset.codigo?.startsWith('1F'))), 'Todos los cursos EPE deben ser códigos 1F.');
   check(await epe.page.locator('input[name="carrera"]').count() === 0, 'EPE no tiene mallas: no debe haber filtro por carrera.');
   check(await epe.page.locator('a[href="/upc/verano-2027/"]').count() > 0, 'La página EPE debe enlazar a la de Pregrado.');
-  check(await epe.page.locator('.v-franja-modalidad').count() === 0, 'El aviso de modalidad de Pregrado no debe salir en EPE.');
+  const aviso = epe.page.locator('.v-franja-modalidad');
+  check(await aviso.isVisible(), 'EPE debe mostrar el aviso público de modalidad.');
+  check(/Verano 2027: clases remotas/.test(await aviso.innerText()), 'El aviso debe indicar el dictado remoto.');
 
   // 2. Filtros: modalidad, día y búsqueda por NRC cambian el total y la búsqueda encuentra el curso.
   await epe.page.locator('input[name="mod"][value="grabado"]').evaluate(i => i.click());

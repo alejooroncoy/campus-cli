@@ -1,6 +1,7 @@
 ---
 import Base from '../../../../layouts/Base.astro';
 import VeranoAvisoExplora from '../../../../components/VeranoAvisoExplora.astro';
+import VeranoAvisoModalidad from '../../../../components/VeranoAvisoModalidad.astro';
 import VeranoCampito from '../../../../components/VeranoCampito.astro';
 import VeranoCurso from '../../../../components/VeranoCurso.astro';
 import VeranoFiltros from '../../../../components/VeranoFiltros.astro';
@@ -36,6 +37,8 @@ const schemas = [
       <p class="v-lead">Los {cursos.length} cursos y {epe.secciones} secciones de EPE que la UPC publicó en Banner, con créditos, horario, sede y profesor. Filtra por los días que puedes, agrega secciones y arma tu horario sin cruces.</p>
       <p class="v-sello">Actualizado el {actualizado} · Fuente: programación pública de Banner · ¿Estudias Pregrado? <a href={BASE}>Mira los cursos de Pregrado</a></p>
     </header>
+
+    <VeranoAvisoModalidad />
 
     <aside class="v-franja-aviso" aria-label="Antes de matricularte">
       <span class="v-aviso-i" aria-hidden="true">!</span>
