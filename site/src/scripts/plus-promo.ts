@@ -1,6 +1,6 @@
 import { track } from './analytics';
 import { getCampusSession, type CampusSession } from './campus-session';
-import { PROMO_DISMISS_KEY, PROMO_DISMISS_MS, dismissValue, promoDismissed, promoOffer, type PromoConfig, type PromoOffer, type PromoState } from './plus-promo-rules.ts';
+import { PROMO_DISMISS_KEY, PROMO_DISMISS_MS, dismissValue, pendingCheckoutReminder, promoDismissed, promoOffer, type PromoConfig, type PromoOffer, type PromoState } from './plus-promo-rules.ts';
 
 // La oferta del primer mes dentro de la app. Antes solo se llegaba a /app/plus/ desde un enlace en
 // Perfil y Copilot, y casi nadie con sesión veía la pantalla de pago. Se muestra solo a quien el
@@ -25,7 +25,7 @@ async function loadOffer(session: CampusSession): Promise<PromoOffer | null> {
   if (cached && cached.owner === owner && Date.now() - cached.at < CACHE_MS) return cached.offer;
   const entry = { owner, at: Date.now(), offer: Promise.resolve<PromoOffer | null>(null) };
   entry.offer = Promise.all([api<PromoConfig>('config'), api<PromoState>('state')])
-    .then(([config, state]) => promoOffer(session, config, state))
+    .then(([config, state]) => promoOffer(session, config, state) ?? pendingCheckoutReminder(session, config, state))
     // Una falla del servidor de pagos no se guarda: la próxima actualización de la sesión vuelve a preguntar.
     .catch(() => { if (cached === entry) cached = undefined; return null; });
   cached = entry;
@@ -61,7 +61,7 @@ export async function initPlusPromo(known?: CampusSession): Promise<void> {
   if (!offer) { hide(banner, planBtn); return; }
 
   if (planBtn) {
-    planBtn.dataset.promoLabel = `Tu mes de Plus por ${offer.price}`;
+    planBtn.dataset.promoLabel = offer.ctaLabel ?? `Tu mes de Plus por ${offer.price}`;
     const label = planBtn.querySelector('span');
     if (label) label.textContent = planBtn.dataset.promoLabel;
   }
@@ -76,7 +76,7 @@ export async function initPlusPromo(known?: CampusSession): Promise<void> {
   const text = banner.querySelector<HTMLElement>('[data-plus-promo-copy]');
   if (text) text.textContent = `${offer.copy}.`;
   const cta = banner.querySelector<HTMLElement>('[data-plus-promo-cta]');
-  if (cta) cta.textContent = `Comprar mi mes por ${offer.price}`;
+  if (cta) cta.textContent = offer.ctaLabel ?? `Comprar mi mes por ${offer.price}`;
   const close = banner.querySelector<HTMLButtonElement>('[data-plus-promo-dismiss]');
   if (close) close.onclick = () => {
     banner.hidden = true; banner.dataset.state = 'dismissed';

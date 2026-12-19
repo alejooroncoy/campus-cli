@@ -478,6 +478,7 @@ html:not(.v-con-sesion) .v-matricula-cabecera{display:none}
 .v-profesor>summary:hover{background:var(--sky-pale)}
 .v-profesor>summary:focus-visible,.v-profesor a:focus-visible,.v-cuenta a:focus-visible,.v-cuenta button:focus-visible,.v-profesor button:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
 .vs-datos .v-profesor-nombre{display:block;grid-column:1;font-size:15px;font-weight:650;overflow-wrap:anywhere}
+.v-profesor-principal{display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;background:var(--sky-pale);color:#0b6a86;font-size:11px;font-weight:700;letter-spacing:.02em;vertical-align:middle}
 .vs-datos .v-profesor-resumen{display:block;grid-column:1;font-size:14px;line-height:1.45;color:var(--muted);font-variant-numeric:tabular-nums}
 .v-profesor>summary>.vs-i{grid-column:2;grid-row:1/span 2;transition:transform .15s}
 .v-profesor[open]>summary>.vs-i{transform:rotate(180deg)}

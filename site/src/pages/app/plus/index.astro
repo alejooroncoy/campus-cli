@@ -8,7 +8,7 @@ import WhatsAppReminders from '../../../components/WhatsAppReminders.astro';
 import PlusBenefits from '../../../components/PlusBenefits.astro';
 ---
 <AppShell title="Mi suscripción" active="suscripcion">
-  <link rel="stylesheet" href="/campus-plus.css?v=11" />
+  <link rel="stylesheet" href="/campus-plus.css?v=15" />
   <div class="plus-page" data-plus-root>
     <section class="app-page-heading app-page-heading--compact"><p class="app-kicker">CAMPUS PLUS</p><h1>Mi suscripción</h1><p data-plus-price data-regular="S/15 al mes en Perú · US$5 fuera" hidden></p></section>
     <p class="plus-message" role="status" aria-live="polite" aria-atomic="true" aria-busy="true" data-plus-message data-loading="true"><span class="app-sr-only">Comprobando tu cuenta…</span><span class="app-skeleton plus-message__skeleton" aria-hidden="true"></span></p>
@@ -45,7 +45,7 @@ import PlusBenefits from '../../../components/PlusBenefits.astro';
       <p data-plus-guest-trial hidden>Tu semana gratis empieza al confirmar el pago. Puedes activar tus 30 días cuando quieras.</p>
       <p>En Perú, paga con Yape, Plin o tarjeta. Fuera de Perú, paga con tarjeta. Sin renovación automática.</p>
       <a class="app-button" data-astro-reload data-plus-login href="/api/app/auth/start?return=%2Fapp%2Fplus%2F">Crear cuenta o entrar</a>
-      <p class="plus-muted">Crear tu cuenta no realiza ningún cobro.</p>
+      <p class="plus-muted">Entras con Google y vuelves directo a tu pago. Sin cobro automático.</p>
     </section>
     <section class="app-panel plus-ready-card" data-plus-view="ready" hidden>
       <div class="plus-ready-head">
@@ -53,7 +53,7 @@ import PlusBenefits from '../../../components/PlusBenefits.astro';
         <span class="plus-pill" data-plus-ready-trial hidden></span>
       </div>
       <h2 data-plus-ready-title class="plus-ready-title">Actívalo cuando quieras.</h2>
-      <p data-plus-manual-offer class="plus-muted" hidden>La semana gratis empieza al confirmar el pago. Tus 30 días quedan guardados sin vencer hasta que pulses «Empezar mi mes».</p>
+      <p data-plus-manual-offer class="plus-muted" hidden>La semana gratis empieza al confirmar el pago. Activa tus 30 días cuando quieras.</p>
       <p data-plus-ready-copy hidden>Te llevamos a Flow para pagar con QR de Yape o Plin. <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
       <p data-plus-ready-reservation hidden><span data-plus-reservation-copy></span> <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
       <PlusBenefits />

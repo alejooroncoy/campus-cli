@@ -1293,11 +1293,11 @@ export default function CampuUpdates() {
           height="84"
         />
         <div>
-          <p className="campu-eyebrow">Tu calendario · UPC</p>
-          <h1>Tu calendario, un paso adelante.</h1>
+          <p className="campu-eyebrow">{session?.university?.shortName ? `Tu calendario · ${session.university.shortName}` : "Tu calendario"}</p>
+          <h1>Tus entregas, siempre a tiempo.</h1>
           <p>
-            Me encargo de revisar las novedades para que sepas qué cambió y
-            puedas continuar con tu IA.
+            Reviso tu aula virtual para que sepas qué cambió esta semana sin
+            revisar carpeta por carpeta.
           </p>
         </div>
       </header>
@@ -1352,11 +1352,12 @@ export default function CampuUpdates() {
             </section>
           )}
           {session && !session.authenticated && (
-            <section className="campu-card">
-              <h2>Tus novedades son privadas.</h2>
-              <p>Entra con la misma cuenta que usas en el MCP de Campus.</p>
+            <section className="campu-card campu-signed-out">
+              <h2>Mira tu semana sin abrir el aula virtual.</h2>
+              <p>Entra con Google para ver tus tareas, avisos y novedades en un solo lugar.</p>
               <a
                 className="app-button"
+                style={{ width: "100%", justifyContent: "center" }}
                 href={
                   "/api/app/auth/start?return=" +
                   encodeURIComponent(
@@ -1366,7 +1367,7 @@ export default function CampuUpdates() {
                   )
                 }
               >
-                Entrar a Campus
+                Continuar con Google
               </a>
             </section>
           )}

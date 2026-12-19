@@ -89,7 +89,7 @@ class NavigationSafePostHog extends PostHog {
       this.flushOnExit();
       return Promise.resolve();
     }
-    return super.flushAutomatic();
+    return super.flushAutomatic().catch(() => { /* Network/ad-blocker failures retain queued events for retry. */ });
   }
 
   flushOnExit(): void {

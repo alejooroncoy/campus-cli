@@ -4,6 +4,12 @@ import {resolve,extname} from 'node:path';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 const root=resolve('dist');
+async function assertOfferAboveButton(ready,button){
+ const offer=ready.locator('[data-plus-manual-offer]:visible');
+ assert.equal(await offer.count(),1);
+ const terms=await offer.boundingBox(),cta=await button.boundingBox();
+ assert.ok(terms && cta && terms.y+terms.height<=cta.y,'el plazo debe quedar encima del botón de pago');
+}
 const server=createServer(async(req,res)=>{try{let file=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(file!==root&&!file.startsWith(root+'/'))throw Error();if((await stat(file)).isDirectory())file=resolve(file,'index.html');res.writeHead(200,{'content-type':({'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'})[extname(file)]??'application/octet-stream'});res.end(await readFile(file));}catch{res.writeHead(404);res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base=`http://127.0.0.1:${server.address().port}`,now=Date.parse('2026-12-09T15:00:00Z'),day=86400000;
@@ -44,7 +50,9 @@ try{
    assert.ok(await ready.getByRole('button',{name:'Subir comprobante'}).isVisible());
    assert.ok(await ready.getByRole('button',{name:'Tarjeta'}).isVisible());
    assert.equal(await s.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-   await ready.getByRole('button',{name:`Pagar S/${price/100} con Yape o Plin`}).click();
+   const qrButton=ready.getByRole('button',{name:`Pagar S/${price/100} con Yape o Plin`});
+   await assertOfferAboveButton(ready,qrButton);
+   await qrButton.click();
    const payment=s.page.locator('[data-plus-view=flow]:visible');await payment.waitFor();
    assert.equal(new URL(s.page.url()).origin,base,'el monto se revisa antes de salir a Flow');
    assert.equal(await payment.locator('[data-plus-flow-amount]').innerText(),`S/${price/100}`);
@@ -67,7 +75,10 @@ try{
   assert.ok(await usdReady.getByRole('button',{name:'Pagar US$5 con tarjeta'}).isVisible());
   assert.ok(await international.page.locator('[data-plus-checkout-qr]').isHidden());
   assert.ok(await international.page.locator('[data-plus-checkout]').isHidden());
-  await usdReady.getByRole('button',{name:'Pagar US$5 con tarjeta'}).click();
+  assert.doesNotMatch(await usdReady.innerText(),/Yape|Plin/i);
+  const cardButton=usdReady.getByRole('button',{name:'Pagar US$5 con tarjeta'});
+  await assertOfferAboveButton(usdReady,cardButton);
+  await cardButton.click();
   const usdPayment=international.page.locator('[data-plus-view=flow]:visible');await usdPayment.waitFor();
   assert.match(await usdPayment.innerText(),/Al confirmarse el pago tienes una semana gratis/);
   assert.ok(await international.page.locator('[data-plus-saved]').isHidden());
@@ -129,5 +140,15 @@ try{
  const plans=page.locator('#planes');
  assert.match(await plans.innerText(),/En Perú, paga con Yape, Plin o tarjeta\. Fuera de Perú, paga con tarjeta\. Sin renovación automática\./);
  for(const copy of await page.locator('.trial-line').allTextContents())assert.doesNotMatch(copy,/sin tarjeta/i);
+ const faqQuestion='¿Cómo activo Campus Plus?';
+ const faq=page.locator('details').filter({hasText:faqQuestion});
+ const answer=(await faq.locator('p').textContent()).trim();
+ assert.match(answer,/Si tu compra incluye una semana gratis, empieza cuando se confirma el pago/);
+ assert.match(answer,/mes guardado, los 30 días no vencen y empiezan cuando pulses «Empezar mi mes»/);
+ assert.doesNotMatch(answer,/comprobante|Yape|Plin/i);
+ const scripts=await page.locator('script[type="application/ld+json"]').allTextContents();
+ const faqSchema=scripts.flatMap(s=>{ const value=JSON.parse(s); return Array.isArray(value)?value:value['@graph']??[value]; }).find(s=>s['@type']==='FAQPage');
+ assert.equal(faqSchema?.mainEntity.find(q=>q.name===faqQuestion)?.acceptedAnswer.text,answer);
+ assert.ok((await readFile(resolve(root,'index.md'),'utf8')).includes(answer),'el Markdown repite la FAQ visible');
  await page.goto(base+'/upc/verano-2027/');const banner=page.locator('[data-reserva]');assert.match(await banner.innerText(),/activa tus 30 días cuando quieras/);assert.doesNotMatch(await banner.innerText(),/S\/5|19 de diciembre/);
 }finally{await browser.close();server.close();}

@@ -143,12 +143,12 @@ export function buildCourses(rows) {
 export function mergeOffering(previousCourses, freshCourses, checks = new Map()) {
   const courses = structuredClone(freshCourses);
   const listed = new Set(Object.values(freshCourses).flatMap((c) => c.sections.map((s) => s.crn)));
-  // Mismos docentes en otro orden no es un cambio: se conserva el orden publicado para no ensuciar el diff.
+  // Mismos docentes secundarios en otro orden no es un cambio, pero si cambia el principal (profesores[0]) sí se actualiza.
   const previousTeachers = new Map(Object.values(previousCourses).flatMap((c) => c.sections.map((s) => [s.crn, s.profesores])));
   for (const course of Object.values(courses)) {
     for (const section of course.sections) {
       const before = previousTeachers.get(section.crn);
-      if (before && before.length === section.profesores.length && before.every((p) => section.profesores.includes(p))) section.profesores = [...before];
+      if (before && before[0] === section.profesores[0] && before.length === section.profesores.length && before.every((p) => section.profesores.includes(p))) section.profesores = [...before];
     }
   }
   const kept = [];
