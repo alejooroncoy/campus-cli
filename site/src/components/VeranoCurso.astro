@@ -1,5 +1,5 @@
 ---
-import { BASE, REFERENCIA_UPC_URL, areaLegible, carrerasDeCurso, creditos, dias, estadoSeccion, fechaReferenciaUPC, horario, listadoEnReferenciaUPC, modalidad, resumenCurso, sede, sinCuposEnCurso, type Curso, type ProgramaReferencia } from '../lib/verano';
+import { BASE, REFERENCIA_UPC_URL, areaLegible, carrerasDeCurso, creditos, dias, estadoSeccion, horario, listadoEnReferenciaUPC, modalidad, resumenCurso, sede, sinCuposEnCurso, type Curso, type ProgramaReferencia } from '../lib/verano';
 import VeranoProfesor from './VeranoProfesor.astro';
 interface Props { curso: Curso; etiqueta?: string; carreras?: string[]; abierto?: boolean; programa?: ProgramaReferencia }
 const { curso, etiqueta, carreras = [], abierto = false, programa = 'pregrado' } = Astro.props;
@@ -25,7 +25,7 @@ const sinReferencia = !listadoEnReferenciaUPC(curso.code, programa);
       <small>{curso.code}</small>
       <span class="vc-creditos">{creditos(curso.creditos)}</span>
       {sinCupos && <span class="vc-sin-cupos" title="Banner publica este curso, pero hoy ninguna sección tiene vacantes. Puede abrirlas hasta la matrícula.">0 cupos por ahora</span>}
-      {sinReferencia && <span class="vc-explora" title="Este código figura en Banner, pero no en la lista referencial de la UPC">No figura en la lista referencial</span>}
+      {sinReferencia && <span class="vc-explora" title="Este código figura en Banner, pero no en la lista referencial de la UPC">No figura en lista UPC</span>}
       <span class="vc-carreras">
         {deCarreras.length
           ? <>{visibles.map((c) => <span>{c.nombre} <em>· ciclo {c.ciclo}</em></span>)}{resto > 0 && <span class="vc-mas">+{resto} {resto === 1 ? 'carrera' : 'carreras'}</span>}</>
@@ -45,7 +45,7 @@ const sinReferencia = !listadoEnReferenciaUPC(curso.code, programa);
   )}
   {sinReferencia && (
     <p class="vc-todas vc-todas--explora">
-      Este curso figura en Banner, pero no en la <a href={REFERENCIA_UPC_URL}>lista referencial de la UPC</a> para {programa === 'epe' ? 'EPE' : 'Pregrado'} (consultada el {fechaReferenciaUPC()}). Confirma la oferta de tu sección en Mi UPC.
+      Figura en Banner, no en la <a href={REFERENCIA_UPC_URL}>lista referencial de {programa === 'epe' ? 'EPE' : 'Pregrado'}</a>. Confirma tu sección en Mi UPC.
     </p>
   )}
   <ul class="vc-secciones" aria-label={`Secciones de ${curso.title}`}>

@@ -21,10 +21,16 @@ for(const [route,program] of [['upc/verano-2027',data],['upc/verano-2027/epe',da
     const listado = new Set(referencia.codigosPorPrograma[program===data ? 'pregrado' : 'epe']);
     const fuera = courses.filter(({code}) => !listado.has(code) && !listado.has(referencia.equivalencias[code]));
     assert.equal($('.vc-explora').length, fuera.length);
+    if (fuera.length) {
+      const notice = $('.v-franja-explora');
+      assert.equal(notice.find('a').attr('href'), referencia.fuente);
+      assert.match(notice.text(), /en la lista UPC/);
+      assert.ok(notice.text().trim().split(/\s+/).length <= 22);
+    }
     assert.doesNotMatch($('.verano').text(), /Aún no en Explora/);
     for (const {code} of fuera) {
       const card = $('[data-seccion][data-codigo="' + code + '"]').first().closest('[data-curso]');
-      assert.equal(card.find('.vc-explora').text(), 'No figura en la lista referencial', code);
+      assert.equal(card.find('.vc-explora').text(), 'No figura en lista UPC', code);
       assert.equal(card.find('.vc-todas--explora a').attr('href'), referencia.fuente, code);
     }
 

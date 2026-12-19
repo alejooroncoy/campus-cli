@@ -169,7 +169,3 @@ export function listadoEnReferenciaUPC(codigo: string, programa: ProgramaReferen
 }
 export const sinReferenciaUPC = (cursos: Curso[], programa: ProgramaReferencia) =>
   cursos.filter((curso) => !listadoEnReferenciaUPC(curso.code, programa));
-export function fechaReferenciaUPC() {
-  return new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Lima' })
-    .format(new Date(referencia.capturado + 'T12:00:00-05:00'));
-}

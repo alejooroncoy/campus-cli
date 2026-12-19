@@ -1,5 +1,5 @@
 ---
-import { REFERENCIA_UPC_URL, fechaReferenciaUPC, sinReferenciaUPC, type Curso, type ProgramaReferencia } from '../lib/verano';
+import { REFERENCIA_UPC_URL, sinReferenciaUPC, type Curso, type ProgramaReferencia } from '../lib/verano';
 interface Props { cursos: Curso[]; programa?: ProgramaReferencia }
 const { cursos, programa = 'pregrado' } = Astro.props;
 // Una carrera puede mostrar el mismo curso en dos ciclos; se cuenta una sola vez.
@@ -8,6 +8,7 @@ const n = new Set(sinReferenciaUPC(cursos, programa).map((c) => c.code)).size;
 {n > 0 && (
   <aside class="v-franja-aviso v-franja-explora" aria-label="Diferencias con la lista referencial de la UPC">
     <span class="v-aviso-i" aria-hidden="true">!</span>
-    <p><strong>{n} {n === 1 ? 'curso figura' : 'cursos figuran'} en Banner, pero no en la lista referencial de {programa === 'epe' ? 'EPE' : 'Pregrado'}.</strong> Comparamos los códigos con la <a href={REFERENCIA_UPC_URL}>lista referencial de la UPC</a>, consultada el {fechaReferenciaUPC()}. Que un curso no figure en esa lista no significa que no se dicte. Confirma la oferta y los cupos de tu sección en Mi UPC.</p>
+    <p><strong>{n} {n === 1 ? 'curso no figura' : 'cursos no figuran'} en la lista UPC.</strong><br />
+      Sí {n === 1 ? 'figura' : 'figuran'} en Banner. <a href={REFERENCIA_UPC_URL}>Ver lista referencial de {programa === 'epe' ? 'EPE' : 'Pregrado'}</a>.</p>
   </aside>
 )}
