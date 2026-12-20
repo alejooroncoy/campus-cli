@@ -54,9 +54,10 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     const page = await context.newPage();
     const errors = []; page.on('pageerror', error => errors.push(error.message));
     await page.goto(origin + '/herramientas/promedio-ponderado/');
-    const campito = page.getByRole('region', { name: '¿Sabías que Campito puede ayudarte?' });
+    const campito = page.getByRole('region', { name: '¿Sabías que Campito puede ayudarte durante todo tu curso?' });
     const campitoTip = campito.locator('[data-campito-tip]');
-    const defaultCampitoTip = await campitoTip.innerText();
+    assert.match(await campito.innerText(), /anuncios, PPT y PDF de tu curso/);
+    assert.equal(await campitoTip.isVisible(), false);
     assert.equal(await campito.getByRole('link').getAttribute('href'), '/campito/');
     const calculator = page.locator('#herramienta');
     assert.ok((await campito.boundingBox()).y >= await calculator.evaluate(el => el.getBoundingClientRect().bottom), 'The banner follows the calculator on mobile');
@@ -81,13 +82,13 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     ]);
     assert.equal(await gradesLink.getAttribute('rel'), 'nofollow');
     await inputs.nth(0).locator('input').nth(1).fill('0');
-    assert.equal(await campitoTip.innerText(), defaultCampitoTip);
+    assert.equal(await campitoTip.isVisible(), false);
     assert.equal(await page.locator('[data-tool-result-cta]').isVisible(), false, 'An edited result must not keep a stale next step');
     await page.locator('[data-calculate]').click();
     assert.equal(await page.locator('[data-result] strong').innerText(), '7.20', 'A zero grade is included');
     assert.match(await campitoTip.innerText(), /reforzar un tema/);
     await page.locator('[data-calculation-mode]').selectOption('percentages');
-    assert.equal(await campitoTip.innerText(), defaultCampitoTip);
+    assert.equal(await campitoTip.isVisible(), false);
     await inputs.nth(0).locator('input').nth(1).fill('10');
     await inputs.nth(0).locator('input').nth(2).fill('30');
     await inputs.nth(1).locator('input').nth(1).fill('20');
@@ -95,7 +96,7 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     await page.locator('[data-calculate]').click();
     assert.equal(await page.locator('[data-result] strong').innerText(), '—', '90% is incomplete, not a normalized final grade');
     assert.match(await page.locator('[data-result] span').innerText(), /suman 90 % y deben sumar 100 %/, 'the message says how much the percentages add up to');
-    assert.equal(await campitoTip.innerText(), defaultCampitoTip);
+    assert.equal(await campitoTip.isVisible(), false);
     assert.equal(await page.locator('[data-tool-result-cta]').isVisible(), false);
     await inputs.nth(1).locator('input').nth(2).fill('70');
     await page.locator('[data-calculate]').click();

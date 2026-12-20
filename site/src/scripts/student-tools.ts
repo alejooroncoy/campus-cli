@@ -16,9 +16,8 @@ if (calc) {
   const modeSelect = calc.querySelector<HTMLSelectElement>('[data-calculation-mode]');
   const resultCta = calc.querySelector<HTMLElement>('[data-tool-result-cta]');
   const campitoTip = page.querySelector<HTMLElement>('[data-campito-tip]');
-  const defaultCampitoTip = campitoTip?.textContent ?? '';
   const resetCampitoTip = () => {
-    if (campitoTip) campitoTip.textContent = defaultCampitoTip;
+    if (campitoTip) campitoTip.hidden = true;
   };
   const mode = () => modeSelect?.value === 'percentages' ? 'percentages' : 'credits';
   const resetResult = () => {
@@ -80,8 +79,9 @@ if (calc) {
     text.textContent = mode() === 'percentages' ? `${count} evaluaciones · 100 % · Resultado antes del redondeo institucional` : `${count} ${count === 1 ? 'curso' : 'cursos'} · ${total} créditos · ${sum.toLocaleString('es-PE', {maximumFractionDigits: 2})} ÷ ${total}`;
     if (campitoTip) {
       campitoTip.textContent = Number(displayedGrade) < 14
-        ? '¿Quieres reforzar un tema? Usa los apuntes de Campito en UClass para volver al minuto exacto en que lo explicó el profe.'
-        : '¿Quieres seguir repasando a tu ritmo? Campito guarda los apuntes de UClass con su minuto para que encuentres rápido lo que necesitas.';
+        ? '¿Quieres reforzar un tema? Vuelve al minuto en que lo explicó el profe.'
+        : '¿Quieres seguir repasando a tu ritmo? Usa los apuntes para encontrar rápido los temas que quieres repasar.';
+      campitoTip.hidden = false;
     }
   });
 }
