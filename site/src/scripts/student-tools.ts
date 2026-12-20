@@ -1,6 +1,6 @@
 import { track } from './analytics';
 import { formatThesisAuthors } from './thesis-authors';
-import { shareAverageResult } from './share-average-result';
+import { setupShareAverageEditor } from './share-average-result';
 
 function setupStudentTools() {
 const page = document.querySelector<HTMLElement>('[data-tool]');
@@ -17,8 +17,7 @@ if (calc) {
   const modeSelect = calc.querySelector<HTMLSelectElement>('[data-calculation-mode]');
   const resultCta = calc.querySelector<HTMLElement>('[data-tool-result-cta]');
   const shareButton = calc.querySelector<HTMLButtonElement>('[data-share-result]')!;
-  const shareStatus = calc.querySelector<HTMLElement>('[data-share-status]')!;
-  const campitoImage = page.querySelector<HTMLImageElement>('.tools-campito img');
+  const shareEditor = setupShareAverageEditor(calc, page.querySelector<HTMLImageElement>('.tools-campito img'));
   const campitoTip = page.querySelector<HTMLElement>('[data-campito-tip]');
   const resetCampitoTip = () => {
     if (campitoTip) campitoTip.hidden = true;
@@ -26,7 +25,7 @@ if (calc) {
   const mode = () => modeSelect?.value === 'percentages' ? 'percentages' : 'credits';
   const resetShare = () => {
     shareButton.hidden = true;
-    shareStatus.textContent = '';
+    shareEditor.close();
   };
   const resetResult = () => {
     result.querySelector('strong')!.textContent = '—';
@@ -35,18 +34,9 @@ if (calc) {
     resetCampitoTip();
     resetShare();
   };
-  shareButton.addEventListener('click', async () => {
+  shareButton.addEventListener('click', () => {
     const grade = result.querySelector('strong')!.textContent;
-    if (shareButton.hidden || !grade) return;
-    shareStatus.textContent = '';
-    shareButton.disabled = true;
-    try {
-      await shareAverageResult(grade, mode(), campitoImage);
-    } catch {
-      if (!shareButton.hidden) shareStatus.textContent = 'No pudimos preparar la imagen. Inténtalo de nuevo.';
-    } finally {
-      shareButton.disabled = false;
-    }
+    if (!shareButton.hidden && grade) shareEditor.open(grade, mode());
   });
   let nextRow = 0;
   function addRow() {
