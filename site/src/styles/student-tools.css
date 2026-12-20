@@ -121,3 +121,140 @@
 .tools-share-status:empty {
   margin: 0;
 }
+
+.tools-share-editor {
+  width: min(760px, calc(100% - 24px));
+  max-height: min(92dvh, 800px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 24px 70px #102a3a40;
+}
+
+.tools-share-editor::backdrop {
+  background: #102a3a8c;
+}
+
+.share-editor-header,
+.share-editor-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 22px;
+}
+
+.share-editor-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+
+.tools-share-editor .share-editor-header h2 {
+  margin: 0;
+  font-size: clamp(21px, 3vw, 28px);
+}
+
+.share-editor-close {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: #f4f8f8;
+  color: var(--ink);
+  font: inherit;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.share-editor-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 24px;
+  padding: 20px 22px;
+}
+
+.share-editor-preview {
+  display: grid;
+  height: min(42dvh, 320px);
+  place-items: center;
+  padding: 10px;
+  border-radius: 14px;
+  background: #f4f8f8;
+}
+
+.share-editor-preview canvas {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(calc(42dvh - 20px), 300px);
+  object-fit: contain;
+}
+
+.share-editor-fields {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+.share-editor-fields textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #f4f8f8;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+
+.share-editor-footer {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+}
+
+.share-editor-footer button {
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 14px;
+  justify-content: center;
+}
+
+.share-editor-footer .tools-share-status:not(:empty) {
+  width: 100%;
+}
+
+@media (max-width: 580px) {
+  .share-editor-header,
+  .share-editor-body,
+  .share-editor-footer {
+    padding-inline: 14px;
+  }
+
+  .share-editor-body {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding-block: 14px;
+  }
+
+  .share-editor-preview {
+    height: min(30dvh, 225px);
+  }
+
+  .share-editor-preview canvas {
+    max-height: min(calc(30dvh - 20px), 205px);
+  }
+
+  .share-editor-footer button {
+    flex: 1;
+  }
+}

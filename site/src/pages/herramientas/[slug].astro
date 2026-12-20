@@ -40,8 +40,31 @@ const schemas = slug === 'promedio-ponderado' ? [{
       <div class="tools-intro"><p class="tools-eyebrow"><span></span>{page.tag}</p><h1>{page.headline}<em>.</em></h1><p class="tools-lead">{page.description}</p><div class="tools-promise"><span class="tools-promise-icon"><svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#sparkles"></use></svg></span><p><strong>{page.title}</strong><br/>Una cosa menos de la que preocuparte.</p></div><a class="tools-jump" href="#herramienta">Ir a la herramienta <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-down"></use></svg></a></div>
       <div class="tools-card" id="herramienta"><div class="tools-card-head"><span>{page.label}</span><span class="tools-card-num">{page.number} / 07</span></div>
         {slug === 'promedio-ponderado' && <div data-calculator><h2>Hagamos las cuentas.</h2><label class="calc-mode">¿Qué quieres calcular?<select data-calculation-mode><option value="credits">Promedio del ciclo, por créditos</option><option value="percentages">Nota de un curso, por porcentajes</option></select></label><p data-calculation-help>Agrega la nota final y los créditos de cada curso.</p><div class="calc-labels"><span data-row-label>CURSO</span><span>NOTA</span><span data-weight-label>CRÉDITOS</span><span></span></div><div data-rows></div><button type="button" class="tools-add" data-add><svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#plus"></use></svg> Añadir otro curso</button><button type="button" class="tools-primary" data-calculate>Calcular promedio <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></button><div class="tools-result" data-result aria-live="polite"><small>TU RESULTADO</small><strong>—</strong><span>Completa tus datos para empezar.</span></div>
-          <button type="button" class="tools-share" data-share-result hidden>Compartir resultado</button>
-          <p class="tools-share-status" data-share-status role="status"></p>
+          <button type="button" class="tools-share" data-share-result aria-haspopup="dialog" hidden>Compartir resultado</button>
+          <dialog class="tools-share-editor" data-share-editor aria-labelledby="share-editor-title">
+            <header class="share-editor-header">
+              <h2 id="share-editor-title">Personaliza tu resultado</h2>
+              <form method="dialog"><button class="share-editor-close" aria-label="Cerrar">×</button></form>
+            </header>
+            <div class="share-editor-body">
+              <div class="share-editor-preview">
+                <canvas width="1080" height="1080" role="img" data-share-preview aria-label="Vista previa de tu resultado con Campito"></canvas>
+              </div>
+              <div class="share-editor-fields">
+                <label>Título<input type="text" maxlength="42" data-share-title /></label>
+                <label>Mensaje <span>opcional</span><textarea rows="2" maxlength="85" data-share-message placeholder="Escribe algo para acompañar tu nota"></textarea></label>
+                <div class="field-pair">
+                  <label>Color<select data-share-color><option value="celeste">Celeste</option><option value="lila">Lila</option><option value="menta">Menta</option></select></label>
+                  <label>Formato<select data-share-format><option value="square">Cuadrado</option><option value="story">Historia</option></select></label>
+                </div>
+              </div>
+            </div>
+            <footer class="share-editor-footer">
+              <p class="tools-share-status" data-share-status role="status"></p>
+              <button type="button" class="tools-share" data-share-download>Descargar PNG</button>
+              <button type="button" class="tools-primary" data-share-send>Compartir imagen</button>
+            </footer>
+          </dialog>
           <div class="calc-next" data-tool-result-cta hidden><p>¿Quieres consultar las notas que publicó tu docente?</p><a href={gradesAssistantUrl} rel="nofollow">Consultar mis notas con Campus <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></a><small>Necesitas una cuenta Campus y conectar tu universidad. La disponibilidad depende de tu conexión y plan.</small></div><p class="tools-footnote">El cálculo se hace en tu navegador. No enviamos las notas, los créditos ni los nombres que escribes.</p><div class="calc-next"><p>¿Quieres saber cuánto necesitas en tu examen final?</p><a href="/app/asistente/?pregunta=%C2%BFCu%C3%A1nto%20necesito%20en%20el%20examen%20final%20para%20aprobar%3F" rel="nofollow">Preguntar cuánto necesito para aprobar <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></a><small><a href="/app/copilot/?utm_source=promedio&utm_medium=web&utm_campaign=cta">O conecta tu Blackboard para usar tus notas reales</a></small></div></div>}
         {slug === 'citar-tesis-apa-7' && <div data-thesis><h2>Empecemos por la fuente.</h2><p>Completa los datos de una tesis publicada en un repositorio.</p><form data-thesis-form><label>Autores <span>Apellido, iniciales; separa cada autor con punto y coma</span><input name="author" placeholder="Ej. García, M.; Pérez, L." required /></label><div class="field-pair"><label>Año<input name="year" inputmode="numeric" placeholder="2024" required /></label><label>Grado<select name="degree" required><option value="" selected disabled>Selecciona el grado</option><option>licenciatura</option><option>maestría</option><option>doctorado</option></select></label></div><label>Título de la tesis<input name="title" placeholder="Escribe el título completo" required /></label><label>Universidad<input name="university" placeholder="Nombre de la universidad" required /></label><label>Repositorio <span>Nombre del repositorio</span><input name="repository" placeholder="Ej. Repositorio institucional" required /></label><label>URL de la tesis<input name="url" type="url" placeholder="https://..." required /></label><button class="tools-primary" type="submit">Crear referencia <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></button></form><div class="citation-output" data-citation hidden aria-live="polite"></div><p class="tools-footnote">Comprueba los datos y el formato antes de entregar. Al copiar, aplica cursiva al título en tu documento.</p></div>}
         {slug === 'citar-figura-apa-7' && <div data-figure><h2>¿De dónde viene tu figura?</h2><p>Elige la opción que describe mejor tu caso.</p><div class="figure-options"><button class="figure-option" data-kind="propia" aria-pressed="true"><span>01</span><strong>La hice yo</strong><small>Figura de elaboración propia</small></button><button class="figure-option" data-kind="tomada" aria-pressed="false"><span>02</span><strong>La tomé de una fuente</strong><small>Sin modificaciones</small></button><button class="figure-option" data-kind="adaptada" aria-pressed="false"><span>03</span><strong>La adapté</strong><small>Modifiqué una figura existente</small></button></div><div class="figure-answer" data-figure-answer aria-live="polite"><small>TU SIGUIENTE PASO</small><strong>Presenta tu figura con número y título.</strong><p>Agrega una nota si se necesita explicar su contenido. Consulta los criterios de tu institución sobre la atribución.</p></div></div>}
@@ -55,7 +78,7 @@ const schemas = slug === 'promedio-ponderado' ? [{
           <p>Campito toma apuntes en UClass y guarda el minuto de cada explicación. Conecta Blackboard y pregúntale a Campito por los anuncios, PPT y PDF de tu curso cuando los necesites.</p>
           <p class="tools-campito-tip" data-campito-tip hidden></p>
         </div>
-        <a href="/campito/">
+        <a href="/">
           Ver cómo funciona
           <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg>
         </a>
