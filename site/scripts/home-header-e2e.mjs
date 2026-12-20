@@ -296,7 +296,10 @@ try {
     check(await page.locator('[data-onboarding-domain]').innerText()==='uniandesec.blackboard.com',`[${label}] El link se conserva al volver aunque el relay ya consumió la sugerencia.`);
     await page.screenshot({path:`${shots}/${label}-8-conectado.png`});
     await page.getByRole('button',{name:'Elegir mi IA'}).click();
-    check(await page.getByRole('heading',{name:'¿En qué IA quieres usar Campus?'}).isVisible(),`[${label}] La elección de IA aparece después de verificar el acceso.`);
+    check(await page.getByRole('link',{name:'Conectar en Claude'}).isVisible(),`[${label}] Claude está disponible después de verificar el acceso.`);
+    check(await page.getByRole('link',{name:'Copiar URL y abrir ChatGPT'}).isVisible(),`[${label}] ChatGPT está disponible después de verificar el acceso.`);
+    const gemini=page.getByRole('link',{name:'Copiar URL y abrir Gemini'});
+    check(await gemini.isVisible(),`[${label}] Gemini también se puede abrir directamente.`);
     check(await page.evaluate(()=>sessionStorage.getItem('campus_blackboard_entry'))===null,`[${label}] Terminar elimina la sugerencia temporal.`);
     await context.addCookies([{name:'campus_blackboard_link',value:encodeURIComponent('https://uniandesec.blackboard.com'),url:base}]);
     connectionOrigin='https://upn.blackboard.com';
