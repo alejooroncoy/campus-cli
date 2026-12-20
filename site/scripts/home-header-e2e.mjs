@@ -227,15 +227,19 @@ try {
     await page.reload();
     check(await page.getByRole('radio', {name: 'UPN'}).getAttribute('aria-checked') === 'true', '[selector] Al volver, la UPN sigue elegida.');
 
-    // El medidor de la clase no queda escondido detrás del header.
-    await page.evaluate(() => document.querySelector('#en-clase .steps').scrollIntoView({block: 'center'}));
-    await settle(page);
-    const overlap = await page.evaluate(() => {
-      const m = document.querySelector('.home-v2 .meter')?.getBoundingClientRect();
-      const h = document.querySelector('.site-header').getBoundingClientRect();
-      return m && m.height ? Math.max(0, h.bottom - m.top) : 0;
-    });
-    check(overlap === 0, `[en clase] El medidor de la clase no debe quedar debajo del header (se tapan ${Math.round(overlap)} px).`);
+    const film = page.locator('[data-home-film]');
+    const seek = film.getByRole('slider');
+    const selectedScene = () => film.locator('[data-film-scene]:visible').getAttribute('id');
+    check(await selectedScene() === 'trabajos', '[demo] La primera escena queda visible antes de reproducir.');
+    await film.getByRole('button', {name: 'En clase', exact: true}).click();
+    check(await selectedScene() === 'en-clase', '[demo] Se puede elegir un capítulo.');
+    await seek.press('End');
+    check(await selectedScene() === 'investigacion', '[demo] Se puede adelantar con el teclado.');
+    await film.getByRole('button', {name: 'Volver a reproducir demo'}).click();
+    await film.getByRole('button', {name: 'Pausar demo'}).waitFor();
+    check(await selectedScene() === 'trabajos', '[demo] Volver a reproducir regresa al inicio.');
+    await film.getByRole('button', {name: 'Pausar demo'}).click();
+    check(await film.getByRole('button', {name: 'Reproducir demo', exact: true}).isVisible(), '[demo] Se puede pausar.');
     check(errors.length === 0, `[selector] Sin errores de JavaScript: ${errors.join(' | ')}`);
     await context.close();
   }
