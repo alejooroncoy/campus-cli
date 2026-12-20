@@ -524,12 +524,12 @@
 @media (prefers-reduced-motion: no-preference) {
   .home-v2 .hv-film [data-film-entering] .hv-film__story { animation: hv-film-story .45s var(--ease) both; }
   .home-v2 .hv-film [data-film-entering] .hv-film__moment > img { animation: hv-film-mascot .65s var(--ease) both; }
-  .home-v2 .hv-film [data-film-entering] .hv-film__card { animation: hv-film-card .5s var(--ease) .12s both; }
-  .home-v2 .hv-film [data-film-entering] .hv-film__stamp { animation: hv-film-cue .85s var(--ease) .36s both; }
+  .home-v2 .hv-film [data-film-entering] .hv-film__card { animation: hv-film-card .48s var(--ease) both; }
+  .home-v2 .hv-film [data-film-entering] .hv-film__stamp { animation: hv-film-cue .48s var(--ease) .12s both; }
   @keyframes hv-film-cue { from { background: #9bd9ca; color: #113d33; } }
   @keyframes hv-film-story { from { opacity: .3; transform: translateX(-14px); } }
   @keyframes hv-film-mascot { from { transform: translateY(22%) rotate(-8deg); } }
-  @keyframes hv-film-card { from { opacity: .38; clip-path: inset(0 0 28% 0 round 14px); transform: translateY(10px); } to { clip-path: inset(0 round 14px); } }
+  @keyframes hv-film-card { from { transform: translateY(10px); } }
 }
 @media (max-width: 700px) {
   .home-v2 .hv-film__scene { grid-template-columns: 1fr; grid-template-rows: minmax(112px, auto) 1fr; gap: 10px; min-height: 336px; padding: 20px; align-items: start; }
