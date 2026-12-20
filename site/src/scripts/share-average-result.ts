@@ -35,6 +35,7 @@ export function setupShareAverageEditor(calculator: HTMLElement, fallback: HTMLI
   const message = dialog.querySelector<HTMLTextAreaElement>('[data-share-message]')!;
   const color = dialog.querySelector<HTMLSelectElement>('[data-share-color]')!;
   const format = dialog.querySelector<HTMLSelectElement>('[data-share-format]')!;
+  const copyButton = dialog.querySelector<HTMLButtonElement>('[data-share-copy]')!;
   const downloadButton = dialog.querySelector<HTMLButtonElement>('[data-share-download]')!;
   const sendButton = dialog.querySelector<HTMLButtonElement>('[data-share-send]')!;
   const status = dialog.querySelector<HTMLElement>('[data-share-status]')!;
@@ -99,11 +100,26 @@ export function setupShareAverageEditor(calculator: HTMLElement, fallback: HTMLI
   }
 
   function makeFile() {
-    // Keep PNG encoding inside the user gesture for native sharing.
+    // Keep PNG encoding inside the user gesture for sharing and clipboard writes.
     const encoded = canvas.toDataURL('image/png').split(',')[1];
     const bytes = Uint8Array.from(atob(encoded), byte => byte.charCodeAt(0));
     const name = current?.mode === 'credits' ? 'mi-promedio-campus.png' : 'mi-nota-campus.png';
     return new File([bytes], name, { type: 'image/png' });
+  }
+
+  async function copyImage() {
+    copyButton.disabled = true;
+    status.textContent = '';
+    try {
+      const file = makeFile();
+      const pixels = file.slice(0, file.size, 'image/png');
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': pixels })]);
+      status.textContent = 'Imagen copiada.';
+    } catch {
+      status.textContent = 'No pudimos copiar la imagen. Puedes descargar el PNG.';
+    } finally {
+      copyButton.disabled = false;
+    }
   }
 
   async function exportImage(share: boolean) {
@@ -140,6 +156,8 @@ export function setupShareAverageEditor(calculator: HTMLElement, fallback: HTMLI
 
   campito.addEventListener('load', paint);
   dialog.addEventListener('input', paint);
+  copyButton.hidden = typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write;
+  copyButton.addEventListener('click', () => void copyImage());
   sendButton.addEventListener('click', () => void exportImage(true));
   downloadButton.addEventListener('click', () => void exportImage(false));
 

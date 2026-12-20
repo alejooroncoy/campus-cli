@@ -93,6 +93,28 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     await editor.getByLabel('Formato').selectOption('story');
     assert.match(await preview.getAttribute('aria-label'), /Cerré el ciclo: 16,80 sobre 20/);
     assert.deepEqual(await preview.evaluate(canvas => Array.from(canvas.getContext('2d').getImageData(0, 0, 1, 1).data)), [238, 232, 252, 255]);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, 'write', {
+        configurable: true,
+        value: async ([item]) => {
+          const image = await item.getType('image/png');
+          const bitmap = await createImageBitmap(image);
+          document.body.dataset.copiedResult = `${item.types.join(',')}:${bitmap.width}x${bitmap.height}`;
+          bitmap.close();
+        },
+      });
+    });
+    await editor.getByRole('button', { name: 'Copiar imagen' }).click();
+    await editor.getByRole('status').getByText('Imagen copiada.').waitFor();
+    assert.equal(await page.locator('body').getAttribute('data-copied-result'), 'image/png:1080x1920');
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, 'write', {
+        configurable: true,
+        value: async () => { throw new DOMException('Permission denied', 'NotAllowedError'); },
+      });
+    });
+    await editor.getByRole('button', { name: 'Copiar imagen' }).click();
+    await editor.getByRole('status').getByText('No pudimos copiar la imagen. Puedes descargar el PNG.').waitFor();
     const [download] = await Promise.all([page.waitForEvent('download'), editor.getByRole('button', { name: 'Compartir imagen' }).click()]);
     assert.equal(download.suggestedFilename(), 'mi-promedio-campus.png');
     const png = await readFile(await download.path());

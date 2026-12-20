@@ -64,8 +64,10 @@ const schemas = slug === 'promedio-ponderado' ? [{
             </div>
             <footer class="share-editor-footer">
               <p class="tools-share-status" data-share-status role="status"></p>
+              <button type="button" class="tools-share" data-share-copy hidden>Copiar imagen</button>
               <button type="button" class="tools-share" data-share-download>Descargar PNG</button>
               <button type="button" class="tools-primary" data-share-send>Compartir imagen</button>
+              <p class="share-editor-upload-tip">Para publicar en Facebook, descarga el PNG y adjúntalo con «Foto/video».</p>
             </footer>
           </dialog>
           <div class="calc-next" data-tool-result-cta hidden><p>¿Quieres consultar las notas que publicó tu docente?</p><a href={gradesAssistantUrl} rel="nofollow">Consultar mis notas con Campus <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></a><small>Necesitas una cuenta Campus y conectar tu universidad. La disponibilidad depende de tu conexión y plan.</small></div><p class="tools-footnote">El cálculo se hace en tu navegador. No enviamos las notas, los créditos ni los nombres que escribes.</p><div class="calc-next"><p>¿Quieres saber cuánto necesitas en tu examen final?</p><a href="/app/asistente/?pregunta=%C2%BFCu%C3%A1nto%20necesito%20en%20el%20examen%20final%20para%20aprobar%3F" rel="nofollow">Preguntar cuánto necesito para aprobar <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></a><small><a href="/app/copilot/?utm_source=promedio&utm_medium=web&utm_campaign=cta">O conecta tu Blackboard para usar tus notas reales</a></small></div></div>}
