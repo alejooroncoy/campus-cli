@@ -93,3 +93,31 @@
     grid-column: 1 / -1;
   }
 }
+
+.tools-share {
+  margin-top: 12px;
+  padding: 10px 14px;
+  min-height: 44px;
+  border: 1px solid #b9e4ee;
+  border-radius: 9px;
+  background: white;
+  color: #076583;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tools-share:hover {
+  background: #e2f6fb;
+}
+
+.tools-share-status {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.tools-share-status:empty {
+  margin: 0;
+}
