@@ -47,6 +47,17 @@ const schemas = slug === 'promedio-ponderado' ? [{
       </div>
     </section>
     {slug === 'promedio-ponderado' && <>
+      <section class="tools-campito" aria-labelledby="sobre-campito">
+        <img src="/assets/campu/campito-clase-v1-256.webp" alt="" width="96" height="96" loading="lazy" decoding="async" />
+        <div>
+          <h2 id="sobre-campito">Conoce a Campito</h2>
+          <p>Campito toma apuntes de tus clases de UClass con el minuto de cada explicación. Si algo se te pasó, pregúntale qué dijo el profe.</p>
+        </div>
+        <a href="/campito/">
+          Ver cómo funciona
+          <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg>
+        </a>
+      </section>
       <nav class="tools-related" aria-label="Aprende a usar la calculadora"><p><a href="#promedio-upc">Promedio por créditos</a> · <a href="#nota-porcentajes">Nota por porcentajes</a> · <a href="#preguntas-promedio">Preguntas frecuentes</a></p></nav>
       <section class="tools-explain" aria-labelledby="promedio-upc">
         <div><h2 id="promedio-upc">Cómo calcular tu promedio ponderado.</h2><p>Los cursos con más créditos tienen más peso en el resultado.</p></div>
