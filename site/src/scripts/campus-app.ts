@@ -518,14 +518,22 @@ function initPage() {
   document.querySelectorAll<HTMLAnchorElement>("[data-copy-connector-url]").forEach(link => link.addEventListener("click", () => {
     const url = link.dataset.copyConnectorUrl;
     if (!url) return;
-    const copyStatus = link.closest(".app-connector-card")?.querySelector<HTMLElement>("[data-copy-status]");
+    const card = link.closest(".app-connector-card");
+    const copyStatus = card?.querySelector<HTMLElement>("[data-connector-action-status]");
     const announceCopy = (message: string) => { if (copyStatus) copyStatus.textContent = message; else say(message); };
+    const copyFailed = () => {
+      track('campus_flow_failed', { step: 'connector', error_kind: 'clipboard' });
+      const instructions = card?.querySelector<HTMLDetailsElement>('.connector-instructions');
+      if (instructions) instructions.open = true;
+      announceCopy("No pudimos copiar la URL. Usa el botón Copiar que aparece abajo.");
+    };
     try {
-      void navigator.clipboard.writeText(url)
-        .then(() => announceCopy("URL de Campus copiada. En Gemini, abre Apps personalizadas y pégala."))
-        .catch(() => announceCopy("No se pudo copiar la URL. Usa el botón Copiar del paso 2 antes de pegarla en Gemini."));
+      void navigator.clipboard.writeText(url).then(() => {
+        track('campus_connector_copied', { copy_kind: 'url' });
+        announceCopy("URL de Campus copiada. Pégala al añadir el conector.");
+      }).catch(copyFailed);
     } catch {
-      announceCopy("No se pudo copiar la URL. Usa el botón Copiar del paso 2 antes de pegarla en Gemini.");
+      copyFailed();
     }
   }));
 }
