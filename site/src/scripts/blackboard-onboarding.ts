@@ -91,7 +91,7 @@ export function mountBlackboardOnboarding(): void {
   root.querySelector('[data-onboarding-change]')?.addEventListener('click', () => { forgetBlackboardEntry(); });
   choose.addEventListener('click', () => {
     ++runId; forgetBlackboardEntry(); root.hidden = true; guide.hidden = false;
-    const heading = guide.querySelector<HTMLElement>('.connector-intro h2');
+    const heading = guide.querySelector<HTMLElement>('#connector-options-title');
     heading?.setAttribute('tabindex', '-1'); heading?.focus();
     heading?.scrollIntoView({block: 'start', behavior: 'auto'});
   });
