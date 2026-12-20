@@ -51,6 +51,31 @@ const checkHalo = async (page, label) => {
 };
 
 try {
+  const guide = await browser.newPage({ viewport: { width: 622, height: 828 }, serviceWorkers: 'block' });
+  await guide.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== base) return route.abort();
+    if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { authenticated: false } });
+    return route.continue();
+  });
+  await guide.goto(base + '/app/copilot/');
+  const home = guide.getByRole('link', { name: 'Volver a Inicio' });
+  const navigation = guide.getByRole('navigation', { name: 'Campus móvil' });
+  check(await home.isVisible(), 'La guía móvil ofrece una salida visible a Inicio.');
+  check(await navigation.getByRole('link', { name: 'Hoy' }).isVisible(), 'La navegación inferior de la guía permite ir a Hoy.');
+  check(await navigation.getByRole('link', { name: 'Perfil' }).getAttribute('aria-current') === null, 'La guía no marca Perfil como página actual.');
+  check(!await guide.locator('.app-campito-pill').isVisible(), 'La barra flotante de Campito no tapa la guía.');
+  const support = guide.getByRole('region', { name: 'Ayuda para conectar Campus' });
+  const headerBox = await support.getByRole('heading').boundingBox();
+  const actionBox = await support.getByRole('link', { name: /Pedir ayuda por WhatsApp/ }).boundingBox();
+  const supportBox = await support.boundingBox();
+  check(supportBox && supportBox.height < 190 && headerBox && actionBox && actionBox.y - headerBox.y < 90, 'La ayuda móvil mantiene el texto cerca del botón.');
+  await guide.screenshot({ path: resolve(shots, 'guia-movil-inicio.png') });
+  await support.screenshot({ path: resolve(shots, 'guia-movil-ayuda.png') });
+  await home.click();
+  await guide.waitForURL(base + '/');
+  await guide.close();
+
   // Si no llega el CSS, el SVG vuelve al flujo y cambiar su viewBox puede
   // redimensionar el mismo contenedor que dispara ResizeObserver.
   const unstyled = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
