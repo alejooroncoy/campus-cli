@@ -45,19 +45,19 @@ const schemas = slug === 'promedio-ponderado' ? [{
         {slug === 'estudiar-pdf' && <div class="study-demo"><span class="demo-tag">UNA FORMA DE ESTUDIAR</span><h2>Tu próxima sesión,<br/>más enfocada.</h2><div class="study-item"><b>01</b><span><strong>Reúne tus materiales</strong><small>Elige los documentos de la semana.</small></span><svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></div><div class="study-item"><b>02</b><span><strong>Encuentra las ideas clave</strong><small>Vuelve a la fuente para comprobarlas.</small></span><svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></div><div class="study-item"><b>03</b><span><strong>Pon a prueba lo que sabes</strong><small>Formula preguntas y repasa tus dudas.</small></span><svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></div><a class="tools-primary" href="/app/">Explorar Campus <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></a><p class="tools-footnote">La generación automática de resúmenes está en exploración.</p></div>}
         {slug === 'cursos-verano-electivos' && <div class="study-demo"><span class="demo-tag">ANTES DE ELEGIR</span><h2>Una buena matrícula empieza aquí.</h2><div class="study-item"><b>01</b><span><strong>Revisa tu malla</strong><small>Identifica cursos y requisitos pendientes.</small></span><svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></div><div class="study-item"><b>02</b><span><strong>Consulta la oferta oficial</strong><small>Verifica horarios, fechas y disponibilidad.</small></span><svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></div><div class="study-item"><b>03</b><span><strong>Organiza tus opciones</strong><small>Compara alternativas para tu próximo ciclo.</small></span><svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></div><a class="tools-primary" href="/upc/verano-2027/">Ver los cursos de verano 2027 UPC <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></a><p class="tools-footnote">Consulta tu universidad para confirmar vacantes y condiciones.</p></div>}
       </div>
-    </section>
-    {slug === 'promedio-ponderado' && <>
-      <section class="tools-campito" aria-labelledby="sobre-campito">
-        <img src="/assets/campu/campito-clase-v1-256.webp" alt="" width="96" height="96" loading="lazy" decoding="async" />
+      {slug === 'promedio-ponderado' && <section class="tools-campito" aria-labelledby="sobre-campito">
+        <img src="/assets/campu/campito-clase-v1-256.webp" alt="" width="68" height="68" loading="lazy" decoding="async" />
         <div>
-          <h2 id="sobre-campito">Conoce a Campito</h2>
-          <p>Campito toma apuntes de tus clases de UClass con el minuto de cada explicación. Si algo se te pasó, pregúntale qué dijo el profe.</p>
+          <h2 id="sobre-campito">¿Sabías que Campito puede ayudarte?</h2>
+          <p data-campito-tip>Campito toma apuntes en UClass y te muestra en qué minuto explicó cada tema el profe.</p>
         </div>
         <a href="/campito/">
           Ver cómo funciona
           <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg>
         </a>
-      </section>
+      </section>}
+    </section>
+    {slug === 'promedio-ponderado' && <>
       <nav class="tools-related" aria-label="Aprende a usar la calculadora"><p><a href="#promedio-upc">Promedio por créditos</a> · <a href="#nota-porcentajes">Nota por porcentajes</a> · <a href="#preguntas-promedio">Preguntas frecuentes</a></p></nav>
       <section class="tools-explain" aria-labelledby="promedio-upc">
         <div><h2 id="promedio-upc">Cómo calcular tu promedio ponderado.</h2><p>Los cursos con más créditos tienen más peso en el resultado.</p></div>

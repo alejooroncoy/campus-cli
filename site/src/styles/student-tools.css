@@ -9,32 +9,33 @@
 .tools-related{padding:30px 0;border-top:1px solid var(--line)}.tools-related h2{font-size:24px;line-height:1.4;margin:0 0 12px}.tools-related p{line-height:2}.tools-related a{color:#076583;text-underline-offset:4px}
 .tools-explain>div:first-child>p{max-width:38ch;color:var(--muted);font-size:15px;line-height:1.7}.tools-formula{font-variant-numeric:tabular-nums}.tools-example-table{overflow-x:auto;margin:24px 0}.tools-example-table table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.tools-example-table caption{text-align:left;font-weight:700;color:var(--ink);padding-bottom:12px}.tools-example-table th,.tools-example-table td{padding:12px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}.tools-example-table th:first-child{text-align:left}.tools-example-table thead th{font-size:12px;color:var(--muted)}.tools-example-table tbody th{font-weight:500;color:var(--ink)}.tools-example-table tfoot{font-weight:700;color:var(--ink)}.tools-calculator-faq h3{font-size:18px;line-height:1.5;letter-spacing:-.02em;color:var(--ink);margin:0 0 10px}.tools-calculator-faq section+section{margin-top:28px}.tools-calculator-faq section p{margin:0}.tools-page[data-tool="promedio-ponderado"] .tools-explain a{display:inline}.tools-page[data-tool="promedio-ponderado"] h1{font-size:clamp(38px,4.2vw,62px);letter-spacing:-.035em;text-wrap:balance}@media(max-width:480px){.tools-example-table th,.tools-example-table td{padding:10px 5px;font-size:12px}.tools-page[data-tool="promedio-ponderado"] h1{font-size:38px}}
 
+.tools-page[data-tool="promedio-ponderado"] .tools-intro {
+  position: static;
+}
+
 .tools-campito {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 24px;
-  margin-bottom: 36px;
-  padding: 24px clamp(18px, 4vw, 48px);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 14px 16px;
+  padding: 20px;
   border: 1px solid #b9e4ee;
-  border-radius: 24px;
+  border-radius: 20px;
   background: #e2f6fb;
 }
 
 .tools-campito img {
-  width: 96px;
-  height: 96px;
-  object-fit: contain;
+  width: clamp(52px, 6vw, 68px);
+  height: auto;
 }
 
 .tools-campito h2 {
   margin: 0 0 6px;
-  font-size: clamp(24px, 3vw, 34px);
+  font-size: clamp(22px, 2.1vw, 29px);
   line-height: 1.15;
 }
 
 .tools-campito p {
-  max-width: 60ch;
   margin: 0;
   color: var(--muted);
   font-size: 15px;
@@ -42,6 +43,8 @@
 }
 
 .tools-campito a {
+  grid-column: 2;
+  justify-self: start;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -59,20 +62,28 @@
   background: #1d3d4d;
 }
 
-@media (max-width: 680px) {
+@media (min-width: 801px) {
+  .tools-page[data-tool="promedio-ponderado"] .tools-hero {
+    grid-template-areas: "intro calculator" "campito calculator";
+    grid-template-rows: auto 1fr;
+    row-gap: 18px;
+  }
+
+  .tools-page[data-tool="promedio-ponderado"] .tools-intro {
+    grid-area: intro;
+  }
+
+  .tools-page[data-tool="promedio-ponderado"] .tools-card {
+    grid-area: calculator;
+  }
+
   .tools-campito {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 14px;
-    align-items: start;
+    grid-area: campito;
   }
+}
 
-  .tools-campito img {
-    width: 54px;
-    height: 54px;
-  }
-
+@media (max-width: 480px) {
   .tools-campito a {
     grid-column: 1 / -1;
-    justify-self: start;
   }
 }
