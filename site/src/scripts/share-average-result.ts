@@ -6,6 +6,13 @@ const palettes = {
   menta: { background: '#e1f5eb', circle: '#bce8d3', ink: '#21634f' },
 };
 
+function suggestMessage(grade: string) {
+  const score = Number(grade);
+  if (score < 14) return 'Voy a reforzar los temas que más me costaron.';
+  if (score < 17) return 'Un buen paso. Quiero seguir mejorando.';
+  return '¡El esfuerzo valió la pena!';
+}
+
 function writeMessage(ctx: CanvasRenderingContext2D, message: string, x: number, y: number, width: number) {
   let line = '';
   for (const word of message.split(/\s+/)) {
@@ -139,6 +146,7 @@ export function setupShareAverageEditor(calculator: HTMLElement, fallback: HTMLI
   return {
     open(grade: string, mode: Mode) {
       if (current?.mode !== mode) title.value = mode === 'credits' ? 'Mi promedio ponderado' : 'Mi nota del curso';
+      if (current?.mode !== mode || current.grade !== grade) message.value = suggestMessage(grade);
       current = { grade, mode };
       status.textContent = '';
       paint();

@@ -83,6 +83,7 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     assert.equal(await editor.isVisible(), true);
     const preview = editor.getByRole('img');
     assert.equal(await preview.getAttribute('height'), '1080');
+    assert.equal(await editor.getByLabel('Mensaje').inputValue(), 'Un buen paso. Quiero seguir mejorando.');
     await editor.getByLabel('Título').fill('Cerré el ciclo');
     await editor.getByLabel('Mensaje').fill('Un ciclo de mucho aprendizaje.');
     await editor.getByLabel('Color').selectOption('lila');
@@ -97,6 +98,9 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     assert.equal(png.readUInt32BE(20), 1920);
     await page.keyboard.press('Escape');
     assert.equal(await editor.isVisible(), false);
+    await share.click();
+    assert.equal(await editor.getByLabel('Mensaje').inputValue(), 'Un ciclo de mucho aprendizaje.');
+    await editor.getByRole('button', { name: 'Cerrar' }).click();
     assert.equal(await page.locator('[data-tool-result-cta]').isVisible(), true);
     const gradesLink = page.getByRole('link', { name: 'Consultar mis notas con Campus' });
     const gradesDestination = new URL(await gradesLink.getAttribute('href'), origin);
@@ -112,6 +116,9 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     await page.locator('[data-calculate]').click();
     assert.equal(await page.locator('[data-result] strong').innerText(), '7.20', 'A zero grade is included');
     assert.match(await campitoTip.innerText(), /reforzar un tema/);
+    await share.click();
+    assert.equal(await editor.getByLabel('Mensaje').inputValue(), 'Voy a reforzar los temas que más me costaron.');
+    await editor.getByRole('button', { name: 'Cerrar' }).click();
     await page.locator('[data-calculation-mode]').selectOption('percentages');
     assert.equal(await campitoTip.isVisible(), false);
     await inputs.nth(0).locator('input').nth(1).fill('10');
@@ -137,6 +144,7 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
       });
     });
     await share.click();
+    assert.equal(await editor.getByLabel('Mensaje').inputValue(), '¡El esfuerzo valió la pena!');
     await editor.getByRole('button', { name: 'Compartir imagen' }).click();
     assert.equal(await page.locator('body').getAttribute('data-shared-result'), 'mi-nota-campus.png:image/png');
     await editor.getByRole('button', { name: 'Cerrar' }).click();
