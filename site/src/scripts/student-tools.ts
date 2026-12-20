@@ -1,5 +1,6 @@
 import { track } from './analytics';
 import { formatThesisAuthors } from './thesis-authors';
+import { shareAverageResult } from './share-average-result';
 
 function setupStudentTools() {
 const page = document.querySelector<HTMLElement>('[data-tool]');
@@ -14,8 +15,39 @@ if (calc) {
   const rows = calc.querySelector<HTMLElement>('[data-rows]')!;
   const result = calc.querySelector<HTMLElement>('[data-result]')!;
   const modeSelect = calc.querySelector<HTMLSelectElement>('[data-calculation-mode]');
+  const resultCta = calc.querySelector<HTMLElement>('[data-tool-result-cta]');
+  const shareButton = calc.querySelector<HTMLButtonElement>('[data-share-result]')!;
+  const shareStatus = calc.querySelector<HTMLElement>('[data-share-status]')!;
+  const campitoImage = page.querySelector<HTMLImageElement>('.tools-campito img');
+  const campitoTip = page.querySelector<HTMLElement>('[data-campito-tip]');
+  const resetCampitoTip = () => {
+    if (campitoTip) campitoTip.hidden = true;
+  };
   const mode = () => modeSelect?.value === 'percentages' ? 'percentages' : 'credits';
-  const resetResult = () => { result.querySelector('strong')!.textContent = '—'; result.querySelector('span')!.textContent = 'Completa tus datos para empezar.'; const cta = calc.querySelector<HTMLElement>('[data-tool-result-cta]'); if (cta) cta.hidden = true; };
+  const resetShare = () => {
+    shareButton.hidden = true;
+    shareStatus.textContent = '';
+  };
+  const resetResult = () => {
+    result.querySelector('strong')!.textContent = '—';
+    result.querySelector('span')!.textContent = 'Completa tus datos para empezar.';
+    if (resultCta) resultCta.hidden = true;
+    resetCampitoTip();
+    resetShare();
+  };
+  shareButton.addEventListener('click', async () => {
+    const grade = result.querySelector('strong')!.textContent;
+    if (shareButton.hidden || !grade) return;
+    shareStatus.textContent = '';
+    shareButton.disabled = true;
+    try {
+      await shareAverageResult(grade, mode(), campitoImage);
+    } catch {
+      if (!shareButton.hidden) shareStatus.textContent = 'No pudimos preparar la imagen. Inténtalo de nuevo.';
+    } finally {
+      shareButton.disabled = false;
+    }
+  });
   let nextRow = 0;
   function addRow() {
     const row = document.createElement('div'); row.className = 'calc-row';
@@ -36,7 +68,6 @@ if (calc) {
     const calculate = calc.querySelector('[data-calculate]')!; calculate.firstChild!.textContent = mode() === 'percentages' ? 'Calcular nota ' : 'Calcular promedio ';
   });
   calc.querySelector('[data-add]')?.addEventListener('click', addRow);
-  const resultCta = calc.querySelector<HTMLElement>('[data-tool-result-cta]');
   rows.addEventListener('input', resetResult);
   calc.querySelector('[data-calculate]')?.addEventListener('click', () => {
     startTool();
@@ -55,6 +86,8 @@ if (calc) {
     if (!invalidReason && mode() === 'percentages' && Math.abs(total - 100) > 0.000001) invalidReason = 'percent_sum';
     if (invalidReason || !Number.isFinite(sum) || !Number.isFinite(total)) {
       if (resultCta) resultCta.hidden = true;
+      resetCampitoTip();
+      resetShare();
       track('campus_tool_result_invalid', { tool, calculation_mode: mode(), invalid_reason: invalidReason ?? 'no_rows' });
       strong.textContent = '—';
       // Con porcentajes que no suman 100 se dice cuánto suman: es lo que más se falla y sin el dato no se sabe qué corregir.
@@ -64,7 +97,16 @@ if (calc) {
     }
     track('campus_tool_completed', { tool, calculation_mode: mode() });
     if (resultCta) resultCta.hidden = false;
-    strong.textContent = (sum / total).toFixed(2); text.textContent = mode() === 'percentages' ? `${count} evaluaciones · 100 % · Resultado antes del redondeo institucional` : `${count} ${count === 1 ? 'curso' : 'cursos'} · ${total} créditos · ${sum.toLocaleString('es-PE', {maximumFractionDigits: 2})} ÷ ${total}`;
+    const displayedGrade = (sum / total).toFixed(2);
+    strong.textContent = displayedGrade;
+    shareButton.hidden = false;
+    text.textContent = mode() === 'percentages' ? `${count} evaluaciones · 100 % · Resultado antes del redondeo institucional` : `${count} ${count === 1 ? 'curso' : 'cursos'} · ${total} créditos · ${sum.toLocaleString('es-PE', {maximumFractionDigits: 2})} ÷ ${total}`;
+    if (campitoTip) {
+      campitoTip.textContent = Number(displayedGrade) < 14
+        ? '¿Quieres reforzar un tema? Vuelve al minuto en que lo explicó el profe.'
+        : '¿Quieres seguir repasando a tu ritmo? Usa los apuntes para encontrar rápido los temas que quieres repasar.';
+      campitoTip.hidden = false;
+    }
   });
 }
 const thesis = page?.querySelector<HTMLElement>('[data-thesis]');
