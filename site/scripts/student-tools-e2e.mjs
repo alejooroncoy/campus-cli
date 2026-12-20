@@ -76,6 +76,9 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     await page.locator('[data-calculate]').click();
     assert.equal(await page.locator('[data-result] strong').innerText(), '16.80');
     assert.match(await campitoTip.innerText(), /seguir repasando/);
+    const shareBox = await share.boundingBox();
+    const resultBox = await page.locator('[data-result]').boundingBox();
+    assert.ok(Math.abs(shareBox.x + shareBox.width - resultBox.x - resultBox.width) < 1, 'Share aligns with the right edge of the result');
     await page.evaluate(() => {
       Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => false });
     });
