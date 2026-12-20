@@ -42,7 +42,7 @@ export async function shareAverageResult(grade: string, mode: 'credits' | 'perce
   ctx.font = 'bold 36px system-ui, sans-serif';
   ctx.fillText('Conoce a Campito', 148, 746);
   ctx.font = '29px system-ui, sans-serif';
-  ctx.fillText('Apuntes de tus clases de UClass', 148, 799);
+  ctx.fillText('Apuntes y materiales de tu curso', 148, 799);
   ctx.fillText('campuscli.com/campito', 148, 847);
 
   // Encode synchronously so native sharing retains the click's user activation.
