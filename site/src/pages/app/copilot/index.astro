@@ -254,11 +254,11 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
   .connector-help-action:hover { background:#104f37; border-color:#104f37; color:#fff; }
   .connector-help-action:focus-visible { outline:3px solid var(--app-link); outline-offset:3px; }
   .connector-help-action svg { flex-shrink:0; fill:none; }
-  /* El botón baja a su propia línea cuando no cabe junto al texto, sin depender del ancho de la pantalla. */
-  .app-connector-help { flex-wrap:wrap; }
-  .app-connector-help__content { flex:999 1 260px; }
-  .connector-help-action { flex:1 0 auto; }
-  @media(max-width:700px) { .connector-help-action { width:100%; } }
+  .app-connector-help { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  @media (max-width: 700px) {
+    .app-connector-help { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .connector-help-action { width: 100%; }
+  }
   [data-copilot-account] { padding:16px 18px; gap:12px 18px; }
   [data-copilot-account] .app-connector-account__heading { margin-bottom:4px; }
   [data-copilot-account] .app-connector-account__icon { width:34px; height:34px; border-radius:9px; }
