@@ -257,6 +257,15 @@
   width: 100%;
 }
 
+.share-editor-upload-tip {
+  width: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: right;
+}
+
 @media (max-width: 580px) {
   .share-editor-header,
   .share-editor-body,
