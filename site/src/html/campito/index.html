@@ -1,5 +1,5 @@
 <!--
-THESIS: tu clase con memoria. Campito acompaña la clase de UClass mientras la sigues: guarda lo que se dice con su minuto y te lo devuelve cuando lo necesitas. Rechaza el «sigue con lo tuyo»: Campito ayuda a seguir la clase, no a saltársela.
+THESIS: tu clase con memoria. Campito acompaña tu clase virtual mientras la sigues: guarda lo que se dice con su minuto y te lo devuelve cuando lo necesitas. Rechaza el «sigue con lo tuyo»: Campito ayuda a seguir la clase, no a saltársela.
 OWN-WORLD: el mundo de Campus (canvas #f4f8f8, tinta #102a3a, cielo #17b6e7, Campus Sans, botón noche); la ventana de UClass con el panel de Campito al lado es el escenario recurrente; los minutos van en cielo #087fa4 como la marca que une lo dicho y lo guardado.
 STORY: el alumno ve su clase con un panel que no se pierde nada, cree que entenderá y repasará mejor, y lo agrega a Chrome.
 FIRST VIEWPORT: izquierda, título y botón «Agrégalo a Chrome»; derecha, UClass con la diapositiva y los subtítulos, y Campito al lado llenándose de apuntes con su minuto.
@@ -8,22 +8,22 @@ FORM: «Clase con memoria», reemplaza a «Dos pestañas» a pedido del fundador
 <main id="inicio" class="campus-landing cf">
   <section class="cp-hero cf-hero shell" aria-labelledby="cf-title">
     <div class="cp-hero__copy">
-      <p class="cp-kicker"><span></span> EXTENSIÓN PARA CHROME · PARA UPC</p>
+      <p class="cp-kicker"><span></span> EXTENSIÓN PARA CHROME</p>
       <h1 id="cf-title" data-cf-copy="title">Lo que el profe dice una sola vez, <em>guardado.</em></h1>
-      <p class="cp-lead" data-cf-copy="lead">{{CHARACTER_NAME}} acompaña tu clase de UClass: toma apuntes con el minuto de cada cosa y, si algo no te quedó claro, te responde «¿qué acaba de explicar?».</p>
+      <p class="cp-lead" data-cf-copy="lead">{{CHARACTER_NAME}} acompaña tu clase virtual: toma apuntes con el minuto de cada cosa y, si algo no te quedó claro, te responde «¿qué acaba de explicar?».</p>
       <div class="cp-actions">
         <a class="button cf-install" href="https://chromewebstore.google.com/detail/dhkmcgkafhfhelolngmdgepiddjmphld?utm_source=campuscli&amp;utm_medium=web&amp;utm_campaign=campito" target="_blank" rel="noopener noreferrer">Agrégalo a Chrome <svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-up-right"></use></svg></a>
       </div>
       <a class="cf-pill" href="#precio"><span class="cf-pill__dot"></span><!-- trial:start -->Tu primera clase es gratis · <!-- trial:end -->Campus Plus: <strong>S/15 al mes en Perú (US$5 fuera)</strong> </a>
-      <p class="cf-requirements">Chrome en computadora · Clases en UClass de la UPC</p>
+      <p class="cf-requirements">Chrome en computadora · Clases virtuales en el navegador · <a href="#compatibilidad">Dónde funciona</a></p>
     </div>
 
-    <figure class="cf-stage" data-cf-demo aria-label="Ejemplo: una clase de UClass con el panel de Campito guardando lo que dice el profesor con su minuto">
+    <figure class="cf-stage" data-cf-demo aria-label="Ejemplo: una clase virtual con el panel de Campito guardando lo que dice el profesor con su minuto">
       <div class="cf-browser" data-step="class">
         <div class="cf-browser__tabs" aria-hidden="true">
-          <span class="cf-tab cf-tab--class"><i class="cf-tab__live"></i>UClass · Clase en vivo</span>
+          <span class="cf-tab cf-tab--class"><i class="cf-tab__live"></i>Clase virtual · En vivo</span>
         </div>
-        <div class="cf-browser__address" aria-hidden="true"><span></span>upc.class.com/ics/meeting</div>
+        <div class="cf-browser__address" aria-hidden="true"><span></span>tu-aula-virtual.edu/clase-en-vivo</div>
         <div class="cf-browser__body">
           <div class="cf-room" aria-hidden="true">
             <div class="cf-slide">
@@ -63,7 +63,7 @@ FORM: «Clase con memoria», reemplaza a «Dos pestañas» a pedido del fundador
   <section class="cf-traits shell" aria-label="Cómo escucha Campito">
     <div class="cf-trait">
       <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 8h18M8 21h8"/></svg>
-      <p><strong>No entra a tu clase.</strong> Escucha el audio de tu pestaña de UClass. No aparece como otro participante.</p>
+      <p><strong>No entra a tu clase.</strong> Escucha el audio de la pestaña de tu clase. No aparece como otro participante.</p>
     </div>
     <div class="cf-trait">
       <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h6M8 11h4"/></svg>
@@ -138,10 +138,45 @@ FORM: «Clase con memoria», reemplaza a «Dos pestañas» a pedido del fundador
     <h2 id="cf-privacy-title">Lo que guarda, y lo que no.</h2>
     <ul>
       <li><strong>Texto, no audio.</strong> La clase queda escrita para tus apuntes. El audio no se guarda.</li>
-      <li><strong>Tu voz, solo si la autorizas.</strong> Te lo pregunta una vez, y guarda lo que dices solo mientras tu micrófono está abierto en UClass.</li>
+      <li><strong>Tu voz, solo si la autorizas.</strong> Te lo pregunta una vez, y guarda lo que dices solo mientras tu micrófono está abierto en tu clase.</li>
       <li><strong>Tus apuntes son tuyos.</strong> Nadie más los ve. «Eliminar esta clase» borra el texto, el resumen y el chat.</li>
       <li><strong>Lo apagas cuando quieras.</strong> Un clic en el ícono de {{CHARACTER_NAME}} termina la escucha.</li>
     </ul>
+  </section>
+
+  <section class="cf-compat shell" id="compatibilidad" aria-labelledby="cf-compat-title">
+    <div class="cf-compat__intro">
+      <h2 id="cf-compat-title">Dónde funciona {{CHARACTER_NAME}}.</h2>
+      <p>Escucha las clases que abres en Chrome, en tu computadora. Esto es lo que funciona hoy y lo que todavía no.</p>
+    </div>
+    <ul class="cf-compat__list">
+      <li>
+        <div><strong>La clase virtual de tu aula virtual (Class)</strong> <span>La sala en vivo que abres desde tu curso. Si tu universidad usa este mismo sistema con otra dirección, {{CHARACTER_NAME}} te pide un permiso al empezar y ahí está en prueba.</span></div>
+        <b class="cf-compat__tag cf-compat__tag--ok">Funciona</b>
+      </li>
+      <li>
+        <div><strong>Zoom, entrando desde el navegador</strong> <span>Con «Unirse desde el navegador». Te pide un permiso al empezar, porque Zoom no es solo de tu universidad, y la primera vez te pregunta de qué curso es.</span></div>
+        <b class="cf-compat__tag cf-compat__tag--test">En prueba</b>
+      </li>
+      <li>
+        <div><strong>Google Meet</strong></div>
+        <b class="cf-compat__tag">Todavía no</b>
+      </li>
+      <li>
+        <div><strong>Microsoft Teams</strong></div>
+        <b class="cf-compat__tag">Todavía no</b>
+      </li>
+      <li>
+        <div><strong>Las apps de Zoom, Meet o Teams, y el celular</strong> <span>Hoy {{CHARACTER_NAME}} solo escucha la clase que abres en una pestaña de Chrome.</span></div>
+        <b class="cf-compat__tag">Todavía no</b>
+      </li>
+    </ul>
+    <div class="cf-compat__ask" id="pedir">
+      <p class="cf-compat__seen" data-cf-platform-note role="status" hidden></p>
+      <h3>¿Usas Meet o Teams, u otra plataforma?</h3>
+      <p>Todavía no tenemos compatibilidad. Si quieres, háblanos y lo implementamos: lo que más pidan es lo que construimos primero.</p>
+      <a class="button" data-cf-request href="https://tally.so/r/5X2KgP?utm_source=campuscli&amp;utm_medium=web&amp;utm_campaign=campito_pedir" target="_blank" rel="noopener noreferrer">Cuéntanos qué usas</a>
+    </div>
   </section>
 
   <section class="cf-pricing shell" id="precio" aria-labelledby="cf-pricing-title">
@@ -150,7 +185,7 @@ FORM: «Clase con memoria», reemplaza a «Dos pestañas» a pedido del fundador
       <h2 id="cf-pricing-title">Tu mes para ponerte al día, cuando lo necesites.</h2>
       <p>Pregunta qué te perdiste en clase y encuentra el momento que necesitas repasar.</p>
       <ul class="cf-pricing__list">
-        <li>{{CHARACTER_NAME}} en tus clases de UClass: apuntes con su minuto, «¿qué me perdí?» y el trabajo que dejaron</li>
+        <li>{{CHARACTER_NAME}} en tus clases virtuales: apuntes con su minuto, «¿qué me perdí?» y el trabajo que dejaron</li>
         <li>Te avisa si te nombran o empiezan a tomar lista</li>
         <li>Tus clases grabadas, desde sus transcripciones</li>
         <li>100 consultas al día en la web y consultas ilimitadas con tu IA</li>
@@ -178,19 +213,19 @@ FORM: «Clase con memoria», reemplaza a «Dos pestañas» a pedido del fundador
   <section class="cp-final cf-final shell" aria-labelledby="cf-final-title">
     <img src="/assets/campu/campu-wave-v2-192.webp" width="96" height="96" alt="" />
     <h2 id="cf-final-title">Pruébalo en tu próxima clase.</h2>
-    <p>Lo agregas a Chrome, entras a tu clase de UClass y tocas a {{CHARACTER_NAME}}.</p>
+    <p>Lo agregas a Chrome, entras a tu clase virtual y tocas a {{CHARACTER_NAME}}.</p>
     <a class="button cf-install" href="https://chromewebstore.google.com/detail/dhkmcgkafhfhelolngmdgepiddjmphld?utm_source=campuscli&amp;utm_medium=web&amp;utm_campaign=campito" target="_blank" rel="noopener noreferrer">Agrégalo a Chrome <svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-up-right"></use></svg></a>
   </section>
 
   <section class="cp-faq shell" id="faq" aria-labelledby="cf-faq-title">
     <div><h2 id="cf-faq-title">Antes de instalar.</h2></div>
     <div class="cp-faq__items">
-      <details><summary>¿El profe o mis compañeros se enteran?<svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#plus"></use></svg></summary><p>No. {{CHARACTER_NAME}} no entra a la sala ni aparece como participante: escucha el audio que ya llega a tu pestaña de UClass.</p></details>
-      <details><summary>¿Sigue escuchando si me voy un momento?<svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#plus"></use></svg></summary><p>Sí, mientras la pestaña de UClass siga abierta y la clase se escuche en ella. Si se cae tu internet, {{CHARACTER_NAME}} tampoco oye esa parte: para eso está la grabación oficial cuando la publican.</p></details>
+      <details><summary>¿El profe o mis compañeros se enteran?<svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#plus"></use></svg></summary><p>No. {{CHARACTER_NAME}} no entra a la sala ni aparece como participante: escucha el audio que ya llega a la pestaña de tu clase.</p></details>
+      <details><summary>¿Sigue escuchando si me voy un momento?<svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#plus"></use></svg></summary><p>Sí, mientras la pestaña de tu clase siga abierta y la clase se escuche en ella. Si se cae tu internet, {{CHARACTER_NAME}} tampoco oye esa parte: para eso está la grabación oficial cuando la publican.</p></details>
       <details><summary>¿Reemplaza a la grabación de la clase?<svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#plus"></use></svg></summary><p>No. La grabación oficial llega después; {{CHARACTER_NAME}} te sirve durante la clase y te deja los apuntes al terminar, con el minuto de cada cosa para ir directo a esa parte.</p></details>
       <details><summary>¿Se equivoca?<svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#plus"></use></svg></summary><p>Puede, sobre todo si el audio llega mal. Por eso cada respuesta trae el minuto: revisas qué se dijo exactamente. No reemplaza estar atento a tu clase.</p></details>
-      <details><summary>¿Graba mi voz?<svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#plus"></use></svg></summary><p>Solo si lo autorizas, una vez, y solo mientras tu micrófono está abierto en UClass. Se guarda como texto.</p></details>
-      <details><summary>¿Funciona en otras universidades?<svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#plus"></use></svg></summary><p>Por ahora, solo en las clases de UClass de la UPC, con Chrome en computadora. Campus no está afiliado a la UPC.</p></details>
+      <details><summary>¿Graba mi voz?<svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#plus"></use></svg></summary><p>Solo si lo autorizas, una vez, y solo mientras tu micrófono está abierto en tu clase. Se guarda como texto.</p></details>
+      <details><summary>¿Funciona con mi universidad?<svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#plus"></use></svg></summary><p>Depende de la plataforma de tu clase, no de tu universidad. Funciona con la clase virtual de tu aula virtual (Class) y con Zoom desde el navegador (en prueba), siempre en Chrome en computadora. Meet y Teams todavía no: <a href="#pedir">cuéntanos si los usas</a>. Campus es independiente: no es un servicio de tu universidad ni de Zoom.</p></details>
     </div>
   </section>
 </main>

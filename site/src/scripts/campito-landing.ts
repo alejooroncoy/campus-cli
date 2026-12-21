@@ -93,7 +93,7 @@ type Angle = { title: string; lead: string; ask?: { question: string; answer: st
 const ANGLES: Record<string, Angle> = {
   'ponte-al-dia': {
     title: '¿Te llamaron del trabajo en plena clase? Ponte al <em>día.</em>',
-    lead: `${CHARACTER_NAME} sigue tu clase de UClass mientras atiendes. Al volver, pregúntale qué te perdiste y te resume esos minutos, con el minuto de cada cosa.`,
+    lead: `${CHARACTER_NAME} sigue tu clase virtual mientras atiendes. Al volver, pregúntale qué te perdiste y te resume esos minutos, con el minuto de cada cosa.`,
     ask: {
       question: 'Me llamaron del trabajo. ¿Qué me perdí?',
       answer: 'En los últimos 12 minutos: explicó el System Demo frente al demo quincenal, cómo calcular el CPI y el SPI con valor ganado, y que ese ejercicio será el de mayor puntaje en la práctica calificada.<span>Profesor · min 95 a 107</span>',
@@ -102,7 +102,7 @@ const ANGLES: Record<string, Angle> = {
   },
   trabajo: {
     title: 'Sal de clase sabiendo qué hay que <em>hacer.</em>',
-    lead: `${CHARACTER_NAME} acompaña tu clase de UClass. ¿Dejaron un trabajo y no te quedó del todo claro? Pregúntale qué hay que hacer: te lo explica con lo que dijo el profe y te marca lo que falta preguntarle.`,
+    lead: `${CHARACTER_NAME} acompaña tu clase virtual. ¿Dejaron un trabajo y no te quedó del todo claro? Pregúntale qué hay que hacer: te lo explica con lo que dijo el profe y te marca lo que falta preguntarle.`,
     tab: 'cf-tab-summary',
   },
 };
@@ -133,7 +133,37 @@ async function start(): Promise<void> {
   applyAngle(root, angle);
   root.dataset.angle = angle;
   document.querySelectorAll<HTMLElement>('[data-cf-demo]').forEach((stage) => setupDemo(stage, angle));
+  // Quien llega desde el ícono de Campito en Meet o Teams viene a `#pedir`. El titular del
+  // experimento cambia la altura de la portada mientras carga y el navegador puede dejarlo
+  // arriba: se reafirma aquí, ya con la página estable.
+  if (location.hash === '#pedir') document.getElementById('pedir')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+}
+
+// «Cuéntanos qué usas»: si el alumno llega desde el ícono de Campito en una plataforma que
+// todavía no escuchamos (Meet, Teams), la dirección trae `plataforma` y los utm. Se pasan tal
+// cual al formulario para saber cuál pidió, y se le explica por qué no pasó nada. Solo se
+// aceptan etiquetas cortas en minúsculas: nunca se copia un texto libre de la dirección.
+const PLATFORM_NAMES = new Map([['meet', 'Google Meet'], ['teams', 'Microsoft Teams']]);
+const FORM_PARAMS = ['plataforma', 'utm_source', 'utm_medium', 'utm_campaign'];
+
+function setupRequest(): void {
+  const link = document.querySelector<HTMLAnchorElement>('[data-cf-request]');
+  if (!link) return;
+  const from = new URLSearchParams(location.search);
+  const to = new URL(link.href);
+  for (const key of FORM_PARAMS) {
+    const value = from.get(key);
+    if (value && /^[a-z0-9_-]{1,40}$/.test(value)) to.searchParams.set(key, value);
+  }
+  link.href = to.toString();
+  const name = PLATFORM_NAMES.get(from.get('plataforma') ?? '');
+  const note = document.querySelector<HTMLElement>('[data-cf-platform-note]');
+  if (name && note) {
+    note.textContent = `Abriste ${CHARACTER_NAME} en ${name}. Todavía no lo escuchamos.`;
+    note.hidden = false;
+  }
 }
 
 document.querySelectorAll<HTMLElement>('[data-cf-tabs]').forEach(setupTabs);
 void start();
+setupRequest();
