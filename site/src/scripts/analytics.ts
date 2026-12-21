@@ -330,6 +330,7 @@ export function resetAnalytics(forgetCampaign = false): void {
   seen = new Set();
 }
 function locationFor(element: Element): string {
+  if (element.closest('[data-connector-provider-action]')) return 'connector_guide';
   if (element.closest('[data-tool-result-cta]')) return 'tool_result';
   if (element.closest('.tools-bottom')) return 'tool_footer';
   if (element.closest('[data-review-invite]')) return 'review_invite';
@@ -380,7 +381,8 @@ function trackPage(): void {
   } };
   measureScroll();
   track('$pageview', webView.properties);
-  track('campus_page_viewed', { page }); observer?.disconnect(); clearSectionTimers(); visibleHeadings.clear();
+  const connectorGuide = document.querySelector<HTMLElement>('[data-connector-guide]')?.dataset.connectorGuide;
+  track('campus_page_viewed', { page, connector_guide: connectorGuide }); observer?.disconnect(); clearSectionTimers(); visibleHeadings.clear();
   if (typeof IntersectionObserver === 'undefined') return;
   observer = new IntersectionObserver(entries => {
     for (const entry of entries) {

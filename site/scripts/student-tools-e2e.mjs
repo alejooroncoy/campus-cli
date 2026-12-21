@@ -10,7 +10,7 @@ const universitySlug = 'upc';
 const professor = { id: 999999, slug: 'docente-de-prueba', name: 'Docente de prueba' };
 const fixture = { universitySlug, professor, reviews: [], courses: [], teachingCourses: [], externalRatings: [],
   professors: [{ ...professor, courses: [] }], page: 1, pages: 1, total: 1 };
-const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' };
+const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.webp': 'image/webp' };
 const posts = [];
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
@@ -54,6 +54,19 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     const page = await context.newPage();
     const errors = []; page.on('pageerror', error => errors.push(error.message));
     await page.goto(origin + '/herramientas/promedio-ponderado/');
+    const campito = page.getByRole('region', { name: '¿Sabías que Campito puede ayudarte durante todo tu curso?' });
+    const campitoTip = campito.locator('[data-campito-tip]');
+    const share = page.getByRole('button', { name: 'Compartir resultado', includeHidden: true });
+    const editor = page.getByRole('dialog', { name: 'Personaliza tu resultado' });
+    assert.match(await campito.innerText(), /anuncios, PPT y PDF de tu curso/);
+    assert.equal(await campitoTip.isVisible(), false);
+    assert.equal(await share.isVisible(), false);
+    assert.equal(await campito.getByRole('link').getAttribute('href'), '/');
+    const calculator = page.locator('#herramienta');
+    assert.ok((await campito.boundingBox()).y >= await calculator.evaluate(el => el.getBoundingClientRect().bottom), 'The banner follows the calculator on mobile');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    assert.ok(await campito.evaluate(el => el.getBoundingClientRect().right) <= (await calculator.boundingBox()).x, 'The banner sits to the left of the calculator on desktop');
+    await page.setViewportSize({ width: 390, height: 844 });
     const inputs = page.locator('[data-rows] .calc-row');
     await inputs.nth(0).locator('input').nth(0).fill('Curso privado');
     await inputs.nth(0).locator('input').nth(1).fill('16');
@@ -62,6 +75,57 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     await inputs.nth(1).locator('input').nth(2).fill('2');
     await page.locator('[data-calculate]').click();
     assert.equal(await page.locator('[data-result] strong').innerText(), '16.80');
+    assert.match(await campitoTip.innerText(), /seguir repasando/);
+    const shareBox = await share.boundingBox();
+    const resultBox = await page.locator('[data-result]').boundingBox();
+    assert.ok(Math.abs(shareBox.x + shareBox.width - resultBox.x - resultBox.width) < 1, 'Share aligns with the right edge of the result');
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => false });
+    });
+    await share.click();
+    assert.equal(await editor.isVisible(), true);
+    const preview = editor.getByRole('img');
+    assert.equal(await preview.getAttribute('height'), '1080');
+    assert.equal(await editor.getByLabel('Mensaje').inputValue(), 'Un buen paso. Quiero seguir mejorando.');
+    await editor.getByLabel('Título').fill('Cerré el ciclo');
+    await editor.getByLabel('Mensaje').fill('Un ciclo de mucho aprendizaje.');
+    await editor.getByLabel('Color').selectOption('lila');
+    await editor.getByLabel('Formato').selectOption('story');
+    assert.match(await preview.getAttribute('aria-label'), /Cerré el ciclo: 16,80 sobre 20/);
+    assert.deepEqual(await preview.evaluate(canvas => Array.from(canvas.getContext('2d').getImageData(0, 0, 1, 1).data)), [238, 232, 252, 255]);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, 'write', {
+        configurable: true,
+        value: async ([item]) => {
+          const image = await item.getType('image/png');
+          const bitmap = await createImageBitmap(image);
+          document.body.dataset.copiedResult = `${item.types.join(',')}:${bitmap.width}x${bitmap.height}`;
+          bitmap.close();
+        },
+      });
+    });
+    await editor.getByRole('button', { name: 'Copiar imagen' }).click();
+    await editor.getByRole('status').getByText('Imagen copiada.').waitFor();
+    assert.equal(await page.locator('body').getAttribute('data-copied-result'), 'image/png:1080x1920');
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, 'write', {
+        configurable: true,
+        value: async () => { throw new DOMException('Permission denied', 'NotAllowedError'); },
+      });
+    });
+    await editor.getByRole('button', { name: 'Copiar imagen' }).click();
+    await editor.getByRole('status').getByText('No pudimos copiar la imagen. Puedes descargar el PNG.').waitFor();
+    const [download] = await Promise.all([page.waitForEvent('download'), editor.getByRole('button', { name: 'Compartir imagen' }).click()]);
+    assert.equal(download.suggestedFilename(), 'mi-promedio-campus.png');
+    const png = await readFile(await download.path());
+    assert.equal(png.subarray(1, 4).toString(), 'PNG');
+    assert.equal(png.readUInt32BE(16), 1080);
+    assert.equal(png.readUInt32BE(20), 1920);
+    await page.keyboard.press('Escape');
+    assert.equal(await editor.isVisible(), false);
+    await share.click();
+    assert.equal(await editor.getByLabel('Mensaje').inputValue(), 'Un ciclo de mucho aprendizaje.');
+    await editor.getByRole('button', { name: 'Cerrar' }).click();
     assert.equal(await page.locator('[data-tool-result-cta]').isVisible(), true);
     const gradesLink = page.getByRole('link', { name: 'Consultar mis notas con Campus' });
     const gradesDestination = new URL(await gradesLink.getAttribute('href'), origin);
@@ -71,10 +135,17 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     ]);
     assert.equal(await gradesLink.getAttribute('rel'), 'nofollow');
     await inputs.nth(0).locator('input').nth(1).fill('0');
+    assert.equal(await campitoTip.isVisible(), false);
+    assert.equal(await share.isVisible(), false);
     assert.equal(await page.locator('[data-tool-result-cta]').isVisible(), false, 'An edited result must not keep a stale next step');
     await page.locator('[data-calculate]').click();
     assert.equal(await page.locator('[data-result] strong').innerText(), '7.20', 'A zero grade is included');
+    assert.match(await campitoTip.innerText(), /reforzar un tema/);
+    await share.click();
+    assert.equal(await editor.getByLabel('Mensaje').inputValue(), 'Voy a reforzar los temas que más me costaron.');
+    await editor.getByRole('button', { name: 'Cerrar' }).click();
     await page.locator('[data-calculation-mode]').selectOption('percentages');
+    assert.equal(await campitoTip.isVisible(), false);
     await inputs.nth(0).locator('input').nth(1).fill('10');
     await inputs.nth(0).locator('input').nth(2).fill('30');
     await inputs.nth(1).locator('input').nth(1).fill('20');
@@ -82,10 +153,26 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     await page.locator('[data-calculate]').click();
     assert.equal(await page.locator('[data-result] strong').innerText(), '—', '90% is incomplete, not a normalized final grade');
     assert.match(await page.locator('[data-result] span').innerText(), /suman 90 % y deben sumar 100 %/, 'the message says how much the percentages add up to');
+    assert.equal(await campitoTip.isVisible(), false);
+    assert.equal(await share.isVisible(), false);
     assert.equal(await page.locator('[data-tool-result-cta]').isVisible(), false);
     await inputs.nth(1).locator('input').nth(2).fill('70');
     await page.locator('[data-calculate]').click();
     assert.equal(await page.locator('[data-result] strong').innerText(), '17.00');
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: async ({ files }) => {
+          document.body.dataset.sharedResult = files.map(file => `${file.name}:${file.type}`).join(',');
+        },
+      });
+    });
+    await share.click();
+    assert.equal(await editor.getByLabel('Mensaje').inputValue(), '¡El esfuerzo valió la pena!');
+    await editor.getByRole('button', { name: 'Compartir imagen' }).click();
+    assert.equal(await page.locator('body').getAttribute('data-shared-result'), 'mi-nota-campus.png:image/png');
+    await editor.getByRole('button', { name: 'Cerrar' }).click();
     assert.equal(await page.locator('[data-tool-result-cta]').isVisible(), true);
     const events = await page.evaluate(() => JSON.parse(sessionStorage.getItem('campus-analytics-debug') ?? '[]'));
     assert.ok(events.some(item => item.event === 'campus_tool_completed' && item.properties.calculation_mode === 'percentages'));
