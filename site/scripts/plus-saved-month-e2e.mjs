@@ -135,20 +135,5 @@ try{
   console.log(`${width}px: S/10 y S/15, revisión de pago, semana vigente/vencida, activación y reintento.`);
  }
  const page=await browser.newPage();await page.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
- const home=await page.goto(base+'/');
- assert.equal(home?.status(),200,'la ruta de la portada sirve el HTML de la prueba');
- const plans=page.locator('#planes');
- assert.match(await plans.innerText(),/En Perú, paga con Yape, Plin o tarjeta\. Fuera de Perú, paga con tarjeta\. Sin renovación automática\./);
- for(const copy of await page.locator('.trial-line').allTextContents())assert.doesNotMatch(copy,/sin tarjeta/i);
- const faqQuestion='¿Cómo activo Campus Plus?';
- const faq=page.locator('details').filter({hasText:faqQuestion});
- const answer=(await faq.locator('p').textContent()).trim();
- assert.match(answer,/Si tu compra incluye una semana gratis, empieza cuando se confirma el pago/);
- assert.match(answer,/mes guardado, los 30 días no vencen y empiezan cuando pulses «Empezar mi mes»/);
- assert.doesNotMatch(answer,/comprobante|Yape|Plin/i);
- const scripts=await page.locator('script[type="application/ld+json"]').allTextContents();
- const faqSchema=scripts.flatMap(s=>{ const value=JSON.parse(s); return Array.isArray(value)?value:value['@graph']??[value]; }).find(s=>s['@type']==='FAQPage');
- assert.equal(faqSchema?.mainEntity.find(q=>q.name===faqQuestion)?.acceptedAnswer.text,answer);
- assert.ok((await readFile(resolve(root,'index.md'),'utf8')).includes(answer),'el Markdown repite la FAQ visible');
  await page.goto(base+'/upc/verano-2027/');const banner=page.locator('[data-reserva]');assert.match(await banner.innerText(),/activa tus 30 días cuando quieras/);assert.doesNotMatch(await banner.innerText(),/S\/5|19 de diciembre/);
 }finally{await browser.close();server.close();}

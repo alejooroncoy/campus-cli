@@ -10,7 +10,7 @@ export async function optimizeHomeStyles(root) {
   const pagePath = new URL('index.html', root);
   let html = await readFile(pagePath, 'utf8');
   const links = [...html.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*>/g)].map(([tag]) => ({ tag, href: tag.match(/href="([^"]+)"/)?.[1] }));
-  if (!links.some(({ href }) => href === '/styles.min.css')) throw new Error('Homepage shared stylesheet link is missing.');
+  if (!links.some(({ href }) => href === '/campito-home.css' || href === '/styles.min.css')) throw new Error('Homepage stylesheet link is missing.');
   let originalBytes = 0;
   let optimizedBytes = 0;
   for (const { tag, href } of links) {

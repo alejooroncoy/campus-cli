@@ -28,6 +28,8 @@ interface Props {
   robots?: string;
   analytics?: boolean;
   compact?: boolean;
+  /** Sin hoja común, cabecera ni pie: la página trae los suyos. Se conservan SEO, soporte y analítica. */
+  bare?: boolean;
   keywords?: string[];
   /** phoneHref: destino en pantallas táctiles (lo aplica la isla de la página). */
   headerAction?: { label: string; href: string; phoneHref?: string; id?: string };
@@ -52,6 +54,7 @@ const {
   keywords,
   analytics = true,
   compact = false,
+  bare = false,
 } = Astro.props;
 ---
 
@@ -95,7 +98,7 @@ const {
     <meta name="twitter:description" content={ogDescription} />
     <meta name="twitter:image" content={ogImage} />
     <meta name="twitter:image:alt" content={ogImageAlt} />
-    <link rel="stylesheet" href="/styles.min.css" crossorigin="anonymous" />
+    {!bare && <link rel="stylesheet" href="/styles.min.css" crossorigin="anonymous" />}
     <slot name="head" />
     {schemas.map((schema) => (
       <script type="application/ld+json" set:html={JSON.stringify(schema)} />
@@ -103,10 +106,10 @@ const {
   </head>
   <body class:list={{"site-compact":compact}}>
     <a class="site-skip-link" href="#campus-content">Saltar al contenido</a>
-    {!compact&&<aside class="site-community" aria-label="Comunidad de Campus">
+    {!compact&&!bare&&<aside class="site-community" aria-label="Comunidad de Campus">
       <a href="https://chat.whatsapp.com/Hs5SpTt5VAjEzAw8rc5mW4" target="_blank" rel="noopener noreferrer" aria-label="Únete a la comunidad de Campus en WhatsApp (se abre en otra pestaña)">Únete a la comunidad de Campus en WhatsApp</a>
     </aside>}
-    <header class="shell site-header">
+    {!bare&&<header class="shell site-header">
       <a class="brand" href="/" aria-label="Campus, inicio"><img src="/assets/campus-logo.webp" width="160" height="160" alt="" /><span>Campus</span></a>
       {!compact&&<nav aria-label="Principal">
         <a href="/#incluye">Cómo funciona</a>
@@ -126,11 +129,11 @@ const {
           </div>
         </details>}
       </div>
-    </header>
+    </header>}
     <div id="campus-content" tabindex="-1"></div>
     <slot />
     {!compact&&<WhatsAppSupport />}
-    {compact?<footer class="site-compact-footer shell"><span>Campus · Proyecto independiente.</span><div><a href="/privacidad/">Privacidad</a><a href="/terminos/">Términos</a><a href="/contacto/">Ayuda</a><a href="/reclamos/">Libro de Reclamaciones</a></div></footer>:<footer class="footer">
+    {bare?null:compact?<footer class="site-compact-footer shell"><span>Campus · Proyecto independiente.</span><div><a href="/privacidad/">Privacidad</a><a href="/terminos/">Términos</a><a href="/contacto/">Ayuda</a><a href="/reclamos/">Libro de Reclamaciones</a></div></footer>:<footer class="footer">
       <div class="shell footer__inner">
         <div class="footer__brand">
           <a class="brand" href="/"><img src="/assets/campus-logo.webp" width="160" height="160" loading="lazy" alt="" /><span>Campus</span></a>
