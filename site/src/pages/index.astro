@@ -11,7 +11,7 @@ const body = publicHomeHtml(rawBody).replace(/(<h1[^>]*data-words[^>]*>)([\s\S]*
   open + inner.replace(/(<span[^>]*>)([^<]*)(<\/span>)/g, (_s, a: string, text: string, b: string) =>
     a + text.split(' ').filter(Boolean).map((w) => `<span class="w" style="--i:${word++}">${w}</span>`).join(' ') + b) + close);
 const title = "Campus Plus: el Blackboard de tu universidad con IA";
-const description = `Conecta el Blackboard de tu universidad con tu IA. Consulta cursos, tareas y materiales; la compatibilidad y las funciones adicionales se comprueban al conectar tu cuenta.`;
+const description = `Conecta el Blackboard de tu universidad con tu IA y consulta cursos, tareas y materiales. La compatibilidad se comprueba al conectar tu cuenta.`;
 
 const schemas = [
   {
@@ -26,6 +26,11 @@ const schemas = [
     ],
     "url": "https://campuscli.com/",
     "logo": "https://campuscli.com/assets/campus-logo.webp",
+    "founder": {
+      "@type": "Person",
+      "name": "Alejandro Oroncoy",
+      "url": "https://campuscli.com/about/"
+    },
     "description": "Campus ayuda a estudiantes universitarios a consultar cursos, tareas y notas de Blackboard. Ofrece Campus Free y Campus Plus, con asistente web y conexión con IA para consultar Blackboard, analizar transcripciones de clases virtuales, guardar referencias en Mendeley y usar la lectura experimental de fuentes accesibles.",
     "disambiguatingDescription": "No confundir con el paquete `campus-cli` de PyPI (Python, gestión de notebooks Jupyter) ni con otras plataformas de IA para estudiantes con nombres similares (CampusCode, Campus AI).",
     "sameAs": [
