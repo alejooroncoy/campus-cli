@@ -83,9 +83,14 @@ try {
     window.resizeErrors = 0;
     window.addEventListener('error', e => { if (e.message?.startsWith('ResizeObserver loop')) window.resizeErrors++; });
   });
-  await unstyled.route('**/*', route => {
+  await unstyled.route('**/*', async route => {
     const url = new URL(route.request().url());
-    if (url.origin !== base || url.pathname === '/campus-home.css') return route.abort();
+    if (url.origin !== base) return route.abort();
+    // El CSS de la portada va en línea: se quita del HTML para simular que falta.
+    if (url.pathname === '/') {
+      const response = await route.fetch();
+      return route.fulfill({ response, body: (await response.text()).replace(/<style\b[\s\S]*?<\/style>/g, '') });
+    }
     if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { authenticated: false } });
     return route.continue();
   });
