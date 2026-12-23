@@ -139,6 +139,24 @@
 .cf-privacy li { color: var(--muted); font-size: 15.5px; line-height: 1.6; }
 .cf-privacy strong { display: block; color: var(--ink); font-size: 16px; }
 
+/* Dónde funciona */
+.cf-compat { display: grid; grid-template-columns: 1fr 1.4fr; gap: 32px 64px; padding-block: 72px; border-top: 1px solid var(--line); scroll-margin-top: 88px; }
+.cf-compat h2 { margin: 0 0 12px; font-size: clamp(28px, 2.6vw, 38px); line-height: 1.12; letter-spacing: -1.2px; }
+.cf-compat__intro p { margin: 0; color: var(--muted); font-size: 15.5px; line-height: 1.6; }
+.cf-compat__list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.cf-compat__list li { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.cf-compat__list strong { display: block; color: var(--ink); font-size: 16px; }
+.cf-compat__list span { display: block; margin-top: 4px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.cf-compat__tag { flex: none; padding: 4px 11px; border-radius: 999px; background: #eef3f4; color: #46606f; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.cf-compat__tag--ok { background: #e3f6ec; color: #0d6b3f; }
+.cf-compat__tag--test { background: #e6f4fb; color: #066a8a; }
+.cf-compat__ask { grid-column: 1 / -1; display: grid; justify-items: start; gap: 8px; padding: 26px 28px; border: 1px solid var(--line); border-radius: 16px; background: #fff; scroll-margin-top: 88px; }
+.cf-compat__ask h3 { margin: 0; font-size: 20px; letter-spacing: -.4px; }
+.cf-compat__ask p { max-width: 560px; margin: 0; color: var(--muted); font-size: 15.5px; line-height: 1.6; }
+.cf-compat__ask .button { margin-top: 10px; }
+.cf-compat__seen { padding: 6px 12px; border-radius: 999px; background: var(--cf-alarm-pale); color: var(--cf-alarm) !important; font-size: 14px !important; font-weight: 600; }
+.cf-requirements a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
 /* Cierre */
 .cf-final { display: grid; justify-items: center; gap: 4px; }
 .cf-final img { width: 88px; height: 88px; margin-bottom: 6px; }
@@ -149,6 +167,7 @@
   .cf-traits { grid-template-columns: 1fr; gap: 22px; padding-bottom: 56px; }
   .cf-features__grid { grid-template-columns: 1fr; gap: 24px; }
   .cf-privacy { grid-template-columns: 1fr; gap: 28px; }
+  .cf-compat { grid-template-columns: 1fr; gap: 24px; padding-block: 56px; }
   .cf-pricing { grid-template-columns: 1fr; gap: 32px; padding-block: 64px; }
 }
 @media (max-width: 640px) {
