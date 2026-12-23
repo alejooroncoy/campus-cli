@@ -13,14 +13,14 @@
       steps: ['Se abre Claude con la dirección ya puesta.', 'Verás un aviso: revisa que diga mcp.campuscli.com y toca «Continuar».', 'Autoriza tu cuenta de Campus.'],
     },
     chatgpt: {
-      name: 'ChatGPT', open: 'https://chatgpt.com/', cta: 'Copiar dirección y abrir ChatGPT', copy: true,
+      video: '/assets/conectar-chatgpt.mp4', name: 'ChatGPT', open: 'https://chatgpt.com/', cta: 'Copiar dirección y abrir ChatGPT', copy: true,
       url: 'https://chatgpt.com/plugins',
-      steps: ['En Plugins, toca «+» y elige «Add custom MCP server».', 'Escribe «Campus», pega la dirección y crea el plugin.', 'Autoriza tu cuenta.'],
+      steps: ['En Complementos, toca «Agregar» y luego «Agregar servidor MCP personalizado».', 'En Nombre escribe Campus y pega la dirección.', 'Marca «Entiendo y quiero continuar» y toca «Crear como complemento».', 'Autoriza tu cuenta de Campus.'],
     },
     gemini: {
-      name: 'Gemini', open: 'https://gemini.google.com/app', cta: 'Copiar dirección y abrir Gemini', copy: true,
-      url: 'https://gemini.google.com/customize/connectors?pageId=none&hl=en',
-      steps: ['En Apps conectadas, elige «Create custom app».', 'Pega la dirección en «MCP Server URL» y deja vacío lo demás.', 'Autoriza tu cuenta.'],
+      video: '/assets/conectar-gemini.mp4', name: 'Gemini', open: 'https://gemini.google.com/app', cta: 'Conectar en Gemini',
+      url: `https://gemini.google.com/customize/connectors?pageId=none&hl=es&mcp_url=${encodeURIComponent(MCP)}`,
+      steps: ['Se abre Gemini con la dirección ya puesta.', 'Toca «Siguiente».', 'Autoriza tu cuenta de Campus.'],
     },
   };
 
