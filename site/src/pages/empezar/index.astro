@@ -2,35 +2,14 @@
 import Base from '../../layouts/Base.astro';
 
 /**
- * Entrada para quien llega desde el perfil de Instagram o Facebook.
- *
- * Una sola pantalla, un solo botón: su único objetivo es cerrar. No nombra
- * ninguna universidad porque Campus ya no es solo para una. Los términos de
- * Plus son los de la portada y /terminos/, y no se muestran cupos de fundador
- * vendidos porque esa cifra no se publica.
+ * Alta en tres pantallas: universidad, conectar la IA (lo que vendemos es el MCP) y preguntar. Aquí llegan «Probar un
+ * mes gratis» de la portada y quien viene del perfil de Instagram o Facebook.
  */
 const url = 'https://campuscli.com/empezar/';
-// Directo a crear la cuenta: el panel de conexión, sin sesión, se sentía como no haber avanzado.
-const signup = '/api/app/auth/start/?return=%2Fapp%2Fcopilot%2F';
-const title = 'Empieza con Campus: tu universidad, conectada a tu IA';
-const description = 'Campus conecta tu Aula Virtual con tu IA: pregúntale por tus tareas, notas y fechas desde ChatGPT, Claude o Gemini y responde con tus datos. Un mes gratis desde que conectas tu universidad; después S/15 al mes en Perú o US$5 fuera.';
-// El hero enseña las funciones sin obligar a bajar: un ejemplo por momento, que rota solo.
-const momentos = [
-  { id: 'entrega', campito: 'campito-tarea-v1-256', tab: 'Tu entrega', ask: '¿Qué tengo que tener en cuenta para mi entrega del viernes?',
-    lead: 'Para el Informe de avance:',
-    lines: [['Blackboard', 'Máximo 8 páginas, formato APA 7.'], ['Clase · min 42', 'El profe pidió incluir costos reales del caso.'], ['Rúbrica', 'Te falta el anexo de riesgos.']] },
-  { id: 'clase', campito: 'campito-clase-v1-256', tab: 'En clase', ask: '¿De qué me perdí? Me distraje un rato.',
-    lead: 'Mientras no estabas:',
-    lines: [['Min 48', 'Explicó el VAN: si sale negativo, el proyecto pierde valor.'], ['Min 51', 'Dijo «esto viene en el parcial».']],
-    note: 'En vivo en UClass de la UPC. Incluido en tu mes gratis.' },
-  { id: 'examen', campito: 'campito-cuaderno-v1-256', tab: 'Examen', ask: '¿Qué dijo sobre flujo de caja para la PC1?',
-    lead: 'Del minuto 22 al 35 de la semana 3:',
-    lines: [['Grabación', 'Cómo armarlo y el error más común al proyectar ingresos.'], ['Sílabo', 'Entra en la PC1.']],
-    note: 'Las grabaciones son parte de Plus.' },
-  { id: 'semana', campito: 'campu-wave-v2-480', tab: 'Tu semana', ask: '¿Qué tengo pendiente esta semana?',
-    lead: 'Dos entregas y una PC:',
-    lines: [['Jueves', 'Entrega de Estadística, 11:59 p. m.'], ['Sábado', 'PC1 de Finanzas.'], ['Foro', 'Participación en Ética.']] },
-];
+const connect = `/api/app/auth/start/?connect=blackboard&return=${encodeURIComponent('/empezar/')}`;
+const community = 'https://chat.whatsapp.com/Hs5SpTt5VAjEzAw8rc5mW4';
+const title = 'Empieza con Campito: tu universidad, conectada a tu IA';
+const description = 'Conecta tu universidad con ChatGPT, Claude o Gemini. Un mes gratis desde que conectas tu universidad; después S/15 al mes en Perú o US$5 fuera.';
 const schemas = [
   { '@context': 'https://schema.org', '@type': 'WebPage', '@id': url + '#webpage', url, name: title, description, inLanguage: 'es-PE',
     breadcrumb: { '@id': url + '#breadcrumb' } },
@@ -42,42 +21,58 @@ const schemas = [
 ---
 <Base title={title} description={description} canonical={url} schemas={schemas} compact
   ogTitle="Tu universidad, en tu IA"
-  headerAction={{ label: 'Ya tengo cuenta', href: '/app/copilot/' }}>
-  <link slot="head" rel="stylesheet" href="/empezar.css?v=10" />
-  <main id="inicio" class="em">
-    <section class="em-screen" aria-labelledby="em-title">
-      <header class="em-intro">
-        <h1 id="em-title">Tu universidad, <em>en tu IA.</em></h1>
-        <p class="em-lead">Lee tu Blackboard y lo que dijo el profe. Tú solo preguntas.</p>
-      </header>
+  headerAction={{ label: 'Necesito ayuda', href: 'https://wa.me/51946189585?text=Hola%2C%20necesito%20ayuda%20para%20empezar%20con%20Campito' }}>
+  <link slot="head" rel="stylesheet" href="/empezar.css?v=14" />
+  <main id="inicio" class="st">
+    <ol class="st-steps" aria-label="Pasos">
+      <li data-tab="1" aria-current="step">Tu universidad</li><li data-tab="2">Tu IA</li><li data-tab="3">Preguntar</li>
+    </ol>
 
-      <div class="em-action">
-        <a class="em-button" href={signup} data-em-cta="start">Probar un mes gratis con Google</a>
-        <p class="em-webview" data-em-webview hidden>¿Estás en Instagram o Facebook? Si Google no te deja entrar, abre el menú ⋯ y elige abrir en el navegador.</p>
-        <p class="em-under">30 días desde que conectas tu universidad. Sin tarjeta.</p>
-        <p class="em-fine">Después: S/15 al mes en Perú o US$5 en otros países. No se renueva solo. <a href="/terminos/">Términos</a></p>
+    <section data-step="1">
+      <img class="st-campito" src="/assets/campu/campu-wave-v2-480.webp" alt="" width="112" height="112" />
+      <h1 tabindex="-1">Conecta tu universidad</h1>
+      <p class="st-lead">Toca el botón. Primero entras con Google y después con tu correo y clave de la universidad.</p>
+      <p class="st-webview" data-webview hidden>¿Estás en Instagram o Facebook? Si Google no te deja entrar, abre el menú ⋯ y elige abrir en el navegador.</p>
+      <a class="st-button" href={connect} data-cta="hero" data-connect>
+        <svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.6z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.4 0 20.1 0 24s1 7.6 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.5 42.6 14.6 48 24 48z"/></svg>
+        <span data-connect-label>Continuar con Google</span>
+      </a>
+      <p class="st-note">Tu mes gratis empieza cuando conectas tu universidad.</p>
+      <p class="st-note">Al continuar aceptas los <a href="/terminos/">términos</a> y la <a href="/privacidad/">política de privacidad</a>.</p>
+    </section>
+
+    <section data-step="2" hidden>
+      <h1 tabindex="-1">Ahora conecta tu IA</h1>
+      <p class="st-lead">Toca la que usas.</p>
+      <p class="st-free" data-free hidden></p>
+      <div class="st-pick" role="group" aria-label="Elige tu IA">
+        <button type="button" data-ia="claude" aria-pressed="false"><img src="/assets/claude-mark.svg" width="34" height="34" alt="" />Claude</button>
+        <button type="button" data-ia="chatgpt" aria-pressed="false"><img src="/assets/openai-mark.svg" width="34" height="34" alt="" />ChatGPT</button>
+        <button type="button" data-ia="gemini" aria-pressed="false"><img src="/assets/gemini-mark.png" width="34" height="34" alt="" />Gemini</button>
       </div>
-
-      <div class="em-demo" data-em-demo>
-        {momentos.map((m, i) => <img class:list={['em-campito', { 'is-on': i === 0 }]} data-em-campito={m.id} src={`/assets/campu/${m.campito}.webp`} alt="" width="128" height="128" />)}
-        <div class="em-tabs" role="group" aria-label="Elige un ejemplo">
-          {momentos.map((m, i) => <button type="button" data-em-tab={m.id} aria-pressed={i === 0 ? 'true' : 'false'}>{m.tab}</button>)}
+      <div data-how hidden>
+        <div class="st-phone" data-phone hidden><p>Esta parte es más fácil en una computadora.</p><button type="button" data-share>Mandarme el enlace</button></div>
+        <video class="st-video" data-video muted loop playsinline controls preload="metadata" width="960" height="676" aria-label="Video: cómo conectar Campus en tu IA, paso a paso"></video>
+        <div class="st-card">
+          <ol data-list></ol>
+          <div class="st-copy" data-address><span data-copy-text>https://mcp.campuscli.com/mcp</span><button type="button" data-copy>Copiar</button></div>
         </div>
-        <div class="em-chat">
-          {momentos.map((m, i) => (
-            <div class:list={['em-panel', { 'is-on': i === 0 }]} data-em-panel={m.id}>
-              <p class="em-bubble em-bubble--ask">{m.ask}</p>
-              <div class="em-bubble em-bubble--answer">
-                <p><strong>{m.lead}</strong></p>
-                <ul>{m.lines.map(([src, text]) => <li><span class="em-src">{src}</span> {text}</li>)}</ul>
-              </div>
-              {m.note && <p class="em-note">{m.note}</p>}
-            </div>
-          ))}
-        </div>
-        <p class="em-example">Ejemplos con contenido ficticio.</p>
+        <a class="st-button" data-connect-ia target="_blank" rel="noopener" href="#">Conectar</a>
+        <div class="st-nav"><span></span><button type="button" class="st-quiet" data-go="3">Ya lo conecté</button></div>
       </div>
     </section>
+
+    <section data-step="3" hidden>
+      <img class="st-campito" src="/assets/campu/campu-wave-v2-480.webp" alt="" width="112" height="112" />
+      <h1 tabindex="-1">Pregúntale a tu IA</h1>
+      <p class="st-lead">Abre un chat nuevo en <span data-ia-name>tu IA</span> y pega esto:</p>
+      <div class="st-card"><div class="st-copy"><span data-copy-text>Usa Campus y muéstrame qué tareas tengo que entregar esta semana</span><button type="button" data-copy>Copiar</button></div></div>
+      <a class="st-button" data-open target="_blank" rel="noopener" href="https://claude.ai/new">Abrir mi IA</a>
+      <div class="st-nav"><button type="button" class="st-quiet" data-go="2">Atrás</button></div>
+      <div class="st-phone"><p><b>Invita a un amigo y gana 7 días.</b> Se suman a tu mes cuando conecta su universidad. Hasta 4 amigos.</p><a href="/api/app/invite/share/" target="_blank" rel="noopener">Invitar por WhatsApp</a></div>
+      <p class="st-note"><a href={community} target="_blank" rel="noopener">Unirme a la comunidad de WhatsApp</a></p>
+    </section>
+    <p class="st-status" role="status" data-status></p>
   </main>
-  <script is:inline src="/empezar.js?v=3" defer></script>
+  <script is:inline src="/empezar.js?v=12" defer></script>
 </Base>

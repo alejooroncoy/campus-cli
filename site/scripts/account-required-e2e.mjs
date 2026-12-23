@@ -49,7 +49,7 @@ try {
       return json({});
     });
     await page.goto(base + '/');
-    assert.equal(await page.getByRole('link', {name:'Probar un mes gratis'}).first().getAttribute('href'), '/api/app/auth/start/?return=%2Fapp%2Fcopilot%2F');
+    assert.equal(await page.getByRole('link', {name:'Probar un mes gratis'}).first().getAttribute('href'), '/empezar/');
     assert.match(await page.locator('.hero .note').innerText(), /S\/15 al mes en Perú \(US\$5 fuera\)/);
     await page.goto(base + '/app/asistente/');
     await page.getByRole('heading', {name:'Tu ciclo, más claro con Campito.'}).waitFor();
