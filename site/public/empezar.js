@@ -83,13 +83,23 @@
     else location.href = `https://wa.me/?text=${encodeURIComponent(`Para conectar Campus desde mi compu: ${url}`)}`;
   });
 
-  const get = url => fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() : null);
+  // La marca sobrevive a la ida y vuelta del inicio de sesión porque es la misma pestaña.
+  const ALTA = 'campus_alta';
+  const enAlta = () => { try { return sessionStorage.getItem(ALTA) === '1'; } catch { return true; } };
+  $$('[data-connect]').forEach(a => a.addEventListener('click', () => {
+    try { sessionStorage.setItem(ALTA, '1'); } catch { /* Sin almacenamiento se muestran los pasos. */ }
+  }));
+
+  const get = url =>fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() : null);
   async function check() {
     const session = await get('/api/app/session');
     if (!session?.authenticated) return;
     $('[data-connect-label]').textContent = 'Conectar mi universidad';
     const connection = await get('/api/app/blackboard/connection/');
     if (connection?.status !== 'connected') return;
+    // Los pasos son para quien se está dando de alta: llega de conectar desde aquí o ya trae el paso.
+    // Quien ya tenía la universidad conectada va directo a su cuenta.
+    if (!params.has('paso') && !enAlta()) { location.replace('/app/copilot/'); return; }
     pick(params.get('ia'));
     go(params.get('paso') === '3' && params.has('ia') ? 3 : 2);
     // La comprobación anterior es la que activa el mes: la fecha se lee después.
