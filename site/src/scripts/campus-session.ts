@@ -10,6 +10,11 @@ export type CampusSession = {
   analyticsId?: string;
   analyticsAudience?: 'customer'|'internal'|'test'|'unknown';
   authenticated: boolean;
+  /** Todavía no usó su mes gratis. */
+  freePending?: boolean;
+  /** Fin de sus días gratis, si los tiene. */
+  freeUntil?: string;
+  planByRole?: boolean;
   email?: string;
   plan?: string;
   plusTest?: boolean;

@@ -2617,3 +2617,5 @@ button:disabled {
     color: var(--app-link);
   }
 }
+
+.connector-heading [data-copilot-free-note] { color: var(--app-ink); font-weight: 600; }

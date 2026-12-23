@@ -28,8 +28,23 @@ assert.equal(copilotAccountView({ ...plus, accessBlocked: true }).state, 'blocke
 assert.equal(copilotAccountView({ ...plus, usage: { remaining: NaN, limit: 100 } }).usage, undefined);
 assert.equal(copilotAccountView('loading').action, undefined);
 
+// Mes gratis: se anuncia antes de la primera consulta, se muestra hasta cuándo dura y se puede invitar.
+const gifted_note = () => copilotAccountView({ ...plus, freeUntil: '2027-01-22T12:00:00Z' }).note;
+const pending = copilotAccountView({ ...free, freePending: true });
+assert.equal(pending.label, 'Mes gratis por activar');
+assert.match(pending.description, /primera consulta/);
+assert.equal(pending.invite, true);
+assert.match(pending.note, /mes gratis/);
+assert.equal(gifted_note(), undefined);
+assert.equal(pending.upgrade, undefined);
+const gifted = copilotAccountView({ ...plus, freeUntil: '2027-01-22T12:00:00Z' });
+assert.match(gifted.description, /gratis hasta el 22 de enero/);
+assert.equal(gifted.invite, true);
+assert.equal(copilotAccountView(free).invite, undefined, 'quien ya usó su mes no lo vuelve a ver');
+assert.equal(copilotAccountView({ ...plus, freeUntil: '2027-01-22T12:00:00Z', planByRole: true }).label, 'Campus Plus');
+
 // A same-document upgrade, downgrade, logout or failure must clear stale CTAs and balances.
-const fields = new Map(['label', 'description', 'usage', 'action', 'upgrade', 'retry'].map(name => [name, {
+const fields = new Map(['label', 'description', 'usage', 'action', 'upgrade', 'retry', 'invite'].map(name => [name, {
   textContent: '', hidden: false, href: undefined,
   replaceChildren(...children) { this.children = children; },
   removeAttribute(name) { if (name === 'href') this.href = undefined; },
