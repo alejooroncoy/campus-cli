@@ -2,14 +2,14 @@
 import Base from '../../layouts/Base.astro';
 
 /**
- * Alta en cuatro pantallas: cuenta, IA, universidad y listo. Aquí llegan «Probar un
+ * Alta en dos pantallas: conectar la universidad y preguntar. Aquí llegan «Probar un
  * mes gratis» de la portada y quien viene del perfil de Instagram o Facebook.
  */
 const url = 'https://campuscli.com/empezar/';
-const signup = `/api/app/auth/start/?return=${encodeURIComponent('/empezar/?paso=2')}`;
+const connect = `/api/app/auth/start/?connect=blackboard&return=${encodeURIComponent('/empezar/')}`;
 const community = 'https://chat.whatsapp.com/Hs5SpTt5VAjEzAw8rc5mW4';
 const title = 'Empieza con Campito: tu universidad, conectada a tu IA';
-const description = 'Crea tu cuenta, elige tu IA y conecta tu universidad. Un mes gratis desde que conectas tu universidad; después S/15 al mes en Perú o US$5 fuera.';
+const description = 'Conecta tu universidad y pregunta por tus tareas. Un mes gratis desde que conectas tu universidad; después S/15 al mes en Perú o US$5 fuera.';
 const schemas = [
   { '@context': 'https://schema.org', '@type': 'WebPage', '@id': url + '#webpage', url, name: title, description, inLanguage: 'es-PE',
     breadcrumb: { '@id': url + '#breadcrumb' } },
@@ -22,69 +22,36 @@ const schemas = [
 <Base title={title} description={description} canonical={url} schemas={schemas} compact
   ogTitle="Tu universidad, en tu IA"
   headerAction={{ label: 'Necesito ayuda', href: 'https://wa.me/51946189585?text=Hola%2C%20necesito%20ayuda%20para%20empezar%20con%20Campito' }}>
-  <link slot="head" rel="stylesheet" href="/empezar.css?v=11" />
+  <link slot="head" rel="stylesheet" href="/empezar.css?v=12" />
   <main id="inicio" class="st">
     <ol class="st-steps" aria-label="Pasos">
-      <li data-tab="1" aria-current="step">Tu cuenta</li><li data-tab="2">Tu IA</li><li data-tab="3">Tu universidad</li>
+      <li data-tab="1" aria-current="step">Conectar</li><li data-tab="2">Preguntar</li>
     </ol>
 
     <section data-step="1">
       <img class="st-campito" src="/assets/campu/campu-wave-v2-480.webp" alt="" width="112" height="112" />
-      <h1 tabindex="-1">Crea tu cuenta de Campito</h1>
-      <p class="st-lead">Tu mes gratis empieza después, cuando conectes tu universidad.</p>
+      <h1 tabindex="-1">Conecta tu universidad</h1>
+      <p class="st-lead">Toca el botón. Primero entras con Google y después con tu correo y clave de la universidad.</p>
       <p class="st-webview" data-webview hidden>¿Estás en Instagram o Facebook? Si Google no te deja entrar, abre el menú ⋯ y elige abrir en el navegador.</p>
-      <a class="st-button" href={signup} data-cta="hero">
+      <a class="st-button" href={connect} data-cta="hero" data-connect>
         <svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.6z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.4 0 20.1 0 24s1 7.6 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.5 42.6 14.6 48 24 48z"/></svg>
-        Continuar con Google
+        <span data-connect-label>Continuar con Google</span>
       </a>
+      <p class="st-note">Tu mes gratis empieza cuando conectas tu universidad.</p>
       <p class="st-note">Al continuar aceptas los <a href="/terminos/">términos</a> y la <a href="/privacidad/">política de privacidad</a>.</p>
-      <div class="st-nav"><span></span><button type="button" class="st-quiet" data-go="2">Ya tengo cuenta</button></div>
     </section>
 
     <section data-step="2" hidden>
-      <h1 tabindex="-1">¿Qué IA usas?</h1>
-      <p class="st-lead">Ahí vas a hablar con Campito.</p>
-      <div class="st-pick" role="group" aria-label="Elige tu IA">
-        <button type="button" data-ia="claude" aria-pressed="false"><img src="/assets/claude-mark.svg" width="34" height="34" alt="" />Claude</button>
-        <button type="button" data-ia="chatgpt" aria-pressed="false"><img src="/assets/openai-mark.svg" width="34" height="34" alt="" />ChatGPT</button>
-        <button type="button" data-ia="gemini" aria-pressed="false"><img src="/assets/gemini-mark.png" width="34" height="34" alt="" />Gemini</button>
-      </div>
-      <p class="st-note">Funciona con los planes gratis.</p>
-      <div data-how hidden>
-        <div class="st-card">
-          <ol data-list></ol>
-          <div class="st-copy"><span data-copy-text>https://mcp.campuscli.com/mcp</span><button type="button" data-copy>Copiar</button></div>
-        </div>
-        <a class="st-button" data-connect target="_blank" rel="noopener" href="#">Conectar</a>
-      </div>
-      <div class="st-phone" data-phone hidden><p>Esta parte es más fácil en una computadora.</p><button type="button" data-share>Mandarme el enlace</button></div>
-      <div class="st-nav"><button type="button" class="st-quiet" data-go="1">Atrás</button><button type="button" class="st-quiet" data-go="3" data-next hidden>Ya lo conecté</button></div>
-    </section>
-
-    <section data-step="3" hidden>
       <img class="st-campito" src="/assets/campu/campu-wave-v2-480.webp" alt="" width="112" height="112" />
-      <h1 tabindex="-1">Ahora pídele tus cursos</h1>
-      <p class="st-lead">Abre un chat nuevo en <span data-ia-name>tu IA</span> y pega este mensaje. Campito te responde con un enlace para entrar a tu universidad. Al volver al chat, ya puede ver tus cursos.</p>
-      <div class="st-card"><div class="st-copy"><span data-copy-text>Campito, muéstrame mis cursos y qué tengo que entregar esta semana</span><button type="button" data-copy>Copiar</button></div></div>
-      <a class="st-button" data-open target="_blank" rel="noopener" href="https://claude.ai/new">Abrir mi IA</a>
-      <p class="st-note">Entra con tu correo institucional completo. Al conectarte empiezan tus 30 días gratis.</p>
-      <div class="st-nav"><button type="button" class="st-quiet" data-go="2">Atrás</button><button type="button" class="st-quiet" data-go="4">Ya vi mis cursos</button></div>
-    </section>
-
-    <section data-step="4" hidden>
-      <img class="st-campito" src="/assets/campu/campu-wave-v2-480.webp" alt="" width="112" height="112" />
-      <h1 tabindex="-1">Listo, ya tienes a Campito</h1>
-      <p class="st-lead">Prueba con una de estas preguntas en <span data-ia-name>tu IA</span>.</p>
-      <div class="st-card">
-        {['Campito, ¿por dónde empiezo mi próximo trabajo?', 'Campito, ¿qué me perdí en la última clase?', 'Campito, ármame un plan para mi próximo examen'].map(q => (
-          <div class="st-copy"><span data-copy-text>{q}</span><button type="button" data-copy>Copiar</button></div>
-        ))}
-      </div>
-      <a class="st-button" href={community} target="_blank" rel="noopener">Unirme a la comunidad de WhatsApp</a>
+      <h1 tabindex="-1">¡Listo! Tu universidad está conectada</h1>
+      <p class="st-lead">Ahora pregúntame. Por ejemplo: «¿Qué tareas tengo esta semana?»</p>
+      <p class="st-free" data-free hidden></p>
+      <a class="st-button" href="/app/asistente/">Preguntar a Campito</a>
+      <p class="st-note"><a href="/app/copilot/">Usarlo en mi ChatGPT, Claude o Gemini</a></p>
       <div class="st-phone"><p><b>Invita a un amigo y gana 7 días.</b> Se suman a tu mes cuando conecta su universidad. Hasta 4 amigos.</p><a href="/api/app/invite/share/" target="_blank" rel="noopener">Invitar por WhatsApp</a></div>
-      <div class="st-nav"><button type="button" class="st-quiet" data-go="3">Atrás</button><a class="st-quiet" data-open target="_blank" rel="noopener" href="https://claude.ai/new">Abrir mi IA</a></div>
+      <p class="st-note"><a href={community} target="_blank" rel="noopener">Unirme a la comunidad de WhatsApp</a></p>
     </section>
     <p class="st-status" role="status" data-status></p>
   </main>
-  <script is:inline src="/empezar.js?v=4" defer></script>
+  <script is:inline src="/empezar.js?v=5" defer></script>
 </Base>
