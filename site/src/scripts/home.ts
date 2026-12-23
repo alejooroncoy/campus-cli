@@ -1,3 +1,4 @@
+import { setupHomeFilm } from './home-film';
 import { track } from './analytics';
 import { partnerUniversity } from './web-analytics';
 import { blackboardEntryOrigin, blackboardEntryCookie, rememberBlackboardEntry } from './blackboard-entry';
@@ -271,7 +272,7 @@ function loopVideos(root: HTMLElement, calm: boolean): void {
 }
 
 function reveal(root: HTMLElement, calm: boolean): void {
-  const targets = root.querySelectorAll<HTMLElement>('[data-reveal], [data-chapter]');
+  const targets = root.querySelectorAll<HTMLElement>('[data-reveal]');
   if (calm || !('IntersectionObserver' in window)) { targets.forEach((t) => t.classList.add('in')); return; }
   const io = watch((entries) => entries.forEach((entry) => {
     if (!entry.isIntersecting) return;
@@ -279,22 +280,6 @@ function reveal(root: HTMLElement, calm: boolean): void {
     io.unobserve(entry.target);
   }), { threshold: 0.2 });
   targets.forEach((t) => io.observe(t));
-}
-
-function classSteps(root: HTMLElement): void {
-  const steps = Array.from(root.querySelectorAll<HTMLElement>('[data-step]'));
-  const bar = root.querySelector<HTMLElement>('[data-meter]');
-  const label = root.querySelector<HTMLElement>('[data-meter-label]');
-  if (!steps.length || !bar || !label) return;
-  if (!('IntersectionObserver' in window)) { bar.style.transform = 'none'; steps.forEach((s) => s.classList.add('on')); return; }
-  const seen = new Set<Element>();
-  const io = watch((entries) => {
-    entries.forEach((entry) => { if (entry.isIntersecting) { seen.add(entry.target); entry.target.classList.add('on'); } });
-    const pct = Math.round((seen.size / steps.length) * 100);
-    bar.style.transform = `scaleX(${pct / 100})`;
-    label.textContent = `${pct}% de la clase al día`;
-  }, { threshold: 0.4 });
-  steps.forEach((s) => io.observe(s));
 }
 
 function teardown(): void { while (cleanups.length) cleanups.pop()?.(); motion.paused = false; }
@@ -310,7 +295,8 @@ function setupHome(): void {
   flowHero(root, calm);
   loopVideos(root, calm);
   reveal(root, calm);
-  classSteps(root);
+  const film = root.querySelector<HTMLElement>('[data-home-film]');
+  if (film) cleanups.push(setupHomeFilm(film));
 }
 
 document.addEventListener('astro:before-swap', teardown);
