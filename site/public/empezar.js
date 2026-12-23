@@ -8,7 +8,7 @@
   const movil = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const IAS = {
     claude: {
-      name: 'Claude', open: 'https://claude.ai/new', cta: 'Conectar en Claude',
+      video: '/assets/conectar-claude.mp4', name: 'Claude', open: 'https://claude.ai/new', cta: 'Conectar en Claude',
       url: `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Campus&connectorUrl=${encodeURIComponent(MCP)}`,
       steps: ['Se abre Claude con la dirección ya puesta.', 'Verás un aviso: revisa que diga mcp.campuscli.com y toca «Continuar».', 'Autoriza tu cuenta de Campus.'],
     },
@@ -54,7 +54,13 @@
     const a = $('[data-connect-ia]');
     a.href = ia.url; a.textContent = ia.cta;
     a.onclick = () => { if (ia.copy) copy(MCP); };
+    const video = $('[data-video]');
+    video.hidden = !ia.video;
+    if (!ia.video) video.pause();
+    else if (video.getAttribute('src') !== ia.video) video.src = ia.video;
     $('[data-how]').hidden = false;
+    // Sin movimiento si el sistema lo pide: queda el primer cuadro con sus controles.
+    if (ia.video && !matchMedia('(prefers-reduced-motion: reduce)').matches) video.play().catch(() => {});
     $$('[data-ia-name]').forEach(n => { n.textContent = ia.name; });
     $('[data-open]').href = ia.open; $('[data-open]').textContent = `Abrir ${ia.name}`;
     return true;

@@ -33,6 +33,8 @@ body.site-compact > main { flex: 1 0 auto; }
 .st-copy { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; border-radius: 14px; background: var(--canvas); }
 .st-copy span { flex: 1; overflow-wrap: anywhere; font-size: 15px; line-height: 1.4; }
 .st-copy button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.st-video { display: block; width: 100%; height: auto; margin-top: 26px; border-radius: 20px; background: var(--night); }
+.st-video[hidden] { display: none; }
 .st-free { margin: 16px 0 0; font-weight: 700; }
 .st-phone { margin-top: 20px; padding: 16px 20px; border-radius: 16px; background: var(--sky-pale); line-height: 1.5; }
 .st-phone p { margin: 0; }
