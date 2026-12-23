@@ -30,6 +30,8 @@ interface Props {
   compact?: boolean;
   /** Sin hoja común, cabecera ni pie: la página trae los suyos. Se conservan SEO, soporte y analítica. */
   bare?: boolean;
+  /** Id del contenido principal en páginas que ponen su propio header dentro del contenido. */
+  skipTarget?: string;
   keywords?: string[];
   /** phoneHref: destino en pantallas táctiles (lo aplica la isla de la página). */
   headerAction?: { label: string; href: string; phoneHref?: string; id?: string };
@@ -55,6 +57,7 @@ const {
   analytics = true,
   compact = false,
   bare = false,
+  skipTarget,
 } = Astro.props;
 ---
 
@@ -105,12 +108,12 @@ const {
     ))}
   </head>
   <body class:list={{"site-compact":compact}}>
-    <a class="site-skip-link" href="#campus-content">Saltar al contenido</a>
+    <a class="site-skip-link" href={`#${skipTarget??"campus-content"}`}>Saltar al contenido</a>
     {!compact&&!bare&&<aside class="site-community" aria-label="Comunidad de Campus">
       <a href="https://chat.whatsapp.com/Hs5SpTt5VAjEzAw8rc5mW4" target="_blank" rel="noopener noreferrer" aria-label="Únete a la comunidad de Campus en WhatsApp (se abre en otra pestaña)">Únete a la comunidad de Campus en WhatsApp</a>
     </aside>}
     {!bare&&<SiteHeader compact={compact} action={headerAction} />}
-    <div id="campus-content" tabindex="-1"></div>
+    {!skipTarget&&<div id="campus-content" tabindex="-1"></div>}
     <slot />
     {!compact&&<WhatsAppSupport />}
     {bare?null:compact?<footer class="site-compact-footer shell"><span>Campus · Proyecto independiente.</span><div><a href="/privacidad/">Privacidad</a><a href="/terminos/">Términos</a><a href="/contacto/">Ayuda</a><a href="/reclamos/">Libro de Reclamaciones</a></div></footer>:<footer class="footer">
