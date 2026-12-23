@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
-import {load} from 'cheerio';
+import {load} from './load-html.mjs';
 import {professorsPage} from '../api/professors.js';
 import {directoryBody,profileBody,profileSEO} from '../src/lib/professor-pages.mjs';
 
