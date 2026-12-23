@@ -7,7 +7,7 @@ import SiteHeader from "../components/SiteHeader.astro";
 import rawBody from "../html/index.html?raw";
 import { publicHomeHtml, libraryServiceEnabled } from "../../feature-flags.mjs";
 const body = publicHomeHtml(rawBody);
-const title = "Campito: tu universidad, dentro de ChatGPT, Claude o Gemini";
+const title = "Campus: tu universidad, dentro de ChatGPT, Claude o Gemini";
 const description = `Conecta tu universidad con ChatGPT, Claude o Gemini y pregunta por tus tareas, materiales y clases. Un mes gratis, luego S/15 al mes en Perú o US$5 fuera.`;
 
 const schemas = [
@@ -104,16 +104,16 @@ const schemas = [
   schemas={schemas}
 >
   <link slot="head" rel="stylesheet" href="/campito-home.css" crossorigin="anonymous" />
-  <a class="club" href="https://chat.whatsapp.com/Hs5SpTt5VAjEzAw8rc5mW4" target="_blank" rel="noopener noreferrer">Únete a la comunidad de {CHARACTER_NAME} en WhatsApp</a>
-  <SiteHeader />
+  <a class="club" href="https://chat.whatsapp.com/Hs5SpTt5VAjEzAw8rc5mW4" target="_blank" rel="noopener noreferrer">Únete a la comunidad de Campus en WhatsApp</a>
+  <SiteHeader action={{ label: "Probar gratis", href: "/api/app/auth/start/?return=%2Fapp%2Fcopilot%2F" }} />
   <Fragment set:html={body} />
   <footer>
     <div class="wrap foot">
       <div>
-        <p class="brand"><img src="/assets/campu/campu-wave-v2-96.webp" width="40" height="40" alt="" loading="lazy">{CHARACTER_NAME}</p>
+        <p class="brand"><img src="/assets/campus-logo.webp" width="40" height="40" alt="" loading="lazy">Campus</p>
         <p>Hecho por estudiantes, para universitarios. Proyecto independiente creado por <a href="/about/" rel="author">Alejandro Oroncoy</a>.</p>
       </div>
-      <nav aria-label={`Más de ${CHARACTER_NAME}`}>
+      <nav aria-label="Más de Campus">
         <a href="/profes/">Opiniones de profesores</a>
         {libraryServiceEnabled && <a href="/biblioteca/">Biblioteca de trabajos</a>}
         <a href="/blog/">Guías</a>

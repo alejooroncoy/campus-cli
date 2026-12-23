@@ -1,14 +1,7 @@
 ---
 import Analytics from '../../../components/Analytics.astro';
 
-/**
- * Bienvenida tras crear la cuenta: una pantalla sola, sin el menú de la app, con la oferta de Plus
- * y la salida a donde iba el alumno. Se ve una vez. welcome.ts decide: sin universidad confirmada
- * pasa antes por ese paso; sin oferta para la cuenta sigue de largo.
- *
- * La línea de tiempo describe la compra tal como es: se paga, al confirmarse hay una semana gratis
- * y el mes queda guardado hasta que el alumno lo empieza. No hay cobro automático.
- */
+/** Paso sin pantalla tras crear la cuenta: welcome.ts pide la universidad si falta y sigue al destino. */
 ---
 <!doctype html>
 <html lang="es">
@@ -29,43 +22,6 @@ import Analytics from '../../../components/Analytics.astro';
         <span class="welcome__spinner" aria-hidden="true"></span>
       </div>
 
-      <section class="welcome__card" data-welcome hidden aria-labelledby="welcome-title">
-        <header class="welcome__top">
-          <span class="welcome__brand"><img src="/assets/campus-logo.webp" width="28" height="28" alt="" />Campus</span>
-          <a class="welcome__close" href="/app/asistente/" data-welcome-skip>Ahora no</a>
-        </header>
-
-        <img class="welcome__mascot" src="/assets/campu/campu-wave-v2-192.webp" srcset="/assets/campu/campu-wave-v2-192.webp 1x, /assets/campu/campu-wave-v2-480.webp 2.5x" width="112" height="112" alt="" />
-        <p class="welcome__kicker">Tu cuenta está lista</p>
-        <h1 id="welcome-title">Haz que tu IA sepa de tu curso.</h1>
-        <p class="welcome__lead">Con Campus Plus tu IA lee tu Blackboard y lo que explicó el profe en clase.</p>
-
-        <ol class="welcome__steps" aria-label="Cómo funciona">
-          <li>
-            <span class="welcome__dot" aria-hidden="true">1</span>
-            <div><strong>Hoy</strong><p>Pagas <span data-welcome-price>S/15</span> con Yape o Plin.</p></div>
-          </li>
-          <li>
-            <span class="welcome__dot" aria-hidden="true">2</span>
-            <div><strong>Al confirmar tu pago</strong><p>Tienes una semana de Plus gratis.</p></div>
-          </li>
-          <li>
-            <span class="welcome__dot" aria-hidden="true">3</span>
-            <div><strong>Cuando quieras</strong><p>Empiezas tu mes. Queda guardado y no se renueva solo.</p></div>
-          </li>
-        </ol>
-
-        <ul class="welcome__perks">
-          <li>Tus tareas, notas y fechas desde ChatGPT o Claude</li>
-          <li>Campito en tus clases de UClass</li>
-          <li>100 consultas al día en la web</li>
-        </ul>
-
-        <div class="welcome__actions">
-          <a class="welcome__cta" href="/app/plus/" data-welcome-cta>Ver Campus Plus por <span data-welcome-price>S/15</span></a>
-          <a class="welcome__skip" href="/app/asistente/" data-welcome-skip>Ahora no, seguir</a>
-        </div>
-      </section>
     </main>
     <Analytics />
     <script src="../../../scripts/welcome.ts"></script>
@@ -76,35 +32,6 @@ import Analytics from '../../../components/Analytics.astro';
       .welcome__spinner { display:block; width:28px; height:28px; border-radius:50%; border:3px solid var(--app-line,#d4e1e6); border-top-color:var(--app-accent,#17b6e7); animation:welcome-spin .8s linear infinite; }
       @keyframes welcome-spin { to { transform:rotate(360deg); } }
       @media (prefers-reduced-motion:reduce) { .welcome__spinner { animation:none; } }
-      .welcome__card[hidden] { display:none; }
-      .welcome__card { width:100%; max-width:440px; box-sizing:border-box; padding:16px 24px calc(168px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; align-items:center; text-align:center; }
-      .welcome__top { width:100%; display:flex; justify-content:space-between; align-items:center; min-height:44px; }
-      .welcome__brand { display:flex; align-items:center; gap:8px; font-weight:700; font-size:17px; }
-      .welcome__brand img { border-radius:8px; }
-      .welcome__close { color:var(--app-muted,#506d7f); font-size:15px; font-weight:600; text-decoration:none; padding:10px 4px; }
-      .welcome__close:hover, .welcome__skip:hover { color:var(--app-ink,#102a3a); }
-      .welcome__mascot { margin:20px 0 4px; }
-      .welcome__kicker { margin:0; font-size:13px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--app-link,#087fa4); }
-      .welcome h1 { margin:8px 0 10px; font-size:30px; line-height:1.15; letter-spacing:-.02em; text-wrap:balance; }
-      .welcome__lead { margin:0; font-size:16px; line-height:1.45; color:var(--app-muted,#506d7f); text-wrap:pretty; }
-      .welcome__steps { list-style:none; margin:28px 0 0; padding:20px 20px 4px; width:100%; box-sizing:border-box; text-align:left; background:var(--app-paper,#fff); border:1px solid var(--app-line,#d4e1e6); border-radius:20px; }
-      .welcome__steps li { position:relative; display:flex; gap:14px; padding-bottom:18px; }
-      .welcome__steps li:not(:last-child)::before { content:""; position:absolute; left:13px; top:30px; bottom:2px; width:2px; background:var(--app-sky-pale,#e2f6fb); }
-      .welcome__dot { flex:none; width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font-size:13px; font-weight:700; color:#fff; background:var(--app-accent,#17b6e7); }
-      .welcome__steps strong { display:block; font-size:16px; line-height:28px; }
-      .welcome__steps p { margin:0; font-size:15px; line-height:1.4; color:var(--app-muted,#506d7f); }
-      .welcome__perks { list-style:none; margin:20px 0 0; padding:0; width:100%; text-align:left; display:grid; gap:10px; }
-      .welcome__perks li { position:relative; padding-left:28px; font-size:15px; line-height:1.4; }
-      .welcome__perks li::before { content:""; position:absolute; left:2px; top:3px; width:16px; height:16px; border-radius:50%; background:var(--app-sky-pale,#e2f6fb) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='%23087fa4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat; }
-      .welcome__actions { position:fixed; left:0; right:0; bottom:0; display:flex; flex-direction:column; align-items:center; gap:4px; padding:14px 24px calc(14px + env(safe-area-inset-bottom)); background:linear-gradient(to top, var(--app-canvas,#f4f8f8) 75%, transparent); }
-      .welcome__cta { display:flex; align-items:center; justify-content:center; gap:.3em; width:100%; max-width:392px; min-height:54px; border-radius:999px; background:var(--app-ink,#102a3a); color:#fff; font-size:17px; font-weight:700; text-decoration:none; }
-      .welcome__cta:hover { background:#1d4156; }
-      .welcome__cta:focus-visible, .welcome__skip:focus-visible, .welcome__close:focus-visible { outline:3px solid var(--app-accent,#17b6e7); outline-offset:3px; }
-      .welcome__skip { color:var(--app-muted,#506d7f); font-size:15px; font-weight:600; text-decoration:none; padding:12px 16px; }
-      @media (min-width:700px) {
-        .welcome__card { padding-top:40px; padding-bottom:48px; }
-        .welcome__actions { position:static; background:none; padding:28px 0 0; width:100%; }
-      }
     </style>
   </body>
 </html>
