@@ -13,7 +13,7 @@ const url = 'https://campuscli.com/empezar/';
 // Directo a crear la cuenta: el panel de conexión, sin sesión, se sentía como no haber avanzado.
 const signup = '/api/app/auth/start/?return=%2Fapp%2Fcopilot%2F';
 const title = 'Empieza con Campus: tu universidad, conectada a tu IA';
-const description = 'Campus conecta tu Aula Virtual con tu IA: pregúntale por tus tareas, notas y fechas desde ChatGPT, Claude o Gemini y responde con tus datos. Empieza gratis; Plus con una semana gratis y un mes guardado.';
+const description = 'Campus conecta tu Aula Virtual con tu IA: pregúntale por tus tareas, notas y fechas desde ChatGPT, Claude o Gemini y responde con tus datos. Un mes gratis desde que conectas tu universidad; después S/15 al mes en Perú o US$5 fuera.';
 // El hero enseña las funciones sin obligar a bajar: un ejemplo por momento, que rota solo.
 const momentos = [
   { id: 'entrega', campito: 'campito-tarea-v1-256', tab: 'Tu entrega', ask: '¿Qué tengo que tener en cuenta para mi entrega del viernes?',
@@ -22,7 +22,7 @@ const momentos = [
   { id: 'clase', campito: 'campito-clase-v1-256', tab: 'En clase', ask: '¿De qué me perdí? Me distraje un rato.',
     lead: 'Mientras no estabas:',
     lines: [['Min 48', 'Explicó el VAN: si sale negativo, el proyecto pierde valor.'], ['Min 51', 'Dijo «esto viene en el parcial».']],
-    note: 'En vivo en UClass de la UPC. Primera clase gratis, luego con Plus.' },
+    note: 'En vivo en UClass de la UPC. Incluido en tu mes gratis.' },
   { id: 'examen', campito: 'campito-cuaderno-v1-256', tab: 'Examen', ask: '¿Qué dijo sobre flujo de caja para la PC1?',
     lead: 'Del minuto 22 al 35 de la semana 3:',
     lines: [['Grabación', 'Cómo armarlo y el error más común al proyectar ingresos.'], ['Sílabo', 'Entra en la PC1.']],
@@ -52,10 +52,10 @@ const schemas = [
       </header>
 
       <div class="em-action">
-        <a class="em-button" href={signup} data-em-cta="start">Empezar gratis con Google</a>
+        <a class="em-button" href={signup} data-em-cta="start">Probar un mes gratis con Google</a>
         <p class="em-webview" data-em-webview hidden>¿Estás en Instagram o Facebook? Si Google no te deja entrar, abre el menú ⋯ y elige abrir en el navegador.</p>
-        <p class="em-under">10 consultas gratis en ChatGPT, Claude o Gemini. Sin tarjeta.</p>
-        <p class="em-fine">Plus: S/15 al mes en Perú o US$5 al mes en otros países. Pagas, tienes una semana gratis, tu mes empieza cuando quieras y no se renueva solo. <a href="/terminos/">Términos</a></p>
+        <p class="em-under">30 días desde que conectas tu universidad. Sin tarjeta.</p>
+        <p class="em-fine">Después: S/15 al mes en Perú o US$5 en otros países. No se renueva solo. <a href="/terminos/">Términos</a></p>
       </div>
 
       <div class="em-demo" data-em-demo>
