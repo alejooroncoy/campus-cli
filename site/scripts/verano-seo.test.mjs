@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {load} from 'cheerio';
+import {load} from './load-html.mjs';
 import data from '../src/data/upc-verano-2027.json' with {type:'json'};
 import profiles from '../src/data/upc-verano-profes.json' with {type:'json'};
 import referencia from '../src/data/upc-verano-explora.json' with {type:'json'};
