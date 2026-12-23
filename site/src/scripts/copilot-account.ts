@@ -9,6 +9,9 @@ type AccountView = {
   usage?: string;
   action?: { label: string; href: string };
   upgrade?: boolean;
+  invite?: boolean;
+  /** Aviso corto bajo el título: la tarjeta de la cuenta queda al final de la página. */
+  note?: string;
   retry?: boolean;
 };
 
@@ -44,13 +47,25 @@ export function copilotAccountView(session: CampusSession | "loading" | "error")
   const usage = session.usage;
   const validUsage = usage && Number.isFinite(usage.remaining) && usage.remaining >= 0
     && Number.isFinite(usage.limit) && usage.limit >= 0;
+  const usageText = validUsage ? `En la web: ${usage.remaining} de ${usage.limit} consultas disponibles${usage.period === "day" ? " hoy" : ""}.` : undefined;
+  if (plan === "free" && session.freePending) return {
+    state: "free", label: "Mes gratis por activar",
+    description: "Tienes un mes gratis. Empieza solo, con tu primera consulta desde tu IA ya conectada a tu universidad. Es uno por alumno.",
+    action: { label: "Ver mi cuenta", href: "/app/perfil/" }, invite: true,
+    note: "Tienes un mes gratis: empieza con tu primera consulta desde tu IA.",
+  };
+  if (plan === "plus" && session.freeUntil && !session.planByRole) return {
+    state: "plus", label: "Campus Plus · gratis",
+    description: `Tienes días gratis hasta el ${new Date(session.freeUntil).toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "numeric", month: "long" })}. Elige tu IA, añade Campus y autoriza esta misma cuenta.`,
+    usage: usageText, action: { label: "Ver mi cuenta", href: "/app/perfil/" }, invite: true,
+  };
   return {
     state: plan,
     label: plan === "plus" ? session.plusTest ? "Campus Plus · prueba" : "Campus Plus" : "Campus Free",
     description: plan === "plus"
       ? "Tu plan incluye el conector. Elige tu IA, añade Campus y autoriza esta misma cuenta."
       : "Puedes probar el conector gratis: tienes 10 consultas en tu IA, aparte de las de la web. Con Plus no tienen límite.",
-    usage: validUsage ? `En la web: ${usage.remaining} de ${usage.limit} consultas disponibles${usage.period === "day" ? " hoy" : ""}.` : undefined,
+    usage: usageText,
     action: { label: "Ver mi cuenta", href: "/app/perfil/" },
     upgrade: plan === "free",
   };
@@ -66,6 +81,7 @@ export function renderCopilotAccount(root: HTMLElement | null, session: CampusSe
   const action = root.querySelector<HTMLAnchorElement>("[data-copilot-account-action]");
   const upgrade = root.querySelector<HTMLElement>("[data-copilot-account-upgrade]");
   const retry = root.querySelector<HTMLElement>("[data-copilot-account-retry]");
+  const invite = root.querySelector<HTMLElement>("[data-copilot-account-invite]");
   root.setAttribute("aria-busy", String(view.state === "loading"));
   const setText = (node: HTMLElement | null, value: string, skeletonClass: string) => {
     if (!node) return;
@@ -87,4 +103,7 @@ export function renderCopilotAccount(root: HTMLElement | null, session: CampusSe
   }
   if (upgrade) upgrade.hidden = !view.upgrade;
   if (retry) retry.hidden = !view.retry;
+  if (invite) invite.hidden = !view.invite;
+  const note = root.ownerDocument?.querySelector<HTMLElement>("[data-copilot-free-note]");
+  if (note) { note.textContent = view.note ?? ""; note.hidden = !view.note; }
 }
