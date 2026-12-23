@@ -146,6 +146,8 @@ details>p{padding:0 40px 22px 4px;color:var(--soft)}
 footer{background:var(--night);color:#c3d5dc;font-size:15.5px}
 .foot{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:40px;padding-block:52px}
 .foot .brand{color:#fff;margin-bottom:8px}
+/* La mitad oscura del logo se pierde sobre el pie. */
+.foot .brand img{border-radius:8px;background:#fff}
 .foot nav{display:grid;align-content:start}
 .foot nav a{display:flex;align-items:center;min-height:44px;text-decoration:none}
 .foot nav a:hover{color:#fff;text-decoration:underline}
