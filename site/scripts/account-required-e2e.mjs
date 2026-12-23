@@ -49,17 +49,8 @@ try {
       return json({});
     });
     await page.goto(base + '/');
-    const freePlan = page.locator('[data-plan-column="free"]');
-    const plusPlan = page.locator('[data-plan-column="plus"]');
-    await freePlan.waitFor();
-    assert.match(await freePlan.innerText(), /S\/0[\s\S]*en tu PC/);
-    // La columna publica el precio universal y la semana gratis; el reloj ya no cambia el precio.
-    assert.match(await plusPlan.innerText(), /S\/15[\s\S]*al mes en Perú · US\$5 fuera/);
-    assert.equal(await page.locator('[data-free-plan-action]').getAttribute('href'), '/blackboard-cli/');
-    assert.equal(await page.locator('#planes .cp-plan-table__trial').innerText(), '10 de prueba');
-    const free = (await freePlan.boundingBox()).y;
-    const plus = (await plusPlan.boundingBox()).y;
-    assert.ok(Math.abs(free - plus) < 2, 'Free and Plus remain comparable on the same row');
+    assert.equal(await page.getByRole('link', {name:'Probar un mes gratis'}).first().getAttribute('href'), '/api/app/auth/start/?return=%2Fapp%2Fcopilot%2F');
+    assert.match(await page.locator('.hero .note').innerText(), /S\/15 al mes en Perú \(US\$5 fuera\)/);
     await page.goto(base + '/app/asistente/');
     await page.getByRole('heading', {name:'Tu ciclo, más claro con Campito.'}).waitFor();
     assert.equal(await page.getByRole('textbox', {name:'Escribe tu pregunta a Campito'}).count(), 0);

@@ -2,16 +2,13 @@
 import {CHARACTER_NAME} from '../lib/character.mjs';
 
 import Base from "../layouts/Base.astro";
+import SiteHeader from "../components/SiteHeader.astro";
 // Shared with the Markdown route so public plan details stay consistent.
 import rawBody from "../html/index.html?raw";
-import { publicHomeHtml } from "../../feature-flags.mjs";
-// El titular sale ya partido en palabras: si lo partiera el script, se vería, desaparecería y volvería a entrar.
-let word = 0;
-const body = publicHomeHtml(rawBody).replace(/(<h1[^>]*data-words[^>]*>)([\s\S]*?)(<\/h1>)/, (_m, open: string, inner: string, close: string) =>
-  open + inner.replace(/(<span[^>]*>)([^<]*)(<\/span>)/g, (_s, a: string, text: string, b: string) =>
-    a + text.split(' ').filter(Boolean).map((w) => `<span class="w" style="--i:${word++}">${w}</span>`).join(' ') + b) + close);
-const title = "Campus Plus: el Blackboard de tu universidad con IA";
-const description = `Conecta el Blackboard de tu universidad con tu IA y consulta cursos, tareas y materiales. La compatibilidad se comprueba al conectar tu cuenta.`;
+import { publicHomeHtml, libraryServiceEnabled } from "../../feature-flags.mjs";
+const body = publicHomeHtml(rawBody);
+const title = "Campus: tu universidad, dentro de ChatGPT, Claude o Gemini";
+const description = `Conecta tu universidad con ChatGPT, Claude o Gemini y pregunta por tus tareas, materiales y clases. Un mes gratis, luego S/15 al mes en Perú o US$5 fuera.`;
 
 const schemas = [
   {
@@ -20,6 +17,7 @@ const schemas = [
     "@id": "https://campuscli.com/#organization",
     "name": "Campus",
     "alternateName": [
+      "Campito",
       "Campus CLI",
       "campus-cli",
       "blackboard-cli"
@@ -81,100 +79,54 @@ const schemas = [
       }
     ]
   },
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
+  // Las mismas preguntas y respuestas que se ven en la página: así no se desfasan.
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [...body.matchAll(/<details[^>]*><summary>([\s\S]*?)<\/summary><p>([\s\S]*?)<\/p><\/details>/g)].map(([, name, answer]) => ({
       "@type": "Question",
-      "name": `¿Qué es Campus Plus y cuánto cuesta?`,
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": `Campus Plus es el plan de pago de Campus: ${CHARACTER_NAME} en todas tus clases de UClass, consultas ilimitadas desde tu IA con tu Blackboard, 100 consultas diarias en la web y tus clases grabadas para repasar. Cuesta S/15 al mes en Perú y US$5 al mes en otros países. El CLI en tu PC es gratis con tu cuenta Campus. Las suscripciones de otras IA se pagan por separado.`
-      }
-    },
-    {
-      "@type": "Question",
-      "name": `¿Dónde funciona?`,
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": `Puedes agregar tu institución si usa Blackboard Learn, con dominio propio o *.blackboard.com. Al conectar se comprueban tu identidad y acceso; los contenidos, archivos, tareas y notas se verifican al consultarlos. Las funciones adicionales tienen cobertura específica: ${CHARACTER_NAME} en clase, por ahora en UClass de la UPC; grabaciones UClass de la UPC y Zoom de la Universidad de Lima y Palermo.`
-      }
-    },
-    {
-      "@type": "Question",
-      "name": `¿${CHARACTER_NAME} entra a clase por mí?`,
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": `No. ${CHARACTER_NAME} solo escucha la pestaña de UClass que tú abriste con tu cuenta, en tu compu. Nunca entra solo a una clase, no responde por ti ni marca tu asistencia.`
-      }
-    },
-    {
-      "@type": "Question",
-      "name": `¿${CHARACTER_NAME} graba mi micrófono?`,
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": `Escucha el audio de la pestaña de UClass. Tu micrófono, solo cuando estás desmuteado en UClass. Lo transcrito queda cifrado en tu cuenta y puedes borrar cada clase.`
-      }
-    },
-    {
-      "@type": "Question",
-      "name": `¿Necesito crear una cuenta?`,
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": `Sí. Crea tu cuenta Campus o inicia sesión para hablar con ${CHARACTER_NAME}. Campus Free incluye 25 consultas de bienvenida en la web y 10 de prueba desde tu IA.`
-      }
-    },
-    {
-      "@type": "Question",
-      "name": `¿Cómo activo Campus Plus?`,
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": `Inicia sesión, confirma tu universidad y elige uno de los medios de pago que te muestra la app. Si tu compra incluye una semana gratis, empieza cuando se confirma el pago. Con el mes guardado, los 30 días no vencen y empiezan cuando pulses «Empezar mi mes». No hay renovación automática.`
-      }
-    },
-    {
-      "@type": "Question",
-      "name": `¿Necesito otra suscripción para usar mi IA?`,
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": `Depende del asistente compatible y de las funciones que uses. Cualquier suscripción externa se contrata por separado de Campus.`
-      }
-    },
-    {
-      "@type": "Question",
-      "name": `¿Puede leer cualquier fuente?`,
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": `La lectura es experimental y depende del acceso al documento. Si solo se lee el resumen o algunas páginas, se indica ese alcance. Guardar una referencia en Mendeley no da acceso al texto completo.`
-      }
-    },
-    {
-      "@type": "Question",
-      "name": `¿Campus es parte de la UPC?`,
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": `Campus es un proyecto independiente, hecho por estudiantes. No está afiliado a la UPC ni a otras universidades, ni a Blackboard, OpenAI, Anthropic o Google.`
-      }
-    }
-  ]
-}
+      name,
+      "acceptedAnswer": { "@type": "Answer", text: answer.replace(/<button[\s\S]*?<\/button>/g, '').replace(/<[^>]+>/g, '').trim() },
+    })),
+  }
 ];
 ---
 
 <Base
+  bare
+  skipTarget="inicio"
   title={title}
   description={description}
   canonical={"https://campuscli.com/"}
   markdownUrl={"https://campuscli.com/index.md"}
   ogTitle={title}
   ogDescription={description}
-  ogImageAlt={"Campus: matrícula, horarios y Blackboard UPC"}
+  ogImageAlt={"Campito: tu universidad, dentro de tu IA"}
   schemas={schemas}
 >
-  <link slot="head" rel="stylesheet" href="/campus-pricing.css?v=4" crossorigin="anonymous" />
+  <link slot="head" rel="stylesheet" href="/campito-home.css" crossorigin="anonymous" />
+  <a class="club" href="https://chat.whatsapp.com/Hs5SpTt5VAjEzAw8rc5mW4" target="_blank" rel="noopener noreferrer">Únete a la comunidad de Campus en WhatsApp</a>
+  <SiteHeader action={{ label: "Probar gratis", href: "/api/app/auth/start/?return=%2Fapp%2Fcopilot%2F" }} />
   <Fragment set:html={body} />
+  <footer>
+    <div class="wrap foot">
+      <div>
+        <p class="brand"><img src="/assets/campus-logo.webp" width="40" height="40" alt="" loading="lazy">Campus</p>
+        <p>Hecho por estudiantes, para universitarios. Proyecto independiente creado por <a href="/about/" rel="author">Alejandro Oroncoy</a>.</p>
+      </div>
+      <nav aria-label="Más de Campus">
+        <a href="/profes/">Opiniones de profesores</a>
+        {libraryServiceEnabled && <a href="/biblioteca/">Biblioteca de trabajos</a>}
+        <a href="/blog/">Guías</a>
+        <a href="https://chat.whatsapp.com/Hs5SpTt5VAjEzAw8rc5mW4" target="_blank" rel="noopener noreferrer">Comunidad en WhatsApp</a>
+      </nav>
+      <nav aria-label="Legal">
+        <a href="/terminos/">Términos</a>
+        <a href="/privacidad/">Privacidad</a>
+        <a href="/no-afiliacion/">No afiliación</a>
+        <a href="/reclamos/"><img src="/assets/libro-de-reclamaciones.png" width="128" height="74" alt="Libro de Reclamaciones" loading="lazy"></a>
+      </nav>
+    </div>
+  </footer>
   <script src="../scripts/home.ts"></script>
-  <link slot="head" rel="stylesheet" href="/campus-landing.css" crossorigin="anonymous" />
-  <link slot="head" rel="stylesheet" href="/campus-home.css" crossorigin="anonymous" />
 </Base>

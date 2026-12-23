@@ -16,9 +16,9 @@ import { htmlToMarkdown } from "../lib/html-to-markdown";
  */
 export const GET: APIRoute = () => {
   const markdown = [
-    "# Campus Plus: el Blackboard de tu universidad con IA",
+    "# Campito: tu universidad, dentro de tu IA",
     "",
-    "> Conecta el Blackboard de tu universidad con tu IA: Campus Free (CLI gratis en tu PC + 10 consultas hospedadas de prueba) y Campus Plus por S/15 al mes en Perú o US$5 al mes en otros países.",
+    "> Conecta tu universidad con ChatGPT, Claude o Gemini. Un mes gratis desde que conectas tu universidad; después S/15 al mes en Perú o US$5 al mes en otros países, sin renovación automática.",
     "",
     "Fuente: https://campuscli.com/",
     "Blackboard UPC: https://campuscli.com/blackboard-upc/",
