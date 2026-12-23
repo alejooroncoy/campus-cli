@@ -115,6 +115,16 @@ footer :focus-visible{outline-color:#fff}
 .invite p{margin-top:8px;color:var(--soft)}
 .btn.alt{min-height:52px;font-size:17px;background:var(--paper);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
 .btn.alt:hover{background:var(--canvas)}
+.price{padding-bottom:var(--sec);text-align:center;scroll-margin-top:90px}
+.price-card{max-width:460px;margin:32px auto 0;padding:32px;border-radius:28px;background:var(--paper);border:1px solid var(--line)}
+.price-now{color:var(--soft);font-size:18px}
+.price-now strong{display:block;color:var(--ink);font-size:52px;line-height:1.1;letter-spacing:-.03em}
+.price-then{margin-top:6px;font-weight:600}
+.price-card ul{margin:22px 0 24px;padding:20px 0 0;border-top:1px solid var(--line);list-style:none;display:grid;gap:10px;text-align:left}
+.price-card li{position:relative;padding-left:26px}
+.price-card li::before{content:"";position:absolute;left:5px;top:.35em;width:6px;height:11px;border:solid var(--sky-deep);border-width:0 2.4px 2.4px 0;transform:rotate(45deg)}
+.price-card .btn{width:100%}
+.price-fine{margin-top:12px;font-size:14px;color:var(--muted)}
 .says{padding-bottom:var(--sec);text-align:center}
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:36px 0 18px;text-align:left}
 .cards figure{display:flex;flex-direction:column;justify-content:space-between;gap:24px;padding:26px;border-radius:24px;background:var(--paper);border:1px solid var(--line)}
