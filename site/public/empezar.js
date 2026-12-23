@@ -10,7 +10,7 @@
     claude: {
       name: 'Claude', open: 'https://claude.ai/new', cta: 'Conectar en Claude',
       url: `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Campus&connectorUrl=${encodeURIComponent(MCP)}`,
-      steps: ['Se abre Claude con Campus ya escrito.', 'Toca «Add» y autoriza tu cuenta.'],
+      steps: ['Se abre Claude con la dirección ya puesta.', 'Verás un aviso: revisa que diga mcp.campuscli.com y toca «Continuar».', 'Autoriza tu cuenta de Campus.'],
     },
     chatgpt: {
       name: 'ChatGPT', open: 'https://chatgpt.com/', cta: 'Copiar dirección y abrir ChatGPT', copy: true,
