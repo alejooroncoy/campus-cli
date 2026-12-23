@@ -15,7 +15,7 @@
     chatgpt: {
       video: '/assets/conectar-chatgpt.mp4', name: 'ChatGPT', open: 'https://chatgpt.com/', cta: 'Copiar dirección y abrir ChatGPT', copy: true,
       url: 'https://chatgpt.com/plugins',
-      steps: ['En Complementos, toca «Agregar» y luego «Agregar servidor MCP personalizado». ¿No te aparece? Usa Claude o Gemini.', 'En Nombre escribe Campus y pega la dirección.', 'Marca «Entiendo y quiero continuar» y toca «Crear como complemento».', 'Autoriza tu cuenta de Campus.'],
+      steps: ['En Complementos, toca «Agregar» y luego «Agregar servidor MCP personalizado».', 'En Nombre escribe Campus y pega la dirección.', 'Marca «Entiendo y quiero continuar» y toca «Crear como complemento».', 'Autoriza tu cuenta de Campus.'],
     },
     gemini: {
       video: '/assets/conectar-gemini.mp4', name: 'Gemini', open: 'https://gemini.google.com/app', cta: 'Conectar en Gemini', copy: true,
