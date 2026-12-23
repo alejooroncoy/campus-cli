@@ -16,8 +16,8 @@ import Base from "../../layouts/Base.astro";
  */
 
 const url = "https://campuscli.com/privacidad/";
-const updated = "2026-12-02";
-const updatedLabel = "2 de diciembre de 2026";
+const updated = "2026-12-21";
+const updatedLabel = "21 de diciembre de 2026";
 
 const schemas = [
   {
@@ -195,16 +195,32 @@ const schemas = [
     <p>Registramos decisiones de moderación y consultas concedidas para evitar recompensas duplicadas. Conservamos huellas criptográficas de los archivos premiados después de retirarlos o eliminar la cuenta para impedir premios repetidos; estas huellas no contienen el archivo ni permiten reconstruirlo. No se publican tu correo, identificadores de cuenta ni notas internas de revisión.</p>
 
     <h3 id="campu-en-clase">Campito en clase (extensión de Chrome)</h3>
-    <p>Campito en clase es una extensión de Chrome que transcribe tus clases virtuales de UClass mientras las escuchas, para que luego puedas consultar apuntes y hacerle preguntas sobre la clase. Solo funciona cuando tú la activas en la pestaña de UClass y con tu cuenta Campus conectada.</p>
+    <p>Campito en clase es una extensión de Chrome que transcribe tus clases virtuales mientras las escuchas, para que luego puedas consultar apuntes y hacerle preguntas sobre la clase. Funciona con la clase virtual de UClass y, en prueba, con Zoom desde el navegador y con UClass de la UPN. Escucha la clase solo cuando tú la activas en la pestaña de la clase y con tu cuenta Campus conectada. Aun sin activarla, con tu cuenta conectada consulta a qué curso pertenece la página que abres (ver «Dirección y título de la pestaña»).</p>
     <ul>
-      <li><strong>Qué captura:</strong> el audio de la pestaña de UClass donde la activas y, solo si lo autorizas, el de tu micrófono; los mensajes del chat de la clase con el nombre de quien los escribió; los nombres de quienes hablan según UClass; el nombre de la sala de grupo; y el curso y el horario de la clase. No captura otras pestañas ni nada fuera de UClass.</li>
+      <li><strong>Qué captura:</strong> el audio de la pestaña de la clase donde la activas y, solo si lo autorizas, el de tu micrófono; los mensajes del chat de la clase con el nombre de quien los escribió, incluido el chat que ya estaba en la clase cuando la activaste; los nombres de quienes hablan según la plataforma; en UClass, el nombre de la sala de grupo; y el curso y el horario de la clase. En Zoom, el chat y quién habla son solo lo que Zoom muestra en pantalla: el panel de chat si lo tienes abierto y el recuadro que Zoom marca como activo. No captura otras pestañas ni nada fuera de la pestaña donde la activas.</li>
       <li><strong>Para qué:</strong> convertir el audio en texto, identificar quién habla, armar notas por bloques de diez minutos y un resumen de la clase, y responder tus preguntas sobre lo que se dijo.</li>
       <li><strong>Audio:</strong> se transcribe en fragmentos de pocos segundos y se descarta después de transcribirlo. No conservamos grabaciones de audio.</li>
       <li><strong>Texto:</strong> la transcripción, el chat, las notas y el resumen se guardan cifrados con AES-256-GCM y asociados a tu cuenta, para que puedas volver a consultarlos. Solo tú puedes verlos, salvo que compartas una clase.</li>
-      <li><strong>Compartir una clase:</strong> es opcional y lo decides tú, clase por clase. «Compartir» crea un enlace con el resumen y la transcripción de esa clase, incluidos los nombres que muestra UClass y los mensajes del chat; quien tenga el enlace los ve al entrar con su cuenta Campus; sin cuenta solo ve el curso, la fecha y cuánto contiene. Antes de crearlo aceptas un aviso: tú decides a quién se lo mandas y respondes por ese uso, y guardamos qué aviso aceptaste y cuándo. No incluye los tramos que te completó un compañero de la sala ni tus preguntas a Campito. El enlace no aparece en buscadores, y «Dejar de compartir» o eliminar la clase lo desactiva de inmediato. Contamos cuántas veces se abre; a quien lo compartió no le decimos quién lo abrió.</li>
-      <li><strong>Compañeros de la misma sala:</strong> es opcional y está desactivado salvo que lo actives. Si lo activas, cuando te pierdes parte de una clase Campus puede completarla con lo que captó un compañero que también lo activó y estaba en la misma sala. Se comparte solo el texto de lo que se oyó en la sala durante ese tramo: el audio de UClass y lo que dijiste por tu micrófono mientras lo tenías abierto en la clase, que los demás ya escuchaban. No se comparte con quien no estaba en la misma sala y no se revela quién lo compartió.</li>
+      <li><strong>Permisos adicionales:</strong> la extensión se instala con acceso a campuscli.com y a UClass (upc.class.com). Para Zoom (zoom.us) y para UClass de la UPN (upn.class.com), ambos en prueba, necesita un permiso adicional: si tocas el ícono de Campito en esa página, abre su página de opciones, donde decides permitirlo y Chrome te pide confirmar. Sin tu permiso, la extensión no lee esas páginas. Puedes quitarlo cuando quieras desde las opciones de la extensión en Chrome.</li>
+      <li><strong>Curso elegido por sala:</strong> cuando Campito no puede saber a qué curso pertenece la clase, como en Zoom (que no lo indica), el panel te lo pregunta. Tu elección se recuerda en tu navegador, por sala o número de reunión, para las 30 salas más recientes y en cualquier plataforma. Desconectar la extensión no borra esa lista; desinstalarla sí. Además, el curso elegido se envía a Campus y queda asociado a esa clase en tu cuenta.</li>
+      <li><strong>Dirección y título de la pestaña:</strong> con tu cuenta conectada, al abrir una página de la clase, y de nuevo al volver a ella si aún no se reconoció el curso, la extensión envía a nuestro servidor el título de la pestaña y una versión recortada de su dirección para intentar reconocerlo, aunque todavía no hayas tocado el ícono (si ya elegiste el curso de esa sala, no se envían). De la dirección solo viaja el sitio (por ejemplo, zoom.us) y, en una sala de UClass de la UPC, su identificador (class_uuid), que sirve para emparejar la escucha con la grabación publicada. No viaja el resto: ni tu nombre completo, que la dirección de UClass incluye, ni el código de acceso ni el número de una reunión de Zoom. No guardamos ni el título ni la dirección; de la sala conservamos solo su identificador.</li>
+      <li><strong>Avisos de «te están llamando» y toma de lista:</strong> vienen activados y los apagas desde el panel de Campito. Para avisarte usamos tu nombre (en UClass lo trae la dirección de la sala) y la lista de nombres de tu curso. El servidor los usa solo en memoria mientras dura la clase: no se guardan ni se registran.</li>
+      <li><strong>Google Meet y Microsoft Teams:</strong> todavía no los escuchamos. Si tocas el ícono de Campito en esas páginas, la extensión no captura audio ni contenido de la página: reconoce la plataforma por la dirección de la pestaña, solo en tu navegador, y abre una página de campuscli.com con el nombre de la plataforma, para que puedas pedirnos que la implementemos. La dirección de tu reunión no se envía.</li>
+      <li><strong>Compartir una clase:</strong> es opcional y lo decides tú, clase por clase. «Compartir» crea un enlace con el resumen y la transcripción de esa clase, incluidos los nombres que muestra la plataforma y los mensajes del chat; quien tenga el enlace los ve al entrar con su cuenta Campus; sin cuenta solo ve el curso, la fecha y cuánto contiene. Antes de crearlo aceptas un aviso: tú decides a quién se lo mandas y respondes por ese uso, y guardamos qué aviso aceptaste y cuándo. No incluye los tramos que te completó un compañero de la sala ni tus preguntas a Campito. El enlace no aparece en buscadores, y «Dejar de compartir» o eliminar la clase lo desactiva de inmediato. Contamos cuántas veces se abre; a quien lo compartió no le decimos quién lo abrió.</li>
+      <li><strong>Compañeros de la misma sala:</strong> es opcional y está desactivado salvo que lo actives. Si lo activas, cuando te pierdes parte de una clase Campus puede completarla con lo que captó un compañero que también lo activó y estaba en la misma sala. Se comparte solo el texto de lo que se oyó en la sala durante ese tramo: el audio de UClass y lo que dijiste por tu micrófono mientras lo tenías abierto en la clase, que los demás ya escuchaban. No se comparte con quien no estaba en la misma sala y no se revela quién lo compartió. Solo está disponible en las salas de UClass que Campus reconoce; en Zoom no se comparte nada con compañeros.</li>
       <li><strong>Conexión:</strong> la extensión se conecta a tu cuenta Campus desde una ventana de campuscli.com. No ve tu contraseña ni tu sesión: recibe un permiso propio para ese dispositivo, que puedes revocar desconectándolo.</li>
       <li><strong>Conservación:</strong> el texto de cada clase permanece en tu cuenta hasta que lo borras. «Eliminar esta clase» borra su texto, su chat, sus notas y su resumen. La eliminación de la cuenta borra todas sus clases.</li>
+    </ul>
+
+    <h3 id="campu-formulario-plataformas">Formulario «Cuéntanos qué usas» (Campito)</h3>
+    <p>En la página de Campito puedes decirnos qué plataforma usa tu clase virtual, para que decidamos cuáles implementar primero. No necesitas cuenta Campus para responderlo.</p>
+    <ul>
+      <li><strong>Qué recibimos:</strong> las plataformas que marcas, tu universidad o instituto, cómo entras a tus clases y, si quieres, un comentario y tu correo. También recibimos, sin tu nombre ni tu cuenta, de dónde viene el enlace (la página de Campito o el ícono de la extensión) y, si llegas desde el ícono en Google Meet o Microsoft Teams, el nombre de esa plataforma.</li>
+      <li><strong>Para qué:</strong> medir qué plataformas piden más alumnos y, solo si dejaste tu correo, avisarte cuando Campito funcione en la tuya. No lo usamos para otra cosa.</li>
+      <li><strong>Base legal:</strong> tu consentimiento al enviar el formulario.</li>
+      <li><strong>Cuánto:</strong> hasta que nos pidas borrarlo o, si dejaste tu correo, hasta avisarte que Campito funciona en tu plataforma.</li>
+      <li><strong>Quién lo aloja:</strong> el formulario lo aloja Tally (ver la lista de proveedores).</li>
+      <li><strong>Cómo pedir el borrado:</strong> no necesitas cuenta. Escribe a info@campuscli.com desde el correo que dejaste en el formulario e indícanos qué plataformas marcaste y cuándo lo enviaste. Sin correo no podremos ubicar tu respuesta. El plazo es el de <a class="prose-link" href="#derechos">Tus derechos</a>.</li>
     </ul>
 
     <h2 id="que-no">3. Datos que no guardamos mediante la conexión de Blackboard</h2>
@@ -269,6 +285,9 @@ const schemas = [
         <strong>Cloudflare Turnstile</strong> (Estados Unidos) — verifica que
         quien envía el formulario de acceso anticipado es una persona y no un
         bot.
+      </li>
+      <li>
+        <strong>Tally</strong> (Bélgica) — aloja el formulario opcional «Cuéntanos qué usas» de la página de Campito. Actúa como encargado: guarda lo que escribas en él por cuenta de Campus, que decide qué se recoge y cuánto tiempo se conserva. Para los datos de su propio sitio, aplican sus condiciones.
       </li>
       <li>
         <strong>Google</strong> — autentica tu cuenta Campus cuando eliges
