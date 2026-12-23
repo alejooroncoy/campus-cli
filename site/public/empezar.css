@@ -1,4 +1,4 @@
-/* /empezar: alta en dos pantallas, una columna. Usa los tokens de styles.css. */
+/* /empezar: alta en tres pantallas, una columna. Usa los tokens de styles.css. */
 body.site-compact { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 body.site-compact > .site-header, body.site-compact > .site-compact-footer { box-sizing: border-box; flex-shrink: 0; align-self: center; }
 body.site-compact > main { flex: 1 0 auto; }
@@ -22,10 +22,21 @@ body.site-compact > main { flex: 1 0 auto; }
 .st-nav { display: flex; justify-content: space-between; gap: 16px; margin-top: 14px; }
 .st-quiet { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 16px; font-weight: 700; text-decoration: none; cursor: pointer; }
 .st-quiet:hover { color: var(--ink); text-decoration: underline; }
+.st-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 24px; }
+.st-pick button { display: grid; justify-items: center; gap: 10px; padding: 24px 8px 20px; border: 1.5px solid var(--line); border-radius: 20px; background: var(--paper); color: var(--ink); font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
+.st-pick button:hover, .st-pick [aria-pressed="true"] { border-color: var(--sky); }
+.st-pick [aria-pressed="true"] { box-shadow: 0 0 0 4px rgba(23, 182, 231, .22); }
+.st-pick img { width: 34px; height: 34px; object-fit: contain; }
+.st-card { margin-top: 26px; padding: 18px; border: 1px solid var(--line); border-radius: 20px; background: var(--paper); }
+.st-card ol { display: grid; gap: 10px; margin: 0; padding-left: 22px; line-height: 1.5; }
+.st-card ol:not(:empty) + .st-copy { margin-top: 16px; }
+.st-copy { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; border-radius: 14px; background: var(--canvas); }
+.st-copy span { flex: 1; overflow-wrap: anywhere; font-size: 15px; line-height: 1.4; }
+.st-copy button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
 .st-free { margin: 16px 0 0; font-weight: 700; }
 .st-phone { margin-top: 20px; padding: 16px 20px; border-radius: 16px; background: var(--sky-pale); line-height: 1.5; }
 .st-phone p { margin: 0; }
-.st-phone a { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.st-phone a, .st-phone button { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .st-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 420px) { .st-steps li { font-size: 13px; } }
 body.site-compact .site-header__actions { grid-column: -2; justify-self: end; margin-left: auto; }

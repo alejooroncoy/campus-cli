@@ -1,37 +1,91 @@
-// Alta en dos pantallas. El paso sale de lo que dice el servidor, no de lo que la persona afirma.
+// Alta en tres pantallas: universidad, tu IA y preguntar. Que la universidad está conectada
+// lo dice el servidor; que la IA quedó conectada lo dice la persona.
 (() => {
   const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+  const MCP = 'https://mcp.campuscli.com/mcp';
+  const params = new URLSearchParams(location.search);
+  const movil = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const IAS = {
+    claude: {
+      name: 'Claude', open: 'https://claude.ai/new', cta: 'Conectar en Claude',
+      url: `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Campus&connectorUrl=${encodeURIComponent(MCP)}`,
+      steps: ['Se abre Claude con Campus ya escrito.', 'Toca «Add» y autoriza tu cuenta.'],
+    },
+    chatgpt: {
+      name: 'ChatGPT', open: 'https://chatgpt.com/', cta: 'Copiar dirección y abrir ChatGPT', copy: true,
+      url: 'https://chatgpt.com/plugins',
+      steps: ['En Plugins, toca «+» y elige «Add custom MCP server».', 'Escribe «Campus», pega la dirección y crea el plugin.', 'Autoriza tu cuenta.'],
+    },
+    gemini: {
+      name: 'Gemini', open: 'https://gemini.google.com/app', cta: 'Copiar dirección y abrir Gemini', copy: true,
+      url: 'https://gemini.google.com/customize/connectors?pageId=none&hl=en',
+      steps: ['En Apps conectadas, elige «Create custom app».', 'Pega la dirección en «MCP Server URL» y deja vacío lo demás.', 'Autoriza tu cuenta.'],
+    },
+  };
+
+  const say = text => { $('[data-status]').textContent = text; };
+  const copy = async text => {
+    try { await navigator.clipboard.writeText(text); say('Copiado'); return true; }
+    catch { say('No se pudo copiar. Selecciona el texto y cópialo.'); return false; }
+  };
   const show = step => {
-    document.querySelectorAll('[data-step]').forEach(s => { s.hidden = s.dataset.step !== String(step); });
-    document.querySelectorAll('[data-tab]').forEach(t => {
+    $$('[data-step]').forEach(s => { s.hidden = s.dataset.step !== String(step); });
+    $$('[data-tab]').forEach(t => {
       t.classList.toggle('done', Number(t.dataset.tab) < step);
       if (Number(t.dataset.tab) === step) t.setAttribute('aria-current', 'step'); else t.removeAttribute('aria-current');
     });
   };
-  const get = url => fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() : null);
+  const go = step => {
+    show(step);
+    params.set('paso', step);
+    history.replaceState(null, '', `?${params}`);
+    $(`[data-step="${step}"] h1`).focus({ preventScroll: true });
+    scrollTo(0, 0);
+  };
+  const pick = key => {
+    const ia = Object.hasOwn(IAS, key) ? IAS[key] : null;
+    if (!ia) return false;
+    params.set('ia', key);
+    $$('[data-ia]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ia === key)));
+    $('[data-list]').replaceChildren(...ia.steps.map(t => Object.assign(document.createElement('li'), { textContent: t })));
+    // Claude ya trae la dirección puesta: mostrarla solo confunde.
+    $('[data-address]').hidden = !ia.copy;
+    const a = $('[data-connect-ia]');
+    a.href = ia.url; a.textContent = ia.cta;
+    a.onclick = () => { if (ia.copy) copy(MCP); };
+    $('[data-how]').hidden = false;
+    $$('[data-ia-name]').forEach(n => { n.textContent = ia.name; });
+    $('[data-open]').href = ia.open; $('[data-open]').textContent = `Abrir ${ia.name}`;
+    return true;
+  };
 
   // Google rechaza el inicio de sesión dentro de los navegadores de Instagram y Facebook: avisar cómo salir.
   if (/Instagram|FBAN|FBAV/.test(navigator.userAgent)) $('[data-webview]').hidden = false;
+  $('[data-phone]').hidden = !movil;
+  $$('[data-go]').forEach(b => b.addEventListener('click', () => go(Number(b.dataset.go))));
+  $$('[data-ia]').forEach(b => b.addEventListener('click', () => {
+    if (pick(b.dataset.ia)) history.replaceState(null, '', `?${params}`);
+  }));
+  $$('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    if (!await copy(b.parentNode.querySelector('[data-copy-text]').textContent)) return;
+    b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar'; }, 1800);
+  }));
+  $('[data-share]').addEventListener('click', async () => {
+    const url = `${location.origin}${location.pathname}`;
+    if (navigator.share) { try { await navigator.share({ title: 'Conectar Campus', url }); } catch {} }
+    else location.href = `https://wa.me/?text=${encodeURIComponent(`Para conectar Campus desde mi compu: ${url}`)}`;
+  });
 
-  // El chat web pide la universidad: si la del aula conectada es inequívoca, se guarda sola.
-  async function saveUniversity(origin) {
-    const labels = new URL(origin).hostname.split('.');
-    const list = (await get('/api/app/universities'))?.universities || [];
-    const matches = list.filter(u => u.shortName && labels.includes(u.shortName.toLowerCase()));
-    if (matches.length !== 1) return;
-    await fetch('/api/app/university', { method: 'POST', credentials: 'same-origin',
-      headers: { 'content-type': 'application/json' }, body: JSON.stringify({ universityId: matches[0].id }) });
-  }
-
+  const get = url => fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() : null);
   async function check() {
     const session = await get('/api/app/session');
     if (!session?.authenticated) return;
     $('[data-connect-label]').textContent = 'Conectar mi universidad';
     const connection = await get('/api/app/blackboard/connection/');
     if (connection?.status !== 'connected') return;
-    show(2);
-    $('[data-step="2"] h1').focus({ preventScroll: true });
-    if (!session.universityConfirmed && connection.origin) await saveUniversity(connection.origin);
+    pick(params.get('ia'));
+    go(params.get('paso') === '3' && params.has('ia') ? 3 : 2);
     // La comprobación anterior es la que activa el mes: la fecha se lee después.
     const freeUntil = (await get('/api/app/session'))?.freeUntil;
     if (!freeUntil) return;

@@ -2,14 +2,14 @@
 import Base from '../../layouts/Base.astro';
 
 /**
- * Alta en dos pantallas: conectar la universidad y preguntar. Aquí llegan «Probar un
+ * Alta en tres pantallas: universidad, conectar la IA (lo que vendemos es el MCP) y preguntar. Aquí llegan «Probar un
  * mes gratis» de la portada y quien viene del perfil de Instagram o Facebook.
  */
 const url = 'https://campuscli.com/empezar/';
 const connect = `/api/app/auth/start/?connect=blackboard&return=${encodeURIComponent('/empezar/')}`;
 const community = 'https://chat.whatsapp.com/Hs5SpTt5VAjEzAw8rc5mW4';
 const title = 'Empieza con Campito: tu universidad, conectada a tu IA';
-const description = 'Conecta tu universidad y pregunta por tus tareas. Un mes gratis desde que conectas tu universidad; después S/15 al mes en Perú o US$5 fuera.';
+const description = 'Conecta tu universidad con ChatGPT, Claude o Gemini. Un mes gratis desde que conectas tu universidad; después S/15 al mes en Perú o US$5 fuera.';
 const schemas = [
   { '@context': 'https://schema.org', '@type': 'WebPage', '@id': url + '#webpage', url, name: title, description, inLanguage: 'es-PE',
     breadcrumb: { '@id': url + '#breadcrumb' } },
@@ -22,10 +22,10 @@ const schemas = [
 <Base title={title} description={description} canonical={url} schemas={schemas} compact
   ogTitle="Tu universidad, en tu IA"
   headerAction={{ label: 'Necesito ayuda', href: 'https://wa.me/51946189585?text=Hola%2C%20necesito%20ayuda%20para%20empezar%20con%20Campito' }}>
-  <link slot="head" rel="stylesheet" href="/empezar.css?v=12" />
+  <link slot="head" rel="stylesheet" href="/empezar.css?v=13" />
   <main id="inicio" class="st">
     <ol class="st-steps" aria-label="Pasos">
-      <li data-tab="1" aria-current="step">Conectar</li><li data-tab="2">Preguntar</li>
+      <li data-tab="1" aria-current="step">Tu universidad</li><li data-tab="2">Tu IA</li><li data-tab="3">Preguntar</li>
     </ol>
 
     <section data-step="1">
@@ -42,16 +42,36 @@ const schemas = [
     </section>
 
     <section data-step="2" hidden>
-      <img class="st-campito" src="/assets/campu/campu-wave-v2-480.webp" alt="" width="112" height="112" />
-      <h1 tabindex="-1">¡Listo! Tu universidad está conectada</h1>
-      <p class="st-lead">Ahora pregúntame. Por ejemplo: «¿Qué tareas tengo esta semana?»</p>
+      <h1 tabindex="-1">Ahora conecta tu IA</h1>
+      <p class="st-lead">Toca la que usas.</p>
       <p class="st-free" data-free hidden></p>
-      <a class="st-button" href="/app/asistente/">Preguntar a Campito</a>
-      <p class="st-note"><a href="/app/copilot/">Usarlo en mi ChatGPT, Claude o Gemini</a></p>
+      <div class="st-pick" role="group" aria-label="Elige tu IA">
+        <button type="button" data-ia="claude" aria-pressed="false"><img src="/assets/claude-mark.svg" width="34" height="34" alt="" />Claude</button>
+        <button type="button" data-ia="chatgpt" aria-pressed="false"><img src="/assets/openai-mark.svg" width="34" height="34" alt="" />ChatGPT</button>
+        <button type="button" data-ia="gemini" aria-pressed="false"><img src="/assets/gemini-mark.png" width="34" height="34" alt="" />Gemini</button>
+      </div>
+      <div data-how hidden>
+        <div class="st-phone" data-phone hidden><p>Esta parte es más fácil en una computadora.</p><button type="button" data-share>Mandarme el enlace</button></div>
+        <div class="st-card">
+          <ol data-list></ol>
+          <div class="st-copy" data-address><span data-copy-text>https://mcp.campuscli.com/mcp</span><button type="button" data-copy>Copiar</button></div>
+        </div>
+        <a class="st-button" data-connect-ia target="_blank" rel="noopener" href="#">Conectar</a>
+        <div class="st-nav"><span></span><button type="button" class="st-quiet" data-go="3">Ya lo conecté</button></div>
+      </div>
+    </section>
+
+    <section data-step="3" hidden>
+      <img class="st-campito" src="/assets/campu/campu-wave-v2-480.webp" alt="" width="112" height="112" />
+      <h1 tabindex="-1">Pregúntale a tu IA</h1>
+      <p class="st-lead">Abre un chat nuevo en <span data-ia-name>tu IA</span> y pega esto:</p>
+      <div class="st-card"><div class="st-copy"><span data-copy-text>Usa Campus y muéstrame qué tareas tengo que entregar esta semana</span><button type="button" data-copy>Copiar</button></div></div>
+      <a class="st-button" data-open target="_blank" rel="noopener" href="https://claude.ai/new">Abrir mi IA</a>
+      <div class="st-nav"><button type="button" class="st-quiet" data-go="2">Atrás</button></div>
       <div class="st-phone"><p><b>Invita a un amigo y gana 7 días.</b> Se suman a tu mes cuando conecta su universidad. Hasta 4 amigos.</p><a href="/api/app/invite/share/" target="_blank" rel="noopener">Invitar por WhatsApp</a></div>
       <p class="st-note"><a href={community} target="_blank" rel="noopener">Unirme a la comunidad de WhatsApp</a></p>
     </section>
     <p class="st-status" role="status" data-status></p>
   </main>
-  <script is:inline src="/empezar.js?v=5" defer></script>
+  <script is:inline src="/empezar.js?v=6" defer></script>
 </Base>
