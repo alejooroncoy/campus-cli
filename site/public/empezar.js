@@ -15,12 +15,12 @@
     chatgpt: {
       video: '/assets/conectar-chatgpt.mp4', name: 'ChatGPT', open: 'https://chatgpt.com/', cta: 'Copiar dirección y abrir ChatGPT', copy: true,
       url: 'https://chatgpt.com/plugins',
-      steps: ['En Complementos, toca «Agregar» y luego «Agregar servidor MCP personalizado».', 'En Nombre escribe Campus y pega la dirección.', 'Marca «Entiendo y quiero continuar» y toca «Crear como complemento».', 'Autoriza tu cuenta de Campus.'],
+      steps: ['En Complementos, toca «Agregar» y luego «Agregar servidor MCP personalizado». Si no te aparece, tu plan no lo permite: usa Claude o Gemini.', 'En Nombre escribe Campus y pega la dirección.', 'Marca «Entiendo y quiero continuar» y toca «Crear como complemento».', 'Autoriza tu cuenta de Campus.'],
     },
     gemini: {
-      video: '/assets/conectar-gemini.mp4', name: 'Gemini', open: 'https://gemini.google.com/app', cta: 'Conectar en Gemini',
+      video: '/assets/conectar-gemini.mp4', name: 'Gemini', open: 'https://gemini.google.com/app', cta: 'Conectar en Gemini', copy: true,
       url: `https://gemini.google.com/customize/connectors?pageId=none&hl=es&mcp_url=${encodeURIComponent(MCP)}`,
-      steps: ['Se abre Gemini con la dirección ya puesta.', 'Toca «Siguiente».', 'Autoriza tu cuenta de Campus.'],
+      steps: ['Se abre Gemini con la dirección ya puesta.', '¿No ves la ventana? Toca «+ Personalizado» (Custom) y pega la dirección.', 'Toca «Siguiente» (Next).', 'Autoriza tu cuenta de Campus.'],
     },
   };
 

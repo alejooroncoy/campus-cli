@@ -72,7 +72,7 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
       <img class="connector-brand" src="/assets/gemini-mark.png" width="42" height="42" alt="" />
       <h2 id="connector-gemini-title">Gemini</h2>
       <p>En Apps conectadas, elige «Create custom app» para añadir Campus.</p>
-      <a class="app-button connector-primary" href="https://gemini.google.com/customize/connectors?pageId=none&amp;hl=en" target="_blank" rel="noopener noreferrer" data-connector-provider-action data-copy-connector-url={connectorUrl}>Copiar URL y abrir Gemini <svg class="site-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><use href="/assets/lucide.svg#arrow-up-right"></use></svg></a>
+      <a class="app-button connector-primary" href={`https://gemini.google.com/customize/connectors?pageId=none&hl=en&mcp_url=${encodeURIComponent(connectorUrl)}`} target="_blank" rel="noopener noreferrer" data-connector-provider-action data-copy-connector-url={connectorUrl}>Copiar URL y abrir Gemini <svg class="site-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><use href="/assets/lucide.svg#arrow-up-right"></use></svg></a>
       <p class="connector-action-status" data-connector-action-status role="status" aria-live="polite"></p>
       <details class="connector-instructions" id="conectar-gemini">
         <summary>Pasos en Gemini</summary>
