@@ -2,6 +2,7 @@
 import {CHARACTER_NAME} from '../lib/character.mjs';
 
 import Base from "../layouts/Base.astro";
+import SiteHeader from "../components/SiteHeader.astro";
 // Shared with the Markdown route so public plan details stay consistent.
 import rawBody from "../html/index.html?raw";
 import { publicHomeHtml, libraryServiceEnabled } from "../../feature-flags.mjs";
@@ -104,10 +105,7 @@ const schemas = [
 >
   <link slot="head" rel="stylesheet" href="/campito-home.css" crossorigin="anonymous" />
   <a class="club" href="https://chat.whatsapp.com/Hs5SpTt5VAjEzAw8rc5mW4" target="_blank" rel="noopener noreferrer">Únete a la comunidad de {CHARACTER_NAME} en WhatsApp</a>
-  <header class="top wrap">
-    <a class="brand" href="/" aria-label={`${CHARACTER_NAME}, inicio`}><img src="/assets/campu/campu-wave-v2-96.webp" width="40" height="40" alt="">{CHARACTER_NAME}</a>
-    <a class="quiet" href="/app/">Ya tengo cuenta</a>
-  </header>
+  <SiteHeader />
   <Fragment set:html={body} />
   <footer>
     <div class="wrap foot">

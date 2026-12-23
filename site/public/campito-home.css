@@ -24,7 +24,29 @@ footer :focus-visible{outline-color:#fff}
 .quiet:hover{color:var(--ink);text-decoration:underline}
 .club{display:flex;align-items:center;justify-content:center;min-height:44px;padding:6px 20px;border-bottom:1px solid var(--line);color:var(--muted);font-size:15px;text-align:center;text-decoration:none}
 .club:hover{color:var(--ink);text-decoration:underline}
-.top{display:flex;align-items:center;justify-content:space-between;padding-block:14px}
+/* Cabecera compartida con el resto del sitio (SiteHeader.astro); la portada no carga styles.css. */
+.site-header{position:sticky;top:10px;z-index:30;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24px;width:min(1180px,calc(100% - 48px));min-height:82px;margin-inline:auto;border:1px solid transparent;border-radius:999px;transition:width .42s var(--ease),min-height .42s var(--ease),padding .42s var(--ease),background-color .42s var(--ease),box-shadow .42s var(--ease)}
+.site-header.is-scrolled{width:min(760px,calc(100% - 24px));min-height:58px;gap:14px;padding:7px 14px 7px 18px;border-color:#4a708033;background:#f4f8f8f5;box-shadow:0 16px 44px #102a3a21}
+.site-header .brand{justify-self:start;gap:10px;font-size:21px}
+.site-header .brand img{width:34px;height:34px;border-radius:8px}
+.site-header nav{display:flex;gap:24px;font-size:14px;color:#4f6979}
+.site-header.is-scrolled nav{gap:16px;font-size:13px}
+.site-header nav a{padding:8px 0;text-decoration:none}
+.site-header nav a:hover{color:var(--ink);text-decoration:underline}
+.site-header__actions{display:flex;align-items:center;justify-self:end;gap:16px}
+.site-header .button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:40px;padding:0 16px;border-radius:999px;background:var(--ink);color:#fff;font-size:14px;font-weight:600;line-height:1.25;text-align:center;text-decoration:none}
+.site-header .button:hover{background:#173b52}
+.site-header .button svg{width:16px;height:16px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.site-menu{display:none;position:relative;border:0}
+.site-menu summary{justify-content:center;width:44px;min-height:44px;padding:0}
+.site-menu summary::after{content:none}
+.site-menu summary::-webkit-details-marker{display:none}
+.site-menu__panel{position:absolute;right:0;top:calc(100% + 10px);z-index:40;width:248px;max-width:calc(100vw - 32px);padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--paper);box-shadow:0 14px 35px #102a3a20}
+.site-menu__panel a{display:flex;align-items:center;min-height:44px;padding:10px 12px;border-radius:7px;font-size:14px;text-decoration:none}
+.site-menu__panel a:hover{background:var(--sky-pale)}
+@media (max-width:900px){.site-header{grid-template-columns:1fr auto}.site-header nav{display:none}.site-menu{display:block}}
+@media (max-width:720px){.site-header{width:calc(100% - 32px);min-height:70px}.site-header__actions{gap:8px}}
+@media (max-width:380px){.site-header{gap:8px}.site-header .brand{font-size:19px}.site-header .button{padding:0 11px;font-size:13px}.site-header .button svg{display:none}}
 .brand{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:700;font-size:22px;letter-spacing:-.02em;text-decoration:none}
 .brand img{width:40px;height:40px}
 .see,.link{border:0;background:none;padding:0;font-weight:600;color:var(--sky-deep);text-decoration:underline rgba(10,127,176,.4);text-underline-offset:4px}
