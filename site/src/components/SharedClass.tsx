@@ -181,7 +181,7 @@ function Invite({ storeUrl, trial, boxed = false }: Props & { boxed?: boolean })
     <img src="/assets/campu/campu-wave-v2-192.webp" width="72" height="72" alt="" loading="lazy" />
     <div>
       <h2>¿Quieres estos apuntes de tus clases?</h2>
-      <p>Campito escucha contigo tu clase de UClass y te deja el resumen, las tareas con su fecha y cada cosa con su minuto, para que no te quedes atrás.{trial ? ' Tu primera clase es gratis.' : ''}</p>
+      <p>Campito escucha contigo tu clase de UClass y te deja el resumen, las tareas con su fecha y cada cosa con su minuto, para que no te quedes atrás.{trial ? ' Tienes un mes gratis desde que conectas tu universidad.' : ''}</p>
       {phone ? <div className="shared-class-actions">
         <a className="shared-class-button" href="/campito/">Conoce Campito</a>
         <small>Se agrega a Chrome en tu computadora, donde ves tus clases de UClass.</small>
