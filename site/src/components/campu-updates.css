@@ -547,56 +547,6 @@
   color: #2d7a86;
   margin-top: 6px;
 }
-.campu-day h2 {
-  font-size: 15px;
-  margin: 26px 0 2px;
-}
-.campu-day ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.campu-day li a {
-  display: flex;
-  gap: 12px;
-  align-items: baseline;
-  padding: 13px 0;
-  border-bottom: 1px solid #e6eff0;
-  color: inherit;
-  text-decoration: none;
-}
-.campu-day li a span {
-  flex: 1;
-  line-height: 1.4;
-}
-.campu-day li a small {
-  color: #5b7787;
-  font-size: 13px;
-  white-space: nowrap;
-}
-.campu-day .campu-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #2d7a86;
-  flex: none;
-  position: relative;
-  top: -1px;
-}
-.campu-day .campu-dot.off {
-  visibility: hidden;
-}
-.campu-home-foot {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 30px;
-  padding-top: 16px;
-  border-top: 1px solid #dbe7e9;
-  color: #5b7787;
-  font-size: 14px;
-}
 .campu-home + * {
   margin-top: 28px;
 }
@@ -1080,4 +1030,456 @@
 }
 .campu-week-list .campu-course-head:first-child {
   margin-top: 0;
+}
+
+/* Entregas: la frase de Campito en la tarjeta azul del inicio y debajo cada momento. */
+.campu-updates .campu-home-top.campu-hero {
+  margin: 4px 0 30px;
+  padding: 22px;
+  border-radius: 28px;
+  color: #fff;
+  background: radial-gradient(85% 95% at 8% 0%, rgba(110, 214, 255, .2), transparent 62%),
+    linear-gradient(170deg, #1474b4 0%, #0f5c94 48%, #0a4272 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), 0 8px 0 #07335a, 0 22px 36px rgba(11, 58, 102, 0.3);
+}
+.campu-updates .campu-hero img {
+  box-sizing: border-box;
+  width: 68px;
+  height: 68px;
+  padding: 5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 4px 0 rgba(3, 30, 55, 0.25);
+}
+.campu-updates .campu-hero h1,
+.campu-updates .campu-hero h1 b {
+  color: #fff;
+}
+.campu-updates .campu-hero p {
+  color: #cfeaf8;
+}
+.campu-updates .campu-hero .campu-next-line b {
+  color: #fff;
+}
+.campu-week {
+  position: sticky;
+  top: 8px;
+  z-index: 3;
+  padding: 8px 6px 6px;
+  border-radius: 24px;
+  background: var(--app-paper, #fff);
+  box-shadow: var(--app-card-shadow, 0 8px 24px rgba(11, 58, 102, 0.14));
+}
+.campu-week header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.campu-week header h2 {
+  margin: 0;
+  font-size: 19px;
+  color: var(--app-ink, #102a3a);
+}
+.campu-updates .campu-week header button {
+  all: unset;
+  width: 44px;
+  height: 44px;
+  text-align: center;
+  font-size: 28px;
+  cursor: pointer;
+  color: var(--app-ink, #102a3a);
+}
+.campu-updates .campu-week header button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.campu-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.campu-updates .campu-strip button {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 2px 0 4px;
+  cursor: pointer;
+  color: var(--app-ink, #102a3a);
+}
+.campu-strip span {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--app-muted, #5b7787);
+}
+.campu-strip b {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 18px;
+}
+.campu-strip i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.campu-strip .due i {
+  background: #f0a500;
+}
+.campu-strip .today b {
+  box-shadow: inset 0 0 0 2px #1d8fc9;
+}
+.campu-strip [aria-pressed="true"] b {
+  background: #0f5c94;
+  color: #fff;
+  box-shadow: 0 4px 0 #07335a;
+}
+.campu-updates .campu-strip button:focus-visible b,
+.campu-updates .campu-week header button:focus-visible {
+  outline: 3px solid var(--app-link, #1d8fc9);
+  outline-offset: 2px;
+}
+.campu-moment {
+  scroll-margin-top: 170px;
+}
+.campu-moment h2 {
+  font-size: 19px;
+  margin: 22px 0 0;
+  color: var(--app-ink, #102a3a);
+}
+.campu-moment .campu-week-list {
+  margin-top: 8px;
+  gap: 10px;
+}
+.campu-updates .campu-moment .campu-item {
+  border: 0;
+  border-radius: 22px;
+  background: var(--app-paper, #fff);
+  box-shadow: var(--app-card-shadow, 0 8px 24px rgba(11, 58, 102, 0.14));
+}
+.campu-updates .campu-late .campu-item {
+  box-shadow: inset 0 0 0 2px #f0a500, 0 8px 24px rgba(11, 58, 102, 0.14);
+}
+.campu-moment .campu-bar {
+  align-self: stretch;
+  width: 6px;
+  border-radius: 99px;
+  background: var(--course);
+}
+.campu-moment .campu-item-main strong {
+  font-size: 18px;
+  line-height: 1.25;
+}
+.campu-moment .campu-time {
+  font-style: normal;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--app-ink, #102a3a);
+}
+.campu-free {
+  margin-top: 22px;
+  padding: 18px;
+  border-radius: 22px;
+  background: var(--app-paper, #fff);
+  color: var(--app-muted, #5b7787);
+  text-align: center;
+}
+.campu-updates .campu-cal-mode {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  width: fit-content;
+  margin: 16px auto 0;
+  padding: 12px 18px;
+  border-radius: 99px;
+  background: var(--app-paper, #fff);
+  color: var(--app-ink, #102a3a);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--app-card-shadow, 0 8px 24px rgba(11, 58, 102, 0.14));
+}
+
+.campu-updates .campu-notice-title {
+  margin: 4px 0 14px;
+  font-size: 28px;
+  color: var(--app-ink, #102a3a);
+}
+.campu-notice-list {
+  list-style: none;
+  margin: 0;
+  padding: 2px 16px;
+  border-radius: 22px;
+  background: var(--app-paper, #fff);
+  box-shadow: var(--app-card-shadow, 0 8px 24px rgba(11, 58, 102, 0.14));
+}
+.campu-notice-list li + li {
+  border-top: 2px solid var(--app-line, #edf4f6);
+}
+.campu-updates .campu-notice-list a {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 60px;
+  padding: 12px 0;
+  color: var(--app-ink, #102a3a);
+  text-decoration: none;
+}
+.campu-notice-list span {
+  flex: 1;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.campu-notice-list small {
+  color: var(--app-muted, #5b7787);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.campu-notice-list .campu-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #f0a500;
+}
+.campu-notice-list .campu-dot.off {
+  visibility: hidden;
+}
+
+/* El calendario, como un botón pequeño bajo la semana. */
+.campu-cal-inline {
+  display: flex;
+  justify-content: flex-end;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.campu-updates .campu-cal-inline .campu-cal-strip {
+  width: auto;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 99px;
+  font-size: 14px;
+}
+.campu-cal-inline .campu-cal-strip-chev {
+  display: none;
+}
+
+/* ¿Dónde te aviso?: cada canal es una fila con su interruptor. */
+.campu-channels {
+  margin-top: 16px;
+  padding: 16px 16px 8px;
+  border-radius: 24px;
+  background: var(--app-paper, #fff);
+  box-shadow: var(--app-card-shadow, 0 8px 24px rgba(11, 58, 102, 0.14));
+}
+.campu-updates .campu-channels h2 {
+  margin: 0 0 4px;
+  font-size: 22px;
+  color: var(--app-ink, #102a3a);
+}
+.campu-updates .campu-channel {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 68px;
+  border-bottom: 2px solid var(--app-line, #edf4f6);
+  color: var(--app-ink, #102a3a);
+  cursor: pointer;
+}
+.campu-updates .campu-channel:focus-visible {
+  outline: 3px solid var(--app-link, #087082);
+}
+.campu-channel-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: rgba(29, 143, 201, 0.14);
+  font-size: 22px;
+}
+.campu-channel-icon svg {
+  width: 30px;
+  height: 30px;
+}
+.campu-channel-icon.wa {
+  background: rgba(37, 211, 102, 0.16);
+}
+.campu-channel-text {
+  flex: 1;
+  min-width: 0;
+}
+.campu-channel-text strong {
+  display: block;
+  font-size: 18px;
+}
+.campu-channel-text small {
+  color: var(--app-muted, #5b7787);
+  font-size: 14px;
+}
+.campu-channel-text em {
+  margin-left: 8px;
+  padding: 1px 9px;
+  border-radius: 99px;
+  background: #ffcc33;
+  color: #06283a;
+  font-size: 13px;
+  font-style: normal;
+}
+.campu-switch {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 32px;
+  border-radius: 99px;
+  background: #8ba3b3;
+}
+.campu-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+}
+.campu-channel[aria-checked="true"] .campu-switch,
+.campu-switch.on {
+  background: #1fa855;
+}
+.campu-channel[aria-checked="true"] .campu-switch::after,
+.campu-switch.on::after {
+  left: 27px;
+}
+.campu-updates .campu-channels-more {
+  display: block;
+  margin: 14px auto 0;
+  padding: 0 22px;
+  min-height: 44px;
+  border-radius: 99px;
+  background: var(--app-paper, #fff);
+  box-shadow: var(--app-card-shadow, 0 8px 24px rgba(11, 58, 102, 0.14));
+}
+
+/* De qué te aviso: un botón grande por tema. */
+.campu-topics {
+  padding-bottom: 16px;
+}
+.campu-topics > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.campu-updates .campu-topics button {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px 6px 12px;
+  border: 3px solid var(--app-line, #d9e7ec);
+  border-radius: 20px;
+  color: var(--app-muted, #5b7787);
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+}
+.campu-updates .campu-topics button[aria-pressed="true"] {
+  border-color: #1fa855;
+  background: rgba(31, 168, 85, 0.12);
+  color: var(--app-ink, #102a3a);
+}
+.campu-updates .campu-topics button:focus-visible {
+  outline: 3px solid var(--app-link, #087082);
+  outline-offset: 2px;
+}
+.campu-topics button svg {
+  width: 34px;
+  height: 34px;
+}
+.campu-topics button span {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--app-line, #d9e7ec);
+  font-size: 13px;
+}
+.campu-topics button[aria-pressed="true"] span {
+  border-color: #1fa855;
+  background: #1fa855;
+  color: #fff;
+}
+
+/* Cómo uso tus datos: frases cortas, una por línea. */
+.campu-updates .campu-data-list {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+  padding-left: 20px;
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+/* Confirmar el borrado: pregunta, consecuencia y dos botones iguales. */
+.campu-updates .campu-confirm {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 16px;
+  border-top: 2px solid var(--app-line, #edf4f6);
+  text-align: center;
+}
+.campu-updates .campu-confirm > :not(button) {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.campu-updates .campu-confirm h3 {
+  font-size: 22px;
+  color: var(--app-ink, #102a3a);
+}
+.campu-updates .campu-confirm small {
+  color: var(--app-muted, #5b7787);
+}
+.campu-updates .campu-confirm button {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  margin: 8px 0 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  font: inherit;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+/* Cancelar va primero a la vista: es la salida segura. */
+.campu-updates .campu-confirm button.campu-link {
+  order: 1;
+  background: var(--app-line, #e3eef2);
+  color: var(--app-ink, #102a3a);
+}
+.campu-updates .campu-confirm button.campu-danger {
+  order: 2;
+  background: #c93636;
+  color: #fff;
 }

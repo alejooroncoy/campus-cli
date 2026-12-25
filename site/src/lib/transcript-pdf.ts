@@ -41,7 +41,7 @@ export function transcriptPdf(JsPDF: new (options: object) => Doc, data: PdfInpu
   block([limaDate(data.recordedAt ?? undefined), data.durationMs ? duration(data.durationMs) : ''].filter(Boolean).join(' · '), M, W - 2 * M, 10);
   y += 2;
   style(8.5, false, MUTED);
-  block('Transcripción automática de Campito, sin revisión humana. Los nombres salen del indicador de UClass.', M, W - 2 * M, 8.5);
+  block('Transcripción automática de Campito, sin revisión humana. Los nombres salen del indicador de la sala.', M, W - 2 * M, 8.5);
   y += 8;
   doc.setDrawColor(212, 225, 230);
   doc.line(M, y, W - M, y);

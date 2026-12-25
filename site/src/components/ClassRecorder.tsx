@@ -1,7 +1,8 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import UClassNotes, { type UClassSummary } from './UClassNotes';
+import ClassFiles, { removeClassFiles } from './ClassFiles';
+import { classDay, courseKey } from '../lib/class-day';
 import { firstSource, groupByDay, limaTime, scrollBehavior } from '../lib/campu-live-notes';
-import CharacterGreeting from './CharacterGreeting';
 import ClassesSurvey from './ClassesSurvey';
 import ClassFeedback from './ClassFeedback';
 import { CampitoListening, EmptyClasses, LevelBars, SignedOutClasses, TranscriptionSteps } from './ClassRecorderVisuals';
@@ -98,9 +99,9 @@ export default function ClassRecorder() {
   const [device, setDevice] = useState<RecordDevice>('desktop');
   useEffect(() => { setDevice(recordDevice()); }, []);
   const [items, setItems] = useState<ClassRecording[]>([]), [selected, setSelected] = useState<ClassRecording | null>(null);
-  const [title, setTitle] = useState(''), [course, setCourse] = useState(''), [consent, setConsent] = useState(false);
+  const [title, setTitle] = useState(''), [course, setCourse] = useState('');
   const [courses, setCourses] = useState<Course[]>([]), [courseId, setCourseId] = useState(''), [coursesLoading, setCoursesLoading] = useState(false);
-  const [courseStatus, setCourseStatus] = useState(''), [helpOpen, setHelpOpen] = useState(false);
+  const [courseStatus, setCourseStatus] = useState('');
   const [mode, setMode] = useState<'idle' | 'starting' | 'testing' | 'recording' | 'paused' | 'saving'>('idle');
   const [elapsed, setElapsed] = useState(0), [level, setLevel] = useState(0), [low, setLow] = useState(false);
   const [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [audioUrl, setAudioUrl] = useState('');
@@ -110,9 +111,12 @@ export default function ClassRecorder() {
   const [liveId, setLiveId] = useState(''), [liveLines, setLiveLines] = useState<LiveLine[]>([]), [liveUntil, setLiveUntil] = useState(0), [liveNote, setLiveNote] = useState('');
   /** Partes de la clase grabadas por la app: su desfase en la clase y el texto en vivo de cada una. */
   const nativeParts = useRef<{ id: string; offset: number; until: number; lines: LiveLine[] }[]>([]);
+  // La clase que se acaba de terminar: mientras haya una, se muestra la pantalla de «quedó guardada».
+  const [doneId, setDoneId] = useState('');
   const [resume, setResume] = useState<Continuation | null>(null), [full, setFull] = useState<FullClass | null>(null), [playingPart, setPlayingPart] = useState('');
   const microphoneRef = useRef<(test: boolean, continuation?: Continuation) => Promise<void>>(async () => {});
-  const [question, setQuestion] = useState(''), [asking, setAsking] = useState(false), [answer, setAnswer] = useState<{ text: string; untilSeconds: number } | null>(null);
+  const [question, setQuestion] = useState(''), [asking, setAsking] = useState(false), [thread, setThread] = useState<{ question: string; text: string; untilSeconds: number }[]>([]);
+  const chatEnd = useRef<HTMLDivElement>(null);
   const recorder = useRef<MediaRecorder | null>(null), stream = useRef<MediaStream | null>(null);
   const alive = useRef(true), owner = useRef<string | null>(null), active = useRef(false), audio = useRef<HTMLAudioElement>(null);
   // Audio que todavía no está a salvo: se está guardando o quedó solo en memoria tras un fallo. Cerrar la pestaña lo perdería.
@@ -132,8 +136,9 @@ export default function ClassRecorder() {
   const [opening, setOpening] = useState('');
   // Partes cuyo audio sube desde aquí ahora mismo. Son varias porque al cortarse el micrófono una subida puede solaparse con la siguiente.
   const [syncing, setSyncing] = useState<string[]>([]);
-  /** Panel para grabar: cerrado si ya tienes clases (la lista es lo principal), abierto al tocar «Grabar clase». */
-  const [recordOpen, setRecordOpen] = useState(false), recordPanel = useRef<HTMLElement>(null), recordButton = useRef<HTMLButtonElement>(null), focusAfter = useRef<'panel' | 'button' | null>(null);
+  const library = useRef<HTMLElement>(null);
+  const [picked, setPicked] = useState<{ key: string; name: string } | null>(null);
+  const recordPanel = useRef<HTMLElement>(null);
   const [uclass, setUclass] = useState<UClassSummary>({ loaded: false, count: 0 }), [uclassTry, setUclassTry] = useState(0);
   const [source, setSource] = useState<'recorded' | 'uclass' | null>(null);
   const chosenCourse = courses.find(c => c.id === courseId);
@@ -206,7 +211,7 @@ export default function ClassRecorder() {
     const identityChanged = () => {
       requestController.current.abort();
       if (recorder.current?.state !== 'inactive') recorder.current?.stop();
-      owner.current = null; setConfig(null); setItems([]); setSelected(null); setAudioUrl(''); setSampleUrl(''); setRescue(null); setCourses([]); setCourseId(''); setCourse(''); setLiveId(''); setLiveLines([]); setAnswer(null);
+      owner.current = null; setConfig(null); setItems([]); setSelected(null); setAudioUrl(''); setSampleUrl(''); setRescue(null); setCourses([]); setCourseId(''); setCourse(''); setDoneId(''); setLiveId(''); setLiveLines([]); setThread([]);
       setMessage('La cuenta cambió. Actualiza la página para continuar.');
     };
     // Se verifica la cookie antes de cortar nada: los avisos de la misma cuenta son comunes y no deben detener una grabación.
@@ -236,7 +241,7 @@ export default function ClassRecorder() {
       setNative(state);
       // La app transcribe en vivo cada parte; la web muestra su texto y permite preguntar sobre la clase.
       // Una clase nueva empieza sin texto, aunque la app avise su id en vivo un poco después.
-      if (lastStatus === 'idle' && state.status !== 'idle') { nativeParts.current = []; setLiveId(''); setLiveLines([]); setLiveUntil(0); setAnswer(null); }
+      if (lastStatus === 'idle' && state.status !== 'idle') { nativeParts.current = []; setDoneId(''); setLiveId(''); setLiveLines([]); setLiveUntil(0); setThread([]); }
       if (state.status !== 'idle' && state.live?.liveId) {
         const next = state.live.liveId;
         // Una parte nueva empieza en el minuto de la clase que informa la app; mientras la app cierra la parte anterior ese
@@ -246,7 +251,7 @@ export default function ClassRecorder() {
       }
       if (state.live?.note !== undefined) setLiveNote(state.live.note ?? '');
       if (state.status !== 'idle') { active.current = true; setMode(state.status === 'starting' ? 'starting' : state.status === 'stopping' ? 'saving' : state.status === 'paused' ? 'paused' : 'recording'); setElapsed(state.elapsedSeconds); }
-      else if (lastStatus !== 'idle') { active.current = false; setMode('idle'); }
+      else if (lastStatus !== 'idle') { active.current = false; setMode('idle'); setDoneId(nativeParts.current[0]?.id ?? ''); }
       if (state.message && state.status !== lastStatus) setMessage(state.message);
       if (lastDone >= 0 && state.uploads.done !== lastDone) void refreshRef.current().catch(() => {});
       lastDone = state.uploads.done; lastStatus = state.status;
@@ -254,10 +259,6 @@ export default function ClassRecorder() {
     window.addEventListener('campus-native', onNative);
     toNative({ type: 'campus:hello' });
     return () => window.removeEventListener('campus-native', onNative);
-  }, []);
-  useEffect(() => {
-    const mobile = matchMedia('(max-width: 760px)'), update = () => setHelpOpen(!mobile.matches);
-    update(); mobile.addEventListener('change', update); return () => mobile.removeEventListener('change', update);
   }, []);
   useEffect(() => {
     // La clase se abre dentro de su tarjeta: se lleva a la vista la tarjeta completa, no el medio del detalle.
@@ -387,18 +388,19 @@ export default function ClassRecorder() {
     const timer = setInterval(() => void poll(), 5000);
     return () => { stopped = true; clearInterval(timer); };
   }, [liveId, native?.status, config?.liveTranscription]);
-  async function askLive() {
-    if (!liveId || question.trim().length < 2 || asking) return;
+  async function askLive(asked = question) {
+    const text = asked.trim();
+    if (!liveId || text.length < 2 || asking) return;
     setAsking(true);
+    const add = (reply: string, untilSeconds: number) => setThread(list => [...list, { question: text, text: reply, untilSeconds }]);
     try {
-      const value = await json(await request(`/live/${liveId}/ask`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question: question.trim() }) }));
-      setAnswer({ text: value.text, untilSeconds: value.untilSeconds });
-    } catch (e) { setAnswer({ text: errorText(e), untilSeconds: liveUntil }); } finally { if (alive.current) setAsking(false); }
+      const value = await json(await request(`/live/${liveId}/ask`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question: text }) }));
+      add(value.text, value.untilSeconds); setQuestion('');
+    } catch (e) { add(errorText(e), liveUntil); } finally { if (alive.current) setAsking(false); }
   }
 
   async function microphone(test: boolean, continuation?: Continuation) {
     if (!owner.current || locked) return;
-    if (!test && !continuation && !consent) { setMessage('Confirma que tienes permiso para grabar. El título se genera automáticamente.'); return; }
     if (!test && !continuation && config?.enabled && nativeRecorder()) {
       toNative({ type: 'campus:record:start', meta: { owner: owner.current, title: title.trim() || automaticClassTitle(course, new Date().toISOString()), course: course.trim(), ...courseRef } });
       setMessage(''); return;
@@ -419,7 +421,7 @@ export default function ClassRecorder() {
       const part = continuation?.part ?? 1, recordCourse = continuation?.course ?? course.trim(), recordCourseRef = continuation?.courseRef ?? courseRef;
       const baseTitle = continuation?.baseTitle ?? (title.trim() || automaticClassTitle(course, recordedAt));
       let record: ClassRecording = { id: crypto.randomUUID(), owner: expectedOwner, title: part > 1 ? `${baseTitle} · parte ${part}`.slice(0, 160) : baseTitle, course: recordCourse, ...recordCourseRef, ...(continuation ? { continuesId: continuation.firstId } : {}), recordedAt, mime: capture.mimeType.split(';')[0] || 'audio/webm', bytes: 0, durationSeconds: 0, parts: 0, state: 'recording' };
-      if (!test) await saveClass(record);
+      if (!test) { setDoneId(''); await saveClass(record); }
       if (continuation) setResume(null);
       // systemStop: el sistema cortó el micrófono. No es un error ni una decisión del estudiante: se guarda y se continúa.
       const chunks: Blob[] = []; let pending = Promise.resolve(), seconds = 0, lastTick = performance.now(), failed = false, systemStop = false;
@@ -429,7 +431,7 @@ export default function ClassRecorder() {
         const analyser = context.createAnalyser(), source = context.createMediaStreamSource(input); analyser.fftSize = 2048; source.connect(analyser);
         if (!test && config?.liveTranscription) {
           // En una continuación se conserva el texto anterior en pantalla; las preguntas usan la parte actual.
-          setLiveId(record.id); setLiveNote(''); setAnswer(null);
+          setLiveId(record.id); setLiveNote(''); setThread([]);
           if (!continuation) { setLiveLines([]); setLiveUntil(0); setQuestion(''); }
           stopLive = startLive(record.id, record.course, recordedAt, context, source, () => capture.state === 'recording', continuation?.firstId,
             continuation ? Math.max(0, (Date.parse(recordedAt) - Date.parse(continuation.firstRecordedAt)) / 1000) : 0);
@@ -494,6 +496,7 @@ export default function ClassRecorder() {
               }
               else setMessage('Clase guardada en este dispositivo. Puedes sincronizarla con tu cuenta para transcribirla.');
               await refresh();
+              if (!failed && !systemStop) setDoneId(continuation?.firstId ?? record.id);
               if (!failed && config?.transcriptionLive) { if (systemStop) void sync(record); else await sync(record); }
             }
           }
@@ -533,7 +536,6 @@ export default function ClassRecorder() {
 
   async function importAudio(file?: File) {
     if (!file || !owner.current) return;
-    if (!consent) { setMessage('Confirma que tienes permiso para guardar este audio.'); return; }
     const mime = file.type.split(';')[0] || ({ m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', webm: 'audio/webm', ogg: 'audio/ogg', mp4: 'video/mp4' } as Record<string, string>)[file.name.split('.').pop()?.toLowerCase() ?? ''];
     if (!mime || !['audio/webm','audio/mp4','audio/ogg','audio/mpeg','audio/wav','audio/x-wav','audio/x-m4a','video/mp4'].includes(mime) || file.size > MAX_BYTES || !file.size) { setMessage('Elige un audio M4A, MP3, WAV, WebM, Ogg o MP4 de hasta 96 MB.'); return; }
     setBusy(true); setMessage('Comprobando el archivo…');
@@ -548,7 +550,7 @@ export default function ClassRecorder() {
       if (!seconds || seconds <= 0 || seconds > MAX_SECONDS) throw new Error('Indica la duración del audio en minutos (hasta 180) si el navegador no puede leerla.');
       const recordedAt = new Date(file.lastModified).toISOString();
       const record: ClassRecording = { id: crypto.randomUUID(), owner: owner.current, title: title.trim() || automaticClassTitle(course, recordedAt), course: course.trim(), ...courseRef, recordedAt, mime, bytes: file.size, durationSeconds: seconds, parts: 1, state: 'saved' };
-      await appendClassAudio(record, file, 0); await refresh(); setMessage('Audio guardado en este dispositivo. Ya puedes sincronizarlo.');
+      await appendClassAudio(record, file, 0); await refresh(); setDoneId(record.id); setMessage('Audio guardado en este dispositivo. Ya puedes sincronizarlo.');
     } catch (e) { setMessage(errorText(e)); } finally { setBusy(false); }
   }
 
@@ -662,6 +664,7 @@ export default function ClassRecorder() {
       for (const part of parts) if (part.parts !== undefined) await deleteLocalClass(part);
       if (selected && partsOf(item).some(p => p.id === selected.id)) { setSelected(null); setFull(null); setAudioUrl(''); }
       setDeleteId(''); await refresh(); setMessage(config?.readable ? 'Clase eliminada de este dispositivo y de tu cuenta.' : 'Copia local eliminada. El servicio no está disponible para comprobar si hay una copia en tu cuenta.');
+      if (config?.owner) await removeClassFiles(config.owner, parts.map(p => p.id)).catch(() => {});
     } catch (e) { setMessage(errorText(e)); } finally { setBusy(false); }
   }
 
@@ -669,17 +672,17 @@ export default function ClassRecorder() {
   const rowIdOf = (item: ClassRecording) => item.continuesId && items.some(i => i.id === item.continuesId) ? item.continuesId : item.id;
   const isOpen = (item: ClassRecording) => Boolean(selected && rowIdOf(selected) === item.id);
   /** Detalle de la clase abierta: se muestra dentro de su tarjeta, como acordeón, justo debajo de lo que se tocó. */
-  const detailPanel = () => selected && <section ref={detail} className="classes-detail" id={`class-detail-${rowIdOf(selected)}`} aria-labelledby="class-detail-title"><div className="classes-library-heading"><h4 id="class-detail-title" className="app-sr-only">{selected.title}</h4><button className="classes-delete" onClick={() => { setSelected(null); setFull(null); setAudioUrl(''); }}>Ocultar ▲</button></div>{selected.enhancedAudio && <div className="classes-audio-versions" role="group" aria-label="Versión del audio"><button type="button" disabled={busy} aria-pressed={audioVersion === 'original'} onClick={() => void changeAudio('original')}>Original</button><button type="button" disabled={busy} aria-pressed={audioVersion === 'clean'} onClick={() => void changeAudio('clean')}>{selected.enhancedAudio.method === 'voice_leveling' ? 'Voz nivelada' : 'Limpieza intensa'}</button></div>}<audio ref={audio} controls src={audioUrl} preload="metadata" onLoadedMetadata={() => { if (audio.current && playbackPosition.current !== null) { audio.current.currentTime = Math.min(playbackPosition.current, Number.isFinite(audio.current.duration) ? audio.current.duration : playbackPosition.current); playbackPosition.current = null; } if (audio.current && autoplay.current) { autoplay.current = false; void audio.current.play().catch(() => {}); } }} />{selected.enhancedAudio && <p className="classes-note">{selected.enhancedAudio.method === 'voice_leveling' ? 'Texto reconocido a partir del original. La voz nivelada ajusta el volumen y conserva el ruido ambiente para proteger las voces lejanas.' : 'Texto reconocido a partir del original. La limpieza intensa puede eliminar voces lejanas. Escucha el original si falta algo.'}</p>}<div className="classes-actions"><button className="app-button app-button--secondary" disabled={busy} onClick={() => {
+  const detailPanel = () => selected && <section ref={detail} className="classes-detail" id={`class-detail-${rowIdOf(selected)}`} aria-labelledby="class-detail-title"><h4 id="class-detail-title" className="app-sr-only">{selected.title}</h4>{config?.owner && <ClassFiles owner={config.owner} classId={rowIdOf(selected)} />}{selected.enhancedAudio && <div className="classes-audio-versions" role="group" aria-label="Versión del audio"><button type="button" disabled={busy} aria-pressed={audioVersion === 'original'} onClick={() => void changeAudio('original')}>Original</button><button type="button" disabled={busy} aria-pressed={audioVersion === 'clean'} onClick={() => void changeAudio('clean')}>{selected.enhancedAudio.method === 'voice_leveling' ? 'Voz nivelada' : 'Limpieza intensa'}</button></div>}<audio ref={audio} controls src={audioUrl} preload="metadata" onLoadedMetadata={() => { if (audio.current && playbackPosition.current !== null) { audio.current.currentTime = Math.min(playbackPosition.current, Number.isFinite(audio.current.duration) ? audio.current.duration : playbackPosition.current); playbackPosition.current = null; } if (audio.current && autoplay.current) { autoplay.current = false; void audio.current.play().catch(() => {}); } }} />{selected.enhancedAudio && <p className="classes-note">{selected.enhancedAudio.method === 'voice_leveling' ? 'Texto reconocido a partir del original. La voz nivelada ajusta el volumen y conserva el ruido ambiente para proteger las voces lejanas.' : 'Texto reconocido a partir del original. La limpieza intensa puede eliminar voces lejanas. Escucha el original si falta algo.'}</p>}<div className="cq-downloads"><button className="cq-link" disabled={busy} onClick={() => {
           // En una clase con partes se descarga la parte que se está escuchando.
           const group = partsOf(selected), part = group.find(p => p.id === playingPart) ?? selected, n = group.findIndex(p => p.id === part.id) + 1;
           void classBlob(part).then(blob => download(blob, `clase${group.length > 1 ? `-parte-${n}` : ''}.${extension(part.mime)}`)).catch(e => setMessage(errorText(e)));
-        }}>{partsOf(selected).length > 1 ? `Descargar parte ${partsOf(selected).findIndex(p => p.id === playingPart) + 1 || 1}` : 'Descargar audio original'}</button>{selected.enhancedAudio && <button className="app-button app-button--secondary" disabled={busy} onClick={() => { void classBlob(selected, 'clean').then(blob => download(blob, selected.enhancedAudio?.method === 'voice_leveling' ? 'clase-voz-nivelada.mp3' : 'clase-limpieza-intensa.mp3')).catch(e => setMessage(errorText(e))); }}>{selected.enhancedAudio.method === 'voice_leveling' ? 'Descargar voz nivelada' : 'Descargar limpieza intensa'}</button>}{(full || selected.transcript) && <button className="app-button app-button--secondary" onClick={() => download(new Blob([selected.title + '\n' + (full?.segments ?? selected.transcript!.segments).map(s => `[${clockLabel(s.startSeconds)}] ${s.text || '[Sin palabras reconocidas: revisar audio]'}`).join('\n\n')], { type: 'text/plain;charset=utf-8' }), 'transcripcion.txt')}>Descargar texto</button>}</div>
+        }}>{partsOf(selected).length > 1 ? `Descargar parte ${partsOf(selected).findIndex(p => p.id === playingPart) + 1 || 1}` : 'Descargar audio'}</button>{selected.enhancedAudio && <button className="cq-link" disabled={busy} onClick={() => { void classBlob(selected, 'clean').then(blob => download(blob, selected.enhancedAudio?.method === 'voice_leveling' ? 'clase-voz-nivelada.mp3' : 'clase-limpieza-intensa.mp3')).catch(e => setMessage(errorText(e))); }}>{selected.enhancedAudio.method === 'voice_leveling' ? 'Descargar voz nivelada' : 'Descargar limpieza intensa'}</button>}{(full || selected.transcript) && <button className="cq-link" onClick={() => download(new Blob([selected.title + '\n' + (full?.segments ?? selected.transcript!.segments).map(s => `[${clockLabel(s.startSeconds)}] ${s.text || '[Sin palabras reconocidas: revisar audio]'}`).join('\n\n')], { type: 'text/plain;charset=utf-8' }), 'transcripcion.txt')}>Descargar texto</button>}</div>
         {!full && selected && partsOf(selected).length > 1 && <><p className="classes-review-note">Clase en {partsOf(selected).length} partes: la grabación se cortó y siguió. {config?.transcribing ? 'Transcríbelas para ver el texto unido.' : 'Cada parte está guardada en este dispositivo.'}</p><div className="classes-parts" role="group" aria-label="Audio de cada parte">{partsOf(selected).map((p, i) => <button key={p.id} type="button" disabled={busy || !p.bytes} aria-pressed={playingPart === p.id} onClick={() => void playSegment({ startSeconds: 0, partId: p.id, partSeconds: 0 })}>Parte {i + 1} · {clockLabel(p.durationSeconds)}</button>)}</div></>}
         {full && <><p className="classes-review-note">Clase en {full.parts.length} partes: la grabación se cortó y siguió. {full.parts.some(p => p.status !== 'ready') ? `Faltan transcribir ${full.parts.filter(p => p.status !== 'ready').length} parte(s); aparecerán aquí al terminar. ` : ''}Los minutos cuentan desde el inicio de la clase.</p><div className="classes-parts" role="group" aria-label="Audio de cada parte">{full.parts.map((p, i) => <button key={p.id} type="button" disabled={busy} aria-pressed={playingPart === p.id} onClick={() => void playSegment({ startSeconds: 0, partId: p.id, partSeconds: 0 })}>Parte {i + 1} · {clockLabel(p.offsetSeconds)}</button>)}</div></>}
         {full ? <div className="classes-transcript">{[...full.segments.map(s => ({ kind: 'segment' as const, at: s.startSeconds, s })), ...full.gaps.map(g => ({ kind: 'gap' as const, at: g.fromSeconds, g }))].sort((a, b) => a.at - b.at).map((entry, index) => entry.kind === 'gap'
           ? <p key={'gap' + index} className="classes-gap">Sin audio de {clockLabel(entry.g.fromSeconds)} a {clockLabel(entry.g.toSeconds)}: la grabación estuvo detenida.</p>
           : <div key={index} className={entry.s.review ? 'classes-segment needs-review' : 'classes-segment'}><button aria-label={`Escuchar desde ${clockLabel(entry.s.startSeconds)}`} onClick={() => void playSegment(entry.s)}>{clockLabel(entry.s.startSeconds)}</button><div>{entry.s.review && <span className="classes-review-label">Revisar audio</span>}<p>{entry.s.text || 'Sin palabras reconocidas. Puede ser silencio o voz que no se alcanzó a captar.'}</p></div></div>)}</div>
-        : selected.transcript ? <><p className="classes-review-note">Transcripción automática en español. Revisa nombres, fórmulas y términos del curso escuchando el audio. Los tiempos corresponden a fragmentos, no a cada palabra.</p><div className="classes-transcript">{selected.transcript.segments.map((segment, index) => <div key={index} className={segment.review ? 'classes-segment needs-review' : 'classes-segment'}><button aria-label={`Escuchar desde ${clockLabel(segment.startSeconds)}`} onClick={() => void playSegment({ startSeconds: segment.startSeconds, partId: selected.id, partSeconds: segment.startSeconds })}>{clockLabel(segment.startSeconds)}</button><div>{segment.review && <span className="classes-review-label">Revisar audio</span>}<p>{segment.text || 'Sin palabras reconocidas. Puede ser silencio o voz que no se alcanzó a captar.'}</p></div></div>)}</div><p className="classes-note">Reconocimiento: {selected.transcript.model === 'groq/whisper-large-v3-turbo+openai/gpt-transcribe' ? <><a href="https://console.groq.com/docs/speech-to-text" target="_blank" rel="noopener noreferrer">Whisper Large v3 Turbo en Groq · Español</a>. Los tramos dudosos se volvieron a reconocer con <a href="https://platform.openai.com/docs/guides/speech-to-text" target="_blank" rel="noopener noreferrer">OpenAI gpt-transcribe</a>.</> : selected.transcript.model === 'elevenlabs/scribe_v2' ? <a href="https://elevenlabs.io/docs/overview/capabilities/speech-to-text" target="_blank" rel="noopener noreferrer">ElevenLabs Scribe v2 · Español</a> : <><a href="https://huggingface.co/nvidia/stt_es_conformer_transducer_large" target="_blank" rel="noopener noreferrer">NVIDIA Conformer-Transducer Large (es)</a>, licencia CC BY 4.0.</>}</p></> : <p className="classes-note">{selected.cloud ? statusLabel[selected.status ?? 'draft'] : 'Sincroniza esta clase para solicitar su transcripción.'}</p>}
+        : selected.transcript ? <><p className="classes-review-note">Transcripción automática en español. Revisa nombres, fórmulas y términos del curso escuchando el audio. Los tiempos corresponden a fragmentos, no a cada palabra.</p><div className="classes-transcript">{selected.transcript.segments.map((segment, index) => <div key={index} className={segment.review ? 'classes-segment needs-review' : 'classes-segment'}><button aria-label={`Escuchar desde ${clockLabel(segment.startSeconds)}`} onClick={() => void playSegment({ startSeconds: segment.startSeconds, partId: selected.id, partSeconds: segment.startSeconds })}>{clockLabel(segment.startSeconds)}</button><div>{segment.review && <span className="classes-review-label">Revisar audio</span>}<p>{segment.text || 'Sin palabras reconocidas. Puede ser silencio o voz que no se alcanzó a captar.'}</p></div></div>)}</div><p className="classes-note">Reconocimiento: {selected.transcript.model === 'groq/whisper-large-v3-turbo+openai/gpt-transcribe' ? <><a href="https://console.groq.com/docs/speech-to-text" target="_blank" rel="noopener noreferrer">Whisper Large v3 Turbo en Groq · Español</a>. Los tramos dudosos se volvieron a reconocer con <a href="https://platform.openai.com/docs/guides/speech-to-text" target="_blank" rel="noopener noreferrer">OpenAI gpt-transcribe</a>.</> : selected.transcript.model === 'elevenlabs/scribe_v2' ? <a href="https://elevenlabs.io/docs/overview/capabilities/speech-to-text" target="_blank" rel="noopener noreferrer">ElevenLabs Scribe v2 · Español</a> : <><a href="https://huggingface.co/nvidia/stt_es_conformer_transducer_large" target="_blank" rel="noopener noreferrer">NVIDIA Conformer-Transducer Large (es)</a>, licencia CC BY 4.0.</>}</p></> : selected.cloud ? <p className="classes-note">{statusLabel[selected.status ?? 'draft']}</p> : null}
       </section>;
   // Pregunta por clase: solo sobre la clase más reciente, cuando todas sus partes tienen el texto listo.
   const latestClass = items.find(item => !item.continuesId);
@@ -693,58 +696,100 @@ export default function ClassRecorder() {
   const askAbout = feedbackClass.current;
   // Una fila por clase: las partes de una clase interrumpida van dentro de la primera.
   const rows = items.filter(item => !item.continuesId || !items.some(i => i.id === item.continuesId));
-  const bothSources = rows.length > 0 && uclass.count > 0;
-  // Mientras se graba, a la vista la clase que se está grabando; si no, la pestaña que se eligió al cargar.
-  const shownSource = locked || !uclass.count ? 'recorded' : !rows.length ? 'uclass' : source ?? 'recorded';
+  // Primero el curso, después el día. Un curso junta sus clases grabadas y las de Campito.
+  const [folder, setFolder] = useState('');
+  const entries = [
+    ...rows.map(r => ({ id: r.id, name: r.course || 'Otra clase', at: r.recordedAt as string | undefined, campito: false })),
+    ...(uclass.classes ?? []).map(c => ({ id: c.id, name: c.course, at: c.at, campito: true })),
+  ].sort((x, y) => (y.at ?? '').localeCompare(x.at ?? ''));
+  const courseFolders = [...new Set(entries.map(e => courseKey(e.name)))].map(key => { const mine = entries.filter(e => courseKey(e.name) === key); return { key, name: key === courseKey('') ? 'Sin curso' : mine[0].name, count: mine.length, last: mine[0].at }; });
+  const current = locked ? undefined : courseFolders.find(f => f.key === folder);
+  const inFolder = current ? rows.filter(r => courseKey(r.course) === current.key) : rows;
+  const campitoCount = current ? entries.filter(e => e.campito && courseKey(e.name) === current.key).length : uclass.count;
+  const choosing = !locked && !current;
+  const courseList = [
+    ...courses.map(c => ({ key: courseKey(c.name), id: c.id as string, name: c.name })),
+    ...courseFolders.filter(f => !courses.some(c => courseKey(c.name) === f.key)).map(f => ({ key: f.key, id: '', name: f.name })),
+  ];
+  const closePast = () => { setFolder(''); setSelected(null); setFull(null); setAudioUrl(''); };
+  const chooseCourse = (c: (typeof courseList)[number]) => {
+    closePast(); setDoneId(''); setPicked({ key: c.key, name: c.name }); setLiveId(''); setLiveLines([]); setThread([]);
+    if (c.id) pick(c.id, c.name); else if (c.key !== courseKey('')) pick('manual', c.name); else pick('', '');
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
+  };
+  const showPast = (key: string) => {
+    openFolder(key);
+    requestAnimationFrame(() => library.current?.scrollIntoView({ block: 'start', behavior: scrollBehavior() }));
+  };
+  const pastCount = picked ? courseFolders.find(f => f.key === picked.key)?.count ?? 0 : 0;
+  const saved = !locked && !resume && doneId ? items.find(i => i.id === doneId) : undefined;
+  const step = saved ? 'done' : locked || picked || resume || rescue || sampleUrl ? 'course' : 'choose';
+  const leaveSaved = () => { setDoneId(''); setLiveId(''); setLiveLines([]); setThread([]); window.scrollTo({ top: 0, behavior: scrollBehavior() }); };
+  const openSaved = () => { if (!saved) return; setDoneId(''); setLiveId(''); setLiveLines([]); setThread([]); showPast(courseKey(saved.course)); void select(saved); };
+  const bothSources = inFolder.length > 0 && campitoCount > 0;
+  // Mientras se graba, a la vista la clase que se está grabando; si no, la pestaña con la que se entró al curso.
+  const shownSource = locked || !campitoCount ? 'recorded' : !inFolder.length ? 'uclass' : source ?? 'recorded';
+  const openFolder = (key: string) => {
+    const mine = entries.filter(e => courseKey(e.name) === key);
+    const attention = rows.some(r => courseKey(r.course) === key && (!r.status || r.status === 'draft' || r.status === 'failed' || r.state === 'interrupted'));
+    setSource(firstSource({ recordedLatest: mine.find(e => !e.campito)?.at, uclassLatest: mine.find(e => e.campito)?.at, needsAttention: attention, opened: false }));
+    setFolder(key);
+  };
+  const tone = (key: string) => [...key].reduce((n, c) => n + c.charCodeAt(0), 0) % 4;
+  const dayText = (at?: string) => at ? `${classDay(at).name} ${classDay(at).number}` : '';
   // Pasar a UClass desmonta el reproductor de la clase abierta: se guarda dónde iba para retomarlo, en pausa, al volver.
   const chooseSource = (next: 'recorded' | 'uclass') => {
     if (next !== shownSource && shownSource === 'recorded' && audio.current?.currentTime) playbackPosition.current = audio.current.currentTime;
     setSource(next);
   };
-  // Sin ninguna clase todavía, el panel de grabar es la página; con clases, se abre desde el botón.
-  // Si la lista de UClass no cargó, no se sabe si es la primera vez: se muestra la lista con el aviso.
+  // Sin ninguna clase todavía no se ofrece «Mis clases».
   const firstTime = !loading && uclass.loaded && !uclass.failed && !rows.length && !uclass.count;
-  const showRecorder = recordOpen || locked || Boolean(resume || sampleUrl || rescue) || firstTime;
-  const canClose = !locked && !resume && !sampleUrl && !rescue && !firstTime;
   const recordLabel = device === 'ios' ? 'Subir una clase' : 'Grabar clase';
-  // La pestaña inicial se elige una vez, con las dos listas cargadas, y no cambia sola después.
-  const needsAttention = rows.some(r => !r.status || r.status === 'draft' || r.status === 'failed' || r.state === 'interrupted');
-  useEffect(() => {
-    if (source || !uclass.count || !rows.length) return;
-    setSource(firstSource({ recordedLatest: rows[0].recordedAt, uclassLatest: uclass.latest, needsAttention, opened: Boolean(selected) }));
-  }, [uclass.count, rows.length > 0]);
-  // Al grabar, la pestaña pasa a las grabadas y el panel queda abierto al terminar: ahí siguen el texto en vivo y la respuesta.
-  useEffect(() => { if (locked) { setSource('recorded'); setRecordOpen(true); } }, [locked]);
-  useEffect(() => { if (firstTime) setRecordOpen(true); }, [firstTime]);
+  // Al abrirse o terminar una clase grabada, la vista queda dentro de su curso.
+  useEffect(() => { if (selected) { setFolder(courseKey(selected.course)); setSource('recorded'); setPicked({ key: courseKey(selected.course), name: selected.course || 'Otro curso' }); } }, [selected?.id]);
+  useEffect(() => { if (locked) setSource('recorded'); }, [locked]);
   // Otra cuenta: su resumen de UClass y su pestaña se vuelven a calcular.
-  useEffect(() => { setUclass({ loaded: false, count: 0 }); setSource(null); }, [config?.owner]);
-  // El botón que se tocó desaparece al abrir o cerrar el panel: el foco va al panel o vuelve al botón.
-  useEffect(() => {
-    const target = focusAfter.current;
-    focusAfter.current = null;
-    if (target === 'panel') { recordPanel.current?.scrollIntoView({ block: 'start', behavior: scrollBehavior() }); document.getElementById('new-class-title')?.focus({ preventScroll: true }); }
-    if (target === 'button') recordButton.current?.focus();
-  }, [showRecorder]);
-  const openRecorder = () => { focusAfter.current = 'panel'; setRecordOpen(true); setSource('recorded'); };
-  const closeRecorder = () => { focusAfter.current = 'button'; setRecordOpen(false); };
+  useEffect(() => { setUclass({ loaded: false, count: 0 }); setSource(null); setFolder(''); setPicked(null); setDoneId(''); }, [config?.owner]);
+  useEffect(() => { if (doneId) window.scrollTo({ top: 0, behavior: scrollBehavior() }); }, [doneId]);
+  useEffect(() => { chatEnd.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() }); }, [thread.length]);
+  const pick = (id: string, name: string) => { setCourseId(id); setCourse(name.slice(0, 160)); setSampleUrl(''); setMessage(''); recordPanel.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() }); };
+  const chosen = courseId === 'manual' ? course.trim() || 'Otra clase' : course;
+  const capturing = locked && mode !== 'testing';
   const retryUclass = () => { setUclass({ loaded: false, count: 0 }); setUclassTry(n => n + 1); };
   return <div className="classes" data-class-recorder data-recording={locked} data-signed-out={!loading && !config?.authenticated}>
-    <header className="classes-top">
-      <div className="classes-top__text"><h1>Mis clases</h1><p>Graba tus clases presenciales y repásalas con texto. Las de UClass que escucha Campito también llegan aquí.</p></div>
-      {config?.authenticated && !showRecorder && <button ref={recordButton} type="button" className="app-button classes-record-button classes-top__record" disabled={busy} onClick={openRecorder}>{device !== 'ios' && <span className="classes-rec-dot" aria-hidden="true" />}{recordLabel}</button>}
-    </header>
     {config?.preview && <p className="classes-review-note" role="note"><strong>Prueba local.</strong> {config.transcriptionLive ? 'Transcripción real en español. Los cursos de la demo son de ejemplo.' : 'Grabación y guardado reales; transcripción simulada.'}</p>}
     {loading ? <p role="status">Comprobando tu cuenta…</p> : !config?.authenticated ? <SignedOutClasses message={message} /> : <>
-      {showRecorder && <div className="classes-grid">
-        <section ref={recordPanel} className={`classes-card${locked ? " classes-card--capturing" : ""}`} aria-labelledby="new-class-title">
-          <div className="classes-card-heading" hidden={locked}><CharacterGreeting size={72} className="classes-card-campito" /><div><span className="classes-eyebrow">Clase presencial</span><h2 id="new-class-title" tabIndex={-1}>Grabar una clase</h2><p className="classes-card-lede">Campito escucha contigo y deja el texto listo para repasar.</p></div>{canClose && <button type="button" className="classes-card-close" aria-label="Cerrar el panel de grabar" onClick={closeRecorder}>×</button>}</div>
-          {locked && <div className="classes-record-summary"><strong>{course || 'Clase presencial'}</strong><time aria-label="Tiempo grabado">{clockLabel(elapsed)}</time></div>}
-          <fieldset disabled={locked || busy} className="classes-fields" hidden={locked}>
-            <label className="classes-course-choice"><span className="classes-field-label">Curso <span>(opcional)</span></span><select value={courseId} onChange={e => { setCourseId(e.target.value); setCourse(courses.find(c => c.id === e.target.value)?.name.slice(0, 160) ?? ''); }} aria-describedby="class-course-source"><option value="">{coursesLoading ? 'Cargando tus cursos…' : 'Elegir de mis cursos'}</option>{courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="manual">Escribir otro curso</option></select></label>
-            {courseId === 'manual' && <label>Nombre del curso<input value={course} onChange={e => setCourse(e.target.value)} maxLength={160} placeholder="Ej. Marketing" autoComplete="off" /></label>}
-            <details className="classes-optional-title"><summary><span>{title.trim() ? 'Título propio' : 'Nombre automático'}</span><span className="classes-title-change">Cambiar título</span></summary><p className="classes-auto-title">Usamos el curso y la fecha. Puedes añadir un título propio.</p><label>Título de la clase<input value={title} onChange={e => setTitle(e.target.value)} maxLength={160} placeholder="Se genera automáticamente" autoComplete="off" /></label></details>
-            <label className="classes-consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />Tengo permiso para grabar y guardar esta clase.</label>
-          </fieldset>
+      <div className="cq-cols" data-step={step}>
+        <div className="cq-col">
+          {saved ? <>
+          <button type="button" className="cq-back cq-change" onClick={() => { leaveSaved(); setPicked(null); closePast(); pick('', ''); }}>‹ Mis cursos</button>
+          <section className="cq-hero cq-done" aria-labelledby="saved-class-title">
+            <div className="cq-account">
+              <img src="/assets/campu/campito-clase-v1-256.webp" alt="" width="68" height="68" />
+              <p className="cq-bubble" role="status">¡Listo! Ya la guardé.</p>
+            </div>
+            <h1 id="saved-class-title">Tu clase quedó guardada</h1>
+            <div className="cq-done__where">
+              <small>Mis clases › {saved.course || 'Sin curso'}</small>
+              <b>{saved.title}</b>
+              <span>{classDay(saved.recordedAt).name} {classDay(saved.recordedAt).number} {classDay(saved.recordedAt).month} · {limaTime(saved.recordedAt)} · {durationLabel(partsOf(saved).reduce((n, p) => n + p.durationSeconds, 0))}</span>
+              <em>{partsOf(saved).some(p => syncing.includes(p.id)) ? 'Subiendo a tu cuenta…' : saved.status ? statusLabel[saved.status] : 'Guardada en este dispositivo'}</em>
+            </div>
+            <div className="cq-ask-course">
+              <button type="button" className="cq-go" disabled={busy || !saved.bytes} onClick={openSaved}>Ver mi clase</button>
+              <button type="button" onClick={leaveSaved}>Grabar otra clase</button>
+            </div>
+          </section>
+          </> : <>
+          <h2>{locked ? 'En clase' : 'Tu clase'}</h2>
+          {picked && !locked && <button type="button" className="cq-back cq-change" onClick={() => { setPicked(null); closePast(); pick('', ''); }}>‹ Cambiar curso</button>}
+          <section ref={recordPanel} className="cq-hero" aria-labelledby="new-class-title">
+            <div className="cq-account">
+              <img src="/assets/campu/campito-clase-v1-256.webp" alt="" width="68" height="68" />
+              <p className="cq-bubble">{mode === 'testing' ? 'Di algo, te estoy probando el micrófono.' : locked ? 'Estoy escuchando tu clase.' : picked ? '¿La grabo o vemos las pasadas?' : 'Toca un curso y te ayudo.'}</p>
+            </div>
+            <h1 id="new-class-title">{locked ? chosen || 'Clase presencial' : picked?.name ?? 'Elige tu curso'}</h1>
+          {resume && !locked && <div className="classes-resume" role="status"><strong>La clase sigue en curso</strong><p>Guardamos lo grabado. Toca continuar para seguir en la parte {resume.part} de la misma clase.</p><div className="classes-actions"><button className="app-button" disabled={busy} onClick={() => void microphone(false, resume)}>● Continuar grabación</button><button className="app-button app-button--secondary" onClick={() => { setResume(null); setMessage('Grabación terminada. Las partes quedaron guardadas en Mis clases.'); }}>Terminar aquí</button></div></div>}
           {locked && <div className="classes-live" data-mode={mode} data-paused={mode === 'paused' || native?.status === 'interrupted'}><CampitoListening level={nativeActive ? 0 : level} native={nativeActive} paused={mode === 'paused' || native?.status === 'interrupted'} /><strong className="classes-timer">{clockLabel(elapsed)}</strong><span className="classes-live-state">{mode === 'testing' ? 'Prueba de 10 segundos' : mode === 'paused' ? 'En pausa' : mode === 'starting' ? 'Abriendo micrófono…' : mode === 'saving' ? 'Guardando audio…' : native?.status === 'interrupted' ? 'Clase en pausa por el sistema' : 'Grabando tu clase'}</span>{nativeActive && native ? <small>{native.status === 'paused' ? 'Grabación en pausa. También puedes reanudarla desde la notificación del celular.' : native.status === 'interrupted' ? 'Micrófono interrumpido. Seguimos grabando la misma clase en cuanto el teléfono lo devuelva.' : <><strong className="classes-native-reassurance">Puedes bloquear el celular: la grabación sigue.</strong>Parte {native.part}.</>} {native.uploads.pending ? `${native.uploads.pending} parte(s) por subir.` : ''}{native.uploads.error ? ` ${native.uploads.error}` : ''}</small> : <><LevelBars level={level} active={mode === 'recording' || mode === 'testing'} /><meter className="classes-sr-only" min={0} max={1} value={level} aria-label="Nivel del micrófono" /><small>{low ? 'Señal baja. Comprueba que se escuche al profesor.' : 'El nivel indica volumen, no precisión del reconocimiento.'}</small></>}</div>}
           <div className={`classes-actions classes-record-actions${locked ? " classes-record-actions--active" : ""}`} data-mode={mode} data-paused={mode === 'paused' || native?.status === 'interrupted'}>
             {locked && <span className="classes-controls-time">{mode === 'paused' || native?.status === 'interrupted' ? 'En pausa' : mode === 'testing' ? 'Prueba de micrófono' : mode === 'starting' ? 'Abriendo micrófono' : mode === 'saving' ? 'Guardando audio' : 'Grabación'} · {clockLabel(elapsed)}</span>}
@@ -755,73 +800,63 @@ export default function ClassRecorder() {
               <ol>
                 <li>Al empezar la clase, abre Notas de voz y toca el botón rojo.</li>
                 <li>Al terminar, abre la grabación, toca Compartir y elige <b>Guardar en Archivos</b>.</li>
-                <li>Vuelve aquí, marca el permiso de arriba y elige ese audio.</li>
+                <li>Vuelve aquí y elige ese audio.</li>
               </ol>
               <label className="classes-ios-minutes">Duración en minutos <span>(solo si no la detectamos)</span><input type="number" min="1" max="180" inputMode="numeric" value={uploadMinutes} onChange={e => setUploadMinutes(e.target.value)} disabled={busy} /></label>
-              <label className={`app-button classes-ios-upload${busy || !consent ? ' is-disabled' : ''}`}>Subir audio de Notas de voz<input type="file" accept="audio/*,.m4a" disabled={busy || !consent} aria-describedby={consent ? undefined : 'classes-ios-consent'} onChange={e => { void importAudio(e.target.files?.[0]); e.target.value = ''; }} /></label>
-              {!consent && <small id="classes-ios-consent">Marca primero el permiso de arriba para poder subir el audio.</small>}
+              <label className={`app-button classes-ios-upload${busy ? ' is-disabled' : ''}`}>Subir audio de Notas de voz<input type="file" accept="audio/*,.m4a" disabled={busy} onChange={e => { void importAudio(e.target.files?.[0]); e.target.value = ''; }} /></label>
               <small>Si el archivo pasa de 96 MB, en Ajustes › Notas de voz › Calidad del audio elige «Comprimida».</small>
             </div>
-            : !locked ? <><button className="app-button classes-record-button" disabled={busy || !consent} aria-describedby={!consent ? 'classes-record-reason' : undefined} onClick={() => void microphone(false)}><span className="classes-rec-dot" aria-hidden="true" />Grabar clase</button>{!consent && <small className="classes-record-reason" id="classes-record-reason">Marca el permiso para grabar.</small>}<button className="app-button app-button--secondary" disabled={busy} onClick={() => void microphone(true)}>Probar micrófono</button>{device === 'android' && <small className="classes-device-note">Pronto: la app de Campus para grabar con la pantalla apagada. Por ahora, mantén Campus abierto mientras grabas.</small>}</> : <>
+            : !locked ? picked && <><div className="cq-ask-course">
+                <button type="button" className="cq-go" disabled={busy} onClick={() => void microphone(false)}>Grabar clase</button>
+                {pastCount > 0 && picked && <button type="button" disabled={busy} onClick={() => showPast(picked.key)}>Ver clases pasadas ({pastCount})</button>}
+              </div>
+              <p className="cq-consent">Al tocar grabar confirmas que tienes permiso para grabar y guardar esta clase.</p>
+              {device === 'android' && <small className="classes-device-note">Pronto: la app de Campus para grabar con la pantalla apagada. Por ahora, mantén Campus abierto mientras grabas.</small>}</> : <>
               {['recording','paused'].includes(mode) && nativeActive && nativeCanPause() && <button className="app-button app-button--secondary" onClick={() => toNative({ type: mode === 'paused' ? 'campus:record:resume' : 'campus:record:pause' })}>{mode === 'paused' ? 'Reanudar' : 'Pausar'}</button>}
               {['recording','paused'].includes(mode) && !nativeActive && <button className="app-button app-button--secondary" onClick={() => { const r = recorder.current; if (!r) return; if (r.state === 'recording') { r.pause(); setMode('paused'); } else if (r.state === 'paused') { r.resume(); setMode('recording'); } }}>{mode === 'paused' ? 'Continuar' : 'Pausar'}</button>}
-              <button className="app-button" disabled={['starting','saving'].includes(mode)} onClick={() => { if (nativeActive) toNative({ type: 'campus:record:stop' }); else if (recorder.current?.state !== 'inactive') recorder.current?.stop(); }}>{config.transcriptionLive && mode !== 'testing' ? 'Detener y transcribir' : 'Detener y guardar'}</button>
+              <button className="app-button" disabled={['starting','saving'].includes(mode)} onClick={() => { if (nativeActive) toNative({ type: 'campus:record:stop' }); else if (recorder.current?.state !== 'inactive') recorder.current?.stop(); }}>{mode === 'testing' ? 'Detener prueba' : 'Terminar'}</button>
             </>}
           </div>
-          <details className="classes-record-info" hidden={locked}><summary>Sobre tus cursos y el audio</summary><div className="classes-course-source" id="class-course-source"><span>{coursesLoading ? 'Buscando los cursos de tu cuenta…' : courseStatus}</span>{!coursesLoading && <button type="button" disabled={busy} onClick={() => void loadCourses()}>Actualizar cursos</button>}</div>{config.model === 'elevenlabs/scribe_v2' && <p className="classes-provider-note">La transcripción se procesa con ElevenLabs en español.{config.audioEnhancement ? config.audioEnhancementMethod === 'voice_leveling' ? ' También preparamos una versión con volumen nivelado que conserva las voces y el ambiente.' : ' También preparamos una copia con limpieza intensa para escuchar.' : ''} El audio original se conserva.</p>}</details>
-          {resume && !locked && <div className="classes-resume" role="status"><strong>La clase sigue en curso</strong><p>Guardamos lo grabado. Toca continuar para seguir en la parte {resume.part} de la misma clase.</p><div className="classes-actions"><button className="app-button" disabled={busy} onClick={() => void microphone(false, resume)}>● Continuar grabación</button><button className="app-button app-button--secondary" onClick={() => { setResume(null); setMessage('Grabación terminada. Las partes quedaron guardadas en Mis clases.'); }}>Terminar aquí</button></div></div>}
-          {liveId && <section className="classes-livetext" aria-labelledby="class-live-title">
-            <div className="classes-livetext-heading"><strong id="class-live-title">Texto en vivo</strong><span>{liveUntil ? `Transcrito hasta ${clockLabel(liveUntil)}` : locked ? 'Esperando los primeros segundos…' : 'Sin texto en vivo'}</span></div>
-            {liveLines.length > 0 && <ol className="classes-livetext-lines">{liveLines.slice(-4).map(line => <li key={line.startSeconds}><span>{clockLabel(line.startSeconds)}</span><p>{line.text}</p></li>)}</ol>}
-            {liveNote && <p className="classes-note">{liveNote}</p>}
-            {config.liveQuestions && <form className="classes-liveask" onSubmit={e => { e.preventDefault(); void askLive(); }}>
-              <label>Pregunta sobre lo que va de la clase<input value={question} onChange={e => setQuestion(e.target.value)} maxLength={1400} placeholder="Ej. ¿Qué dijo sobre el trabajo parcial?" autoComplete="off" /></label>
-              <button className="app-button app-button--secondary" disabled={asking || !liveUntil || question.trim().length < 2}>{asking ? 'Buscando en la clase…' : 'Preguntar'}</button>
-            </form>}
-            {answer && <div className="classes-liveanswer" role="status"><p>{answer.text}</p><small>Respuesta con lo transcrito hasta el minuto {clockLabel(answer.untilSeconds)}. Es texto automático y provisional: confirma fechas e indicaciones con tu docente.</small></div>}
-            <p className="classes-note">El texto en vivo es provisional. Al detener, la clase completa se vuelve a transcribir con más cuidado.</p>
-          </section>}
           {sampleUrl && <div className="classes-sample"><strong>Escucha tu prueba</strong><audio controls src={sampleUrl} preload="metadata" /></div>}
-          {!locked && device !== 'ios' && <><p className="classes-note">Prueba el micrófono desde tu asiento. Cuanto más clara llegue la voz, mejor será el texto. {nativeRecorder() && config.enabled ? 'En la app puedes bloquear el celular o guardarlo: la clase se graba por partes y se sube sola.' : 'Mantén la página abierta y la pantalla encendida al grabar.'}</p>
-          <details className="classes-import"><summary>Ya tengo un audio grabado</summary><label>Duración en minutos <span>(si el navegador no la detecta)</span><input type="number" min="1" max="180" value={uploadMinutes} onChange={e => setUploadMinutes(e.target.value)} disabled={locked || busy} /></label><label className="classes-file">Elegir audio<input type="file" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.mp4" disabled={locked || busy || !consent} onChange={e => { void importAudio(e.target.files?.[0]); e.target.value = ''; }} /></label><p className="classes-note">Hasta 3 horas y 96 MB. M4A, MP3, WAV, WebM, Ogg o MP4.</p></details></>}
-        </section>
-        <aside className="classes-help">
-          {/* Consejos en filas cortas con ícono (patrón de Cal AI en Mobbin), no párrafos. */}
-          <details open={helpOpen} onToggle={e => setHelpOpen(e.currentTarget.open)}><summary>Consejos para grabar mejor</summary>
-            <ul className="classes-tips">
-              <li><span className="classes-tip__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3" y="14" width="4" height="6" rx="1.5" /><rect x="17" y="14" width="4" height="6" rx="1.5" /></svg></span><span><strong>Prueba el audio desde tu asiento</strong><small>Si no se entiende, acércate al profe.</small></span></li>
-              <li><span className="classes-tip__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg></span><span>{nativeRecorder() ? <><strong>Puedes bloquear el celular</strong><small>Sigue grabando con la pantalla apagada.</small></> : <><strong>Deja esta página abierta</strong><small>Si la cierras, la grabación se corta.</small></>}</span></li>
-              <li><span className="classes-tip__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4 4L19 7" /></svg></span><span><strong>Revisa nombres y fórmulas</strong><small>El texto automático puede fallar con ruido.</small></span></li>
-            </ul>
-            {!(config.enabled && config.transcribing) && <p className="classes-note">{config.enabled ? 'La transcripción aún no está habilitada; el audio se guarda en tu cuenta.' : 'Por ahora el audio se guarda solo en este dispositivo.'}</p>}
-            {!nativeRecorder() && <p className="classes-note">El audio queda en este navegador hasta que se sube a tu cuenta. No borres los datos del sitio antes.</p>}
-          </details>
-        </aside>
-      </div>}
-      <div className="classes-message" role="status" aria-live="polite">{message}</div>
-      {rescue && <div className="classes-actions"><button className="app-button" onClick={() => { download(rescue, `clase-recuperada.${extension(rescue.type)}`); unsaved.current = false; setRescue(null); }}>Descargar audio recuperado</button><button className="app-button app-button--secondary" onClick={() => { if (confirm('¿Descartar el audio recuperado? No se podrá recuperar.')) { unsaved.current = false; setRescue(null); } }}>Descartar</button></div>}
-      <ClassesSurvey hasReadyClass={items.some(item => item.status === 'ready')} recording={locked} />
-      {askAbout && <ClassFeedback key={askAbout.id} classId={askAbout.id} title={askAbout.title} active={!locked} />}
-      <div className="classes-layout">
-      {/* La lista es lo principal (patrón de Otter, Grain y Fireflies en Mobbin): por día, filas compactas y una pestaña por origen. */}
-      <section className="classes-library" aria-labelledby="my-classes-title" hidden={firstTime}>
+          </section>
+          </>}
+        {(saved || locked || picked) && liveId && <><h2>{saved ? 'Pregunta sobre tu clase' : 'Pregúntale a Campito'}</h2><section className="cq-card cq-talk">
+          {config.liveQuestions ? <>
+            <div className="cq-chat" role="log" aria-label="Preguntas a Campito">
+              <p className="cq-msg">{locked ? 'Estoy escuchando. ¿Te distrajiste? Pregúntame y te digo qué van diciendo.' : 'La clase terminó. Pregúntame sobre lo que se dijo.'}</p>
+              {thread.map((item, index) => <div className="cq-turn" key={index}><p className="cq-me">{item.question}</p><p className="cq-msg">{item.text}<small>Con lo dicho hasta el minuto {clockLabel(item.untilSeconds)}. Confirma fechas e indicaciones con tu docente.</small></p></div>)}
+              {asking && <p className="cq-msg" role="status">Buscando en la clase…</p>}
+              <div ref={chatEnd} />
+            </div>
+            <div className="cq-chips">{['¿Qué me perdí?', '¿Qué entra en el examen?', '¿Dejó tarea?'].map(text => <button type="button" key={text} disabled={asking || !liveUntil} onClick={() => void askLive(text)}>{text}</button>)}</div>
+            <form className="cq-ask" onSubmit={e => { e.preventDefault(); void askLive(); }}>
+              <input value={question} onChange={e => setQuestion(e.target.value)} maxLength={1400} placeholder="Pregúntale a Campito" aria-label="Pregúntale a Campito" autoComplete="off" />
+              <button aria-label="Preguntar" disabled={asking || !liveUntil || question.trim().length < 2}>↑</button>
+            </form>
+            {!liveUntil && <p className="cq-hint">Podrás preguntar en unos segundos, cuando haya texto.</p>}
+          </> : null}
+          {liveNote && <p className="cq-hint">{liveNote}</p>}
+          {liveLines.length > 0 && <details className="cq-text"><summary>Ver texto{liveUntil ? ` · hasta ${clockLabel(liveUntil)}` : ''}</summary><ol className="classes-livetext-lines">{liveLines.slice(-6).map(line => <li key={line.startSeconds}><span>{clockLabel(line.startSeconds)}</span><p>{line.text}</p></li>)}</ol></details>}
+        </section></>}
+          {(saved || ((locked || picked) && liveId)) && !nativeActive && config.owner && <section className="cq-card cq-card--files"><ClassFiles owner={config.owner} classId={saved ? saved.id : liveId} /></section>}
+      <section ref={library} className="classes-library" hidden={locked || choosing || Boolean(saved)} aria-labelledby="my-classes-title-inside">
         <div className="classes-library-heading">
-          <h2 id="my-classes-title" className={bothSources ? 'app-sr-only' : undefined}>{shownSource === 'uclass' ? 'Clases de UClass' : 'Clases grabadas'}</h2>
+          {current && <button type="button" className="cq-back" onClick={() => { setFolder(''); setSelected(null); setFull(null); setAudioUrl(''); }}>Ocultar clases pasadas</button>}
+          <h2 id="my-classes-title-inside" className={current ? 'cq-course-title' : undefined}>{current?.name ?? (shownSource === 'uclass' ? 'Clases con Campito' : 'Clases grabadas')}</h2>
           {bothSources && <div className="classes-sources" role="group" aria-label="Qué clases ver">
-            <button type="button" aria-pressed={shownSource === 'recorded'} disabled={locked} onClick={() => chooseSource('recorded')}>Grabadas <span>{rows.length}</span></button>
-            <button type="button" aria-pressed={shownSource === 'uclass'} disabled={locked} onClick={() => chooseSource('uclass')}>De UClass <span>{uclass.count}</span></button>
+            <button type="button" aria-pressed={shownSource === 'recorded'} disabled={locked} onClick={() => chooseSource('recorded')}>Grabadas <span>{inFolder.length}</span></button>
+            <button type="button" aria-pressed={shownSource === 'uclass'} disabled={locked} onClick={() => chooseSource('uclass')}>Con Campito <span>{campitoCount}</span></button>
           </div>}
           {shownSource === 'recorded' && <button type="button" className="classes-refresh" disabled={busy || locked} onClick={() => void refresh().catch(e => setMessage(errorText(e)))}>Actualizar</button>}
         </div>
-        {shownSource === 'recorded' && uclass.failed && <p className="classes-note classes-uclass-failed" role="status">No pudimos cargar tus clases de UClass. <button type="button" onClick={retryUclass}>Reintentar</button></p>}
-        {shownSource === 'recorded' && (!rows.length ? <EmptyClasses /> : groupByDay(rows, item => item.recordedAt).map(day => <div key={day.label} className="classes-day"><h3 className="classes-day__label">{day.label}</h3><ul className="classes-list">{day.items.map(item => { const group = partsOf(item); const uploading = group.some(p => syncing.includes(p.id)); const transcribing = group.find(p => p.status === 'processing') ?? group.find(p => p.status === 'queued'); const inProgress = uploading || Boolean(transcribing); const status = item.status ?? item.state; return <li key={item.id} className="classes-row" data-status={status}>
+        {!choosing && shownSource === 'recorded' && (!rows.length ? <EmptyClasses /> : groupByDay(inFolder, item => item.recordedAt).map(day => <div key={day.label} className="classes-day"><h3 className="classes-day__label">{day.label}</h3><ul className="classes-list">{day.items.map(item => { const group = partsOf(item); const uploading = group.some(p => syncing.includes(p.id)); const transcribing = group.find(p => p.status === 'processing') ?? group.find(p => p.status === 'queued'); const inProgress = uploading || Boolean(transcribing); const status = item.status ?? item.state; return <li key={item.id} className="classes-row" data-status={status}>
           {/* Toda la fila abre la clase (patrón de Waking Up, Insight Timer y X en Mobbin); lo secundario va en «⋯». */}
           <button type="button" className="classes-row__open" disabled={busy || locked || !item.bytes} aria-expanded={isOpen(item)} aria-controls={`class-detail-${item.id}`}
             onClick={() => { if (isOpen(item)) { setSelected(null); setFull(null); setAudioUrl(''); } else void select(item); }}
-            aria-label={isOpen(item) ? `Cerrar ${item.title}` : `Abrir ${item.title}`}>
-            <span className="classes-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></span>
+            aria-label={`${isOpen(item) ? 'Cerrar' : 'Abrir'} ${item.title}, ${classDay(item.recordedAt).name} ${classDay(item.recordedAt).number}`}>
+            <span className="classes-row__icon cq-day" aria-hidden="true"><small>{classDay(item.recordedAt).week}</small><b>{classDay(item.recordedAt).number}</b></span>
             <span className="classes-row__body">
-              <span className="classes-row__title">{item.title}</span>
+              <span className="classes-row__title"><em className="cq-when">{classDay(item.recordedAt).name} {classDay(item.recordedAt).number} {classDay(item.recordedAt).month}</em>{current && item.course && item.title.startsWith(`${item.course} · `) ? null : item.course && item.title.startsWith(`${item.course} · `) ? item.course : item.title}</span>
               {item.course && !item.title.startsWith(item.course) && <span className="classes-row__course">{item.course}</span>}
               <span className="classes-row__meta">
                 <span className="classes-row__fact"><svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>{limaTime(item.recordedAt)}</span>
@@ -834,16 +869,54 @@ export default function ClassRecorder() {
           <button type="button" className="classes-row__more" disabled={busy || locked} aria-label={`Más opciones de ${item.title}`} aria-expanded={menuId === item.id} onClick={() => { setMenuId(menuId === item.id ? '' : item.id); setDeleteId(''); }}>⋯</button>
           {inProgress && <div className="classes-row__steps"><TranscriptionSteps status={uploading ? 'uploading' : transcribing?.status} /></div>}
           {opening === item.id && <p className="classes-row__opening" role="status"><span className="classes-signedout__spinner" aria-hidden="true" />Abriendo la clase…</p>}
-          {isOpen(item) && detailPanel()}
           {((config.enabled && pendingParts(group).length > 0) || (config.model === 'elevenlabs/scribe_v2' && item.status === 'ready' && item.transcriptionModel !== config.model) || menuId === item.id) && <div className="classes-item-actions">
             {config.enabled && pendingParts(group).length > 0 && <button className="app-button app-button--secondary" disabled={busy || locked || uploading || !pendingParts(group).some(canSync)} onClick={() => void (async () => { for (const part of pendingParts(group)) if (canSync(part)) await sync(part); })()}>{pendingParts(group).some(p => p.status === 'failed') ? 'Reintentar transcripción' : config.transcribing ? 'Transcribir clase' : 'Sincronizar'}</button>}
             {config.model === 'elevenlabs/scribe_v2' && item.status === 'ready' && item.transcriptionModel !== config.model && <button className="app-button app-button--secondary" disabled={busy || locked || (item.attempts ?? 0) >= 3} onClick={() => void improveTranscript(item)}>Mejorar transcripción</button>}
             {menuId === item.id && <button className="classes-delete" disabled={busy || locked} onClick={() => setDeleteId(item.id)}>Eliminar clase</button>}
             {deleteId === item.id && <div className="classes-confirm"><span>{group.length > 1 ? `Se eliminarán el audio y el texto de las ${group.length} partes de esta clase.` : 'Se eliminarán el audio y el texto de esta clase.'}</span><button className="app-button app-button--secondary" disabled={busy} onClick={() => { setDeleteId(''); setMenuId(''); }}>Cancelar</button><button className="app-button" disabled={busy} onClick={() => void remove(item)}>Sí, eliminar</button></div>}
           </div>}
+          {isOpen(item) && detailPanel()}
         </li>; })}</ul></div>))}
-        <NotesBoundary key={`${config.owner ?? ''}-${uclassTry}`} onError={() => setUclass({ loaded: true, count: 0, failed: true })}><UClassNotes hidden={shownSource !== 'uclass'} onSummary={setUclass} /></NotesBoundary>
+        <NotesBoundary key={`${config.owner ?? ''}-${uclassTry}`} onError={() => setUclass({ loaded: true, count: 0, failed: true })}><UClassNotes owner={config.owner} hidden={choosing || shownSource !== 'uclass'} course={current?.key} onSummary={setUclass} /></NotesBoundary>
       </section>
+        </div>
+        <div className="cq-col">
+          {!locked && <>
+            <h2>¿Qué curso?</h2>
+            <section className="cq-card">
+              {uclass.failed && <p className="classes-note classes-uclass-failed" role="status">No pudimos cargar tus clases con Campito. <button type="button" onClick={retryUclass}>Reintentar</button></p>}
+              {coursesLoading && <p className="cq-hint" role="status">Buscando tus cursos…</p>}
+              <ul className="cq-courses">{courseList.map(c => { const past = courseFolders.find(f => f.key === c.key); return <li key={c.key}><button type="button" className="cq-course" data-tone={tone(c.key)} aria-pressed={picked?.key === c.key} onClick={() => chooseCourse(c)}>
+                <span aria-hidden="true">{c.name.charAt(0).toUpperCase()}</span>
+                <span><b>{c.name}</b>{past && <small>{past.count === 1 ? '1 clase guardada' : `${past.count} clases guardadas`}</small>}</span>
+                <i aria-hidden="true">›</i>
+              </button></li>; })}
+                {!courseList.some(c => c.key === courseKey('')) && <li><button type="button" className="cq-course" data-tone="3" aria-pressed={picked?.key === courseKey('')} onClick={() => chooseCourse({ key: courseKey(''), id: '', name: 'Otro curso' })}>
+                  <span aria-hidden="true">+</span><span><b>Otro curso</b></span><i aria-hidden="true">›</i></button></li>}
+              </ul>
+        {!locked && <details className="cq-more"><summary>Más opciones</summary>
+          <p className="cq-more__tip">{nativeRecorder() ? 'Puedes bloquear el celular.' : 'Deja esta página abierta mientras grabas.'} Siéntate donde se oiga bien al profe.</p>
+          {device !== 'ios' && !(device === 'native' && !config.enabled) && <button type="button" className="cq-more__row" disabled={busy} onClick={() => void microphone(true)}>Probar micrófono<i aria-hidden="true">›</i></button>}
+          {device !== 'ios' && <details className="classes-import"><summary>Subir un audio que ya tengo</summary><label>Duración en minutos <span>(si el navegador no la detecta)</span><input type="number" min="1" max="180" value={uploadMinutes} onChange={e => setUploadMinutes(e.target.value)} disabled={locked || busy} /></label><label className="classes-file">Elegir audio<input type="file" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.mp4" disabled={locked || busy} onChange={e => { void importAudio(e.target.files?.[0]); e.target.value = ''; }} /></label><p className="classes-note">Hasta 3 horas y 96 MB. M4A, MP3, WAV, WebM, Ogg o MP4.</p></details>}
+          <details className="cq-more__name"><summary>Ponerle nombre a la clase</summary><label className="cq-field">Nombre<input value={title} onChange={e => setTitle(e.target.value)} maxLength={160} placeholder="Si lo dejas vacío, se pone solo" autoComplete="off" /></label></details>
+          <div className="cq-more__foot">
+            {!(config.enabled && config.transcribing) && <p>{config.enabled ? 'La transcripción aún no está habilitada; el audio se guarda en tu cuenta.' : 'Por ahora el audio se guarda solo en este dispositivo.'}</p>}
+            {!nativeRecorder() && <p>No borres los datos del navegador hasta que el audio suba a tu cuenta.</p>}
+            {config.model === 'elevenlabs/scribe_v2' && <p>La transcripción se procesa con ElevenLabs en español.{config.audioEnhancement ? config.audioEnhancementMethod === 'voice_leveling' ? ' También preparamos una versión con volumen nivelado que conserva las voces y el ambiente.' : ' También preparamos una copia con limpieza intensa para escuchar.' : ''} El audio original se conserva.</p>}
+            <div className="classes-course-source" id="class-course-source"><span>{coursesLoading ? 'Buscando los cursos de tu cuenta…' : courseStatus}</span>{!coursesLoading && <button type="button" disabled={busy} onClick={() => void loadCourses()}>Actualizar cursos</button>}</div>
+          </div>
+        </details>}
+            </section>
+          </>}
+        </div>
+      </div>
+      <div className="classes-message" role="status" aria-live="polite">{message}</div>
+      {rescue && <div className="classes-actions"><button className="app-button" onClick={() => { download(rescue, `clase-recuperada.${extension(rescue.type)}`); unsaved.current = false; setRescue(null); }}>Descargar audio recuperado</button><button className="app-button app-button--secondary" onClick={() => { if (confirm('¿Descartar el audio recuperado? No se podrá recuperar.')) { unsaved.current = false; setRescue(null); } }}>Descartar</button></div>}
+      <div hidden={locked}><ClassesSurvey hasReadyClass={items.some(item => item.status === 'ready')} recording={locked} />
+      {askAbout && <ClassFeedback key={askAbout.id} classId={askAbout.id} title={askAbout.title} active={!locked} />}
+      </div>
+      <div className="classes-layout" hidden={locked || firstTime}>
+      {/* La lista es lo principal (patrón de Otter, Grain y Fireflies en Mobbin): por día, filas compactas y una pestaña por origen. */}
       <aside className="classes-side">
           {/* «También en tu IA»: qué se puede preguntar y cómo conectarlo (patrón de Superpower y Snapchat My AI en Mobbin). */}
           <section className="classes-ai" aria-labelledby="classes-ai-title">

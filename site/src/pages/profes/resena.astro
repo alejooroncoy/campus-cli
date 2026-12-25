@@ -9,6 +9,7 @@ import Base from "../../layouts/Base.astro";
   ogImageAlt="¿Cómo te fue con tu profe? Cuéntalo en un minuto, sin tu nombre. campuscli.com/resena">
   <main class="resena shell" data-review-link>
     <header class="resena__head">
+      <img class="resena__campito" src="/assets/campu/campito-cuaderno-v1-256.webp" alt="" width="72" height="72" />
       <h1 data-review-heading>Tu experiencia ayuda a elegir mejor.</h1>
       <p class="resena__sub" data-review-subtitle>Entra gratis para escribir tu reseña.<br />Tu nombre no se publica.</p>
     </header>
@@ -231,4 +232,31 @@ import Base from "../../layouts/Base.astro";
   .resena__done-actions{display:flex;flex-direction:column;gap:10px;width:100%}
   .resena__next-title{margin:4px 0 2px;font-size:1rem;line-height:1.4;letter-spacing:0}
   @media(min-width:720px){.resena{padding-top:42px;padding-bottom:48px}.resena__head{margin-bottom:36px}}
+
+  /* El mismo tono que la app: cielo, tarjeta azul, tarjeta blanca y botón amarillo con volumen. */
+  @font-face{font-family:Campus;src:url(/assets/fonts/GoogleSansFlex-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+  @font-face{font-family:Campus;src:url(/assets/fonts/GoogleSansFlex-SemiBold.woff2) format("woff2");font-weight:600 700;font-display:swap}
+  html:has([data-review-link]){background:#bfe8fb}
+  body:has([data-review-link]){background:linear-gradient(180deg,#bfe8fb 0%,#e3f3fc 45%,#fbe3cf 100%);font-family:Campus,system-ui,sans-serif;min-height:100dvh}
+  body:has([data-review-link]) .site-header__plain{min-height:44px;padding:0 20px;border-radius:99px;background:#fff;color:#06283a;font-weight:600;box-shadow:0 8px 24px rgba(11,58,102,.14)}
+  .resena{--r-ink:#06283a;--r-muted:#35576a;--r-line:#d8e9f2;--r-accent:#0b5f86;--r-dark:#0f5c94;padding-top:12px}
+  .resena__head{position:relative;min-height:124px;box-sizing:border-box;padding:24px 108px 24px 24px;border-radius:28px;color:#fff;margin-bottom:28px;
+    background:radial-gradient(85% 95% at 8% 0%,rgba(110,214,255,.2),transparent 62%),linear-gradient(170deg,#1474b4 0%,#0f5c94 48%,#0a4272 100%);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.28),0 8px 0 #07335a,0 22px 36px rgba(11,58,102,.3)}
+  .resena__head .resena__sub{color:#cfeaf8}
+  .resena__campito{position:absolute;top:20px;right:20px;width:72px;height:72px;box-sizing:border-box;padding:6px;object-fit:contain;border-radius:50%;background:#fff;box-shadow:0 4px 0 rgba(3,30,55,.25)}
+  .resena__card{padding:22px 18px;border-radius:28px;background:#fff;box-shadow:0 8px 24px rgba(11,58,102,.14)}
+  .resena__card[hidden]{display:none}
+  .resena__field>label,.resena__field-head>label{font-size:1rem;font-weight:700}
+  .resena input[type=text],.resena textarea,.resena select{border:2px solid var(--r-line);border-radius:18px;min-height:54px}
+  .resena select{height:54px}
+  .resena__chip{border:2px solid #1fa855;border-radius:18px;min-height:54px}
+  .resena__list{border-radius:18px}
+  .resena__add-button{border:2px solid var(--r-line);border-radius:99px;padding:8px 16px}
+  .resena__button{min-height:56px;border-radius:18px;background:#ffcc33;color:#06283a;font-weight:700;box-shadow:0 5px 0 #c9960a;margin-bottom:5px}
+  .resena__button:hover{background:#ffd44d}
+  .resena__button--light{background:#fff;color:#06283a;border:2px solid var(--r-line);box-shadow:none}
+  .resena__button--light:hover{background:#f2f8fc}
+  .resena__raffle-choice input{width:28px;height:28px;accent-color:#1fa855}
+  .resena__manual{border-radius:20px}
 </style>

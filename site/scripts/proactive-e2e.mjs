@@ -511,7 +511,7 @@ try {
     try {
       // El detalle (ajustes, cursos, lo que se revisó) está detrás de un botón.
       const openDetail = async () => {
-        const boton = page.getByRole("button", { name: /Ajustes de avisos/ });
+        const boton = page.getByRole("button", { name: /Más ajustes/ });
         const detalle = page.getByRole("heading", { name: "Ajustes de avisos" });
         await boton.or(detalle).first().waitFor();
         if (await boton.count()) await boton.click();
@@ -617,6 +617,8 @@ try {
         const g = JSON.parse(localStorage.getItem("campu_report_v1"));
         localStorage.setItem("campu_report_v1", JSON.stringify({ ...g, owner: "campus:otra-cuenta" }));
       });
+      // Las fechas de ejemplo son de setiembre: «hoy» tiene que estar en esa semana.
+      await page.clock.setFixedTime(new Date("2026-09-22T15:00:00-05:00"));
       await page.goto(base + "/app/novedades/" + noticeId + "/");
       await cambios.waitFor();
       assert.equal(
@@ -652,31 +654,24 @@ try {
       );
       assert.ok(await page.getByText("Antes no tenía nota registrada.").count());
       assert.ok(await page.getByText("Peso: 15%").count());
-      // Lo que viene: Campito lo cuenta en una frase y la tira muestra cinco celdas.
+      // Lo que viene: Campito lo cuenta bajo el titular y cada momento se ve sin tocar nada.
       const viene = page.locator(".campu-upcoming");
-      await viene.locator(".campu-says").waitFor();
-      const frase = (await viene.locator(".campu-says p").innerText()).replace(/\s+/g, " ");
+      const frase = (await page.locator(".campu-home .campu-next-line").innerText()).replace(/\s+/g, " ");
       assert.ok(frase.startsWith("Esta semana tienes 2 entregas"), frase);
       // Un domingo sigue siendo de su semana: la próxima tiene dos cosas.
       assert.ok(frase.endsWith("La próxima, 2 entregas."), frase);
-      const celdas = viene.getByRole("tab");
-      assert.equal(await celdas.count(), 5);
-      assert.deepEqual(
-        await celdas.evaluateAll((l) => l.map((b) => b.disabled)),
-        [false, false, true, true, false],
-      );
-      // Abre en la primera celda con algo; el título con HTML queda como texto.
-      assert.equal(await celdas.nth(0).getAttribute("aria-selected"), "true");
+      // El título con HTML queda como texto.
       assert.ok(await viene.locator("li").getByText("TB2", { exact: true }).count());
       assert.equal(await viene.getByText("TB1", { exact: true }).count(), 0);
-      await viene.getByRole("tab", { name: /Próxima/ }).click();
+      const adelante = viene.getByRole("button", { name: "Semana siguiente" });
+      await adelante.click();
+      const proxima = (await viene.innerText()).replace(/\s+/g, " ");
+      assert.match(proxima, /Próxima semana/, proxima);
       assert.ok(await viene.locator("li").getByText("TP1", { exact: true }).count());
-      const proxima = (await viene.locator("[role=tabpanel]").innerText()).replace(/\s+/g, " ");
       assert.match(proxima, /28 set–4 oct/, proxima);
       assert.ok(await viene.locator("li").getByText("Entrega del domingo", { exact: true }).count());
-      assert.match(proxima, /Entrega del domingo.*4 oct/, proxima);
       assert.ok(await viene.getByText("Aún sin publicar").count());
-      await viene.getByRole("tab", { name: /Sig\. semanas/ }).click();
+      while (await adelante.isEnabled()) await adelante.click();
       assert.ok(await viene.locator("li").getByText("Examen parcial", { exact: true }).count());
       assert.equal(await viene.locator("li").getByText("TP1", { exact: true }).count(), 0);
       // Lo que no tiene fecha no entra en la tira: va en una línea aparte.
@@ -797,7 +792,7 @@ try {
         .getByRole("button", { name: "Eliminar mis preparaciones y pausar" })
         .click();
       assert.equal(deleted, 0);
-      await page.getByRole("button", { name: "Confirmar eliminación" }).click();
+      await page.getByRole("button", { name: "Sí, borrar" }).click();
       await page
         .getByText(
           "Tus preparaciones se eliminaron y el seguimiento quedó desactivado.",
@@ -824,11 +819,11 @@ try {
         },
       );
       await page
-        .getByRole("heading", { name: "Tus novedades son privadas." })
+        .getByRole("heading", { name: "Mira tu semana sin abrir el aula virtual." })
         .waitFor();
       // El botón de entrar se lee bien: contraste AA (4.5:1) entre texto y fondo.
       const contraste = await page
-        .getByRole("link", { name: "Entrar a Campus" })
+        .getByRole("link", { name: "Continuar con Google" })
         .evaluate((el) => {
           const s = getComputedStyle(el);
           const lum = (c) => {
@@ -877,7 +872,7 @@ try {
       // El resumen semanal aún no está listo: el siguiente evento reintenta solo
       // /week, sin vaciar la pantalla ni borrar lo escrito.
       failWeek = true;
-      await page.goto(base + "/app/novedades/");
+      await page.goto(base + "/app/novedades/?ver=avisos");
       for (let i = 0; i < 50 && !weekFailed; i++)
         await page.waitForTimeout(100);
       assert.ok(weekFailed >= 1);
@@ -890,6 +885,7 @@ try {
       await apodoSemana.fill("Ale");
       failWeek = false;
       const antesSemana = statusCalls;
+      const semanaLista = page.waitForResponse((r) => r.url().includes("/api/app/proactive/week") && r.ok());
       await page.evaluate(
         (detail) =>
           window.dispatchEvent(
@@ -897,20 +893,25 @@ try {
           ),
         session,
       );
-      await page
-        .getByRole("heading", { name: "Esto es lo que pude revisar." })
-        .waitFor();
+      await semanaLista;
+      // Tras la campana no salen lo revisado, el dispositivo ni la zona horaria.
+      for (const sel of [".campu-context", ".campu-device", 'select'])
+        assert.equal(await page.locator(".campu-updates " + sel).count(), 0, sel);
       assert.equal(statusCalls, antesSemana);
       assert.equal(await apodoSemana.inputValue(), "Ale");
       // Un evento de sesión llega mientras el primer /week sigue en vuelo: la
       // lectura nueva no se salta por la anterior y el resumen termina cargando.
       weekDelay = 1500;
       const empezadas = weekStarted;
-      await page.goto(base + "/app/novedades/");
+      await page.goto(base + "/app/novedades/?ver=avisos");
       for (let i = 0; i < 50 && weekStarted === empezadas; i++)
         await page.waitForTimeout(100);
       assert.ok(weekStarted > empezadas);
       weekDelay = 0;
+      const semanaNueva = page.waitForResponse(
+        (r) => r.url().includes("/api/app/proactive/week") && r.ok(),
+        { timeout: 8000 },
+      );
       await page.evaluate(
         (detail) =>
           window.dispatchEvent(
@@ -918,10 +919,9 @@ try {
           ),
         session,
       );
+      await semanaNueva;
       await openDetail();
-      await page
-        .getByRole("heading", { name: "Esto es lo que pude revisar." })
-        .waitFor({ timeout: 8000 });
+      await page.getByText("Cómo uso tus datos").waitFor();
       // Vista simple: una frase, lo próximo y lo nuevo por día; el detalle, tras un botón.
       await page.clock.setFixedTime(new Date("2026-09-22T15:00:00-05:00"));
       await page.goto(base + "/app/novedades/");
@@ -933,59 +933,36 @@ try {
       const titular = (await home.locator("h1").innerText()).replace(/\s+/g, " ");
       assert.ok(titular.startsWith("Esta semana tienes 2 entregas"), titular);
       assert.equal(await page.evaluate(() => !!window.injected), false);
-      // El calendario por semanas va arriba: esta semana, dos entregas de dos cursos con su hora.
+      // La tira de la semana y una lista por día, sin pestañas.
       const cal = home.locator(".campu-upcoming");
-      const tabs = cal.getByRole("tab");
-      assert.equal(await tabs.first().getAttribute("aria-selected"), "true");
-      const semana = (await cal.locator("[role=tabpanel]").innerText()).replace(/\s+/g, " ");
+      assert.equal(await cal.getByRole("tab").count(), 0);
+      const dia = cal.locator('[data-day="2026-09-25"]');
+      assert.match(await dia.getAttribute("aria-label"), /1 entrega/);
+      await dia.click();
+      assert.equal(await dia.getAttribute("aria-pressed"), "true");
+      const semana = (await cal.innerText()).replace(/\s+/g, " ");
       // Un título con HTML se muestra limpio: ni se ejecuta ni se ven las etiquetas.
       assert.ok(semana.includes("TB2") && !semana.includes("<img"), semana);
       assert.equal((await page.locator("body").innerText()).includes("onerror"), false);
       assert.ok(semana.includes("Curso de prueba"), semana);
       assert.ok(semana.includes("Avance 4") && semana.includes("Otro curso"), semana);
-      assert.match(semana, /En 3 días · 25 set · (11:59|23:59)/);
-      assert.equal(await cal.locator("[role=tabpanel] .campu-item").count(), 2);
+      assert.match(semana, /Viernes 25 Avance 4 Otro curso (11:59|23:59)/i, semana);
+      assert.equal(await cal.locator(".campu-item").count(), 2);
+      // Lo que solo tiene semana dice el rango, no un día inventado.
+      const hora = async (title) =>
+        (await cal.locator(".campu-item", { hasText: title }).locator(".campu-time").innerText()).replace(/\s+/g, " ");
+      assert.match(await hora("TB2"), /^21–27 se[pt]/);
       // Una entrega publicada en Blackboard no dice que falte publicarla.
-      // Con día exacto el recuadro trae ese día; con solo la semana, el rango y no el lunes.
-      const chip = async (title) =>
-        (await cal.locator(".campu-item", { hasText: title }).locator(".campu-chip").innerText())
-          .replace(/\s+/g, " ")
-          .trim()
-          .toLowerCase();
-      assert.match(await chip("Avance 4"), /^25 se[pt]/);
-      assert.match(await chip("TB2"), /^21–27 se[pt]/);
       const avance = cal.locator(".campu-item", { hasText: "Avance 4" });
       await avance.locator(".campu-item-head").click();
       assert.equal(await avance.locator(".campu-item-more").getByText("Todavía no está como tarea").count(), 0);
       await avance.locator(".campu-item-head").click();
-      // La próxima semana va en su pestaña: lo no publicado se dice y la hora del cronograma va en 24 h.
-      await cal.getByRole("tab", { name: /Próxima/ }).click();
-      const proximaSemana = (await cal.locator("[role=tabpanel]").innerText()).replace(/\s+/g, " ");
+      // La próxima semana, con la flecha: lo no publicado se dice y la hora del cronograma va en 24 h.
+      await cal.getByRole("button", { name: "Semana siguiente" }).click();
+      const proximaSemana = (await cal.innerText()).replace(/\s+/g, " ");
       assert.ok(/TP1.*Aún sin publicar/.test(proximaSemana), proximaSemana);
-      assert.match(proximaSemana, /Entrega del domingo.*4 oct · 23:30/, proximaSemana);
-      // Un rango que cruza de mes no se sale del recuadro.
-      const cruce = cal.locator(".campu-item", { hasText: "TP1" }).locator(".campu-chip");
-      assert.match((await cruce.innerText()).replace(/\s+/g, " ").trim().toLowerCase(), /^28–4 se[pt]–oct/);
-      assert.ok(
-        await cruce.evaluate((el) => [...el.children].every((c) => c.getBoundingClientRect().width <= el.clientWidth - 4)),
-        "el mes no desborda",
-      );
-      // Por debajo de la columna lateral, WhatsApp va en una franja arriba del calendario
-      // (sin Plus en esta prueba) que abre la misma tarjeta en una hoja y la devuelve al cerrar.
-      const franja = page.locator("[data-wa-strip]");
-      await franja.waitFor();
-      assert.match(await franja.innerText(), /Tu semana en WhatsApp\s*Con Plus/);
-      assert.ok((await franja.boundingBox()).y < (await home.boundingBox()).y, "la franja va antes del calendario");
-      assert.ok((await franja.boundingBox()).height <= 48, "la franja ocupa una línea");
-      // Con la franja, la tarjeta no se repite al final de la página.
-      assert.equal(await page.locator(".novedades-extra [data-whatsapp-reminders]").isVisible(), false);
-      await franja.click();
-      const hoja = page.locator("[data-wa-sheet]");
-      await hoja.locator("[data-whatsapp-reminders] [data-wa-upsell] a").waitFor();
-      assert.equal(await hoja.evaluate((d) => d.open), true);
-      await page.keyboard.press("Escape");
-      await page.locator(".novedades-extra [data-whatsapp-reminders]").waitFor({ state: "attached" });
-      assert.equal(await hoja.evaluate((d) => d.open), false);
+      assert.match(proximaSemana, /Entrega del domingo.*23:30/, proximaSemana);
+      assert.match(await hora("TP1"), /^28 se[pt]–4 oct/);
       // Una entrega se abre para ver de dónde sale, con ratón y con teclado.
       const tp1 = cal.locator(".campu-item", { hasText: "TP1" });
       const cabeza = tp1.locator(".campu-item-head");
@@ -1004,19 +981,13 @@ try {
       assert.equal(await cabeza.getAttribute("aria-expanded"), "true");
       await page.keyboard.press("Enter");
       assert.equal(await cabeza.getAttribute("aria-expanded"), "false");
-      await tabs.first().click();
-      // Los avisos van debajo del calendario, con su título.
-      // Tus entregas en Google Calendar u Outlook: debajo de WhatsApp, con un enlace privado.
-      // Con la franja (celular y pantallas medianas): su propia franja debajo de la de
-      // WhatsApp, antes del calendario, que abre la tarjeta en una hoja inferior.
-      const calFranja = page.locator('.novedades-main > .novedades-cal .campu-cal-strip[data-strip="calendar"]');
+      // Tus entregas en Google Calendar u Outlook: un botón bajo la semana, que abre la
+      // tarjeta en una hoja inferior. En la portada no hay franjas de avisos.
+      const calFranja = page.locator('.campu-upcoming .campu-cal-strip[data-strip="calendar"]');
       await calFranja.waitFor();
       assert.equal(await page.locator(".campu-cal-sync:not(.campu-mail)").count(), 1, "una sola vez");
-      const bajoFranja = await franja.boundingBox();
-      const cajaCal = await calFranja.boundingBox();
-      assert.ok(cajaCal.y >= bajoFranja.y + bajoFranja.height, "va debajo de la franja de WhatsApp");
-      assert.ok(cajaCal.y < (await home.boundingBox()).y, "y antes del calendario");
-      assert.ok(Math.abs(cajaCal.x - bajoFranja.x) < 2 && Math.abs(cajaCal.width - bajoFranja.width) < 2, "mismo ancho");
+      assert.equal(await page.locator("[data-wa-strip]").isVisible(), false, "WhatsApp va tras la campana");
+      assert.equal(await page.locator('.campu-cal-strip[data-strip="mail"], .campu-mail').count(), 0);
       assert.match(await calFranja.innerText(), /Tus entregas en tu calendario\s*Agregar/);
       if (process.env.CAL_SHOT_DIR && width === 390) await page.screenshot({ path: process.env.CAL_SHOT_DIR + "/celular-franjas.png" });
       const calHoja = page.locator('.campu-cal-sheet[data-sheet="calendar"]');
@@ -1066,16 +1037,32 @@ try {
       if (process.env.CAL_SHOT_DIR && width === 390) await page.screenshot({ path: process.env.CAL_SHOT_DIR + "/celular-hoja.png" });
       await calHoja.getByRole("button", { name: "Cerrar" }).click();
       await calHoja.waitFor({ state: "hidden" });
-      // Correos importantes de la UPC: su franja va debajo de la del calendario. Un solo
+      // Por debajo de la columna lateral, WhatsApp va en una franja en los avisos
+      // (sin Plus en esta prueba) que abre la misma tarjeta en una hoja y la devuelve al cerrar.
+      const franja = page.locator('.campu-channel[data-channel="whatsapp"]');
+      await page.goto(base + "/app/novedades/?ver=avisos");
+      await franja.waitFor();
+      assert.match(await franja.innerText(), /WhatsApp\s*Plus\s*Tu semana, una vez por semana/);
+      assert.ok((await franja.boundingBox()).y > (await home.boundingBox()).y, "los avisos van antes que la franja");
+      assert.equal(await page.locator("[data-wa-strip]").isVisible(), false, "sin franja repetida");
+      // Con la franja, la tarjeta no se repite al final de la página.
+      assert.equal(await page.locator(".novedades-extra [data-whatsapp-reminders]").isVisible(), false);
+      await franja.click();
+      const hoja = page.locator("[data-wa-sheet]");
+      await hoja.locator("[data-whatsapp-reminders] [data-wa-upsell] a").waitFor();
+      assert.equal(await hoja.evaluate((d) => d.open), true);
+      await page.keyboard.press("Escape");
+      await page.locator(".novedades-extra [data-whatsapp-reminders]").waitFor({ state: "attached" });
+      assert.equal(await hoja.evaluate((d) => d.open), false);
+      // Correos importantes de la UPC: su franja va debajo de la de WhatsApp. Un solo
       // toque acepta el permiso (con su texto a la vista) y conecta. Con la sesión de
       // Microsoft de Campus no se abre ninguna pestaña: la tarjeta pasa sola a «Activo».
       const correoFranja = page.locator('.novedades-main > .novedades-cal .campu-cal-strip[data-strip="mail"]');
       await correoFranja.waitFor();
       const cajaCorreo = await correoFranja.boundingBox();
-      assert.ok(cajaCorreo.y >= cajaCal.y + cajaCal.height, "debajo de la franja del calendario");
-      assert.ok(Math.abs(cajaCorreo.width - cajaCal.width) < 2, "mismo ancho");
+      assert.ok(cajaCorreo.y >= (await franja.boundingBox()).y, "debajo de los canales");
       assert.match(await correoFranja.innerText(), /Correos de la UPC\s*Activar/);
-      assert.ok(cajaCorreo.height <= cajaCal.height + 1, "una sola línea, como la del calendario");
+      assert.ok(cajaCorreo.height <= 48, "una sola línea");
       await correoFranja.click();
       const correoHoja = page.locator('.campu-cal-sheet[data-sheet="mail"]');
       await correoHoja.waitFor();
@@ -1168,36 +1155,38 @@ try {
       }
       await correoHoja.getByRole("button", { name: "Cerrar" }).click();
       await correoHoja.waitFor({ state: "hidden" });
-      // En escritorio, con la columna de WhatsApp, pasa debajo de la tarjeta.
+      // En escritorio es la misma columna: sin tarjeta lateral que compita con las entregas.
       if (width === 1100) {
         await page.setViewportSize({ width: 1280, height: 844 });
-        const lateral = page.locator(".novedades-extra .campu-cal-sync:not(.campu-mail)");
-        await lateral.waitFor();
-        assert.equal(await page.locator(".campu-cal-sync:not(.campu-mail)").count(), 1, "una sola vez en escritorio");
-        // Correos importantes: su tarjeta, debajo de la del calendario, sin franja.
-        const correoLateral = page.locator(".novedades-extra .campu-mail");
-        await correoLateral.waitFor();
-        assert.equal(await page.locator(".campu-mail").count(), 1, "una sola tarjeta de correos");
-        const cajaLateral = await lateral.boundingBox(), cajaCorreoLateral = await correoLateral.boundingBox();
-        assert.ok(cajaCorreoLateral.y >= cajaLateral.y + cajaLateral.height + 8, "debajo del calendario, separada");
-        const tarjeta = await page.locator(".novedades-extra [data-whatsapp-reminders]").boundingBox();
-        const caja = await lateral.boundingBox();
-        assert.ok(caja.y >= tarjeta.y + tarjeta.height, "debajo de la tarjeta de WhatsApp");
-        assert.ok(Math.abs(caja.x - tarjeta.x) < 2 && caja.width <= tarjeta.width + 1, "en la misma columna");
-        if (process.env.CAL_SHOT_DIR) await page.locator(".novedades-extra").screenshot({ path: process.env.CAL_SHOT_DIR + "/escritorio.png" });
+        await correoFranja.waitFor();
+        assert.equal(await page.locator(".novedades-extra").isVisible(), false, "sin columna lateral");
         await page.setViewportSize({ width, height: 844 });
-        await calFranja.waitFor();
       }
-      assert.equal(await home.getByRole("heading", { name: "Avisos que te mandé" }).count(), 1);
-      assert.equal(await home.locator(".campu-day h2").first().innerText(), "Hoy");
+      // Entregas no lleva avisos ni ajustes: van tras la campana.
+      await page.goto(base + "/app/novedades/");
+      await home.locator(".campu-upcoming").waitFor();
+      assert.equal(await home.locator(".campu-notice-list, .campu-home-foot").count(), 0);
+      await page.goto(base + "/app/novedades/?ver=avisos");
+      await home.getByRole("heading", { name: "Tus avisos" }).waitFor();
+      assert.equal(await home.locator(".campu-upcoming").count(), 0);
       assert.equal(
         await home.getByRole("link", { name: /Ya preparé tu semana/ }).getAttribute("href"),
         "/app/novedades/" + noticeId + "/",
       );
-      // Antes se guardaron las preferencias sin correo.
-      assert.equal(
-        await home.locator(".campu-home-foot span").innerText(),
-        preferences.email ? "Te aviso por correo" : "Sin avisos por correo",
+      // Antes se guardaron las preferencias sin correo: el interruptor lo muestra y lo enciende.
+      const correoCanal = home.getByRole("switch", { name: /Correo/ });
+      const antesCorreo = preferences.email;
+      assert.equal(await correoCanal.getAttribute("aria-checked"), String(antesCorreo));
+      await correoCanal.click();
+      await page.waitForFunction(
+        (on) => document.querySelector('.campu-channel[role="switch"]')?.getAttribute("aria-checked") === on,
+        String(!antesCorreo),
+      );
+      assert.equal(preferences.email, !antesCorreo);
+      await correoCanal.click();
+      await page.waitForFunction(
+        (on) => document.querySelector('.campu-channel[role="switch"]')?.getAttribute("aria-checked") === on,
+        String(antesCorreo),
       );
       // La cobertura incompleta no se esconde con el detalle.
       assert.ok(await home.getByText("Me faltan fuentes por revisar", { exact: false }).count());
@@ -1205,7 +1194,16 @@ try {
       const ajustes = page.getByRole("heading", { name: "Ajustes de avisos" });
       assert.equal(await ajustes.count(), 0);
       assert.equal(await page.locator(".campu-context").count(), 0);
-      await home.getByRole("button", { name: /Ajustes de avisos/ }).click();
+      // De qué te aviso: cada tema se prende y apaga de un toque, sin botón de guardar.
+      const tema = home.getByRole("button", { name: "Anuncios" });
+      const conAnuncios = preferences.categories.includes("announcements");
+      await tema.click();
+      await page.waitForFunction(
+        (on) => [...document.querySelectorAll(".campu-topics button")].find((b) => b.textContent.startsWith("Anuncios"))?.getAttribute("aria-pressed") === on,
+        String(!conAnuncios),
+      );
+      assert.equal(preferences.categories.includes("announcements"), !conAnuncios);
+      await home.getByRole("button", { name: /Más ajustes/ }).click();
       await ajustes.waitFor();
       await home.getByRole("button", { name: /Ocultar ajustes/ }).click();
       assert.equal(await ajustes.count(), 0);
@@ -1217,14 +1215,12 @@ try {
       assert.equal(await page.locator(".campu-heading").count(), 0);
       await openDetail();
       const cambio = page.locator(".campu-upcoming");
-      await cambio.getByRole("tab", { name: /Próxima/ }).click();
+      await cambio.getByRole("button", { name: "Semana siguiente" }).click();
       weekAlt = true;
       await page.getByRole("button", { name: "Ver mi resumen de esta semana" }).click();
       await cambio.locator("li").getByText("TB2", { exact: true }).waitFor();
       weekAlt = false;
-      // Solo las entregas de la tira: la lista de cursos sin cronograma va aparte.
-      assert.equal(await cambio.locator("[role=tabpanel] > li").count(), 1);
-      assert.equal(await cambio.getByRole("tab").first().getAttribute("aria-selected"), "true");
+      assert.equal(await cambio.locator(".campu-item").count(), 1);
       weeklyNotice = false;
       assert.deepEqual(errors, []);
       console.log(

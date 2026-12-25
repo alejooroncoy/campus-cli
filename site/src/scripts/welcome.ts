@@ -4,7 +4,7 @@ import { universitySetupHref, welcomeReturnPath, WELCOME_PATH } from './universi
 // Paso tras crear la cuenta: confirma la universidad y sigue a donde iba el alumno.
 // No ofrece Plus: la cuenta nueva empieza con un mes gratis al conectar su universidad.
 
-const back = welcomeReturnPath(new URLSearchParams(location.search).get('return')) ?? '/app/asistente/';
+const back = welcomeReturnPath(new URLSearchParams(location.search).get('return')) ?? '/app/';
 const leave = () => location.replace(back);
 
 async function init(): Promise<void> {

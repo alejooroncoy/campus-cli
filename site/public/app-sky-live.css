@@ -1,0 +1,47 @@
+/* El cielo vivo: cambia con la hora (mañana, tarde y noche), con sol, luna, estrellas y nubes que se mueven. */
+html.sky-live body:before{display:none!important}
+.sky{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:linear-gradient(180deg,var(--sky-top),var(--sky-low))}
+.sky>i{position:absolute;display:block}
+.sky__stars{inset:0 0 0 -260px;opacity:var(--stars);background:radial-gradient(circle at 20px 30px,#fff 0 1.4px,transparent 2px),radial-gradient(circle at 140px 90px,#fff 0 1px,transparent 1.8px),radial-gradient(circle at 90px 190px,rgba(255,255,255,.7) 0 1.6px,transparent 2.2px),radial-gradient(circle at 220px 160px,rgba(255,255,255,.8) 0 1px,transparent 1.8px);background-size:260px 230px;animation:sky-stars 45s linear infinite}
+.sky__sun,.sky__moon{width:56px;height:56px;margin:-28px;border-radius:50%}
+.sky__sun{left:var(--sun-x);top:var(--sun-y);background:#ffe27a;box-shadow:0 0 36px 16px rgba(255,214,102,.55)}
+.sky__moon{left:var(--moon-x);top:var(--moon-y);background:#fdf3c4;box-shadow:0 0 28px 12px rgba(253,243,196,.25)}
+.sky__cloud{left:0;width:300px;height:90px;opacity:var(--clouds);background:radial-gradient(closest-side,#fff 62%,transparent) 0 30px/150px 60px no-repeat,radial-gradient(closest-side,#fff 62%,transparent) 70px 0/140px 90px no-repeat,radial-gradient(closest-side,#fff 62%,transparent) 140px 28px/160px 62px no-repeat;animation:sky-drift linear infinite}
+.sky__cloud:nth-of-type(4){top:14%;transform-origin:left;scale:.6;animation-duration:95s;animation-delay:-20s}
+.sky__cloud:nth-of-type(5){top:46%;scale:.8;animation-duration:130s;animation-delay:-90s}
+.sky__cloud:nth-of-type(6){top:72%;scale:1.25;animation-duration:75s;animation-delay:-48s}
+.sky__cloud:nth-of-type(7){top:84%;scale:1.5;animation-duration:105s;animation-delay:-8s}
+.sky-clock{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));z-index:120;transform:translateX(-50%);display:flex;align-items:baseline;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:99px;background:rgba(255,255,255,.92);color:#06283a;font:inherit;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 6px 18px rgba(3,30,55,.2);cursor:pointer}
+.sky-clock small{font-size:13px;font-weight:600;color:#35708c}
+html.sky-fading body *:not(.sky,.sky *),html.sky-fading body *:not(.sky,.sky *)::before,html.sky-fading body *:not(.sky,.sky *)::after{transition:background-color .5s linear,color .5s linear,border-color .5s linear,box-shadow .5s linear,fill .5s linear,stroke .5s linear,filter .5s linear!important}
+@keyframes sky-stars{to{translate:260px 0}}
+@keyframes sky-drift{from{translate:-320px 0}to{translate:100vw 0}}
+@media(prefers-reduced-motion:reduce){.sky__cloud,.sky__stars{animation:none}.sky__cloud{translate:12vw 0}}
+/* En el celular el reloj va abajo, sobre la barra, para no tapar los botones de arriba. */
+@media(max-width:899px){.sky-clock{top:auto;bottom:calc(104px + env(safe-area-inset-bottom))}}
+/* De noche, el buscador y los botones de arriba llevan fondo oscuro: el cielo del atardecer es claro para un velo blanco. */
+html.sky-live.night body a.round,html.sky-live.night body label.search{background:rgba(14,32,66,.82)!important}
+html.sky-live.night body label.search input::placeholder{color:#eaf4ff;opacity:1}
+@property --sky-top{syntax:"<color>";inherits:true;initial-value:#8fd6f8}
+@property --sky-low{syntax:"<color>";inherits:true;initial-value:#d8f2fd}
+html.sky-fading .sky__cloud{transition:opacity .5s linear}
+html.sky-fading .sky{transition:--sky-top .5s linear,--sky-low .5s linear}
+html.sky-live.night body .app-back,html.sky-live.night body .app-round{background:rgba(14,32,66,.82)!important}
+/* Letras que no se leían, medidas página por página. */
+html body .ti-service-facts span,html body .ti-order-head p,html body .profile-plan__label,html body .profile-plan__quota .profile-note,html body .profile-heading p,html body .app-page-heading p,html body .my-reviews__heading p{color:#fff!important;opacity:1!important}
+html body .ti-history-search input::placeholder{color:#45616f;opacity:1}
+html.night body .ti-history-search input::placeholder{color:#c4d8f0}
+html body #bubble small{color:#0b6a92!important}
+html:not(.night) body .head button{color:#0b6a92!important}
+html:not(.night) body .app-topbar-connect{color:#06486a!important}
+html.night body .campu-item-main strong,html.night body .campu-week-list .campu-course-head{color:#eaf4ff!important}
+html.sky-live.night body{--app-muted:#d3e3f8}
+/* Textos que aún quedaban justos: los que van sobre el cielo de noche y sobre tarjetas azules. */
+html.night body .profile-group__heading p,html.night body .connector-next p,html.night body .app-profes-ai__starters>p,html.night body .app-profes-ai__review-start{color:#fff!important;opacity:1!important}
+html body .campu-hero p{color:#fff!important;opacity:1!important}
+html body .profile-card.profile-plan{background:linear-gradient(170deg,#0f669f 0%,#0d558a 48%,#0a4272 100%)!important}
+html body .campu-chip small{color:#04121c!important;opacity:1!important}
+html body .campu-updates .campu-cal-day.outside{opacity:.7}
+html.night body .campu-home-label,html.night body .campu-moment h2,html.night body .campu-day h2,html.night body .campu-week h2{color:#eaf4ff!important}
+/* La luna pasa por detrás de los textos: de noche llevan una sombra que los separa. */
+html.sky-live.night body :is(h1,h2,h3,p){text-shadow:0 1px 3px rgba(5,14,32,.9),0 0 12px rgba(5,14,32,.85)}

@@ -1,22 +1,486 @@
 ---
-// La entrada de la app. En el celular abre en «Hoy» (tu semana y los accesos); en la
-// compu, en el chat de Campito, como antes. Los enlaces de marketing y del login siguen
-// apuntando a /app/, y las conversaciones guardadas viven en /app/asistente/.
+// La raíz de la app: lo que toca hoy (lee /api/app/proactive y no guarda nada) y todos los servicios a la vista.
+// De 6 p. m. a 6 a. m. el cielo se pone de noche; ?hora=21 sirve para probarlo.
+import Analytics from "../../components/Analytics.astro";
+import { HOME_ICONS } from "../../lib/home-icons.mjs";
+import { turnitinServiceEnabled, libraryServiceEnabled, classRecordingsEnabled } from "../../../feature-flags.mjs";
+
+type Service = { label: string; href: string; group: "estudiar" | "entregar" | "cuenta"; external?: boolean };
+const all: (Service | false)[] = [
+  classRecordingsEnabled && { label: "Mis clases", href: "/app/clases/", group: "estudiar" },
+  { label: "Entregas", href: "/app/novedades/", group: "entregar" },
+  turnitinServiceEnabled && { label: "Turnitin", href: "/app/turnitin/", group: "entregar" },
+  libraryServiceEnabled && { label: "Biblioteca", href: "/app/mi-biblioteca/", group: "estudiar" },
+  { label: "Conectar IA", href: "/app/copilot/", group: "estudiar" },
+  { label: "Profes", href: "/profes/", group: "estudiar" },
+  { label: "Mis reseñas", href: "/app/mis-resenas/", group: "cuenta" },
+  { label: "Mis horarios", href: "https://profes.campuscli.com/matricula", group: "estudiar" },
+  { label: "Campito en vivo", href: "/campito/", group: "estudiar" },
+  { label: "Mi plan", href: "/app/plus/", group: "cuenta" },
+  { label: "Invitar", href: "/api/app/invite/share/", group: "cuenta", external: true },
+  { label: "Guía", href: "/blackboard-mcp/", group: "cuenta" },
+  { label: "Ayuda", href: "https://wa.me/51946189585", group: "cuenta", external: true },
+];
+const services = all.filter((service): service is Service => Boolean(service));
+const icon = (name: string) => `<svg class="own" viewBox="0 0 48 49" aria-hidden="true">${HOME_ICONS[name as keyof typeof HOME_ICONS]}</svg>`;
+const line = {
+  person: "M12 12a4 4 0 100-8 4 4 0 000 8zM5 21a7 7 0 0114 0",
+  search: "M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4",
+  head: "M4 14v-2a8 8 0 0116 0v2M4 14h4v6H4zM16 14h4v6h-4z",
+  bell: "M6 16v-5a6 6 0 0112 0v5l2 2H4zM10 21h4",
+};
 ---
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
-<title>Campus</title>
-<script is:inline>
-  (function () {
-    var movil = window.matchMedia && window.matchMedia("(max-width: 700px)").matches;
-    location.replace((movil ? "/app/novedades/" : "/app/asistente/") + location.search + location.hash);
-  })();
-</script>
-<noscript><meta http-equiv="refresh" content="0; url=/app/asistente/"></noscript>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Inicio | Campus</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/app-sky.css">
+  <link rel="stylesheet" href="/app-sky-live.css?v=17">
+  <script is:inline src="/app-sky-live.js?v=17" defer></script>
+  <!-- Un enlace con pregunta o ancla sigue yendo al chat o al calendario, como antes. -->
+  <script is:inline>
+    (function () {
+      var own = location.search.slice(1).split("&").every(function (p) { return !p || /^(hora|dia|caso|ref|utm_[a-z]+)=/.test(p); });
+      if (!location.hash && own) return;
+      var mobile = window.matchMedia && window.matchMedia("(max-width: 700px)").matches;
+      location.replace((mobile ? "/app/novedades/" : "/app/asistente/") + location.search + location.hash);
+    })();
+    (function () {
+      var test = new URLSearchParams(location.search).get("hora");
+      // Con el cielo vivo cargado, él decide si es de noche: este reloj no lo pisa.
+      function paint() {
+        if (window.campusSky) return;
+        var hour = test === null ? new Date().getHours() : Number(test);
+        document.documentElement.classList.toggle("night", hour >= 18 || hour < 6);
+      }
+      paint();
+      setInterval(paint, 60000);
+    })();
+    // /app/ es para quien terminó el alta. Mientras se comprueba no se pinta nada; si en 10 s no hay respuesta, se muestra.
+    (function () {
+      var passed = false;
+      try { passed = sessionStorage.getItem("campus_home_ok") === "1"; } catch (e) {}
+      if (passed) return;
+      document.documentElement.classList.add("checking");
+      setTimeout(function () { document.documentElement.classList.remove("checking"); }, 10000);
+    })();
+  </script>
 </head>
-<body><a href="/app/asistente/">Abrir Campus</a></body>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="logo" href="/app/" aria-label="Campus, inicio"><i><img src="/assets/campus-logo.webp" alt=""></i><b>Campus</b></a>
+      <a class="round" href="/app/perfil/" aria-label="Mi perfil"><svg viewBox="0 0 24 24"><path d={line.person}></path></svg></a>
+      <label class="search"><svg viewBox="0 0 24 24"><path d={line.search}></path></svg><input id="q" type="search" placeholder="Buscar" aria-label="Buscar un servicio" autocomplete="off"></label>
+      <a class="round help" href="https://wa.me/51946189585" target="_blank" rel="noopener noreferrer" aria-label="Ayuda"><svg viewBox="0 0 24 24"><path d={line.head}></path></svg></a>
+      <a class="round" href="/app/novedades/?ver=avisos" aria-label="Avisos"><svg viewBox="0 0 24 24"><path d={line.bell}></path></svg></a>
+    </header>
+
+    <div class="cols">
+      <div class="left">
+        <div class="o1">
+          <h2 id="university">Tu universidad</h2>
+          <section class="card hero" aria-live="polite">
+            <div class="account">
+              <picture>
+                <source media="(prefers-reduced-motion: reduce)" srcset="/assets/campu/campito-clase-v1-256.webp">
+                <video autoplay muted loop playsinline poster="/assets/campu/campito-saludo-loop-480.webp" width="68" height="68" aria-label="Campito saluda"><source src="/assets/campu/campito-saludo-loop-480.mov" type='video/quicktime; codecs="hvc1"'><source src="/assets/campu/campito-saludo-loop-480.webm" type="video/webm"></video>
+              </picture>
+              <span id="hello">Hola</span>
+              <a id="bubble" hidden></a>
+            </div>
+            <h1 id="title">Mirando tu aula…</h1>
+            <p id="subtitle"></p>
+            <div class="two">
+              <button class="solid" id="go" type="button" hidden>Hacerlo</button>
+              <a class="solid" id="cta" hidden></a>
+              <a class="soft" id="all-tasks" href="/app/novedades/">Ver entregas ›</a>
+            </div>
+            <button class="change" id="change" type="button" hidden>Usar otra IA</button>
+          </section>
+        </div>
+        <section class="card o3" id="later" hidden><div class="head">Después</div><div id="rows"></div></section>
+      </div>
+
+      <div class="o2">
+        <h2>Sugeridos</h2>
+        <nav class="row" aria-label="Servicios sugeridos">
+          {services.slice(0, 6).map((service) => (
+            <a href={service.href}><span set:html={icon(service.label)} />{service.label}</a>
+          ))}
+        </nav>
+        <section class="card more">
+          <div class="head">Te podría interesar<button id="open" type="button">Ver todo ›</button></div>
+          <div class="banners">
+            <a class="banner pink" href="/api/app/invite/share/" target="_blank" rel="noopener"><i>Invita</i><b>Gana 7 días</b><img src="/assets/campu/campito-compartir-resultado.webp" alt=""></a>
+            <a class="banner violet" href="/campito/"><i>En vivo</i><b>Campito en tu clase</b><img src="/assets/campu/campito-clase-v1-256.webp" alt=""></a>
+            <a class="banner yellow" id="summer" href="/upc/verano-2027/matricula/" hidden><i>Verano 2027</i><b>Cómo matricularte</b><img src="/assets/campu/campito-tesis-v1-256.webp" alt=""></a>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="bar">
+    <a class="ask" href="/app/asistente/"><Fragment set:html={icon("Preguntar")} />Preguntar</a>
+    <a class="run" href={classRecordingsEnabled ? "/app/clases/" : "/app/novedades/"}><Fragment set:html={icon(classRecordingsEnabled ? "Repasar" : "Entregas")} />{classRecordingsEnabled ? "Repasar" : "Entregas"}</a>
+  </div>
+
+  <section class="all" id="all" aria-label="Todos los servicios" hidden>
+    <div>
+      <div class="head">Todos los servicios<button id="close" type="button">Cerrar ✕</button></div>
+      <div class="chips">
+        <button class="on" type="button" data-f="">Ver todo</button>
+        <button type="button" data-f="estudiar">Estudiar</button>
+        <button type="button" data-f="entregar">Entregar</button>
+        <button type="button" data-f="cuenta">Mi cuenta</button>
+      </div>
+      <nav class="grid">
+        {services.map((service) => (
+          <a href={service.href} data-group={service.group} target={service.external ? "_blank" : undefined} rel={service.external ? "noopener noreferrer" : undefined}>
+            <span set:html={icon(service.label)} />{service.label}
+          </a>
+        ))}
+      </nav>
+    </div>
+  </section>
+
+  <dialog id="pick" aria-labelledby="pick-title">
+    <h3 id="pick-title">¿Cuál IA usas?</h3>
+    <button type="button" data-ai="chatgpt">ChatGPT</button>
+    <button type="button" data-ai="claude">Claude</button>
+    <button type="button" data-ai="gemini">Gemini</button>
+    <form method="dialog"><button class="x">Cerrar</button></form>
+  </dialog>
+  <dialog id="paste" aria-labelledby="paste-title">
+    <h3 id="paste-title">Pégalo en Gemini</h3>
+    <p id="paste-status"></p>
+    <textarea id="prompt" readonly rows="3" aria-label="Pedido para mi IA"></textarea>
+    <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Abrir Gemini</a>
+    <form method="dialog"><button class="x">Cerrar</button></form>
+  </dialog>
+
+  <script>
+    type Item = { course: string; title: string; dueAt?: string | null; from: string | null; done: boolean; studentAction: boolean };
+    const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const many = <T extends HTMLElement>(selector: string) => [...document.querySelectorAll<T>(selector)];
+    const day = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(date);
+    const AI_KEY = "campus_ia";
+    const LINKS: Record<string, string> = { chatgpt: "https://chatgpt.com/?q=", claude: "https://claude.ai/new?q=" };
+    let current: Item | null = null;
+
+    function when(item: Item) {
+      if (!item.dueAt && !item.from) return "Sin fecha";
+      const due = new Date(item.dueAt ?? `${item.from}T12:00:00-05:00`);
+      const time = item.dueAt ? ` ${new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hour12: false }).format(due)}` : "";
+      if (day(due) === day(new Date())) return `Hoy${time}`;
+      if (day(due) === day(new Date(Date.now() + 86400_000))) return `Mañana${time}`;
+      const week = new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", weekday: "long" }).format(due);
+      return week.charAt(0).toUpperCase() + week.slice(1);
+    }
+
+    const savedAi = () => { try { return localStorage.getItem(AI_KEY); } catch { return null; } };
+
+    async function send(ai: string) {
+      if (!current) return;
+      const text = `Usa Campus y ayúdame con «${current.title}» del curso ${current.course}.`;
+      el("change").hidden = false;
+      if (LINKS[ai]) return void window.open(LINKS[ai] + encodeURIComponent(text), "_blank", "noopener");
+      // Gemini no recibe el texto en el enlace: se copia y se abre aparte.
+      el<HTMLTextAreaElement>("prompt").value = text;
+      el("paste-status").textContent = "Ya copié tu pedido.";
+      el<HTMLDialogElement>("paste").showModal();
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        el("paste-status").textContent = "Copia este texto.";
+        el<HTMLTextAreaElement>("prompt").select();
+      }
+    }
+
+    function run(item: Item) {
+      current = item;
+      const ai = savedAi();
+      if (ai) void send(ai);
+      else el<HTMLDialogElement>("pick").showModal();
+    }
+
+    el("go").onclick = () => { if (current) run(current); };
+    el("change").onclick = () => el<HTMLDialogElement>("pick").showModal();
+    many("[data-ai]").forEach((button) => (button.onclick = () => {
+      try { localStorage.setItem(AI_KEY, button.dataset.ai!); } catch { /* Sin almacenamiento se vuelve a preguntar. */ }
+      el<HTMLDialogElement>("pick").close();
+      void send(button.dataset.ai!);
+    }));
+
+    /** Los textos del aula entran con textContent. */
+    function draw(items: Item[]) {
+      const [first, ...rest] = items;
+      current = first;
+      say(first.title, `${first.course} · ${when(first)}`);
+      el("go").hidden = false;
+      el("change").hidden = !savedAi();
+      el("later").hidden = !rest.length;
+      el("rows").replaceChildren(...rest.map((item) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "item";
+        button.innerHTML = "<span><b></b><small></small></span><em></em>";
+        button.querySelector("b")!.textContent = item.title;
+        button.querySelector("small")!.textContent = item.course;
+        button.querySelector("em")!.textContent = when(item);
+        button.onclick = () => run(item);
+        return button;
+      }));
+    }
+
+    function say(title: string, subtitle = "", cta?: { text: string; href: string }) {
+      el("title").textContent = title;
+      el("subtitle").textContent = subtitle;
+      const link = el<HTMLAnchorElement>("cta");
+      link.hidden = !cta;
+      el("all-tasks").hidden = cta?.href === "/app/novedades/";
+      if (cta) { link.textContent = cta.text; link.href = cta.href; }
+    }
+
+    async function read(path: string) {
+      const response = await fetch(`/api/app/proactive/${path}/`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(25000) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      return data;
+    }
+
+    type Session = { plan?: string; university?: { shortName?: string } };
+    const connect = "/api/app/auth/start/?connect=blackboard&return=%2Fapp%2F";
+    const reconnect = () => say("Vuelve a entrar a tu universidad", "Tu sesión venció y no puedo mirar tu aula.", { text: "Reconectar", href: connect });
+    const needsPlus = () => say("Revisar tu aula es de Plus", "Actívalo y te aviso qué entregar sin que preguntes.", { text: "Ver Plus", href: "/app/plus/" });
+
+    type Notice = { id: string; title: string; read?: boolean; priority?: boolean; createdAt?: string };
+    const RECENT = 3 * 86400_000; // Lo más viejo sigue en la lista, pero Campito ya no lo anuncia.
+
+    /** Campito dice en su globo lo que te dejó sin leer; sin nada, saluda. */
+    async function news() {
+      const fresh: Notice[] = ((await read("notices")).notices ?? []).filter((notice: Notice) =>
+        !notice.read && !(Date.now() - Date.parse(notice.createdAt ?? "") > RECENT));
+      const bubble = el<HTMLAnchorElement>("bubble");
+      bubble.hidden = !fresh.length;
+      el("hello").hidden = Boolean(fresh.length);
+      if (!fresh.length) return;
+      // Lo importante primero y, entre iguales, lo más reciente: el resto solo se cuenta.
+      const [top, ...more] = fresh.sort((a, b) => Number(Boolean(b.priority)) - Number(Boolean(a.priority)) || (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+      bubble.textContent = top.title;
+      const rest = document.createElement("small");
+      rest.textContent = more.length ? `y ${more.length} más ›` : "Ver ›";
+      bubble.append(rest);
+      bubble.href = more.length ? "/app/novedades/?ver=avisos" : `/app/novedades/${encodeURIComponent(top.id)}/`;
+    }
+
+    // El primer análisis tarda: se vuelve a mirar solo, sin insistir para siempre.
+    let waits = 0;
+    function preparing(first: boolean) {
+      say(first ? "Estoy revisando tu aula" : "Estoy armando tu semana",
+        first ? "Es la primera vez. Sigue usando Campus y vuelve en un rato." : "Vuelve en un rato para ver qué toca.",
+        { text: "Ver mis entregas", href: "/app/novedades/" });
+      if (waits++ < 20) setTimeout(() => load(who).catch(retry), 30000);
+    }
+
+    let who: Session = {};
+    async function load(session: Session) {
+      who = session;
+      const status = await read("status");
+      if (status.status === "connection_required") return reconnect();
+      if (status.status === "access_required") return needsPlus();
+      if (!status.available) {
+        if (session.plan === "free") return needsPlus();
+        return say("Todavía no puedo revisar tu aula", "Entra a Entregas para ver qué falta.", { text: "Ver qué falta", href: "/app/novedades/" });
+      }
+      if (!status.preferences.enabled) return say("¿Miro tu aula por ti?", "Actívame una vez y no tienes que pedirme nada.", { text: "Activar", href: "/app/novedades/" });
+      // Los avisos se muestran aunque la semana todavía se esté armando.
+      news().catch(() => { /* Sin avisos, el inicio sigue igual. */ });
+      if (status.status === "preparing" && !status.lastSuccessAt) return preparing(true);
+
+      let week;
+      try {
+        week = await read("week");
+      } catch (error) {
+        const code = (error as Error).message;
+        if (code === "CONTEXT_NOT_READY" || code === "CONTEXT_CONNECTION_CHANGED") return preparing(!status.lastSuccessAt);
+        throw error;
+      }
+      const today = day(new Date());
+      const items: Item[] = (week.upcoming?.items ?? [])
+        .filter((item: Item) => !item.done && item.studentAction && (!item.dueAt || day(new Date(item.dueAt)) >= today))
+        .sort((a: Item, b: Item) => (a.dueAt ?? a.from ?? "9999").localeCompare(b.dueAt ?? b.from ?? "9999"))
+        .slice(0, 4);
+      if (!items.length) {
+        if (status.status === "partial" || week.coverage?.complete === false)
+          return say("No pude revisar todo", "No vi entregas, pero confírmalo en tu aula.", { text: "Ver mis entregas", href: "/app/novedades/" });
+        const at = week.lastCheckedAt ? new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", weekday: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(week.lastCheckedAt)) : "";
+        return say("Todo tranquilo", at ? `No veo entregas pendientes. Revisé el ${at}.` : "No veo entregas pendientes. Si algo cambia, lo verás aquí.");
+      }
+      draw(items);
+    }
+
+    const get = async (url: string) => {
+      const response = await fetch(url, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(20000) });
+      if (response.status === 401) return { authenticated: false };
+      if (!response.ok) throw new Error("UNAVAILABLE");
+      return response.json();
+    };
+    // Sin movimiento si el sistema lo pide: Campito se queda en su primera imagen.
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) document.querySelectorAll("video").forEach((video) => { video.autoplay = false; video.pause(); video.load(); });
+
+    const reveal = () => document.documentElement.classList.remove("checking");
+
+    /** Sin alta terminada (cuenta y universidad conectada, lo mismo que mira /empezar/) se vuelve allí. */
+    async function gate() {
+      const session = await get("/api/app/session/");
+      const connection = session.authenticated ? await get("/api/app/blackboard/connection/") : null;
+      if (connection?.status !== "connected") {
+        try { sessionStorage.removeItem("campus_home_ok"); } catch { /* Se vuelve a comprobar la próxima vez. */ }
+        location.replace("/empezar/" + location.search);
+        return null;
+      }
+      try { sessionStorage.setItem("campus_home_ok", "1"); } catch { /* Se vuelve a comprobar la próxima vez. */ }
+      return session;
+    }
+
+    /** El nombre y la universidad son solo para saludar. */
+    function greet(session: { banner?: { fullName?: string }; university?: { shortName?: string } }) {
+      const raw = session.banner?.fullName ?? "";
+      const first = (raw.includes(",") ? raw.split(",")[1] : raw).trim().split(/\s+/)[0];
+      if (first) el("hello").textContent = `Hola, ${first.charAt(0).toUpperCase()}${first.slice(1).toLowerCase()}`;
+      const university = session.university?.shortName;
+      if (university) el("university").textContent = `Tu ${university}`;
+      el("summer").hidden = university !== "UPC";
+    }
+
+    const retry = () => say("No pude mirar tu aula", "Inténtalo otra vez en un momento.", { text: "Reintentar", href: "/app/" });
+
+    gate().then(async (session) => {
+      if (!session) return;
+      greet(session);
+      reveal();
+      await load(session).catch((error: Error) => {
+        if (error.message === "LOGIN_REQUIRED" || error.message === "CONNECTION_REQUIRED") return location.replace("/empezar/");
+        retry();
+      });
+    }).catch(() => {
+      // Un fallo del servidor no es un alta sin terminar: no se manda a nadie a empezar de nuevo.
+      reveal();
+      retry();
+    });
+
+    const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    function filter(group: string, text: string) {
+      many<HTMLAnchorElement>(".grid a").forEach((link) => (link.hidden = Boolean(group && link.dataset.group !== group) || !plain(link.textContent ?? "").includes(plain(text.trim()))));
+      many(".chips button").forEach((button) => button.classList.toggle("on", button.dataset.f === group));
+    }
+    function show(on: boolean, belowSearch = false) {
+      el("all").hidden = !on;
+      el("all").classList.toggle("below", belowSearch);
+    }
+    const search = el<HTMLInputElement>("q");
+    search.oninput = () => { filter("", search.value); show(Boolean(search.value), true); };
+    el("open").onclick = () => { filter("", ""); show(true); };
+    el("close").onclick = () => { search.value = ""; show(false); };
+    many(".chips button").forEach((button) => (button.onclick = () => filter(button.dataset.f!, search.value)));
+    addEventListener("keydown", (event) => { if (event.key === "Escape") { search.value = ""; show(false); } });
+  </script>
+
+  <Analytics />
+
+  <style is:global>
+html.checking body{visibility:hidden}
+@font-face{font-family:Campus;src:url(/assets/fonts/GoogleSansFlex-Regular.woff2) format("woff2");font-weight:400}@font-face{font-family:Campus;src:url(/assets/fonts/GoogleSansFlex-SemiBold.woff2) format("woff2");font-weight:600 700}
+*{box-sizing:border-box;margin:0;padding:0}body{color:#06283a;font-family:Campus,system-ui,sans-serif;min-height:100vh}
+a{color:inherit;text-decoration:none}button,input{font-family:inherit;color:inherit;border:0}button{cursor:pointer;background:none}
+svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 24px 130px}
+header{display:flex;align-items:center;gap:12px;color:#fff}
+.logo{display:flex;align-items:center;gap:10px;flex:none;font-size:28px}.logo i{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:#fff}.logo img{width:36px;height:36px}.logo b{display:none}
+.round{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.2);flex:none;transition:transform .25s}.round:hover{transform:scale(1.1)}
+.search{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:52px;border-radius:99px;background:rgba(255,255,255,.2);padding:0 18px}.search input{flex:1;min-width:0;background:none;outline:none;color:#fff;font-size:19px}.search input::placeholder{color:#fff}
+h2{font-size:23px;color:#fff;margin:24px 4px 12px}
+.card{background:#fff;border-radius:28px;padding:24px;animation:up .6s cubic-bezier(.2,1.3,.4,1) backwards}
+.account{display:flex;align-items:center;gap:12px;font-size:20px}.account video{width:56px;height:56px;object-fit:contain}
+.big{font-size:34px;font-weight:700;margin:14px 0 4px;line-height:1.1}.card p{color:#4b6b7b;font-size:17px}
+/* Tarjeta de hoy: azul con volumen (luz arriba, base abajo) que se separa del cielo y deja resaltar los botones. */
+.hero{color:#fff;background:radial-gradient(85% 95% at 8% 0%,rgba(110,214,255,.2),transparent 62%),linear-gradient(170deg,#1474b4 0%,#0f5c94 48%,#0a4272 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.28),0 8px 0 #07335a,0 22px 36px rgba(11,58,102,.3)}
+.hero p{color:#cfeaf8}.hero .solid{color:#06283a}.hero .soft{background:#fff;color:#0b4f82}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+.solid,.soft{display:flex;align-items:center;justify-content:center;height:58px;border-radius:18px;font-size:20px;font-weight:600;transition:transform .15s}
+.solid{background:#ffcc33;box-shadow:0 5px 0 #c9960a}.soft{background:#e7f6fc;color:#1489b2}.solid:hover,.soft:hover{transform:translateY(-3px)}
+.row{display:flex;gap:12px;overflow-x:auto;padding:16px 8px 8px;margin:-16px -8px 0;scrollbar-width:none}.row a{flex:0 0 92px}
+.row a,.grid a{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;font-size:16px;font-weight:600;animation:pop .5s cubic-bezier(.2,1.6,.4,1) backwards;animation-delay:calc(var(--n)*.04s)}
+.row a{color:#fff}
+.row span,.grid span{display:grid;place-items:center;width:80px;height:80px;border-radius:26px;background:var(--bg);transition:transform .3s cubic-bezier(.3,1.8,.5,1)}
+.row span{background:#fff}.row span svg,.grid span svg{width:52px;height:52px;fill:initial;stroke:none}.row a:hover span,.grid a:hover span{transform:translateY(-7px) rotate(-6deg)}
+.more{margin-top:22px}.head{display:flex;justify-content:space-between;align-items:center;font-size:21px;font-weight:600}.head button{color:#1489b2;font-size:17px;font-weight:600}
+.banners{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:14px;overflow-x:auto;padding:10px 6px 6px;margin:6px -6px -6px;scrollbar-width:none}
+.banner{display:flex;flex-direction:column;justify-content:space-between;gap:10px;height:150px;border-radius:22px;padding:18px;font-size:21px;font-weight:700;line-height:1.15;position:relative;overflow:hidden;transition:transform .3s}
+.banner:hover{transform:translateY(-6px)}.banner i{align-self:flex-start;font-style:normal;font-size:13px;background:#06283a;color:#fff;border-radius:99px;padding:5px 11px}.banner img{position:absolute;right:-8px;bottom:-10px;width:104px;height:104px;object-fit:contain}.banner b{max-width:70%}
+.item{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;padding:15px 0;border-bottom:2px solid #edf4f6;transition:transform .25s}.item:hover{transform:translateX(6px)}
+.item b{display:block;font-size:19px}.item small{font-size:15px;color:#4b6b7b}.item em{font-style:normal;font-weight:600;font-size:15px;border-radius:99px;padding:6px 12px;background:#dff4fb;white-space:nowrap}.item.hot em{background:#ffcc33}
+.tasks{margin-top:22px}
+.bar{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:10px 18px 14px;background:#fff;box-shadow:0 -6px 20px rgba(6,40,58,.15);z-index:5}
+.bar a,.bar button{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:16px;font-size:18px;font-weight:700}
+.cols{display:flex;flex-direction:column}.left{display:contents}.o1{order:1}.o2{order:2;min-width:0}.o3{order:3}
+.ask{border:2px solid #1489b2;color:#1489b2}.run{background:#1489b2;color:#fff}
+.all{position:fixed;inset:0;background:#fff;z-index:10;overflow:auto;padding:24px;animation:up .4s cubic-bezier(.2,1.1,.4,1)}.all>div{max-width:760px;margin:0 auto}
+.chips{display:flex;gap:10px;overflow-x:auto;padding:4px 0 24px}.chips button{flex:none;background:#e7f6fc;border-radius:99px;padding:11px 20px;font-size:17px;font-weight:600}.chips button.on{background:#1489b2;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:26px 10px}
+@keyframes pop{from{opacity:0;transform:scale(.3)}}@keyframes up{from{opacity:0;transform:translateY(60px)}}
+dialog{margin:auto;border:0;border-radius:32px;padding:30px;width:min(92vw,420px);text-align:center;color:#06283a}dialog::backdrop{background:rgba(6,40,58,.6)}dialog h3{font-size:26px;margin-bottom:12px}dialog [data-ia]{display:block;width:100%;margin-top:12px;background:#dff4fb;border-radius:99px;padding:17px;font-size:21px;font-weight:600}.x{margin-top:14px;font-size:17px}
+[hidden]{display:none!important}
+@media(max-width:899px){.help{display:none}}
+@media(min-width:900px){
+ .logo{margin-right:12px}.logo b{display:block}.search{max-width:560px;margin:0 auto}
+ .cols{display:grid;grid-template-columns:420px minmax(0,1fr);gap:28px;align-items:start}.left{display:block}
+ .row{display:grid;grid-template-columns:repeat(6,1fr);overflow:visible}.more{margin-top:26px}.tasks{margin-top:22px}
+ .bar{left:auto;right:28px;bottom:28px;width:370px;border-radius:28px;padding:14px}
+ .wrap{padding-bottom:60px}
+}
+.card:not(.hero),.row span,.round,.search,.logo i{box-shadow:0 8px 24px rgba(11,58,102,.14)}
+h2,.row a,header,.search input{color:#06283a}.search input::placeholder{color:#06283a}.round,.search{background:#fff}
+/* Noche: mismo cielo, a oscuras */
+html.night body{color:#eaf4ff}
+html.night h2,html.night .row a,html.night header,html.night .search input{color:#eaf4ff}
+html.night .search input::placeholder{color:#cfe2f7}
+html.night .round,html.night .search{background:rgba(255,255,255,.14);box-shadow:none}
+html.night .card:not(.hero),html.night .bar,html.night .all{background:#132a4c;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+/* Campito es celeste: sobre el azul necesita un círculo claro para verse. */
+.hero video{object-fit:contain;vertical-align:middle;margin-right:12px;box-sizing:border-box;width:68px;height:68px;padding:5px;border-radius:50%;background:#fff;box-shadow:0 4px 0 rgba(3,30,55,.25)}
+html.night .hero{background:radial-gradient(85% 95% at 8% 0%,rgba(120,220,255,.2),transparent 62%),linear-gradient(170deg,#1b6fae 0%,#175f97 48%,#12497c 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.3),0 8px 0 #0a2f55,0 22px 40px rgba(0,0,0,.5)}
+html.night .row span,html.night .grid span{background:#e8f2fb!important}
+html.night .item{border-color:#223f68}html.night .item small{color:#a9c4e2}
+html.night .item em{background:#21436f;color:#eaf4ff}
+html.night .head button,html.night .ask{color:#7fd8ff}html.night .ask{border-color:#7fd8ff}
+html.night .banner{filter:brightness(.9);color:#06283a}
+html.night .chips button{background:#21436f}html.night .chips button.on{background:#22b8ec;color:#06283a}
+.account picture{display:flex}.account img{width:56px;height:56px;object-fit:contain}
+.hero h1{font-size:34px;line-height:1.1;margin:14px 0 4px;overflow-wrap:anywhere}
+.two{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.change{margin-top:14px;color:#cfeaf8;font-size:15px;text-decoration:underline}
+.banner.pink{background:#ffe1e8}.banner.violet{background:#ece5ff}.banner.yellow{background:#fff3c4}
+.card.o3{margin-top:28px}.head{gap:12px}.all>div>.head{margin-bottom:18px}.all.below{top:90px}
+.item b,.item small{overflow-wrap:anywhere}
+#bubble{position:relative;font-size:15px;font-weight:600;background:#fff;color:#0b4f82;border-radius:18px;padding:10px 14px;animation:pop .5s cubic-bezier(.2,1.6,.4,1) backwards}
+#bubble small{display:block;margin-top:2px;font-size:13px;color:#1489b2}
+#bubble:before{content:"";position:absolute;left:-6px;top:50%;margin-top:-6px;border:6px solid transparent;border-left:0;border-right-color:#fff}
+.own{width:52px;height:52px;fill:initial;stroke:none}
+.bar .own{width:30px;height:30px}.bar .ask{border:0;background:#fff;color:#0b4f82;box-shadow:inset 0 0 0 2px #bfe3f4,0 6px 0 #a9d3e8}.bar .run{background:linear-gradient(170deg,#1474b4,#0b4f82);color:#fff;box-shadow:inset 0 2px 0 rgba(255,255,255,.25),0 6px 0 #07335a}
+.bar a{transition:transform .15s}.bar a:hover{transform:translateY(-2px)}.bar a:active{transform:translateY(5px)}
+html.night .bar .ask{background:#e8f2fb;color:#0b4f82;box-shadow:0 6px 0 #9db9d8}html.night .bar .run{background:linear-gradient(170deg,#2180c2,#15598f);box-shadow:inset 0 2px 0 rgba(255,255,255,.3),0 6px 0 #0a2f55}
+dialog a{display:inline-block;margin-top:12px;color:#1489b2;font-weight:600;font-size:19px}
+textarea{width:100%;margin-top:12px;padding:10px;border:2px solid #cbdde3;border-radius:14px;font:inherit}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+   @media(max-width:420px){.search{gap:6px;padding:0 12px}.search input{width:100%;text-overflow:ellipsis}}
+</style>
+</body>
 </html>

@@ -30,7 +30,7 @@ export default function MarketingAccountPreference(){
   if(guest)return null;
   return <section className="profile-card app-account-preference app-marketing-preference" id="privacidad" aria-labelledby="marketing-preference-title">
     <label className="app-account-preference__choice" htmlFor={id}>
-      <span id="marketing-preference-title">Medición de anuncios</span>
+      <span id="marketing-preference-title">Ayudar a medir nuestros anuncios</span>
       <input id={id} type="checkbox" role="switch" aria-describedby={`${id}-details`} checked={value===true} disabled={value===null||saving||blocked} onChange={async event=>{
         const enabled=event.target.checked,previous=value,version=generation.current;
         setValue(enabled);setSaving(true);setStatus('');
@@ -41,8 +41,8 @@ export default function MarketingAccountPreference(){
         finally{if(version===generation.current)setSaving(false);}
       }}/>
     </label>
-    <p id={`${id}-details`}>Si la activas, Campus comparte con Meta tu registro y los pasos de compra de Plus para medir anuncios. Tus datos académicos quedan fuera.</p>
-    <a className="app-text-link" href="/privacidad/#anuncios">Más sobre la medición de anuncios</a>
+    <p id={`${id}-details`}>Si lo activas, le avisamos a Meta (Facebook e Instagram) tu registro y los pasos de compra de Plus, para saber qué anuncios funcionan. Tus datos académicos no se envían.</p>
+    <a className="app-text-link" href="/privacidad/#anuncios">Ver qué datos se comparten</a>
     <p role="status" aria-live="polite">{blocked?'Tu navegador ha pedido desactivar esta medición.':status||(value===null?'Consultando tu preferencia…':saving?'Guardando…':'')}</p>
     {value===null&&status?<button className="app-button app-button--secondary" type="button" onClick={()=>setRetry(n=>n+1)}>Volver a intentar</button>:null}
   </section>;

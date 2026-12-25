@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { clock, duration, groupByDay, highlight, limaDate, limaTime, scrollBehavior, sessionStateLabel, turns, type LiveEntry } from '../lib/campu-live-notes';
 import { track } from '../scripts/analytics';
 import TranscriptDownload from './TranscriptDownload';
+import ClassFiles from './ClassFiles';
+import { classDay, courseKey } from '../lib/class-day';
 
 // Clases de UClass que escuchó la extensión Campito, leídas con la cookie de Campus.
 // Mismo diseño que los apuntes de la extensión: Resumen, Transcripción y Pregúntale a Campito.
@@ -41,14 +43,14 @@ function Highlighted({ text, query }: { text: string; query: string }) {
 }
 
 /** Lo que Mis clases necesita saber de esta lista para decidir qué pestaña mostrar primero. */
-export type UClassSummary = { loaded: boolean; count: number; latest?: string; failed?: boolean };
+export type UClassSummary = { loaded: boolean; count: number; latest?: string; failed?: boolean; classes?: { id: string; course: string; at?: string }[] };
 /** Clases que se muestran antes de «Ver más»: con un ciclo completo la lista pasa de 20. */
 const PAGE = 8;
 /** Si la lista no responde en este tiempo, Mis clases sigue sin ella en vez de quedarse esperando. */
 const LIST_TIMEOUT_MS = 15_000;
 const when = (s: LiveSession) => s.recordedAt ?? s.createdAt;
 
-export default function UClassNotes({ hidden = false, onSummary }: { hidden?: boolean; onSummary?: (summary: UClassSummary) => void }) {
+export default function UClassNotes({ owner, hidden = false, course, onSummary }: { owner?: string | null; hidden?: boolean; course?: string; onSummary?: (summary: UClassSummary) => void }) {
   const [sessions, setSessions] = useState<LiveSession[] | null>(null), [listFailed, setListFailed] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const report = useRef(onSummary), focusFrom = useRef<number | null>(null);
@@ -79,7 +81,7 @@ export default function UClassNotes({ hidden = false, onSummary }: { hidden?: bo
   useEffect(() => {
     if (!sessions) return;
     const latest = sessions.map(when).filter((at): at is string => Boolean(at)).sort().pop();
-    report.current?.({ loaded: true, count: sessions.length, latest, failed: listFailed });
+    report.current?.({ loaded: true, count: sessions.length, latest, failed: listFailed, classes: sessions.map(s => ({ id: s.id, course: s.course, at: when(s) })) });
   }, [sessions, listFailed]);
   useEffect(() => {
     if (!showAll || focusFrom.current === null) return;
@@ -278,8 +280,9 @@ export default function UClassNotes({ hidden = false, onSummary }: { hidden?: bo
   const stamp = (ms: number) => <button type="button" className="campu-ts" title="Ver en la transcripción" onClick={() => jumpTo(ms)}>{clock(ms)}</button>;
   const coverage = data?.coverage;
   // Las primeras clases a la vista; la que está abierta nunca se esconde tras «Ver más».
-  const openIndex = sessions.findIndex((s) => s.id === openId);
-  const visible = showAll ? sessions : sessions.slice(0, Math.max(PAGE, openIndex + 1));
+  const inCourse = course ? sessions.filter((s) => courseKey(s.course) === course) : sessions;
+  const openIndex = inCourse.findIndex((s) => s.id === openId);
+  const visible = showAll ? inCourse : inCourse.slice(0, Math.max(PAGE, openIndex + 1));
 
   const notes = <section id={`campu-detail-${openId}`} className="classes-detail campu-notes" aria-labelledby="campu-notes-title">
       <div className="campu-head">
@@ -287,11 +290,10 @@ export default function UClassNotes({ hidden = false, onSummary }: { hidden?: bo
         <div className="campu-meta">
           {data ? <>
             {coverage?.lastReceivedMs ? <span>{duration(coverage.lastReceivedMs)} de clase</span> : null}
-            <span>{coverage?.pending ? `Escribiendo… faltan ${coverage.pending} fragmentos` : 'Texto al día'}</span>
+            {coverage?.pending ? <span>Escribiendo… faltan {coverage.pending} fragmentos</span> : null}
           </> : <span>{sessions[openIndex] ? limaDate(when(sessions[openIndex])) : ''}</span>}
           <div className="campu-head-actions">
             {data && share.known && <button type="button" className="app-button app-button--secondary campu-share-button" aria-expanded={share.open} onClick={() => share.open ? setShare((s) => ({ ...s, open: false })) : startShare()}>{share.url ? 'Compartida' : 'Compartir'}</button>}
-            <button type="button" className="classes-delete campu-close" onClick={hide}>Ocultar <span aria-hidden="true">▲</span></button>
           </div>
         </div>
       </div>
@@ -398,10 +400,12 @@ export default function UClassNotes({ hidden = false, onSummary }: { hidden?: bo
         </form>
       </div>}
 
+      {owner && openId && <ClassFiles owner={owner} classId={openId} />}
+
       <details className="campu-details">
         <summary>Detalles de la captura</summary>
         {coverage && <p>Audio recibido hasta {clock(coverage.lastReceivedMs)} · texto hasta {clock(coverage.lastTranscribedMs)} · {coverage.pending} pendientes · {coverage.failed} sin transcribir · {coverage.gaps.length} cortes.</p>}
-        <p className="campu-muted">Texto y resumen automáticos, pendientes de revisión. Los nombres salen del indicador visible de UClass: son probables, no una verificación de quién habló. Para eliminar esta clase, usa los apuntes de la extensión.</p>
+        <p className="campu-muted">Texto y resumen automáticos, pendientes de revisión. Los nombres salen del indicador visible de la sala: son probables, no una verificación de quién habló. Para eliminar esta clase, usa los apuntes de la extensión.</p>
       </details>
     </section>;
 
@@ -415,12 +419,12 @@ export default function UClassNotes({ hidden = false, onSummary }: { hidden?: bo
         return <li key={s.id} id={`campu-row-${s.id}`} className="classes-row campu-row" data-status={live ? 'live' : 'ready'} data-open={isOpen}>
           <button type="button" className="classes-row__open" aria-expanded={isOpen} aria-controls={isOpen ? `campu-detail-${s.id}` : undefined}
             onClick={() => isOpen ? close() : open(s.id)}>
-            <span className="classes-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="13" height="14" rx="2.5" /><path d="M16 10.5l5-3v9l-5-3" /></svg></span>
+            {when(s) ? <span className="classes-row__icon cq-day" aria-hidden="true"><small>{classDay(when(s)!).week}</small><b>{classDay(when(s)!).number}</b></span> : <span className="classes-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="13" height="14" rx="2.5" /><path d="M16 10.5l5-3v9l-5-3" /></svg></span>}
             <span className="classes-row__body">
-              <span className="classes-row__title">{s.course}</span>
+              <span className="classes-row__title">{when(s) && <em className="cq-when">{classDay(when(s)!).name} {classDay(when(s)!).number} {classDay(when(s)!).month}</em>}{course && when(s) ? null : s.course}</span>
               <span className="classes-row__meta">
                 <span className="classes-row__fact"><svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>{limaTime(when(s))}</span>
-                <span className="classes-row__fact">UClass</span>
+                <span className="classes-row__fact">Campito</span>
                 {live && <span className="campu-state" data-live={String(s.state === 'listening')}>{sessionStateLabel(s.state)}</span>}
               </span>
             </span>
@@ -430,6 +434,6 @@ export default function UClassNotes({ hidden = false, onSummary }: { hidden?: bo
         </li>;
       })}</ul>
     </div>)}
-    {visible.length < sessions.length && <button type="button" className="classes-more" onClick={() => showMore(visible.length)}>Ver {sessions.length - visible.length} clases más</button>}
+    {visible.length < inCourse.length && <button type="button" className="classes-more" onClick={() => showMore(visible.length)}>Ver {inCourse.length - visible.length} clases más</button>}
   </div>;
 }

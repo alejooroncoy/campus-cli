@@ -1,0 +1,288 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { HOME_ICONS } from '../lib/home-icons.mjs';
+
+// Tu biblioteca: apuntes con curso y profe, subir y compartir, y puntos con canjes.
+// Usa la API de la biblioteca; el saldo y los canjes los decide el servidor.
+type Status = 'draft' | 'pending' | 'published' | 'rejected' | 'withdrawn';
+type Work = { id: string; revision: number; status: Status; note?: string; data: { title: string; professor: string }; course: { name: string }; files: { id: string; name: string }[] };
+type Prize = { id: string; name: string; cost: number; image: string };
+type Points = {
+  balance: number; classmates: number; fromDownloads: number; downloads: Record<string, number>;
+  approved: { workId: string; title: string; points: number; at: string }[];
+  redemptions: { id: string; name: string; cost: number; status: string; at: string }[];
+  prizes: Prize[];
+};
+type Course = { id: number; name: string; university: string };
+type ClassSession = { id: string; course: string; recordedAt?: string };
+type Tab = 'apuntes' | 'subir' | 'puntos';
+
+const CHIPS: Record<Status, [string, string]> = { draft: ['Solo tú', ''], pending: ['En revisión', 'is-wait'], published: ['Compartido', 'is-shared'], rejected: ['Por corregir', 'is-wait'], withdrawn: ['Solo tú', ''] };
+const KINDS = [['apuntes', 'Apuntes'], ['resumen', 'Resumen'], ['practica', 'Práctica'], ['trabajo', 'Trabajo'], ['proyecto', 'Proyecto']] as const;
+const MAX_FILE = 5 * 1024 * 1024, MAX_TOTAL = 12 * 1024 * 1024;
+
+class RequestError extends Error { constructor(message: string, readonly status: number) { super(message); } }
+async function request<T>(path: string, body?: unknown): Promise<T> {
+  const response = await fetch(path, {
+    method: body === undefined ? 'GET' : 'POST', credentials: 'same-origin', cache: 'no-store',
+    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(60000),
+  });
+  const value = await response.json().catch(() => null);
+  if (!response.ok || !value) throw new RequestError(value?.error ?? 'No pudimos conectar. Inténtalo de nuevo.', response.status);
+  return value as T;
+}
+const library = <T,>(path: string, body?: unknown) => request<T>('/api/app/library/' + path, body);
+const base64 = (file: File) => new Promise<string>((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+  reader.onerror = () => reject(new Error('No pudimos leer el archivo.'));
+  reader.readAsDataURL(file);
+});
+// Para comparar nombres sin fijarse en tildes, mayúsculas ni espacios.
+const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const unique = <T,>(items: T[], key: (item: T) => string) => [...new Map(items.map(item => [key(item), item] as const).reverse()).values()].reverse();
+const day = (value?: string) => value ? new Date(value).toLocaleDateString('es-PE', { day: 'numeric', month: 'short', timeZone: 'America/Lima' }) : '';
+const Art = ({ name }: { name: keyof typeof HOME_ICONS }) => <svg viewBox="0 0 48 49" aria-hidden="true" dangerouslySetInnerHTML={{ __html: HOME_ICONS[name] }} />;
+
+export default function MiBiblioteca() {
+  const [tab, setTab] = useState<Tab>('apuntes');
+  const [works, setWorks] = useState<Work[] | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [points, setPoints] = useState<Points | null>(null);
+  const [pointsError, setPointsError] = useState('');
+  const [classes, setClasses] = useState<ClassSession[]>([]);
+  const [name, setName] = useState('');
+  const [guest, setGuest] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sharing, setSharing] = useState<string | null>(null);
+  const [party, setParty] = useState(false);
+  const redemption = useRef<{ prize: string; id: string } | null>(null);
+
+  async function loadWorks(next = 1) {
+    try {
+      const data = await library<{ works: Work[]; hasMore: boolean }>('mine?page=' + next);
+      setWorks(current => next === 1 ? data.works : [...(current ?? []), ...data.works]);
+      setHasMore(data.hasMore); setPage(next); setError('');
+    } catch (failure) {
+      if ((failure as RequestError).status === 401) setGuest(true);
+      else setError((failure as Error).message);
+    }
+  }
+  const loadPoints = () => library<Points>('points').then(data => { setPoints(data); setPointsError(''); }, failure => setPointsError((failure as Error).message));
+
+  useEffect(() => {
+    void loadWorks();
+    void loadPoints();
+    void request<{ sessions?: ClassSession[] }>('/api/app/live-classes/web/context/', {}).then(data => setClasses((data.sessions ?? []).slice(0, 5)), () => {});
+    void request<{ name?: string }>('/api/app/session/').then(data => setName(data.name?.split(' ')[0] ?? ''), () => {});
+  }, []);
+
+  function show(next: Tab) { setParty(false); setTab(next); setNotice(''); setError(''); }
+
+  async function change(work: Work, action: 'submit' | 'withdraw') {
+    setBusy(true); setError('');
+    try {
+      await library(`works/${work.id}/${action}`, action === 'submit' ? { revision: work.revision, publishConsent: true, rightsConsent: true } : { revision: work.revision });
+      setSharing(null);
+      if (action === 'submit') setParty(true); else setNotice('Ya solo lo ves tú.');
+    } catch (failure) { setError((failure as Error).message); }
+    await loadWorks();
+    setBusy(false);
+  }
+
+  async function redeem({ id: prize, name: prizeName, cost }: Prize) {
+    if (!window.confirm(`¿Canjear ${prizeName} por ${cost} puntos?`)) return;
+    // El mismo identificador en un reintento, para no canjear dos veces.
+    if (redemption.current?.prize !== prize) redemption.current = { prize, id: crypto.randomUUID() };
+    setBusy(true); setNotice(''); setError('');
+    try {
+      setPoints(await library<Points>('points/redeem', { prize, requestId: redemption.current.id }));
+      redemption.current = null;
+      setNotice(prize === 'preguntas' ? 'Listo: ya tienes 5 preguntas más.' : 'Pedido. Te escribimos a tu correo para entregarlo.');
+    } catch (failure) { setError((failure as Error).message); }
+    setBusy(false);
+  }
+
+  if (guest) return <div className="mybib-empty"><p>Entra con tu cuenta para ver tus apuntes.</p><a className="mybib-main" href="/app/perfil/">Entrar</a></div>;
+
+  if (party) return <Party onMore={() => show('subir')} onBack={() => show('apuntes')} />;
+
+  return <>
+    <div className="mybib-tabs" role="group" aria-label="Tu biblioteca">
+      {([['apuntes', 'Mis apuntes'], ['subir', 'Subir'], ['puntos', 'Mis puntos']] as const).map(([id, label]) =>
+        <button key={id} type="button" aria-pressed={tab === id} onClick={() => show(id)}>{label}</button>)}
+    </div>
+    <p className="mybib-notice" role="status">{notice}</p>
+    {error && <p className="mybib-notice is-error" role="alert">{error}</p>}
+
+    {tab === 'apuntes' && <section aria-label="Mis apuntes">
+      {!works ? <p className="mybib-rule">{error ? <button type="button" className="mybib-second" onClick={() => loadWorks()}>Reintentar</button> : 'Cargando…'}</p>
+        : !works.length ? <div className="mybib-empty"><Art name="Biblioteca" /><p>Todavía no tienes apuntes.</p><button type="button" className="mybib-main" onClick={() => show('subir')}>Subir el primero</button></div>
+          : <ul className="mybib-list">{works.map(work => <li key={work.id} className="mybib-card">
+            <div className="mybib-card__head">
+              <Art name="Biblioteca" />
+              <div><strong>{work.data.title}</strong><small>{[work.course.name, work.data.professor && `Prof. ${work.data.professor}`].filter(Boolean).join(' · ')}</small>
+                {!!points?.downloads[work.id] && <small>{points.downloads[work.id]} {points.downloads[work.id] === 1 ? 'compañero lo descargó' : 'compañeros lo descargaron'}</small>}</div>
+              <span className={`mybib-chip ${CHIPS[work.status][1]}`}>{CHIPS[work.status][0]}</span>
+            </div>
+            {work.status === 'rejected' && work.note && <p className="mybib-note">{work.note}</p>}
+            <div className="mybib-actions">
+              {work.files.map(file => <a key={file.id} className="mybib-second" href={`/api/app/library/works/${work.id}/files/${file.id}`} download>Abrir {file.name}</a>)}
+              {(work.status === 'draft' || work.status === 'rejected' || work.status === 'withdrawn') && sharing !== work.id && <button type="button" className="mybib-main" onClick={() => setSharing(work.id)}>Compartir</button>}
+              {(work.status === 'published' || work.status === 'pending') && <button type="button" className="mybib-second" disabled={busy} onClick={() => change(work, 'withdraw')}>Dejar de compartir</button>}
+            </div>
+            {sharing === work.id && <div className="mybib-confirm">
+              <p>¿Es tuyo y podemos publicarlo? Sin exámenes resueltos, archivos del profesor ni datos de otras personas.</p>
+              <div className="mybib-actions"><button type="button" className="mybib-main" disabled={busy} onClick={() => change(work, 'submit')}>Sí, compartir</button><button type="button" className="mybib-second" onClick={() => setSharing(null)}>No</button></div>
+            </div>}
+          </li>)}</ul>}
+      {hasMore && <button type="button" className="mybib-second mybib-more" onClick={() => loadWorks(page + 1)}>Ver más</button>}
+      {!!classes.length && <>
+        <h2>Clases que escuchó Campito</h2>
+        <ul className="mybib-list">{classes.map(item => <li key={item.id}><a className="mybib-row" href="/app/clases/"><Art name="Mis clases" /><div><strong>{item.course}</strong><small>{day(item.recordedAt)}</small></div><b aria-hidden="true">›</b></a></li>)}</ul>
+      </>}
+      <p className="mybib-rule"><a href="/biblioteca/">Ver apuntes de otros estudiantes</a></p>
+    </section>}
+
+    {tab === 'subir' && <Upload name={name} onDone={async shared => { await loadWorks(); setTab('apuntes'); if (shared) setParty(true); else setNotice('Guardado. Solo lo ves tú.'); }} />}
+
+    {tab === 'puntos' && <section aria-label="Mis puntos">
+      {!points ? <p className="mybib-rule">{pointsError || 'Cargando…'} {pointsError && <button type="button" className="mybib-second" onClick={() => loadPoints()}>Reintentar</button>}</p> : <>
+        <div className="mybib-wallet"><small>Tienes</small><p><b>{points.balance}</b> puntos</p><span>Ganas 10 al aprobar un apunte (hasta 3 por semana) y 5 por cada 10 compañeros que lo descargan.</span></div>
+        <h2>Canjear</h2>
+        <table className="mybib-prizes">
+          <thead><tr><th scope="col">Premio</th><th scope="col">Puntos</th><th scope="col"><span className="app-sr-only">Canjear</span></th></tr></thead>
+          <tbody>{points.prizes.map(prize => <tr key={prize.id}>
+            <th scope="row"><span><img src={prize.image} alt="" width="56" height="56" loading="lazy" /><span>{prize.name}{prize.cost > points.balance && <small>Te faltan {prize.cost - points.balance}</small>}</span></span></th>
+            <td>{prize.cost}</td>
+            <td><button type="button" className="mybib-main" disabled={busy || prize.cost > points.balance} aria-label={`Canjear ${prize.name}`} onClick={() => redeem(prize)}>Canjear</button></td>
+          </tr>)}</tbody>
+        </table>
+        <h2>Movimientos</h2>
+        {!points.approved.length && !points.redemptions.length && !points.fromDownloads ? <p className="mybib-rule">Todavía no tienes movimientos.</p> : <ul className="mybib-list">
+          {!!points.fromDownloads && <li className="mybib-row"><div><strong>{points.classmates} descargas de compañeros</strong><small>En total</small></div><b>+{points.fromDownloads}</b></li>}
+          {[...points.approved.map(item => ({ key: item.workId, title: `Aprobaron «${item.title}»`, at: item.at, value: `+${item.points}`, spent: false })),
+            ...points.redemptions.map(item => ({ key: item.id, title: `${item.name}${item.status === 'pending' ? ' (por entregar)' : item.status === 'rejected' ? ' (devuelto)' : ''}`, at: item.at, value: item.status === 'rejected' ? '0' : `−${item.cost}`, spent: true }))]
+            .sort((a, b) => b.at.localeCompare(a.at))
+            .map(move => <li key={move.key} className="mybib-row"><div><strong>{move.title}</strong><small>{day(move.at)}</small></div><b className={move.spent ? 'is-spent' : ''}>{move.value}</b></li>)}
+        </ul>}
+        <p className="mybib-rule">Los puntos no se pasan a otra persona. El Yape lo revisamos antes de enviarlo.</p>
+      </>}
+    </section>}
+  </>;
+}
+
+// Festejo al compartir. El confeti es solo adorno y se apaga si el sistema pide menos movimiento.
+function Party({ onMore, onBack }: { onMore: () => void; onBack: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { window.scrollTo(0, 0); heading.current?.focus({ preventScroll: true }); }, []);
+  return <div className="mybib-party">
+    <div className="mybib-confetti" aria-hidden="true">{Array.from({ length: 60 }, (_, i) => <i key={i} style={{
+      left: `${(i * 37) % 100}%`, background: ['#ffcc33', '#1fa855', '#22b8ec', '#ff6b6b', '#0b5d94'][i % 5],
+      animationDelay: `${(i % 12) * 0.12}s`, animationDuration: `${2.2 + (i % 5) * 0.35}s`,
+    }} />)}</div>
+    <img src="/assets/campu/campu-wave-v2-192.webp" alt="" width="128" height="128" />
+    <h2 ref={heading} tabIndex={-1}>¡Felicitaciones!</h2>
+    <p>Estamos revisando tu apunte. Cuando lo aprobemos verás «Compartido» y ganarás tus puntos.</p>
+    <button type="button" className="mybib-main mybib-wide" onClick={onMore}>Compartir otro</button>
+    <button type="button" className="mybib-second mybib-wide" onClick={onBack}>Ver mis apuntes</button>
+  </div>;
+}
+
+function Upload({ name, onDone }: { name: string; onDone: (shared: boolean) => void }) {
+  const [files, setFiles] = useState<File[]>([]);
+  const [title, setTitle] = useState('');
+  const [query, setQuery] = useState('');
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [course, setCourse] = useState<Course | null>(null);
+  const [professor, setProfessor] = useState('');
+  const [professors, setProfessors] = useState<{ id: number; name: string }[]>([]);
+  const [professorPicked, setProfessorPicked] = useState(false);
+  const [courseSearched, setCourseSearched] = useState(false);
+  const [kind, setKind] = useState<string>('apuntes');
+  const [author, setAuthor] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const attempt = useRef(crypto.randomUUID());
+  // Si guardar funcionó y compartir no, el reintento no crea un segundo apunte.
+  const saved = useRef<Work | null>(null);
+
+  useEffect(() => { if (name) setAuthor(current => current || name); }, [name]);
+  useEffect(() => {
+    setCourseSearched(false);
+    if (course || query.trim().length < 2) { setCourses([]); return; }
+    let live = true;
+    const timer = window.setTimeout(() => library<{ courses: Course[] }>('catalog?q=' + encodeURIComponent(query.trim()))
+      .then(data => { if (live) { setCourses(unique(data.courses, item => plain(item.name) + '|' + item.university).slice(0, 6)); setCourseSearched(true); } }, () => {}), 250);
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [query, course]);
+  useEffect(() => {
+    const typed = professor.trim();
+    if (professorPicked || (typed.length < 2 && !course)) { setProfessors([]); return; }
+    let live = true;
+    // Sin escribir, los profes del curso; al escribir, los de tu universidad. Sin lista se escribe a mano.
+    const path = typed.length >= 2 ? 'q=' + encodeURIComponent(typed) : 'courseId=' + course!.id;
+    const timer = window.setTimeout(() => request<{ professors: { id: number; name: string }[] }>('/api/app/profes/review-professors?' + path)
+      .then(data => { if (live) setProfessors(unique(data.professors ?? [], item => plain(item.name)).slice(0, 6)); }, () => { if (live) setProfessors([]); }), 250);
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [course, professor, professorPicked]);
+
+  function choose(list: FileList | null) {
+    const next = Array.from(list ?? []);
+    if (!next.length) return;
+    if (next.length > 3 || next.some(file => !/\.(pdf|docx|md)$/i.test(file.name) || file.size > MAX_FILE) || next.reduce((sum, file) => sum + file.size, 0) > MAX_TOTAL) {
+      setError('Hasta 3 archivos PDF, Word o Markdown, de 5 MB cada uno.'); return;
+    }
+    setError(''); setFiles(next); saved.current = null; attempt.current = crypto.randomUUID();
+    setTitle(current => current || next[0].name.replace(/\.[^.]+$/, '').slice(0, 160));
+  }
+
+  async function save(share: boolean) {
+    const missing = !files.length ? 'Elige un archivo.' : title.trim().length < 5 ? 'Ponle un título de al menos 5 letras.'
+      : !course ? 'Elige el curso.' : author.trim().length < 2 ? 'Escribe el nombre que verán los demás.'
+        : share && !consent ? 'Marca que es tuyo para compartirlo.' : '';
+    if (missing) { setError(missing); return; }
+    setBusy(true); setError('');
+    try {
+      const data = { courseId: course!.id, title: title.trim(), summary: '', kind, author: author.trim(), professor: professor.trim(), evaluator: '', period: '', stage: 'material', group: null, grade: null, feedback: '', rubricStatus: 'unavailable', rubricTitle: '', criteria: [] };
+      const payload = { requestId: attempt.current, data, files: await Promise.all(files.map(async file => ({ name: file.name, base64: await base64(file) }))) };
+      const previous = saved.current;
+      let { work } = previous ? await library<{ work: Work }>('works/' + previous.id, { ...payload, revision: previous.revision }) : await library<{ work: Work }>('works', payload);
+      saved.current = work;
+      if (share) await library(`works/${work.id}/submit`, { revision: work.revision, publishConsent: true, rightsConsent: true });
+      onDone(share);
+    } catch (failure) {
+      setError(saved.current && share ? `Quedó guardado solo para ti. ${(failure as Error).message}` : (failure as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return <form className="mybib-form" onSubmit={(event: FormEvent) => event.preventDefault()} noValidate>
+    <label className="mybib-drop"><Art name="Biblioteca" />
+      <strong>{files.length ? files.map(file => file.name).join(', ') : 'Elegir archivo'}</strong>
+      <small>PDF, Word o Markdown · hasta 5 MB</small>
+      <input type="file" className="app-sr-only" accept=".pdf,.docx,.md" multiple onChange={event => choose(event.target.files)} />
+    </label>
+    <label>Título<input value={title} maxLength={160} onChange={event => setTitle(event.target.value)} /></label>
+    {course ? <div className="mybib-field"><span>Curso</span><button type="button" className="mybib-picked" onClick={() => { setCourse(null); setProfessor(''); setProfessorPicked(false); }} aria-label={`Cambiar curso: ${course.name}`}><span>{course.name}<small>{course.university}</small></span><b aria-hidden="true">✕</b></button></div>
+      : <div className="mybib-field"><label>Curso<input value={query} autoComplete="off" placeholder="Escribe y elige tu curso" onChange={event => setQuery(event.target.value)} /></label>
+        {!!courses.length && <ul className="mybib-options" aria-label="Cursos encontrados">{courses.map(item => <li key={item.id}><button type="button" onClick={() => { setCourse(item); setQuery(''); }}>{item.name}<small>{item.university}</small></button></li>)}</ul>}
+        {courseSearched && !courses.length && <small className="mybib-hint">No encontramos ese curso. Prueba con otra palabra o su código.</small>}</div>}
+    <div className="mybib-field"><label>Profe<input value={professor} maxLength={160} autoComplete="off" placeholder="Escribe y elige a tu profe" onChange={event => { setProfessor(event.target.value); setProfessorPicked(false); }}
+      onBlur={() => { const same = professors.find(item => plain(item.name) === plain(professor)); if (same) setProfessor(same.name); }} /></label>
+      {!professorPicked && !!professors.length && <ul className="mybib-options" aria-label="Profes encontrados">{professors.map(item => <li key={item.id}><button type="button" onClick={() => { setProfessor(item.name); setProfessorPicked(true); }}>{item.name}</button></li>)}</ul>}
+    </div>
+    <div className="mybib-field"><span>¿Qué es?</span><div className="mybib-kinds" role="group" aria-label="Tipo">{KINDS.map(([id, label]) => <button key={id} type="button" aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>)}</div></div>
+    <label>Tu nombre público<input value={author} maxLength={60} onChange={event => setAuthor(event.target.value)} /></label>
+    <label className="mybib-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />Es mío y pueden publicarlo. Sin exámenes resueltos ni archivos del profesor.</label>
+    {error && <p className="mybib-notice is-error" role="alert">{error}</p>}
+    <div className="mybib-send">
+      <button type="button" className="mybib-main mybib-wide" disabled={busy} onClick={() => save(true)}>{busy ? 'Enviando…' : 'Compartir y ganar puntos'}</button>
+      <button type="button" className="mybib-second mybib-wide" disabled={busy} onClick={() => save(false)}>Guardar solo para mí</button>
+    </div>
+  </form>;
+}

@@ -25,8 +25,7 @@
 .plus-layout__aside:has([data-whatsapp-reminders][hidden]){display:none}
 .plus-ready-card{max-width:none;gap:14px}
 @media(min-width:960px){
-  .plus-layout:has([data-whatsapp-reminders]:not([hidden])):not(:has([data-plus-view="payment"]:not([hidden]))){grid-template-columns:minmax(0,1.15fr) minmax(300px,0.85fr)}
-  .plus-layout:not(:has([data-plus-view="payment"]:not([hidden]))) .plus-layout__aside .wa-card{grid-template-columns:1fr;gap:18px;align-items:start}
+  .plus-layout__aside .wa-card{grid-template-columns:1fr;gap:18px;align-items:start}
 }
 .plus-page .app-page-heading>p{max-width:68ch}
 .plus-page .app-button:not(.app-button--secondary){background:#173344;border-color:#173344;color:#fff}
@@ -130,4 +129,61 @@ body:has([data-plus-root]) .app-campito-pill{display:none!important}
   .plus-ready-card>[data-plus-ready-reservation],
   .plus-ready-card>.plus-overview{order:6}
   .plus-ready-card>.plus-account{order:7}
+}
+
+/* Mi suscripción corta: estado, fecha y un botón. */
+.plus-page .plus-subscription__head{align-items:center}
+.plus-page .plus-subscription__facts{display:block;padding:0;background:none;border:0}
+.plus-page .plus-subscription__facts[hidden]{display:none}
+.plus-page .plus-subscription__facts dt{font-size:15px}
+.plus-page .plus-subscription__facts dd{font-size:22px}
+.plus-page .plus-subscription__facts>div+div{margin-top:12px}
+/* El precio de renovar solo importa cuando ya se puede renovar. */
+.plus-page .plus-subscription:not(:has([data-plus-renew]:not([hidden]),[data-plus-renew-qr]:not([hidden]),[data-plus-renew-card]:not([hidden]))) .plus-subscription__facts>div+div{display:none}
+.plus-page .plus-layout__aside .wa-card .wa-card__preview{display:none}
+.plus-page .plus-includes{display:block}
+.plus-page .plus-includes ul{margin-top:14px}
+.plus-page .plus-support{display:grid;gap:10px;justify-items:center;text-align:center}
+.plus-page .plus-support__chat{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;box-sizing:border-box;min-height:56px;border-radius:20px;background:var(--app-paper,#fff);color:var(--app-ink,#06283a);font-size:16px;font-weight:700;text-decoration:none;box-shadow:var(--app-card-shadow,0 8px 24px rgba(11,58,102,.14))}
+
+/* Cambiar de plan: dos tarjetas grandes, y bajar solo explica qué pasa. */
+.plus-page .plus-change{width:min(420px,calc(100% - 32px));max-height:calc(100dvh - 32px);box-sizing:border-box;padding:20px;border:0;border-radius:28px;background:var(--app-paper,#fff);color:var(--app-ink,#06283a)}
+.plus-change::backdrop{background:rgba(6,30,50,.55)}
+.plus-page .plus-change>div{display:grid;gap:14px}
+.plus-page .plus-change .app-button{width:100%;justify-content:center}
+.plus-page .plus-option{display:grid;gap:10px;padding:16px;border:2px solid var(--app-line,#d2e1e7);border-radius:20px}
+.plus-page .plus-option--current{border-color:#ffcc33}
+.plus-page .plus-option__name{display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:700}
+.plus-page .plus-option__name span{padding:4px 10px;border-radius:999px;background:#ffcc33;color:#06283a;font-size:13px}
+.plus-page .plus-option__price:empty{display:none}
+.plus-page .plus-option ul{margin:0;padding-left:20px;display:grid;gap:6px;font-size:15px}
+.plus-page .plus-change__close{min-height:44px;border:0;background:none;color:var(--app-link,#1c5d86);font:inherit;font-weight:600;cursor:pointer}
+
+/* Planes lado a lado cuando entran, uno bajo otro en celular. */
+.plus-page .plus-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;align-items:stretch}
+.plus-page .plus-card{display:grid;gap:14px;align-content:start;padding:20px;border:2px solid transparent;border-radius:24px;background:var(--app-paper,#fff);box-shadow:var(--app-card-shadow,0 8px 24px rgba(11,58,102,.14))}
+.plus-page .plus-card--plus{border-color:#ffcc33}
+.plus-page .plus-card h2{font-size:20px}
+.plus-page .plus-card__price strong{font-size:36px;line-height:1.1}
+.plus-page .plus-card__price span{color:var(--app-muted,#506d7f);margin-left:2px}
+.plus-page .plus-card__current{display:flex;align-items:center;justify-content:center;min-height:46px;border:2px solid var(--app-line,#d2e1e7);border-radius:16px;color:var(--app-muted,#506d7f);font-weight:700}
+.plus-page .plus-card .app-button{width:100%;justify-content:center}
+.plus-page .plus-card ul{list-style:none;margin:0;padding:0;display:grid;gap:10px;font-size:15px}
+.plus-page .plus-card li{display:grid;grid-template-columns:18px 1fr;gap:8px}
+.plus-page .plus-card li::before{content:"✓";font-weight:700;color:#1fa855}
+.plus-page .plus-usage{display:grid;gap:8px;font-weight:700}
+.plus-page .plus-usage meter{width:100%;height:10px;appearance:none;border:0;border-radius:999px;background:var(--app-line,#d2e1e7)}
+.plus-page .plus-usage meter::-webkit-meter-bar{border:0;border-radius:999px;background:var(--app-line,#d2e1e7)}
+.plus-page .plus-usage meter::-webkit-meter-optimum-value{border-radius:999px;background:#1fa855}
+.plus-page .plus-usage meter::-moz-meter-bar{border-radius:999px;background:#1fa855}
+
+/* Con las tarjetas a la vista, la lista de «qué incluye» repetía lo mismo. */
+.plus-page:has([data-plus-card-plus]:not([hidden])) .plus-includes{display:none}
+@media(min-width:700px){
+  .plus-page .plus-subscription:has([data-plus-usage]:not([hidden])){grid-template-columns:1fr 1fr;column-gap:32px;align-items:center}
+  .plus-page .plus-subscription:has([data-plus-usage]:not([hidden])) .plus-subscription__head{grid-column:1;grid-row:1}
+  .plus-page .plus-subscription:has([data-plus-usage]:not([hidden])) .plus-subscription__facts{grid-column:1;grid-row:2}
+  .plus-page .plus-subscription:has([data-plus-usage]:not([hidden])) .plus-usage{grid-column:2;grid-row:1}
+  .plus-page .plus-subscription:has([data-plus-usage]:not([hidden])) .plus-actions{grid-column:2;grid-row:2}
+  .plus-page .plus-subscription:has([data-plus-usage]:not([hidden])) [data-plus-sub-rule]{grid-column:1/-1;grid-row:3}
 }

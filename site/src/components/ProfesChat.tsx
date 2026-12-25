@@ -15,7 +15,6 @@ import { readGuestUniversity, rememberGuestUniversity, refreshGuestUniversity, g
 import {assistantAccountView} from "../scripts/assistant-account";
 import {assistantLoginHref} from "../scripts/assistant-handoff";
 import { createConversationDrafts, restoreConversationDrafts, markGuestDraftHandoff, persistRejectedGuestDraft } from "../scripts/conversation-drafts";
-import { createPortal } from "react-dom";
 import MiupcReconnect from "./MiupcReconnect";
 import ChatMarkdown from "./ChatMarkdown";
 import ChatActivity, { activityLabels, appendActivity } from "./ChatActivity";
@@ -28,6 +27,7 @@ import { assignGuestSampleArm, guestSampleOffered } from "../scripts/guest-sampl
 import { takePrefilledQuestion } from "../scripts/prefilled-question";
 
 import { createConversationCache } from "../scripts/conversation-cache";
+import { HOME_ICONS } from "../lib/home-icons.mjs";
 
 type Access = "checking" | "ready" | "login" | "setup" | "unavailable";
 
@@ -104,13 +104,13 @@ function formatRelativeTime(iso: string): string {
 const getLoginUrl = () => assistantLoginHref(typeof window === 'undefined' ? '/app/asistente/' : window.location.pathname, typeof window === 'undefined' ? '' : window.location.search);
 const upcHintDismissedKey = "campus-profes-upc-hint-dismissed";
 const suggestions = [
-  { id: "professor_reviews", icon: "users", prompt: "¿Qué dicen los estudiantes de Luis Vives?" },
-  { id: "course_professors", icon: "book-open", prompt: "¿Qué profesores hay para Cálculo I?" },
-  { id: "grade_workbook", icon: "file-text", prompt: "Quiero un Excel para calcular mis promedios." },
+  { id: "professor_reviews", icon: "Profes", prompt: "¿Qué dicen los estudiantes de Luis Vives?" },
+  { id: "course_professors", icon: "Mis clases", prompt: "¿Qué profesores hay para Cálculo I?" },
+  { id: "grade_workbook", icon: "Mi plan", prompt: "Quiero un Excel para calcular mis promedios." },
 ] as const;
 const studySuggestions = [
-  {id:'study_plan',icon:'book-open',prompt:'Ayúdame a organizar mi semana de estudio.'},
-  {id:'academic_work',icon:'file-text',prompt:'¿Cómo puedo estructurar un trabajo académico?'},
+  {id:'study_plan',icon:'Mis horarios',prompt:'Ayúdame a organizar mi semana de estudio.'},
+  {id:'academic_work',icon:'Biblioteca',prompt:'¿Cómo puedo estructurar un trabajo académico?'},
   suggestions[2],
 ] as const;
 
@@ -755,7 +755,6 @@ export default function ProfesChat() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historySearch, setHistorySearch] = useState("");
   const [historySearchOpen, setHistorySearchOpen] = useState(false);
-  const [sidebarHosts, setSidebarHosts] = useState<{ actions: HTMLElement; history: HTMLElement } | null>(null);
   const mobileHistoryDialog = useRef<HTMLDialogElement>(null);
   const conversationDrafts = useRef(createConversationDrafts());
   const draftEditedBeforeSession = useRef(false);
@@ -783,12 +782,6 @@ export default function ProfesChat() {
     }
   };
   const activityHandler = useRef((value: string) => setActivitySteps(steps => appendActivity(steps, value)));
-
-  useEffect(() => {
-    const actions = document.getElementById("profes-sidebar-actions");
-    const history = document.getElementById("profes-sidebar-history");
-    if (actions && history) setSidebarHosts({ actions, history });
-  }, []);
 
   useEffect(() => {
     const dialog = mobileHistoryDialog.current;
@@ -1451,7 +1444,7 @@ export default function ProfesChat() {
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M16 3l5 5M10 14l3-1 9-9-4-4-9 9-1 5Z" /></svg>
         <span>Nueva consulta</span>
       </button>
-      <button type="button" className="app-profes-sidebar-search" aria-label="Buscar consultas" onClick={() => { if (historySearchOpen) setHistorySearch(""); setHistorySearchOpen(open => !open); requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".sidebar--profes .app-profes-history__search")?.focus()); }}>
+      <button type="button" className="app-profes-sidebar-search" aria-label="Buscar consultas" onClick={() => { if (historySearchOpen) setHistorySearch(""); setHistorySearchOpen(open => !open); requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#profes-history .app-profes-history__search")?.focus()); }}>
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5" /><path d="m16 16 5 5" /></svg>
       </button>
     </div>
@@ -1499,8 +1492,6 @@ export default function ProfesChat() {
 
   return (
     <div className="app-profes-layout">
-      {sidebarHosts ? createPortal(sidebarActions, sidebarHosts.actions) : null}
-      {sidebarHosts ? createPortal(historyContent, sidebarHosts.history) : null}
         <dialog ref={mobileHistoryDialog} id="profes-history" className="app-profes-history-dialog" aria-labelledby="profes-history-title" onCancel={event => { event.preventDefault(); closeHistory(); }} onClick={event => { if (event.target === event.currentTarget) closeHistory(); }}>
           <div className="app-profes-history-dialog__panel">
             <div className="app-profes-history__header">
@@ -1776,17 +1767,21 @@ export default function ProfesChat() {
         </div>
 
       {(error || (historyError && !historyOpen)) ? <div className="app-profes-ai__recovery">
+        <img src="/assets/campu/campu-wave-v2-192.webp" alt="" width="64" height="64" />
         <p className="app-profes-ai__error" role="alert">{error?.message ?? historyError}</p>
-        <a href="https://wa.me/51946189585" className="app-text-link" target="_blank" rel="noopener noreferrer">Escribir a soporte por WhatsApp</a>
-        {retryMessageId ? <button type="button" className="app-profes-ai__retry" onClick={retryQuestion}>Reintentar consulta</button> : null}
+        <div className="app-profes-ai__recovery-actions">
+          {retryMessageId ? <button type="button" className="app-profes-ai__retry" onClick={retryQuestion}>Reintentar consulta</button>
+            : error && !input && lastUserMessage ? <button type="button" className="app-profes-ai__retry" onClick={() => { setInput(messageText(lastUserMessage)); document.getElementById("profes-message")?.focus(); }}>Escribirla otra vez</button> : null}
+          <a href="https://wa.me/51946189585" target="_blank" rel="noopener noreferrer">Pedir ayuda por WhatsApp</a>
+        </div>
       </div> : null}
       {showStarters ? (
         <div className="app-profes-ai__starters">
-          <p>{sampleMode ? "Tienes una pregunta de muestra sin cuenta. Elige una sobre profesores o cursos." : "Toca una pregunta para enviarla."}</p>
+          <p>{sampleMode ? "Tienes una pregunta de muestra sin cuenta. Elige una sobre profesores o cursos." : "Toca una para preguntar"}</p>
           <div className="app-profes-ai__suggestions" role="group" aria-label="Ideas para empezar">
             {(sampleMode ? suggestions.slice(0, 2) : hasCatalogCoverage ? suggestions : studySuggestions).map(item => (
               <button type="button" onClick={() => { void sendQuestion(item.prompt, item.id); }} key={item.id}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><use href={`/assets/lucide.svg#${item.icon}`} /></svg>
+                <svg viewBox="0 0 48 49" aria-hidden="true" dangerouslySetInnerHTML={{ __html: HOME_ICONS[item.icon] }} />
                 <span>{item.prompt}</span>
               </button>
             ))}

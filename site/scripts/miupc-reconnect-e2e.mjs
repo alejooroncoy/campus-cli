@@ -56,7 +56,7 @@ async function scenario(mode,blocked=false,mobile=false){
    assert.equal((await(await fetch(`${base}/__e2e/state`)).json()).starts,after.starts);
    await page.getByRole('button',{name:/^Consulta sin aviso/}).click();await notice.waitFor({state:'hidden'});
    assert.ok(page.url().endsWith('/22222222-2222-4222-8222-222222222222/'));
-   await page.locator('#profes-sidebar-actions .app-profes-sidebar-new').click();assert.equal(page.url(),base+'/app/asistente/');assert.equal(await notice.count(),0);
+   await page.locator('.app-profes-toolbar__new-btn').click();assert.equal(page.url(),base+'/app/asistente/');assert.equal(await notice.count(),0);
    await page.getByRole('button',{name:/^Consulta E2E/}).click();await notice.waitFor();assert.equal(page.url(),base+path);assert.equal(await input.inputValue(),'Borrador que se conserva');
   }
   assert.ok((await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)));

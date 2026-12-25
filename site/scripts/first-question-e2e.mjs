@@ -324,7 +324,9 @@ try {
   await page.getByRole('button',{name:'Enviar pregunta',exact:true}).click();
   const retry=page.getByRole('button',{name:'Reintentar consulta',exact:true});
   await retry.waitFor();
+  await page.getByRole('button',{name:'Ver historial de consultas'}).click();
   await page.getByRole('button',{name:/Consulta guardada/}).first().click();
+  await page.locator('#profes-history').waitFor({state:'hidden'}).catch(()=>{});
   await page.getByText('Pregunta de otro chat',{exact:true}).waitFor();
   assert.equal(await retry.count(),0,'AI_FAILED applies only to the question that failed');
   assert.equal(await page.getByText('Fallo sintético',{exact:true}).count(),0);
@@ -358,7 +360,9 @@ try {
    };
    await page.goto(base+chatPath(earlier));
    await page.getByText('Mensaje anterior',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'Ver historial de consultas'}).click();
    await page.getByRole('button',{name:/Consulta guardada/}).first().click();
+   await page.locator('#profes-history').waitFor({state:'hidden'}).catch(()=>{});
    const current=page.getByText('Mensaje actual',{exact:true});
    await current.waitFor();
    // Empty the in-memory cache, leaving both entries in browser history.
@@ -375,7 +379,7 @@ try {
     const loaded=page.waitForResponse(r=>r.url().includes('conversation?id='+earlier));
     finish();
     await (await loaded).finished();
-    if(outcome==='offline')await page.getByText(/No pudimos cargar la conversación seleccionada/).first().waitFor();
+    if(outcome==='offline')await page.getByText(/No pudimos cargar la conversación seleccionada/).filter({visible:true}).first().waitFor();
     await page.waitForFunction(()=>document.querySelector('#profes-message')?.disabled===false);
     assert.equal(new URL(page.url()).pathname,chatPath(id));
     assert.equal(await current.count(),1);
@@ -394,7 +398,9 @@ try {
     await page.goto(base+'/app/asistente/');
     const field=page.locator('#profes-message');
     await field.fill('Borrador inicial');
+    await page.getByRole('button',{name:'Ver historial de consultas'}).click();
     await page.getByRole('button',{name:/Consulta guardada/}).first().click();
+    await page.locator('#profes-history').waitFor({state:'hidden'}).catch(()=>{});
     const previous=page.getByText('Pregunta de otro chat',{exact:true});
     await previous.waitFor();
     await field.fill('Pregunta en curso');

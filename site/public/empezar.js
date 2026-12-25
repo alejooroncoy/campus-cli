@@ -99,7 +99,7 @@
     if (connection?.status !== 'connected') return;
     // Los pasos son para quien se está dando de alta: llega de conectar desde aquí o ya trae el paso.
     // Quien ya tenía la universidad conectada va directo a su cuenta.
-    if (!params.has('paso') && !enAlta()) { location.replace('/app/copilot/'); return; }
+    if (!params.has('paso') && !enAlta()) { location.replace('/app/'); return; }
     pick(params.get('ia'));
     go(params.get('paso') === '3' && params.has('ia') ? 3 : 2);
     // La comprobación anterior es la que activa el mes: la fecha se lee después.

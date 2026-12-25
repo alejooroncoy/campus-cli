@@ -1,5 +1,6 @@
+import AlertChannels, { AlertTopics } from "./AlertChannels";
 import { track } from "../scripts/analytics";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cachedReportOwner, forgetReport, readReport, writeReport } from "../lib/campu-report-cache";
 import {
@@ -18,7 +19,7 @@ import "./campu-updates.css";
  * de este componente (novedades/index.astro). En celular, su propia franja debajo de esa; en
  * escritorio, debajo de la tarjeta en la columna derecha. Sin WhatsApp a la vista,
  * null: se queda en su lugar, debajo de las entregas. */
-function useCalendarSlot(active: boolean, attribute = "cal-slot") {
+function useCalendarSlot(active: boolean, attribute: string) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     if (!active) return setSlot(null);
@@ -27,7 +28,7 @@ function useCalendarSlot(active: boolean, attribute = "cal-slot") {
     const aside = card?.closest<HTMLElement>(".novedades-extra");
     const shown = (el?: HTMLElement | null) => Boolean(el && el.getClientRects().length);
     const pick = () => {
-      const name = shown(strip) ? "main" : card && !card.hidden && shown(aside) ? "side" : null;
+      const name = strip && !strip.hidden && shown(strip.parentElement) ? "main" : card && !card.hidden && shown(aside) ? "side" : null;
       setSlot(name ? document.querySelector<HTMLElement>(`[data-${attribute}="${name}"]`) : null);
     };
     pick();
@@ -218,7 +219,7 @@ const message = (code: string) =>
     OUTLOOK_POLICY_CHANGED:
       "El texto del permiso cambió. Recarga la página para leerlo antes de activarlo.",
     OUTLOOK_UNAVAILABLE: "Los correos importantes no están disponibles en este momento.",
-    UNIVERSITY_UNSUPPORTED: "Por ahora esto funciona solo con cuentas de la UPC.",
+    UNIVERSITY_UNSUPPORTED: "Todavía no puedo revisar el Aula Virtual de tu universidad.",
     DELETION_PENDING:
       "La eliminación de la memoria está en curso. Podrás activar de nuevo cuando termine.",
   })[code] ??
@@ -287,15 +288,6 @@ const cellOf = (u: Upcoming, i: UpcomingItem) => {
   );
   return Math.min(Math.max(offset, 0), CELLS - 1);
 };
-const cellLabel = (u: Upcoming, n: number) =>
-  n === 0
-    ? "Esta"
-    : n === 1
-      ? "Próxima"
-      : n === CELLS - 1
-        ? "Sig. semanas"
-        : `Sem ${u.week + n}`;
-
 /** Títulos y nombres que vienen de Blackboard, del sílabo o de un aviso se muestran
  * como texto limpio: sin etiquetas HTML ni entidades. React ya impide que se
  * ejecuten; esto evita que se vean "<b>" o "&amp;" en pantalla. */
@@ -387,130 +379,6 @@ function UncoveredNote({ list }: { list: NonNullable<Upcoming["uncovered"]> }) {
         ))}
       </ul>
     </div>
-  );
-}
-
-/** Las entregas de un mismo curso juntas; los cursos van por la entrega más próxima de cada uno.
- * Varios cursos traen una evaluación con el mismo nombre (cada sílabo tiene su "Evaluación de Desempeño 1"):
- * sin el curso al frente parecen repetidas. */
-function byCourse(items: UpcomingItem[]) {
-  const groups = new Map<string, { courseId: string; course: string; items: UpcomingItem[] }>();
-  for (const i of items) {
-    const g = groups.get(i.courseId) ?? { courseId: i.courseId, course: i.course, items: [] };
-    g.items.push(i);
-    groups.set(i.courseId, g);
-  }
-  return [...groups.values()];
-}
-
-/** Lo que el cronograma de tus cursos programa, aunque Blackboard todavía no lo
- * tenga como tarea. Las fechas las calcula el servidor con el calendario de Mi UPC. */
-/** En la vista simple (Home) va sin tarjeta propia (bare), sin la frase de Campito
- * cuando el titular ya la dice (quiet), y cada entrega usa la tarjeta que muestra
- * de dónde sale la fecha (renderItem). */
-function UpcomingView({
-  upcoming: u,
-  bare,
-  quiet,
-  renderItem,
-}: {
-  upcoming: Upcoming;
-  bare?: boolean;
-  quiet?: boolean;
-  renderItem?: (i: UpcomingItem) => ReactNode;
-}) {
-  const items = u.items.filter((i) => i.studentAction && !i.done);
-  const counts = Array.from(
-    { length: CELLS },
-    (_, n) => items.filter((i) => cellOf(u, i) === n).length,
-  );
-  const undated = items.filter((i) => cellOf(u, i) < 0);
-  const uncovered = u.uncovered ?? [];
-  const [picked, setPicked] = useState<number | null>(null);
-  if (!items.length && !uncovered.length) return null;
-  // Si el resumen cambió y la celda elegida quedó vacía, vuelve a la primera con algo.
-  const active =
-    picked !== null && counts[picked] > 0
-      ? picked
-      : Math.max(
-          counts.findIndex((c) => c > 0),
-          0,
-        );
-  return (
-    <section className={bare ? "campu-upcoming campu-upcoming--bare" : "campu-card campu-upcoming"}>
-      {!quiet && (
-        <div className="campu-says">
-          <img
-            src="/assets/campu/campu-wave-v2-192.webp"
-            width="72"
-            height="72"
-            alt=""
-            aria-hidden="true"
-          />
-          <p>{sentence(items, u)}</p>
-        </div>
-      )}
-      {counts.some(Boolean) && (
-        <>
-          <div className="campu-weeks" role="tablist" aria-label="Tu calendario">
-            {counts.map((count, n) => (
-              <button
-                key={n}
-                type="button"
-                role="tab"
-                aria-selected={n === active}
-                aria-label={`${cellLabel(u, n)}, ${count} ${count === 1 ? "cosa" : "cosas"}`}
-                disabled={!count}
-                onClick={() => setPicked(n)}
-              >
-                <span>{cellLabel(u, n)}</span>
-                <span className="campu-pips" aria-hidden="true">
-                  {Array.from({ length: Math.min(count, 3) }, (_, k) => (
-                    <i key={k} />
-                  ))}
-                </span>
-              </button>
-            ))}
-          </div>
-          {renderItem ? (
-            <ul className="campu-week-list" role="tabpanel">
-              {byCourse(items.filter((i) => cellOf(u, i) === active)).map((group) => (
-                <Fragment key={group.courseId}>
-                  {/* Oculto a lectores de pantalla: cada tarjeta ya dice su curso. */}
-                  <li className="campu-course-head" aria-hidden="true">
-                    {plain(group.course)}
-                  </li>
-                  {group.items.map(renderItem)}
-                </Fragment>
-              ))}
-            </ul>
-          ) : (
-          <ul className="campu-upcoming-list" role="tabpanel">
-              {items
-                .filter((i) => cellOf(u, i) === active)
-                .map((i, n) => (
-                  <li key={`${i.courseId}|${i.title}|${n}`}>
-                    <div>
-                      <strong>{plain(i.title)}</strong>
-                      <small>
-                        {plain(i.course)}
-                        {!i.inBlackboard && <em>Aún no está en Blackboard</em>}
-                      </small>
-                    </div>
-                    <span className="campu-date">{rangeLabel(i.from, i.to)}</span>
-                  </li>
-                ))}
-            </ul>
-          )}
-        </>
-      )}
-      {!!undated.length && (
-        <p className="campu-undated">
-          Sin fecha confirmada: {undated.map((i) => plain(i.title)).join(", ")}
-        </p>
-      )}
-      <UncoveredNote list={uncovered} />
-    </section>
   );
 }
 
@@ -610,7 +478,9 @@ const daysBetween = (a: string, b: string) =>
   );
 const clock = (v: string) =>
   new Intl.DateTimeFormat("es-PE", {
-    timeStyle: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
     timeZone: "America/Lima",
   }).format(new Date(v));
 /** La hora que escribe el cronograma ("11:30 p.m.") en 24 horas; sin hora legible, vacío. */
@@ -619,43 +489,39 @@ const timeInText = (value?: string) => {
   if (!m || Number(m[1]) > 12 || Number(m[2]) > 59) return "";
   return `${String((Number(m[1]) % 12) + (m[3].toLowerCase() === "p" ? 12 : 0)).padStart(2, "0")}:${m[2]}`;
 };
-const GROUPS = ["Hoy", "Esta semana", "Antes"];
+const dayDate = (v: string) => new Date(v + "T00:00:00Z");
+const addDays = (v: string, n: number) => new Date(dayDate(v).getTime() + n * 86400_000).toISOString().slice(0, 10);
+const mondayOf = (v: string) => addDays(v, -((dayDate(v).getUTCDay() + 6) % 7));
+const dayName = (v: string, options: Intl.DateTimeFormatOptions) => {
+  const text = new Intl.DateTimeFormat("es-PE", { ...options, timeZone: "UTC" }).format(dayDate(v));
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+const COURSE_COLORS = ["#f0a500", "#1d8fc9", "#1d9e75", "#8b6fd6", "#e2674a", "#d4537e"];
 
-/** Una entrega. Se abre para ver de dónde sale: cuándo es con todas sus letras, qué dice
- * la fuente y si Blackboard ya la tiene. Un solo botón por tarjeta, accesible con teclado. */
+/** Una entrega en una fila: curso con su color, nombre y hora. Se abre para ver de dónde
+ * sale: cuándo es con todas sus letras, qué dice la fuente y si Blackboard ya la tiene. */
 function DeliveryCard({
   i,
-  when,
+  color,
   evidence,
 }: {
   i: UpcomingItem;
-  when: string;
+  color: string;
   evidence: Context["evidence"];
 }) {
   const [open, setOpen] = useState(false);
   const panel = "campu-more-" + (i.courseId + i.title + i.from).replace(/\W+/g, "");
-  const hour = i.dueAt
-    ? clock(i.dueAt)
-    : i.from === i.to
-      ? timeInText(i.when.text)
-      : "";
-  const day = i.from ? new Date(i.from + "T00:00:00Z") : null;
-  // Fin del rango cuando la fuente solo da la semana; null si es un día exacto.
-  const last = i.from && i.to && i.to !== i.from ? new Date(i.to + "T00:00:00Z") : null;
-  const month = (d: Date) =>
-    new Intl.DateTimeFormat("es-PE", { month: "short", timeZone: "UTC" }).format(d).replace(".", "");
-  const proof = (i.evidenceIds ?? [])
-    .map((id) => evidence.find((e) => e.id === id))
-    .find(Boolean);
+  const hour = i.dueAt ? clock(i.dueAt) : i.from === i.to ? timeInText(i.when.text) : "";
+  const day = i.from ? dayDate(i.from) : null;
+  const proof = (i.evidenceIds ?? []).map((id) => evidence.find((e) => e.id === id)).find(Boolean);
   const origin =
     i.source === "blackboard"
       ? "Publicado en Blackboard"
       : proof
         ? `${plain(proof.title)} · ${plain(proof.locator)}`
         : "El cronograma o el sílabo de tu curso";
-  const soon = when === "Hoy" || when === "Mañana";
   return (
-    <li className={"campu-item" + (soon ? " soon" : "") + (open ? " open" : "")}>
+    <li className={"campu-item" + (open ? " open" : "")} style={{ "--course": color } as React.CSSProperties}>
       <button
         type="button"
         className="campu-item-head"
@@ -663,26 +529,14 @@ function DeliveryCard({
         aria-controls={panel}
         onClick={() => setOpen((v) => !v)}
       >
-        {/* Una semana no es un día: con solo el lunes parece vencido desde el lunes. */}
-        <span
-          className={"campu-chip" + (last ? " range" : "") + (last && day && month(last) !== month(day) ? " two-months" : "")}
-          aria-hidden="true"
-        >
-          <b>{day ? (last ? `${day.getUTCDate()}–${last.getUTCDate()}` : day.getUTCDate()) : "?"}</b>
-          <small>
-            {day ? (last && month(last) !== month(day) ? `${month(day)}–${month(last)}` : month(day)) : ""}
-          </small>
-        </span>
+        <span className="campu-bar" aria-hidden="true" />
         <span className="campu-item-main">
           <strong>{plain(i.title)}</strong>
           <small>{plain(i.course)}</small>
-          <em>
-            {when} · {rangeLabel(i.from, i.to)}
-            {hour ? ` · ${hour}` : ""}
-          </em>
           {!i.inBlackboard && <span className="campu-tag">Aún sin publicar</span>}
         </span>
-        <i className="campu-chev" aria-hidden="true" />
+        {/* Una semana no es un día: se dice el rango y no se inventa una hora. */}
+        <em className="campu-time">{i.from !== i.to ? rangeLabel(i.from, i.to) : hour}</em>
       </button>
       {open && (
         <div id={panel} className="campu-item-more">
@@ -721,6 +575,141 @@ function DeliveryCard({
         </div>
       )}
     </li>
+  );
+}
+
+/** Cambia solo cuando cambian las entregas: la vista vuelve entonces a esta semana. */
+const weekKey = (u: Upcoming) => u.items.map((i) => i.courseId + i.title + i.from).join("|");
+
+/** La semana en una tira y, debajo, una sola lista por día. Lo que la fuente solo ubica en
+ * una semana va primero, sin inventarle un día. */
+function WeekView({
+  upcoming: u,
+  today,
+  evidence,
+  calendar,
+}: {
+  upcoming: Upcoming;
+  today: string;
+  evidence: Context["evidence"];
+  calendar?: ReactNode;
+}) {
+  const [week, setWeek] = useState(0);
+  const [picked, setPicked] = useState<string | null>(null);
+  const items = u.items.filter((i) => i.studentAction && !i.done);
+  const uncovered = u.uncovered ?? [];
+  if (!items.length && !uncovered.length) return <>{calendar}</>;
+  const end = (i: UpcomingItem) => i.to ?? i.from!;
+  const dated = items.filter((i) => i.from).sort((a, b) => a.from!.localeCompare(b.from!));
+  const undated = items.filter((i) => !i.from);
+  const courses = [...new Set(items.map((i) => i.courseId))].sort();
+  const row = (i: UpcomingItem) => (
+    <DeliveryCard
+      key={i.courseId + i.title + i.from}
+      i={i}
+      color={COURSE_COLORS[courses.indexOf(i.courseId) % COURSE_COLORS.length]}
+      evidence={evidence}
+    />
+  );
+  const monday = mondayOf(today);
+  const weekOf = (day: string) => Math.round(daysBetween(monday, mondayOf(day)) / 7);
+  const min = Math.min(0, ...dated.map((i) => weekOf(end(i))));
+  const max = Math.max(1, ...dated.map((i) => weekOf(i.from!)));
+  const shown = Math.min(Math.max(week, min), max);
+  const days = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(monday, shown * 7 + n));
+  const exact = (day: string) => dated.filter((i) => i.from === day && end(i) === day);
+  const selected = picked && days.includes(picked) ? picked : shown === 0 ? today : days[0];
+  // Lo que ya pasó sin entregarse no se pierde al cambiar de semana: queda arriba.
+  const late = shown === 0 ? dated.filter((i) => end(i) < today && end(i) >= addDays(today, -7)) : [];
+  const ranged = dated.filter((i) => i.from !== end(i) && i.from! <= days[6] && end(i) >= (shown === 0 ? today : days[0]));
+  const busy = days.filter((d) => exact(d).length && (shown !== 0 || d >= today));
+  const move = (to: number) => {
+    setWeek(to);
+    setPicked(null);
+  };
+  const block = (key: string, name: string, list: UpcomingItem[], extra = "") => (
+    <section key={key} className={"campu-moment" + extra} data-moment={key} aria-label={name}>
+      <h2>{name}</h2>
+      <ul className="campu-week-list">{list.map(row)}</ul>
+    </section>
+  );
+  return (
+    <div className="campu-upcoming">
+      <section className="campu-week" aria-label="Semana">
+        <header>
+          <button type="button" aria-label="Semana anterior" disabled={shown <= min} onClick={() => move(shown - 1)}>
+            ‹
+          </button>
+          <h2 aria-live="polite">
+            {shown === -1
+              ? "Semana pasada"
+              : shown === 0
+                ? "Esta semana"
+                : shown === 1
+                  ? "Próxima semana"
+                  : rangeLabel(days[0], days[6])}
+          </h2>
+          <button type="button" aria-label="Semana siguiente" disabled={shown >= max} onClick={() => move(shown + 1)}>
+            ›
+          </button>
+        </header>
+        <div className="campu-strip">
+          {days.map((day, n) => {
+            const count = exact(day).length;
+            return (
+              <button
+                key={day}
+                type="button"
+                data-day={day}
+                className={(count ? "due" : "") + (day === today ? " today" : "")}
+                aria-pressed={day === selected}
+                aria-label={
+                  dayName(day, { weekday: "long", day: "numeric", month: "long" }) +
+                  (count ? `, ${count} ${count === 1 ? "entrega" : "entregas"}` : "")
+                }
+                onClick={(event) => {
+                  setPicked(day);
+                  const next = busy.find((d) => d >= day);
+                  if (next)
+                    event.currentTarget
+                      .closest(".campu-upcoming")
+                      ?.querySelector(`[data-moment="${next}"]`)
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+              >
+                <span aria-hidden="true">{"LMMJVSD"[n]}</span>
+                <b>{dayDate(day).getUTCDate()}</b>
+                <i aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+      </section>
+      {calendar}
+      {!!late.length && block("late", "Ya pasó", late, " campu-late")}
+      {!!ranged.length && block("week", "Durante la semana", ranged)}
+      {busy.map((d) =>
+        block(
+          d,
+          d === today || d === addDays(today, 1)
+            ? (d === today ? "Hoy · " : "Mañana · ") + dayName(d, { weekday: "long", day: "numeric" }).toLowerCase()
+            : dayName(d, { weekday: "long", day: "numeric" }),
+          exact(d),
+        ),
+      )}
+      {!late.length && !ranged.length && !busy.length && (
+        <p className="campu-free">{shown === 0 ? "Nada más por entregar esta semana." : "Semana libre."}</p>
+      )}
+      {shown !== 0 && (
+        <button type="button" className="campu-cal-mode" onClick={() => move(0)}>
+          Volver a esta semana
+        </button>
+      )}
+      {!!undated.length && (
+        <p className="campu-undated">Sin fecha confirmada: {undated.map((i) => plain(i.title)).join(", ")}</p>
+      )}
+      <UncoveredNote list={uncovered} />
+    </div>
   );
 }
 
@@ -811,6 +800,10 @@ function Home({
   context,
   events,
   notices,
+  onEmail,
+  push,
+  onPush,
+  topics,
   emailOn,
   checkedAt,
   incomplete,
@@ -818,13 +811,21 @@ function Home({
   onMore,
   calendarSync,
   calendarConnected = false,
+  view,
 }: {
+  /** "entregas": solo lo que hay que entregar. "avisos": la lista tras la campana.
+   * "aviso": uno abierto desde su enlace, con su semana y los demás debajo. */
+  view: "entregas" | "avisos" | "aviso";
   calendarSync?: ReactNode;
   calendarConnected?: boolean;
   context: Context | null;
   events: any[];
   notices: Notice[];
   emailOn: boolean;
+  onEmail: () => void;
+  push: boolean;
+  onPush?: () => void;
+  topics: ReactNode;
   checkedAt?: string;
   incomplete: boolean;
   more: boolean;
@@ -833,34 +834,14 @@ function Home({
   const today = limaDay(Date.now());
   const changed = events.filter((e) => !tidied(e));
   const u = context?.upcoming ?? null;
-  const slot = useCalendarSlot(Boolean(u && calendarSync));
   const pending = u ? u.items.filter((i) => i.studentAction && !i.done) : [];
-  // Cuándo es, en palabras: hoy, mañana, en N días o esta semana.
-  const whenOf = (i: UpcomingItem) =>
-    i.from! <= today && today <= i.to!
-      ? i.from === i.to
-        ? "Hoy"
-        : "Esta semana"
-      : (() => {
-          const d = daysBetween(today, i.from!);
-          return d === 1 ? "Mañana" : `En ${d} días`;
-        })();
-  const item = (i: UpcomingItem) => (
-    <DeliveryCard
-      key={i.courseId + i.title + i.from}
-      i={i}
-      when={whenOf(i)}
-      evidence={context?.evidence ?? []}
-    />
-  );
   const shown = notices.slice(0, 5);
-  const bucket = (n: Notice) => {
-    const d = daysBetween(limaDay(n.createdAt), today);
-    return d <= 0 ? 0 : d < 7 ? 1 : 2;
-  };
   return (
-    <section className="campu-home">
-      <div className="campu-home-top">
+    <section className="campu-home" data-view={view}>
+      {view === "avisos" ? (
+        <h1 className="campu-notice-title">Tus avisos</h1>
+      ) : (
+      <div className={changed.length ? "campu-home-top campu-hero" : "app-sr-only"}>
         <img
           src="/assets/campu/campu-wave-v2-192.webp"
           width="64"
@@ -870,56 +851,47 @@ function Home({
         />
         <div>
           <h1>{changed.length ? changeSentence(changed) : u ? sentence(pending, u) : "Reviso tus cursos por ti."}</h1>
+          {u && !!changed.length && <p className="campu-next-line">{sentence(pending, u)}</p>}
           <p>Última revisión: {timestamp(checkedAt)}</p>
         </div>
       </div>
+      )}
       <ChangesCard events={events} />
       {/* Con cambios, el titular habla de ellos: la frase de lo que viene va en el calendario. */}
-      {u && <UpcomingView upcoming={u} bare quiet={!changed.length} renderItem={item} />}
-      {u &&
-        calendarSync &&
-        (slot
-          ? createPortal(
-              <div className="campu-updates campu-cal-slot">
-                {/* En celular, franja con hoja como la de WhatsApp; en escritorio, la tarjeta. */}
-                {slot.dataset.calSlot === "main" ? (
-                  <CalendarStrip connected={calendarConnected}>{calendarSync}</CalendarStrip>
-                ) : (
-                  calendarSync
-                )}
-              </div>,
-              slot,
-            )
-          : calendarSync)}
-      <h2 className="campu-home-label">Avisos que te mandé</h2>
-      {shown.length ? (
-        GROUPS.map((name, g) => {
-          const list = shown.filter((n) => bucket(n) === g);
-          return (
-            !!list.length && (
-              <div key={name} className="campu-day">
-                <h2>{name}</h2>
-                <ul>
-                  {list.map((n) => (
-                    <li key={n.id}>
-                      <a href={"/app/novedades/" + n.id + "/"}>
-                        <i className={n.read ? "campu-dot off" : "campu-dot"} />
-                        <span>{plain(n.title)}</span>
-                        <small>
-                          {g === 0
-                            ? clock(n.createdAt)
-                            : shortDay(limaDay(n.createdAt))}
-                        </small>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
+      {view !== "avisos" && u && (
+        <WeekView
+          key={weekKey(u)}
+          upcoming={u}
+          today={today}
+          evidence={context?.evidence ?? []}
+          calendar={
+            calendarSync && (
+              <div className="campu-cal-slot campu-cal-inline">
+                <CalendarStrip connected={calendarConnected}>{calendarSync}</CalendarStrip>
               </div>
             )
-          );
-        })
-      ) : (
-        <p className="campu-muted">Todavía no hay novedades.</p>
+          }
+        />
+      )}
+      {view !== "entregas" && (
+        <>
+          {view === "aviso" && <h2 className="campu-home-label">Avisos que te mandé</h2>}
+          {shown.length ? (
+            <ul className="campu-notice-list">
+              {shown.map((n) => (
+                <li key={n.id}>
+                  <a href={"/app/novedades/" + n.id + "/"}>
+                    <i className={n.read ? "campu-dot off" : "campu-dot"} />
+                    <span>{plain(n.title)}</span>
+                    <small>{limaDay(n.createdAt) === today ? clock(n.createdAt) : shortDay(limaDay(n.createdAt))}</small>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="campu-free">Todavía no hay avisos.</p>
+          )}
+        </>
       )}
       {incomplete && (
         <p className="campu-muted">
@@ -927,17 +899,18 @@ function Home({
           pendiente.
         </p>
       )}
-      <div className="campu-home-foot">
-        <span>{emailOn ? "Te aviso por correo" : "Sin avisos por correo"}</span>
-        <button
-          type="button"
-          className="campu-link"
-          aria-expanded={more}
-          onClick={onMore}
-        >
-          {more ? "Ocultar ajustes" : "Ajustes de avisos ›"}
-        </button>
-      </div>
+      {view !== "entregas" && (<>
+      <AlertChannels email={emailOn} onEmail={onEmail} push={push} onPush={onPush} />
+      {topics}
+      <button
+        type="button"
+        className="campu-link campu-channels-more"
+        aria-expanded={more}
+        onClick={onMore}
+      >
+        {more ? "Ocultar ajustes" : "Más ajustes ›"}
+      </button>
+      </>)}
     </section>
   );
 }
@@ -1252,6 +1225,30 @@ export default function CampuUpdates() {
         : "Seguimiento pausado. Puedes conservar o eliminar lo que ya preparó Campito.",
     );
   }
+  // Desde los interruptores solo cambia lo que se tocó: el estado del seguimiento que
+  // responde el guardado ("preparando") no se toma, o la vista saltaría a la de ajustes.
+  async function savePart(patch: Partial<Preferences>) {
+    const result = await api("/preferences", "POST", { ...status.preferences, ...patch });
+    track("campus_proactive_preferences_saved", {
+      proactive_enabled: result.preferences.enabled,
+      email_enabled: result.preferences.email,
+      push_enabled: result.preferences.push,
+    });
+    const saved = Object.fromEntries(Object.keys(patch).map((k) => [k, result.preferences[k]]));
+    setPrefs((p) => ({ ...p, ...saved }));
+    setStatus((s: any) => ({ ...s, preferences: result.preferences }));
+  }
+  // Encender en este equipo pide el permiso del navegador antes de guardar.
+  async function togglePush() {
+    const on = !status.preferences.push;
+    if (on) await enablePushDevice(status.pushPublicKey, session?.analyticsId ?? session?.email ?? "");
+    else await removePushDevice();
+    await savePart({ push: on });
+  }
+  function setCourses(courses: string[]) {
+    update("courses", courses);
+    if (quiet) void guarded(() => savePart({ courses }));
+  }
   const update = <K extends keyof Preferences>(key: K, value: Preferences[K]) =>
     setPrefs((p) => ({ ...p, [key]: value }));
   // Vista simple solo con el seguimiento activo. Un aviso sin cambios concretos
@@ -1266,7 +1263,14 @@ export default function CampuUpdates() {
       ["active", "partial"].includes(status.status) &&
       (!onNotice || opened),
   );
+  const view = onNotice
+    ? "aviso"
+    : typeof location !== "undefined" && new URLSearchParams(location.search).get("ver") === "avisos"
+      ? "avisos"
+      : "entregas";
   const showDetail = !simple || more;
+  // Tras la campana solo queda lo que un alumno usa; el resto sigue al abrir un aviso.
+  const quiet = simple && view === "avisos";
   // Mientras no se sabe qué toca mostrar, se ve el hueco del reporte: ni el
   // encabezado de bienvenida ni los ajustes, que aparecían un momento antes del
   // reporte. Con el aviso abierto por su enlace, se espera hasta tenerlo entero.
@@ -1374,7 +1378,7 @@ export default function CampuUpdates() {
           {status && !loadingReport && (
             <>
               <OutlookSlot
-                available={Boolean(status.outlook?.available)}
+                available={Boolean(status.outlook?.available) && !(simple && view === "entregas")}
                 render={(mode) => (
                   <OutlookImportant
                     api={api}
@@ -1388,10 +1392,24 @@ export default function CampuUpdates() {
               />
               {simple && (
                 <Home
+                  view={view}
                   context={context}
                   events={events}
                   notices={notices}
-                  emailOn={prefs.email}
+                  emailOn={status.preferences.email}
+                  push={status.preferences.push}
+                  onPush={status.pushPublicKey ? () => void guarded(togglePush) : undefined}
+                  topics={
+                    <AlertTopics
+                      categories={status.preferences.categories}
+                      procedures={status.preferences.procedures}
+                      busy={busy}
+                      onChange={(patch) => void guarded(() => savePart(patch))}
+                    />
+                  }
+                  onEmail={() =>
+                    void guarded(() => savePart({ email: !status.preferences.email }))
+                  }
                   checkedAt={status.lastSuccessAt}
                   incomplete={Boolean(
                     status.coverage && !status.coverage.complete,
@@ -1411,10 +1429,11 @@ export default function CampuUpdates() {
                 </p>
               )}
               {!simple && context?.upcoming && (
-                <UpcomingView upcoming={context.upcoming} />
+                <WeekView key={weekKey(context.upcoming)} upcoming={context.upcoming} today={limaDay(Date.now())} evidence={context.evidence ?? []} />
               )}
               {!simple && context?.upcoming && calendarSync}
               {!simple && <ChangesCard events={events} />}
+                {!(quiet) && (
                 <section className="campu-card">
                   {/* Arriba ya están los últimos: aquí va el historial completo. */}
                   <h2>{simple ? "Todos tus avisos" : "Avisos que te mandé"}</h2>
@@ -1470,6 +1489,7 @@ export default function CampuUpdates() {
                     Ver mi resumen de esta semana
                   </button>
                 </section>
+                )}
                 {/* Plegados en el detalle: están a mano sin ocupar la página. Se
                     abren solos si el seguimiento está apagado, en la vista simple
                     (ahí se piden con su botón) o al llegar por #avisos. */}
@@ -1481,13 +1501,14 @@ export default function CampuUpdates() {
                 >
                   <summary>
                     <h2>Ajustes de avisos</h2>
-                    <span>Ajustes</span>
+                    {!quiet && <span>Ajustes</span>}
                   </summary>
+                  {!quiet && (
                   <p>
-                    Reviso tus cursos a las 8, 12, 16 y 20 h y cada lunes te
-                    armo el resumen de la semana. Si cambia algo importante te
-                    aviso, máximo dos veces al día.
+                    Reviso tus cursos a las 8, 12, 16 y 20 h y cada lunes te armo el resumen de la
+                    semana. Si cambia algo importante te aviso, máximo dos veces al día.
                   </p>
+                  )}
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -1495,16 +1516,20 @@ export default function CampuUpdates() {
                     }}
                   >
                     <fieldset disabled={busy}>
-                      <legend>Dónde te aviso</legend>
+                      {!quiet && <legend>Dónde te aviso</legend>}
                       <label>
                         <input
                           type="checkbox"
                           disabled={!status.available && !prefs.enabled}
                           checked={prefs.enabled}
-                          onChange={(e) => update("enabled", e.target.checked)}
+                          onChange={(e) => {
+                          update("enabled", e.target.checked);
+                          if (quiet) void guarded(() => save({ ...status.preferences, enabled: e.target.checked }));
+                        }}
                         />
                         Revisar mis cursos por mí
                       </label>
+                      {!(quiet) && (<>
                       <label>
                         <input
                           type="checkbox"
@@ -1521,7 +1546,9 @@ export default function CampuUpdates() {
                         />
                         Notificaciones en mis dispositivos
                       </label>
+                      </>)}
                     </fieldset>
+                    {!(quiet) && (<>
                     <p className="campu-muted">
                       Elige de qué quieres enterarte. Tus trámites de Mi UPC solo
                       los reviso si los marcas.
@@ -1556,6 +1583,7 @@ export default function CampuUpdates() {
                         Mis trámites de Mi UPC
                       </label>
                     </fieldset>
+                    </>)}
                     {!!status.courses?.length && (
                       <fieldset disabled={busy}>
                         <legend>Cursos</legend>
@@ -1564,8 +1592,7 @@ export default function CampuUpdates() {
                             type="checkbox"
                             checked={!prefs.courses.length}
                             onChange={(e) =>
-                              update(
-                                "courses",
+                              setCourses(
                                 e.target.checked
                                   ? []
                                   : status.courses.map((c: any) => c.id),
@@ -1595,9 +1622,7 @@ export default function CampuUpdates() {
                                   );
                                   return;
                                 }
-                                update("courses", [
-                                  ...new Set(selected),
-                                ] as string[]);
+                                setCourses([...new Set(selected)] as string[]);
                               }}
                             />
                             {plain(c.name)}
@@ -1605,6 +1630,7 @@ export default function CampuUpdates() {
                         ))}
                       </fieldset>
                     )}
+                    {!quiet && (<>
                     <label>
                       Zona horaria
                       <select
@@ -1617,16 +1643,19 @@ export default function CampuUpdates() {
                         <option>Europe/Madrid</option>
                       </select>
                     </label>
+                    {!(quiet) && (
                     <p className="campu-muted">
                       No te escribo entre las 22 y las 8 h. Puedes pausarlo o
                       borrar lo que preparé cuando quieras.
                     </p>
+                    )}
                     <button
                       disabled={busy || (!status.available && prefs.enabled)}
                       type="submit"
                     >
                       {busy ? "Guardando…" : "Guardar ajustes"}
                     </button>
+                    </>)}
                   </form>
                   {status.suggestedNickname !== undefined && (
                     <form
@@ -1659,6 +1688,7 @@ export default function CampuUpdates() {
                       </fieldset>
                     </form>
                   )}
+                  {!quiet && (
                   <div className="campu-device">
                     <h3>Este dispositivo</h3>
                     <p>
@@ -1700,7 +1730,9 @@ export default function CampuUpdates() {
                       Desactivar en este dispositivo
                     </button>
                   </div>
+                  )}
                 </details>
+              {(!quiet || status.lastError) && (
               <section className="campu-card campu-status">
                 <div>
                   <h2>{labels[status.status] ?? "Revisando tu conexión"}</h2>
@@ -1717,7 +1749,8 @@ export default function CampuUpdates() {
                 </div>
                 <a href="/app/copilot/">Revisar conexión con mi IA →</a>
               </section>
-              {context && (
+              )}
+              {context && !quiet && (
                 // Plegado: a la vista queda la frase de lo revisado; las fuentes, el
                 // pedido para la IA y la evidencia se abren cuando se quieren.
                 <details className="campu-card campu-fold campu-context">
@@ -1910,33 +1943,50 @@ export default function CampuUpdates() {
                 </details>
               )}
               <section className="campu-card campu-privacy">
+                {quiet ? (
+                  <details>
+                    <summary>Cómo uso tus datos</summary>
+                <ul className="campu-data-list">
+                  <li>Miro tus cursos para avisarte lo nuevo.</li>
+                  <li>Lo que preparo lo guardo 90 días como máximo.</li>
+                  <li>Tu IA solo lo ve cuando tú le preguntas.</li>
+                  <li>Nada se entrega ni se tramita sin que tú lo decidas.</li>
+                </ul>
+                <p className="campu-muted">
+                  Para prepararlo y comprobarlo uso los servicios Luna, TypeSafe y AtomicMemory.
+                </p>
+                  </details>
+                ) : (
+                  <>
                 <h2>Tú controlas lo que preparo.</h2>
-                <p>
-                  Campito revisa tus fuentes autorizadas y prepara avisos y
-                  contexto. El contenido preparado se procesa con Luna y
-                  TypeSafe para preparar y verificar indicaciones, y con
-                  AtomicMemory para recuperar preparaciones. Se conserva hasta
-                  90 días. Tu IA lo recibe cuando lo consultas con el MCP.
+                <ul className="campu-data-list">
+                  <li>Miro tus cursos para avisarte lo nuevo.</li>
+                  <li>Lo que preparo lo guardo 90 días como máximo.</li>
+                  <li>Tu IA solo lo ve cuando tú le preguntas.</li>
+                  <li>Nada se entrega ni se tramita sin que tú lo decidas.</li>
+                </ul>
+                <p className="campu-muted">
+                  Para prepararlo y comprobarlo uso los servicios Luna, TypeSafe y AtomicMemory.
                 </p>
-                <p>
-                  Antes de enviar una entrega o realizar un trámite, tú decides
-                  el siguiente paso.
-                </p>
+                  </>
+                )}
                 {!deleteOpen ? (
                   <button
                     className="campu-link"
                     onClick={() => setDeleteOpen(true)}
                   >
-                    Eliminar mis preparaciones y pausar
+                    {quiet ? "Borrar mis datos" : "Eliminar mis preparaciones y pausar"}
                   </button>
                 ) : (
-                  <div>
+                  <div className="campu-confirm">
+                    <h3>¿Borrar tus datos?</h3>
                     <p>
-                      Se borrarán el historial, el contexto y los dispositivos
-                      de Campito proactivo. La eliminación de memoria externa
-                      puede quedar pendiente hasta que el proveedor responda.
+                      Se borran tus avisos, lo que preparé y tus equipos registrados, y dejo de revisar
+                      tus cursos. No se puede deshacer.
                     </p>
+                    <small>En los servicios externos puede tardar un poco más.</small>
                     <button
+                      className="campu-danger"
                       disabled={busy}
                       onClick={() =>
                         void guarded(async () => {
@@ -1963,7 +2013,7 @@ export default function CampuUpdates() {
                         })
                       }
                     >
-                      Confirmar eliminación
+                      Sí, borrar
                     </button>
                     <button
                       className="campu-link"

@@ -15,7 +15,7 @@ const nav = [
   { id: "clases", label: "Mis clases", href: "/app/clases/", icon: "book-open", nativeOnly: !(classRecordingsEnabled || active === "clases") },
   { id: "calendario", label: "Tu calendario", href: "/app/novedades/", icon: "calendar-days" },
   { id: "copilot", label: "Conectar Campus a tu IA", href: "/app/copilot/", icon: "sparkles" },
-  ...(libraryServiceEnabled ? [{ id: "biblioteca", label: "Biblioteca", href: "/biblioteca/", icon: "file-text" }] : []),
+  ...(libraryServiceEnabled ? [{ id: "biblioteca", label: "Biblioteca", href: "/app/mi-biblioteca/", icon: "file-text" }] : []),
   ...(turnitinServiceEnabled ? [{ id: "turnitin", label: "Turnitin", href: "/app/turnitin/", icon: "file-text" }] : []),
 ];
 // La cuenta va aparte del producto: quién eres y qué plan pagas.
@@ -39,8 +39,6 @@ const account = [
       </div>
     </a>
   </div>
-
-  {isChat && <div id="profes-sidebar-actions"></div>}
 
   <!-- Sidebar Content -->
   <div class="sidebar-content">
@@ -84,8 +82,6 @@ const account = [
         ))}
       </nav>
     </div>)}
-
-    {isChat && <div id="profes-sidebar-history"></div>}
 
     <div class="sidebar-group">
       <span class="sidebar-group__label">Ayuda & Conexión</span>

@@ -5,12 +5,6 @@ import MarketingAccountPreference from '../../../components/MarketingAccountPref
 import '../../../styles/profile.css';
 import '../../../styles/my-reviews.css';
 
-const sections = [
-  { id: 'cuenta', label: 'Cuenta', icon: 'user' },
-  { id: 'plan', label: 'Plan y uso', icon: 'file-text' },
-  { id: 'conexiones', label: 'Conexiones', icon: 'graduation-cap' },
-  { id: 'preferencias', label: 'Preferencias', icon: 'shield-check' },
-];
 ---
 <AppShell title="Mi perfil" active="perfil">
   <section class="app-profile-loading" data-app-profile-loading role="status" aria-live="polite" aria-atomic="true">
@@ -68,23 +62,15 @@ const sections = [
   </section>
 
   <div class="campus-profile" data-app-profile-authenticated hidden>
-    <header class="profile-heading">
+    <header class="app-sr-only">
       <h1>Mi perfil</h1>
       <p>Gestiona tu cuenta y tus conexiones.</p>
     </header>
 
-    <nav class="profile-index" aria-label="Secciones de Mi perfil">
-      {sections.map(({ id, label, icon }) => (
-        <a href={`#${id}`}>
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href={`/assets/lucide.svg#${icon}`}></use></svg>
-          {label}
-        </a>
-      ))}
-    </nav>
 
     <div class="profile-overview">
       <section class="profile-card profile-account" id="cuenta" aria-labelledby="profile-account-title">
-        <h2 id="profile-account-title">Tu cuenta</h2>
+        <h2 id="profile-account-title" class="app-sr-only">Tu cuenta</h2>
         <div class="profile-identity">
           <div class="profile-avatar" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="24" height="24"><use href="/assets/lucide.svg#user"></use></svg>
@@ -101,16 +87,15 @@ const sections = [
             <p data-app-university-name>Por comprobar</p>
             <p class="profile-note" data-app-profile-coverage hidden>Puedes usar el agente para estudiar y preparar trabajos. Todavía no tenemos datos verificados de profesores o cursos de tu universidad.</p>
           </div>
-          <button class="app-button app-button--secondary" type="button" data-app-change-university>Cambiar universidad</button>
+          <button class="app-button app-button--secondary" type="button" data-app-change-university aria-label="Cambiar universidad">Cambiar</button>
         </div>
-        <a class="profile-reviews-link" href="/app/mis-resenas/"><img class="profile-reviews-link__campito" src="/assets/campu/campito-cuaderno-v1-256.webp" width="64" height="64" alt="" aria-hidden="true" loading="lazy" decoding="async" /><span class="profile-reviews-link__copy"><strong>Mis reseñas</strong><small>Revisa lo que enviaste y su estado.</small></span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="/assets/lucide.svg#arrow-right" /></svg></a>
       </section>
 
       <section class="profile-card profile-plan" id="plan" data-profile-account aria-labelledby="profile-plan-title">
-        <p class="profile-plan__label">Plan y uso</p>
+        <p class="app-sr-only">Plan y uso</p>
         <h2 id="profile-plan-title" data-profile-label>Comprobando…</h2>
         <div class="profile-plan__quota">
-          <p class="profile-plan__label">Consultas web</p>
+          <p class="app-sr-only">Consultas web</p>
           <p class="profile-plan__balance" data-profile-usage aria-live="polite" hidden></p>
           <meter data-profile-meter aria-hidden="true" hidden></meter>
           <p class="profile-note" data-profile-note>Estamos comprobando tu plan y tu saldo.</p>
@@ -125,15 +110,12 @@ const sections = [
     </div>
 
     <section class="profile-group" id="conexiones" aria-labelledby="profile-connections-title">
-      <header class="profile-group__heading">
-        <h2 id="profile-connections-title">Conexiones</h2>
-        <p>Consulta tus datos académicos y usa Campus desde tu IA.</p>
-      </header>
+      <h2 id="profile-connections-title" class="app-sr-only">Conexiones</h2>
       <div class="profile-card profile-list">
         <div class="profile-row" data-app-banner hidden>
           <svg class="profile-row__icon" viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><use href="/assets/lucide.svg#graduation-cap"></use></svg>
           <div class="profile-row__body">
-            <h3>Matrícula (Banner)</h3>
+            <h3>Matrícula</h3>
             <p data-app-banner-details>Horario y matrícula de la UPC.</p>
           </div>
           <span class="profile-badge" data-app-banner-status>Por comprobar</span>
@@ -141,7 +123,7 @@ const sections = [
         <div class="profile-row" id="miupc" hidden>
           <svg class="profile-row__icon" viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><use href="/assets/lucide.svg#book-open"></use></svg>
           <div class="profile-row__body">
-            <h3>Notas actuales (Mi UPC)</h3>
+            <h3>Notas de Mi UPC</h3>
             <p data-miupc-status role="status" aria-live="polite" aria-atomic="true">Comprobando tu conexión…</p>
           </div>
           <div class="profile-row__actions">
@@ -152,27 +134,25 @@ const sections = [
         <div class="profile-row">
           <svg class="profile-row__icon" viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><use href="/assets/lucide.svg#sparkles"></use></svg>
           <div class="profile-row__body">
-            <h3>Tu asistente de IA (MCP)</h3>
-            <p>Usa tu cuenta Campus para consultar desde una IA compatible.</p>
+            <h3>Tu IA</h3>
+            <p>Claude, ChatGPT o Gemini</p>
           </div>
-          <a class="app-button app-button--secondary" href="/app/copilot/">Conectar mi IA</a>
+          <a class="app-button app-button--secondary" href="/app/copilot/" aria-label="Conectar mi IA">Conectar</a>
+        </div>
+        <div class="profile-row">
+          <svg class="profile-row__icon" viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><use href="/assets/lucide.svg#message-circle"></use></svg>
+          <div class="profile-row__body">
+            <h3>Avisos</h3>
+            <p>Dónde y de qué te aviso</p>
+          </div>
+          <a class="app-button app-button--secondary" href="/app/novedades/?ver=avisos" aria-label="Mis avisos y ajustes">Ver</a>
         </div>
       </div>
     </section>
 
-    <section class="profile-group" id="preferencias" aria-labelledby="profile-preferences-title">
-      <header class="profile-group__heading">
-        <h2 id="profile-preferences-title">Preferencias</h2>
-        <p>Elige qué avisos recibes y qué datos compartes.</p>
-      </header>
+    <details class="profile-card profile-more" id="preferencias" data-profile-more>
+      <summary><h2 id="profile-preferences-title">Más opciones</h2></summary>
       <div class="profile-preferences">
-        <div class="profile-card profile-row">
-          <div class="profile-row__body">
-            <h3>Tu calendario <span class="profile-badge">UPC</span></h3>
-            <p>Resúmenes semanales y novedades de tus cursos.</p>
-          </div>
-          <a class="app-button app-button--secondary" href="/app/novedades/">Ver mi calendario y ajustes</a>
-        </div>
         <CorrectionEmailPreference client:load />
         <MarketingAccountPreference client:load />
         <details class="profile-card app-memory" data-memory-root>
@@ -191,11 +171,11 @@ const sections = [
             </div>
           </div>
         </details>
+        <a class="app-text-link profile-more__feedback" href="/opiniones-campus/#compartir">Opinar sobre Campus <span aria-hidden="true">↗</span></a>
       </div>
-    </section>
+    </details>
 
     <footer class="profile-footer">
-      <a class="app-text-link" href="/opiniones-campus/#compartir">Opinar sobre Campus <span aria-hidden="true">↗</span></a>
       <button class="app-button app-button--secondary" type="button" data-app-logout hidden>
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><use href="/assets/lucide.svg#power"></use></svg>
         Cerrar sesión
@@ -208,4 +188,13 @@ const sections = [
 <script>
   import "../../../scripts/miupc-profile";
   import "../../../scripts/user-memory";
+  // Quien llega a una preferencia por su enlace la encuentra abierta.
+  const openMore = () => {
+    if (!['#privacidad', '#preferencias'].includes(location.hash)) return;
+    const more = document.querySelector<HTMLDetailsElement>('[data-profile-more]');
+    if (more) more.open = true;
+  };
+  openMore();
+  window.addEventListener('hashchange', openMore);
+  document.addEventListener('astro:page-load', openMore);
 </script>
