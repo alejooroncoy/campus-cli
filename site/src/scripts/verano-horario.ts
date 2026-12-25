@@ -325,7 +325,7 @@ async function guardarEnCuenta() {
         ? `Listo: tu horario «${ETIQUETA}» quedó en tu cuenta Campus. `
         : 'Guardamos tu selección anterior. Hay cambios nuevos pendientes de guardar. ';
       const ver = document.createElement('a');
-      ver.href = 'https://profes.campuscli.com/matricula';
+      ver.href = '?horario=1';
       ver.textContent = 'Ver mis horarios guardados';
       estadoCuenta.append(ver);
     });
@@ -349,4 +349,38 @@ if (pendiente && elegidas.length) {
 
 document.querySelectorAll<HTMLDetailsElement>('[data-curso][open]').forEach(iniciarCurso);
 pintar();
+
+// «Mis horarios» de la app llega con ?horario=1: se abre el panel. Si este navegador no tiene nada,
+// se trae el horario de verano guardado en la cuenta (o se pasa a la página EPE si es de allí).
+async function abrirMiHorario() {
+  dialogo?.showModal();
+  if (elegidas.length) return;
+  const otra = EPE ? '/upc/verano-2027/' : '/upc/verano-2027/epe/';
+  const otraClave = EPE ? 'campus-verano-2027-horario' : 'campus-verano-2027-epe-horario';
+  try { if (JSON.parse(localStorage.getItem(otraClave) ?? '[]').length) { location.replace(`${otra}?horario=1`); return; } } catch { /* nada */ }
+  try {
+    const r = await fetch('/api/matricula/sesion/', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(12000) });
+    if (!r.ok) throw Error('session_unavailable');
+    const sesion = await r.json();
+    if (!sesion?.authenticated) return;
+    const planes: { plan_id: number | string; label: string | null }[] = sesion.plans ?? [];
+    const plan = planes.find(p => p.label === ETIQUETA);
+    if (!plan) {
+      if (planes.some(p => p.label === (EPE ? 'Verano 2027' : 'Verano 2027 EPE'))) location.replace(`${otra}?horario=1`);
+      return;
+    }
+    const detalle = await fetch('/api/matricula/horarios/abrir/', {
+      method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: sesion.schedule_token, plan_id: String(plan.plan_id) }), signal: AbortSignal.timeout(12000),
+    });
+    if (!detalle.ok) throw Error('plan_unavailable');
+    const secciones: { crn?: string }[] = (await detalle.json()).secciones ?? [];
+    if (elegidas.length) return;
+    elegidas = secciones.flatMap(s => { const li = filas.get(String(s.crn)); return li ? [desdeFila(li)] : []; });
+    guardar(); pintar();
+  } catch {
+    avisar('No pudimos traer tu horario guardado. Inténtalo otra vez.');
+  }
+}
+if (new URLSearchParams(location.search).has('horario') && !dialogo?.open) void abrirMiHorario();
 export {};
