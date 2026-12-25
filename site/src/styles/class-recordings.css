@@ -479,7 +479,8 @@
 .classes .cq-bubble{position:relative;margin:0;background:#fff;color:#0b4f82;border-radius:18px;padding:10px 14px;font-size:15px;font-weight:600;line-height:1.35}
 .cq-bubble:before{content:"";position:absolute;left:-6px;top:50%;margin-top:-6px;border:6px solid transparent;border-left:0;border-right-color:#fff}
 .classes .cq-hero h1{font-size:34px;line-height:1.1;margin:16px 0 0;color:#fff;overflow-wrap:anywhere}
-.classes .cq-hero .classes-record-actions:not(.classes-record-actions--active){display:flex;flex-direction:row;flex-wrap:wrap;gap:12px;margin:20px 0 0}
+.classes .cq-hero .classes-record-actions:empty{display:none}
+.classes .cq-hero .classes-record-actions:not(.classes-record-actions--active):not(:empty){display:flex;flex-direction:row;flex-wrap:wrap;gap:12px;margin:20px 0 0}
 .cq-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
 .cq-go,.cq-soft,.classes .cq-hero .classes-record-actions--active>.app-button,.classes .cq-hero .classes-ios-upload{display:flex;align-items:center;justify-content:center;height:58px;border:0;border-radius:18px;font-family:inherit;font-size:20px;font-weight:600;cursor:pointer;text-decoration:none;transition:transform .15s}
 .cq-go,.classes .cq-hero .classes-record-actions--active>.app-button:not(.app-button--secondary),.classes .cq-hero .classes-ios-upload{background:#ffcc33;color:#06283a;box-shadow:0 5px 0 #c9960a}

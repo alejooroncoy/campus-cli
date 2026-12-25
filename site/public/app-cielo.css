@@ -167,3 +167,8 @@ body.campus-app-body .app-main .app-profes-ai:has(.app-profes-ai__recovery) .app
 body.campus-app-body .app-main .app-profes-ai__conversation-top>span{font-weight:700;color:var(--app-ink);font-size:17px}
 body.campus-app-body .app-main .app-profes-toolbar__new-btn{width:44px;min-height:44px;padding:0;border-radius:50%;background:var(--app-paper);box-shadow:var(--app-card-shadow);color:var(--app-ink)}
 @media(min-width:701px){body.campus-app-body .app-main .app-profes-toolbar__new-btn{width:auto;padding:8px 18px;border-radius:999px}}
+
+/* El cielo de noche sombrea los textos sueltos; dentro de las tarjetas esa sombra los emborrona. */
+html.night body.campus-app-body .app-main :is(h1,h2,h3,p){text-shadow:none}
+/* En las pantallas con cabecera la luna se queda arriba, en el hueco entre los botones: nunca detrás de un título. */
+html.sky-live.night body.campus-app-body .sky__moon{left:50%;top:46px}

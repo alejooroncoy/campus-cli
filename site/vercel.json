@@ -9,18 +9,6 @@
     { "source": "/sorteo", "destination": "/escribir-mi-resena/", "permanent": false },
     { "source": "/sorteo/", "destination": "/escribir-mi-resena/", "permanent": false },
     {
-      "source": "/app/",
-      "has": [
-        {
-          "type": "header",
-          "key": "user-agent",
-          "value": ".*(Android|iPhone|iPod|Mobile).*"
-        }
-      ],
-      "destination": "/app/novedades/",
-      "permanent": false
-    },
-    {
       "source": "/ucal/",
       "destination": "/upc-compra-ucal/",
       "permanent": true

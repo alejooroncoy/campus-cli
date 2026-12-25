@@ -817,6 +817,8 @@ export default function ClassRecorder() {
               <button className="app-button" disabled={['starting','saving'].includes(mode)} onClick={() => { if (nativeActive) toNative({ type: 'campus:record:stop' }); else if (recorder.current?.state !== 'inactive') recorder.current?.stop(); }}>{mode === 'testing' ? 'Detener prueba' : 'Terminar'}</button>
             </>}
           </div>
+          {/* En iPhone, o con la grabación nativa apagada, no hay botón de grabar al lado: las pasadas van aparte. */}
+          {!locked && picked && pastCount > 0 && (device === 'ios' || (device === 'native' && !config.enabled)) && <div className="cq-ask-course"><button type="button" disabled={busy} onClick={() => showPast(picked.key)}>Ver clases pasadas ({pastCount})</button></div>}
           {sampleUrl && <div className="classes-sample"><strong>Escucha tu prueba</strong><audio controls src={sampleUrl} preload="metadata" /></div>}
           </section>
           </>}

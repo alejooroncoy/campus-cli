@@ -1,4 +1,5 @@
 ---
+import AccountGate from "../components/AccountGate.astro";
 import "../styles/review-raffle-choice.css";
 import {CHARACTER_NAME} from '../lib/character.mjs';
 
@@ -39,10 +40,10 @@ const icon = (name: keyof typeof HOME_ICONS) => `<svg class="own" viewBox="0 0 4
     <link rel="stylesheet" href="/app-dashboard.css?v=30" crossorigin="anonymous" />
     {isChat && <link rel="stylesheet" href="/profes-chat.css?v=39" crossorigin="anonymous" />}
     <link rel="stylesheet" href="/app-sky.css" crossorigin="anonymous" />
-    <link rel="stylesheet" href="/app-noche.css?v=1" crossorigin="anonymous" />
+    <link rel="stylesheet" href="/app-noche.css?v=2" crossorigin="anonymous" />
     <link rel="stylesheet" href="/app-sky-live.css?v=17">
     <script is:inline src="/app-sky-live.js?v=17" defer></script>
-    <link rel="stylesheet" href="/app-cielo.css?v=7" crossorigin="anonymous" />
+    <link rel="stylesheet" href="/app-cielo.css?v=8" crossorigin="anonymous" />
     {/* De 6 p. m. a 6 a. m. es de noche, igual que en el inicio; ?hora=21 sirve para probarlo. */}
     <script is:inline>
       (function () {
@@ -60,22 +61,7 @@ const icon = (name: keyof typeof HOME_ICONS) => `<svg class="own" viewBox="0 0 4
       })();
     </script>
     <script is:inline async src="/campus-session-bootstrap.js?v=4"></script>
-    {/* La app es con cuenta, sin modo invitado: sin sesión se va a /empezar/ a crearla. Solo el enlace de baja de un correo
-        funciona sin entrar. Un fallo del servidor no saca a nadie. */}
-    <script is:inline>
-      (function () {
-        if (window.__campusGate || new URLSearchParams(location.search).has("baja")) return;
-        window.__campusGate = true;
-        var root = document.documentElement;
-        root.style.visibility = "hidden";
-        function show() { root.style.visibility = ""; }
-        setTimeout(show, 10000);
-        fetch("/api/app/session/", { credentials: "same-origin", cache: "no-store" })
-          .then(function (r) { return r.status === 401 ? { authenticated: false } : r.ok ? r.json() : null; })
-          .then(function (s) { if (s && s.authenticated === false) location.replace("/empezar/"); else show(); })
-          .catch(show);
-      })();
-    </script>
+    <AccountGate />
     {isChat && <script is:inline src="/campus-conversation-bootstrap.js?v=1" data-astro-rerun></script>}
     {/* The mounted chat owns its conversation URLs and browser history. */}
     {!isChat && <ClientRouter />}
@@ -144,7 +130,7 @@ const icon = (name: keyof typeof HOME_ICONS) => `<svg class="own" viewBox="0 0 4
         <nav class="app-mobile-nav" aria-label="Campus móvil">
           <a class="ask" href="/app/asistente/"><Fragment set:html={icon("Preguntar")} /><span>Preguntar</span></a>
           {classRecordingsEnabled ? (
-            <a class="run" href="/app/clases/" aria-current={active === "clases" ? "page" : undefined}><Fragment set:html={icon("Repasar")} /><span>Repasar</span></a>
+            <a class="run" href="/app/clases/" aria-current={active === "clases" ? "page" : undefined}><Fragment set:html={icon("Grabar")} /><span>Grabar clase</span></a>
           ) : (
             <a class="run" href="/app/novedades/" aria-current={active === "calendario" ? "page" : undefined}><Fragment set:html={icon("Entregas")} /><span>Entregas</span></a>
           )}

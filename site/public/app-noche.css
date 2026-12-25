@@ -304,6 +304,8 @@ html.night body.campus-app-body .campu-share{border-color:var(--app-line)}
 /* src/components/campu-updates.css */
 html.night body.campus-app-body .campu-eyebrow{color:var(--app-muted)}
 html.night body.campus-app-body .campu-card{border-color:var(--app-line);background:var(--app-paper)}
+/* Las tarjetas de avisos usan --ink: sin esto quedan en azul oscuro sobre oscuro. */
+html.night body.campus-app-body .campu-updates{--ink:var(--app-ink)}
 html.night body.campus-app-body .campu-fold > summary > span:last-child{color:var(--app-link)}
 html.night body.campus-app-body .campu-card select{border-color:var(--app-line);background:var(--app-paper)}
 html.night body.campus-app-body .campu-updates .campu-secondary{background:var(--app-sky-pale);color:var(--app-ink);border-color:var(--app-line)}

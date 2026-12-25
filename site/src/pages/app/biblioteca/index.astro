@@ -1,10 +1,12 @@
 ---
+import AccountGate from '../../../components/AccountGate.astro';
 import {CHARACTER_NAME} from '../../../lib/character.mjs';
 
 import Base from '../../../layouts/Base.astro';
 import Icon from '../../../components/LucideIcon.astro';
 ---
 <Base title="Mis aportes y trabajos | Biblioteca Campus" description="Comparte tus trabajos y gana consultas en Campus." canonical="https://campuscli.com/app/biblioteca/" robots="noindex,nofollow">
+  <AccountGate />
   <link slot="head" rel="stylesheet" href="/biblioteca.css" />
   <main class="lib-app lib-site shell" data-library>
     <a class="lib-skip" href="#lib-workspace">Saltar a tus aportes</a>

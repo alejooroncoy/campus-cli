@@ -128,7 +128,7 @@ const line = {
 
   <div class="bar">
     <a class="ask" href="/app/asistente/"><Fragment set:html={icon("Preguntar")} />Preguntar</a>
-    <a class="run" href={classRecordingsEnabled ? "/app/clases/" : "/app/novedades/"}><Fragment set:html={icon(classRecordingsEnabled ? "Repasar" : "Entregas")} />{classRecordingsEnabled ? "Repasar" : "Entregas"}</a>
+    <a class="run" href={classRecordingsEnabled ? "/app/clases/" : "/app/novedades/"}><Fragment set:html={icon(classRecordingsEnabled ? "Grabar" : "Entregas")} />{classRecordingsEnabled ? "Grabar clase" : "Entregas"}</a>
   </div>
 
   <section class="all" id="all" aria-label="Todos los servicios" hidden>
@@ -166,7 +166,7 @@ const line = {
   </dialog>
 
   <script>
-    type Item = { course: string; title: string; dueAt?: string | null; from: string | null; done: boolean; studentAction: boolean };
+    type Item = { course: string; title: string; dueAt?: string | null; from: string | null; to?: string | null; done: boolean; studentAction: boolean };
     const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
     const many = <T extends HTMLElement>(selector: string) => [...document.querySelectorAll<T>(selector)];
     const day = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(date);
@@ -176,6 +176,11 @@ const line = {
 
     function when(item: Item) {
       if (!item.dueAt && !item.from) return "Sin fecha";
+      // Si la fuente solo dice la semana, se muestra el rango: no hay un día confirmado.
+      if (!item.dueAt && item.to && item.to !== item.from) {
+        const short = (value: string) => new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", day: "numeric", month: "short" }).format(new Date(`${value}T12:00:00-05:00`));
+        return `${short(item.from!)} al ${short(item.to)}`;
+      }
       const due = new Date(item.dueAt ?? `${item.from}T12:00:00-05:00`);
       const time = item.dueAt ? ` ${new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hour12: false }).format(due)}` : "";
       if (day(due) === day(new Date())) return `Hoy${time}`;
