@@ -71,7 +71,7 @@
     "entities": "^9.0.0",
     "fflate": "^0.8.3",
     "form-data": "^4.0.5",
-    "inquirer": "^14.3.1",
+    "inquirer": "^16.0.2",
     "ipaddr.js": "^2.5.0",
     "ora": "^10.0.0",
     "pdfjs-dist": "^6.5.438",
@@ -88,6 +88,6 @@
     "node": ">=22.13.0 || >=24"
   },
   "optionalDependencies": {
-    "@napi-rs/keyring": "2.1.2"
+    "@napi-rs/keyring": "2.1.3"
   }
 }
