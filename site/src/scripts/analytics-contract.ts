@@ -21,7 +21,7 @@ export const events = new Set([
   'campus_plus_promo_viewed','campus_plus_promo_dismissed',
   'campus_agent_response_received','campus_agent_activity','campus_agent_interrupted',
   'campus_memory_viewed', 'campus_plus_checkout_viewed', 'campus_plus_receipt_selected', 'campus_plus_submit_started', 'campus_plus_status_viewed', 'campus_plus_payment_copied',
-  'campus_page_viewed', 'campus_section_viewed', 'campus_cta_viewed', 'campus_cta_clicked',
+  'campus_page_viewed', 'campus_section_viewed', 'campus_cta_viewed', 'campus_cta_clicked', 'campus_verano_demo_clicked',
   'campus_tool_started', 'campus_tool_completed', 'campus_tool_result_invalid', 'campus_tool_copied',
   'campus_review_form_started', 'campus_review_previewed', 'campus_review_received', 'campus_review_failed',
   'campus_details_opened', 'campus_university_step_viewed', 'campus_university_selected',
@@ -42,6 +42,7 @@ export const experiments: Record<string, readonly string[]> = {
   'verano-banner-beneficio-plus': ['control', 'test'],
   'verano-boton-beneficio-plus': ['control', 'test'],
   'verano-boton-plus-estandar': ['control', 'test'],
+  'verano-demo-ia': ['control', 'test'],
   // Muro del asistente sin cuenta: el actual contra uno que enseña una respuesta de ejemplo antes de pedir la cuenta.
   'guest-wall-preview': ['control', 'preview'],
 };
