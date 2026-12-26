@@ -35,9 +35,10 @@ function mount(){
       root.hidden=false;
       const s=await api();if(disposed)return;
       root.dataset.state=!s.subscribed?'free':!s.available?'unavailable':!s.linked?'link':s.enabled?'on':'off';
+      // En /app/plus/ una cuenta sin Plus vería solo el título: el plan ya lo anuncia y el botón está arriba.
+      if(!s.subscribed&&location.pathname.startsWith('/app/plus')){root.hidden=true;return;}
       // Una sola acción por estado: Plus, correo mientras WhatsApp no está, vincular el número o encenderlo.
-      // En /app/plus/ el pago ya está arriba: no se repite el botón.
-      find('[data-wa-upsell]').hidden=s.subscribed||location.pathname.startsWith('/app/plus');
+      find('[data-wa-upsell]').hidden=s.subscribed;
       find('[data-wa-unavailable]').hidden=!s.subscribed||s.available;
       // Sin número, el campo aparece directo; con número, solo al tocar "Cambiar número".
       needsPhone=s.available&&s.subscribed&&!s.linked;editing=false;

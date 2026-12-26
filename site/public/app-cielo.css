@@ -49,6 +49,7 @@ body.campus-app-body .app-main .app-button--secondary,body.campus-app-body .app-
 @media(max-width:700px){
   .campus-app-body .app-mobile-nav{position:fixed;left:0;right:0;bottom:0;z-index:80;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:12px;height:auto;padding:10px 18px calc(14px + var(--app-safe-bottom));background:var(--app-paper);border:0;border-radius:0;box-shadow:0 -6px 20px rgba(6,40,58,.15)}
   .campus-app-body .app-mobile-nav a{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:16px;font-size:17px;font-weight:700}
+  .campus-app-body .app-mobile-nav a[hidden]{display:none}
   .campus-app-body .app-mobile-nav .own{width:30px;height:30px;fill:initial;stroke:none}
   .campus-app-body .app-mobile-nav .ask{background:#fff;color:#0b4f82;box-shadow:inset 0 0 0 2px #bfe3f4,0 6px 0 #a9d3e8}
   .campus-app-body .app-mobile-nav .run{background:linear-gradient(170deg,#1474b4,#0b4f82);color:#fff;box-shadow:inset 0 2px 0 rgba(255,255,255,.25),0 6px 0 #07335a}

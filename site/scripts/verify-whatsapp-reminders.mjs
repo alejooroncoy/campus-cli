@@ -71,9 +71,9 @@ try{
   assert.deepEqual(writes.at(-1),{phone:'987 654 321'});
   await page.locator('[data-whatsapp-reminders][data-state="off"]').waitFor({state:'attached'});
   assert.equal(await page.locator('[data-wa-phone]').textContent(),'+51 ••• ••• 321');assert.equal(await page.locator('[data-wa-phone-form]').isVisible(),false);assert.equal(await page.locator('[data-wa-optin]').isVisible(),true);
-  state={...initial,available:false};await load('unavailable');assert.equal(await page.locator('[data-wa-unavailable]').isVisible(),true);assert.equal(await page.locator('[data-wa-unavailable] a').getAttribute('href'),'/app/novedades/#avisos');assert.equal(await pack.isVisible(),false);
+  state={...initial,available:false};await load('unavailable');assert.equal(await page.locator('[data-wa-unavailable]').isVisible(),true);assert.equal(await page.locator('[data-wa-unavailable] a').getAttribute('href'),'/app/novedades/?ver=avisos#avisos');assert.equal(await pack.isVisible(),false);
   // Sin Plus: en Mi suscripción el pago ya está arriba; en Tu calendario la tarjeta lleva a Plus.
-  state={...initial,subscribed:false,linked:false,enabled:false};await load('free');assert.equal(await page.locator('[data-wa-upsell]').isVisible(),false);
+  state={...initial,subscribed:false,linked:false,enabled:false};await load('free');assert.equal(await page.locator('[data-whatsapp-reminders]').isVisible(),false);
   await load('free','/app/novedades/');assert.equal(await page.locator('[data-wa-upsell]').isVisible(),true);assert.equal(await page.locator('[data-wa-upsell] a').getAttribute('href'),'/app/plus/');assert.equal(await page.locator('[data-wa-unavailable]').isVisible(),false);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);
   console.log('ok whatsapp quota, opt-in, purchase consent, unavailable, linked identity',width);await context.close();

@@ -354,3 +354,16 @@ html.night body.campus-app-body .campu-updates .campu-cal-sync-target{background
 html.night body.campus-app-body .campu-updates .campu-cal-sync-target:hover:not(:disabled){background:var(--app-sky-pale)}
 html.night body.campus-app-body .campu-cal-sync-more summary{color:var(--app-link)}
 html.night body.campus-app-body .campu-cal-sync-note{color:var(--app-green) !important}
+/* Los logos de Claude y ChatGPT son negros: de noche van sobre fondo claro. */
+html.night body.campus-app-body .connector-option .connector-brand{background:#fff}
+/* Los tres botones del mismo ancho, en columna. */
+@media(min-width:700px){body.campus-app-body .connector-option > .connector-primary{width:300px;justify-content:center;justify-self:end}}
+/* Las tarjetas de cada IA con más aire: margen interior y separación entre logo, texto, botón y video.
+   El prefijo largo es para ganarle a los estilos propios de la página. */
+html body.campus-app-body .connector-guide .connector-options article.connector-option{padding:22px 20px;column-gap:16px;row-gap:6px}
+html body.campus-app-body .connector-guide .connector-options article.connector-option > .connector-brand{width:44px;height:44px;padding:8px;border-radius:12px}
+@media(max-width:640px){
+  html body.campus-app-body .connector-guide .connector-options article.connector-option{grid-template-columns:44px minmax(0,1fr);column-gap:14px;row-gap:14px}
+  html body.campus-app-body .connector-guide .connector-options article.connector-option > p{margin:0;font-size:15px;line-height:1.55}
+  html body.campus-app-body .connector-guide .connector-options article.connector-option > h2{align-self:center;font-size:20px}
+}

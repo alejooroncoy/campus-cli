@@ -1,0 +1,129 @@
+---
+// Los horarios guardados en la cuenta (los mismos del armador de matrícula y de verano), dentro de la app.
+import AppShell from '../../../layouts/AppShell.astro';
+---
+<AppShell title="Mis horarios" active="calendario">
+  <section class="mh" aria-labelledby="mh-titulo">
+    <h1 id="mh-titulo">Mis horarios</h1>
+    <p class="mh-estado" data-mh-estado role="status">Buscando tus horarios…</p>
+    <div class="mh-elegir" data-mh-elegir role="group" aria-label="Elige un horario" hidden></div>
+    <div data-mh-detalle></div>
+    <div class="mh-vacio" data-mh-vacio hidden>
+      <b>Todavía no guardaste ninguno</b>
+      <p>Arma tu horario, guárdalo y aparecerá aquí.</p>
+    </div>
+    <button class="app-button app-button--secondary" type="button" data-mh-reintentar hidden>Volver a intentar</button>
+    <a class="app-button mh-armar" href="/upc/verano-2027/">Armar mi horario de verano</a>
+  </section>
+</AppShell>
+
+<style is:global>
+  .mh{max-width:640px;margin:0 auto;padding:8px 16px 40px;display:grid;gap:16px}
+  .mh h1{margin:0;font-size:32px;line-height:1.1}
+  .mh [hidden]{display:none!important}
+  .mh-estado{margin:0;color:var(--app-muted)}
+  .mh-elegir{display:flex;flex-wrap:wrap;gap:10px}
+  .mh-elegir button{min-height:52px;padding:0 20px;border:0;border-radius:18px;background:var(--app-paper);color:var(--app-ink);box-shadow:var(--app-card-shadow);font:600 17px/1.2 inherit;font-family:inherit;cursor:pointer}
+  .mh-elegir button[aria-pressed=true]{background:#ffcc33;color:#06283a;box-shadow:0 5px 0 #c9960a}
+  .mh [data-mh-detalle]{display:grid;gap:12px}
+  .mh-dia,.mh-vacio{background:var(--app-paper);color:var(--app-ink);border-radius:24px;padding:16px;box-shadow:var(--app-card-shadow)}
+  .mh-dia h2{margin:0 0 4px;font-size:21px}
+  .mh-clase{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--app-line)}
+  .mh-dia h2+.mh-clase{border-top:0}
+  .mh-hora{font-size:19px;font-weight:600;line-height:1.3}
+  .mh-hora small,.mh-clase p{display:block;margin:2px 0 0;font-size:14px;font-weight:400;color:var(--app-muted)}
+  .mh-clase b{font-size:17px;line-height:1.3;overflow-wrap:anywhere}
+  .mh-vacio p{margin:4px 0 0;color:var(--app-muted)}
+  .mh .app-button{justify-content:center;text-align:center}
+</style>
+
+<script>
+  type Meeting = { day: number; begin: string | null; end: string | null; building: string | null; room: string | null };
+  type Section = { crn?: string; course_title?: string; modalidad?: string; profesores?: { name: string }[]; meetings?: Meeting[]; disponible?: boolean };
+  type Plan = { plan_id: number | string; label: string | null; activo?: boolean };
+  // Banner cuenta los días desde el domingo (0).
+  const DAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+
+  function mount() {
+    const root = document.querySelector<HTMLElement>('.mh');
+    if (!root || root.dataset.mounted) return;
+    root.dataset.mounted = 'true';
+    const find = (name: string) => root.querySelector<HTMLElement>(`[data-mh-${name}]`)!;
+    const state = find('estado'), chips = find('elegir'), detail = find('detalle'), empty = find('vacio'), retry = find('reintentar');
+    const node = (tag: string, text = '', className = '') => { const el = document.createElement(tag); el.textContent = text; el.className = className; return el; };
+    const hour = (value: string | null) => value ? value.replace(/^(\d{2}):?(\d{2}).*$/, '$1:$2') : '';
+    const say = (text: string) => { state.textContent = text; state.hidden = !text; };
+    let token = '', wanted = '';
+
+    const request = async (url: string, body?: unknown) => {
+      const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(20000),
+        ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+      if (!response.ok) throw new Error(String(response.status));
+      return response.json();
+    };
+
+    function draw(sections: Section[]) {
+      const byDay = new Map<number, { section: Section; meeting: Meeting }[]>();
+      const loose: Section[] = [];
+      for (const section of sections) {
+        const meetings = (section.meetings ?? []).filter((m) => m.begin && DAYS[m.day]);
+        if (!meetings.length) loose.push(section);
+        for (const meeting of meetings) byDay.set(meeting.day, [...(byDay.get(meeting.day) ?? []), { section, meeting }]);
+      }
+      const row = (section: Section, meeting?: Meeting) => {
+        const item = node('div', '', 'mh-clase'), time = node('div', meeting ? hour(meeting.begin) : '—', 'mh-hora'), info = node('div');
+        if (meeting?.end) time.append(node('small', hour(meeting.end)));
+        info.append(node('b', section.course_title ?? `NRC ${section.crn}`));
+        const place = section.modalidad === 'presencial' ? [meeting?.building, meeting?.room].filter(Boolean).join(' ') : section.modalidad === 'virtual' ? 'Virtual' : section.modalidad === 'grabado' ? 'Clases grabadas' : '';
+        info.append(node('p', [place, section.profesores?.map((p) => p.name).join(', ')].filter(Boolean).join(' · ')));
+        info.append(node('p', `NRC ${section.crn}${section.disponible === false ? ' · ya no está en la oferta' : ''}`));
+        item.append(time, info);
+        return item;
+      };
+      const card = (title: string, rows: HTMLElement[]) => { const box = node('article', '', 'mh-dia'); box.append(node('h2', title), ...rows); return box; };
+      const cards = [...byDay.keys()].sort((a, b) => (a || 7) - (b || 7)).map((day) =>
+        card(DAYS[day], byDay.get(day)!.sort((a, b) => a.meeting.begin!.localeCompare(b.meeting.begin!)).map((x) => row(x.section, x.meeting))));
+      if (loose.length) cards.push(card('Sin hora fija', loose.map((section) => row(section))));
+      detail.replaceChildren(...cards);
+    }
+
+    async function open(id: string) {
+      wanted = id;
+      for (const button of chips.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.plan === id));
+      detail.replaceChildren(); retry.hidden = true; say('Abriendo tu horario…');
+      try {
+        const data = await request('/api/matricula/horarios/abrir/', { token, plan_id: id });
+        if (wanted !== id) return;
+        draw(data.secciones ?? []);
+        say(data.secciones?.length ? '' : 'Este horario todavía no tiene secciones.');
+      } catch {
+        if (wanted === id) { say('No pudimos abrir este horario.'); retry.hidden = false; }
+      }
+    }
+
+    async function load() {
+      retry.hidden = true; empty.hidden = true; say('Buscando tus horarios…');
+      try {
+        const session = await request('/api/matricula/sesion/');
+        if (!session.authenticated) return void location.replace('/empezar/');
+        const plans: Plan[] = session.plans ?? [];
+        token = session.schedule_token ?? '';
+        if (!plans.length) { say(''); empty.hidden = false; return; }
+        chips.replaceChildren(...plans.map((plan, index) => {
+          const button = node('button', plan.label || `Horario ${index + 1}`) as HTMLButtonElement;
+          button.type = 'button'; button.dataset.plan = String(plan.plan_id);
+          button.addEventListener('click', () => void open(button.dataset.plan!));
+          return button;
+        }));
+        chips.hidden = false;
+        await open(String((plans.find((plan) => plan.activo) ?? plans[0]).plan_id));
+      } catch {
+        say('No pudimos traer tus horarios. Revisa tu conexión.'); retry.hidden = false;
+      }
+    }
+    retry.addEventListener('click', () => void (wanted ? open(wanted) : load()));
+    void load();
+  }
+  mount();
+  document.addEventListener('astro:page-load', mount);
+</script>

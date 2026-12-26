@@ -188,6 +188,8 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
   .connector-guide .connector-next h2 { margin:0 0 12px; font-size:22px; }
   .connector-next ol { display:grid; gap:14px; margin:0; padding:0; list-style:none; }
   .connector-next li { display:flex; align-items:center; gap:14px; font-size:18px; font-weight:700; color:var(--app-ink); }
+  @media(min-width:700px){.connector-next ol { grid-template-columns:1fr 1fr; }}
+  .connector-guide .connector-next li { align-items:flex-start; padding:16px; border-radius:18px; background:var(--app-sky-pale); }
   .connector-next li > span { display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:50%; background:#ffcc33; color:#06283a; }
   .connector-next li small { display:block; font-size:15px; font-weight:400; color:var(--app-muted); }
   /* La cuenta es un dato, no la acción de la página: compacta y sin botón amarillo. */
