@@ -301,7 +301,9 @@ export async function mountCampito(panel: HTMLElement) {
       walkTo = null;
       keys.clear();
       Object.assign(buddy, { x: 0, y: 0, vx: 0, vy: 0, happy: 0 });
-      offset = lift = fall = jumping = 0;
+      lift = fall = jumping = 0;
+      // Vuelve al centro aunque el rig haya caminado antes de achicar la ventana.
+      offset = -pose.x * unit();
       for (const ball of balls) { ball.x = ball.homeX; ball.y = ball.homeY; ball.vx = 0; ball.vy = 0; }
     }
     hunt(dt);

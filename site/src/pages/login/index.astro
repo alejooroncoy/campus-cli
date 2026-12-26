@@ -38,9 +38,11 @@ import Base from '../../layouts/Base.astro';
 
 <script>
   const params = new URLSearchParams(location.search);
-  // Solo rutas propias; el servidor vuelve a validar el destino.
-  const wanted = params.get('return');
-  const back = wanted && /^\/(?![\/\\])/.test(wanted) ? wanted : '/app/';
+  // Solo rutas propias; el servidor vuelve a validar el destino. Se resuelve como lo haría el navegador, porque
+  // descarta tabuladores y saltos de línea: «/\t/otro.sitio» también sale del dominio.
+  const wanted = new URL(params.get('return') || '/app/', location.origin);
+  const own = wanted.origin === location.origin && !wanted.pathname.startsWith('//');
+  const back = own ? wanted.pathname + wanted.search + wanted.hash : '/app/';
   document.querySelector<HTMLAnchorElement>('[data-login-google]')!.href = `/api/app/auth/start/?return=${encodeURIComponent(back)}`;
   if (params.get('error')) document.querySelector<HTMLElement>('[data-login-error]')!.hidden = false;
   // Campito y las IA en 3D (three.js). Se cargan aparte; si no hay WebGL queda lo estático.

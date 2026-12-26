@@ -70,6 +70,10 @@ try {
     await page.goto(base + '/login/?return=%2F%2Fevil.example&error=1', {waitUntil:'networkidle'});
     assert.equal(await google.getAttribute('href'), '/api/app/auth/start/?return=%2Fapp%2F');
     assert.equal(await page.locator('[data-login-error]').isVisible(), true);
+    for (const trick of ['%2F%09%2Fevil.example', '%2F%5Cevil.example', '%2F..%2F%2Fevil.example', 'https%3A%2F%2Fevil.example']) {
+      await page.goto(base + '/login/?return=' + trick, {waitUntil:'networkidle'});
+      assert.equal(await google.getAttribute('href'), '/api/app/auth/start/?return=%2Fapp%2F', trick);
+    }
     // Sin sesión no hay modo invitado: cualquier pantalla de /app lleva al alta.
     for (const path of ['/app/', '/app/asistente/', `/app/asistente/c/${id}/?modal=review`, '/app/novedades/', '/app/perfil/', '/app/mis-resenas/', '/app/biblioteca/']) {
       await page.goto(base + path, {waitUntil:'commit'});
