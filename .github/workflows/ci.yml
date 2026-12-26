@@ -110,7 +110,7 @@ jobs:
         timeout-minutes: 2
       - name: Semana gratis y mes guardado con activación manual
         run: npm --prefix site run test:plus-saved-month
-        timeout-minutes: 2        timeout-minutes: 2        timeout-minutes: 2        timeout-minutes: 2
+        timeout-minutes: 2
       - name: Direct university choice and one-tap first questions
         run: npm --prefix site run test:first-question
         timeout-minutes: 2
