@@ -934,6 +934,8 @@ export default function CampuUpdates() {
     // Se está mostrando el último reporte guardado mientras llega el actual.
     [fromCache, setFromCache] = useState(false),
     [nick, setNick] = useState("");
+  const saving = useRef<Promise<unknown>>(Promise.resolve()),
+    latest = useRef<Preferences | null>(null);
   const generation = useRef(0),
     // Tras pausar o borrar, ninguna carga en vuelo vuelve a guardar el reporte.
     noCache = useRef(false),
@@ -958,6 +960,9 @@ export default function CampuUpdates() {
       throw Error("La cuenta cambió. Recarga para consultar sus novedades.");
     return value;
   };
+  useEffect(() => {
+    latest.current = status?.preferences ?? null;
+  }, [status?.preferences]);
   const guarded = async (work: () => Promise<void>) => {
     const version = generation.current;
     setBusy(true);
@@ -1227,8 +1232,16 @@ export default function CampuUpdates() {
   }
   // Desde los interruptores solo cambia lo que se tocó: el estado del seguimiento que
   // responde el guardado ("preparando") no se toma, o la vista saltaría a la de ajustes.
-  async function savePart(patch: Partial<Preferences>) {
-    const result = await api("/preferences", "POST", { ...status.preferences, ...patch });
+  // Cada guardado manda todas las preferencias, así que van de uno en uno sobre lo último guardado:
+  // dos interruptores seguidos no se pisan.
+  function savePart(patch: Partial<Preferences>) {
+    const run = saving.current.then(() => saveOne(patch));
+    saving.current = run.catch(() => {});
+    return run;
+  }
+  async function saveOne(patch: Partial<Preferences>) {
+    const result = await api("/preferences", "POST", { ...(latest.current ?? status.preferences), ...patch });
+    latest.current = result.preferences;
     track("campus_proactive_preferences_saved", {
       proactive_enabled: result.preferences.enabled,
       email_enabled: result.preferences.email,

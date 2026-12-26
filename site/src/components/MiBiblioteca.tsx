@@ -4,7 +4,7 @@ import { HOME_ICONS } from '../lib/home-icons.mjs';
 // Tu biblioteca: apuntes con curso y profe, subir y compartir, y puntos con canjes.
 // Usa la API de la biblioteca; el saldo y los canjes los decide el servidor.
 type Status = 'draft' | 'pending' | 'published' | 'rejected' | 'withdrawn';
-type Work = { id: string; revision: number; status: Status; note?: string; data: { title: string; professor: string }; course: { name: string }; files: { id: string; name: string }[] };
+type Work = { id: string; revision: number; status: Status; note?: string; data: { title: string; professor: string }; course: { name: string }; files: { id: string; name: string }[]; replayedRequest?: boolean };
 type Prize = { id: string; name: string; cost: number; image: string };
 type Points = {
   balance: number; classmates: number; fromDownloads: number; downloads: Record<string, number>;
@@ -258,6 +258,12 @@ function Upload({ name, onDone }: { name: string; onDone: (shared: boolean) => v
       const payload = { requestId: attempt.current, data, files: await Promise.all(files.map(async file => ({ name: file.name, base64: await base64(file) }))) };
       const previous = saved.current;
       let { work } = previous ? await library<{ work: Work }>('works/' + previous.id, { ...payload, revision: previous.revision }) : await library<{ work: Work }>('works', payload);
+      // La primera respuesta pudo perderse: el borrador recuperado recibe lo que se confirma ahora.
+      if (!previous && work.replayedRequest) {
+        if (work.status !== 'draft' || work.revision !== 1) throw new Error('Un intento anterior ya cambió este apunte. Míralo en «Mis apuntes».');
+        saved.current = work;
+        ({ work } = await library<{ work: Work }>('works/' + work.id, { ...payload, revision: work.revision }));
+      }
       saved.current = work;
       if (share) await library(`works/${work.id}/submit`, { revision: work.revision, publishConsent: true, rightsConsent: true });
       onDone(share);
