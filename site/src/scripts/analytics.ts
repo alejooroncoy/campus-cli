@@ -88,11 +88,11 @@ const visibleHeadings = new Set<HTMLElement>();
 function clearSectionTimers(): void {
   sectionTimers.forEach(timer => clearTimeout(timer)); sectionTimers.clear();
 }
-function trackVeranoCtaView(programa: string): void {
+function trackVeranoCtaView(programa: string, target: string): void {
   const key = 'section:verano_banner';
   if (seen.has(key)) return;
   seen.add(key);
-  track('campus_cta_viewed', { location: 'verano_banner', target: 'plus', verano_program: programa });
+  track('campus_cta_viewed', { location: 'verano_banner', target, verano_program: programa });
 }
 function scheduleSectionView(element: HTMLElement): void {
   const section = element.dataset.analyticsSection;
@@ -100,8 +100,8 @@ function scheduleSectionView(element: HTMLElement): void {
   sectionTimers.set(element, setTimeout(() => {
     sectionTimers.delete(element);
     if (!visibleHeadings.has(element) || document.visibilityState === 'hidden' || seen.has(`section:${section}`)) return;
-    if (element.dataset.veranoPrograma) {
-      trackVeranoCtaView(element.dataset.veranoPrograma);
+    if (element instanceof HTMLAnchorElement && element.dataset.veranoPrograma) {
+      trackVeranoCtaView(element.dataset.veranoPrograma, analyticsPage(new URL(element.href).pathname));
       return;
     }
     seen.add(`section:${section}`);
@@ -442,7 +442,7 @@ export function setupAnalytics(): void {
     const target = support ? 'whatsapp' : store ? 'campito_install' : provider ? 'connect' : url.pathname.replace(/\/$/, '') === '/api/app/auth/start' ? 'auth'
       : url.hash === '#planes' ? 'plans' : url.hash === '#incluye' ? 'features' : analyticsPage(url.pathname);
     const managingPlus = anchor.hasAttribute('data-profile-manage') || currentPlan === 'plus';
-    const intent = support ? 'support' : store ? 'install' : loc === 'professor_profile' && target === 'assistant' ? 'ask' : target === 'plus' ? managingPlus ? 'navigate' : 'plus' : plan ?? (target === 'auth' ? 'signup' : target === 'connect' ? 'connect' : ['turnitin_app', 'turnitin'].includes(target) ? 'turnitin' : target === 'app' && loc !== 'app' ? 'trial' : 'navigate');
+    const intent = support ? 'support' : store ? 'install' : loc === 'professor_profile' && target === 'assistant' ? 'ask' : target === 'plus' ? managingPlus ? 'navigate' : 'plus' : plan ?? (target === 'auth' ? 'signup' : target === 'connect' ? 'connect' : ['turnitin_app', 'turnitin'].includes(target) ? 'turnitin' : (target === 'app' && loc !== 'app') || (target === 'start' && loc === 'verano_banner') ? 'trial' : 'navigate');
     if (['trial', 'free', 'plus'].includes(intent)) {
       try { sessionStorage.setItem('campus-selected-plan', intent); } catch { /* Optional. */ }
     }
@@ -459,7 +459,7 @@ export function setupAnalytics(): void {
     }
     const veranoPrograma = loc === 'verano_banner' ? anchor.dataset.veranoPrograma : undefined;
     // Un toque también confirma la vista si ocurre antes de los 800 ms.
-    if (veranoPrograma && event.isTrusted) trackVeranoCtaView(veranoPrograma);
+    if (veranoPrograma && event.isTrusted) trackVeranoCtaView(veranoPrograma, target);
     track('campus_cta_clicked', { location: loc, target, intent, provider, verano_program: veranoPrograma });
   });
   document.addEventListener('toggle', event => {

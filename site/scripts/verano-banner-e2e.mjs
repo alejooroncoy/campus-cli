@@ -24,33 +24,19 @@ const eventosBoton = () => JSON.parse(sessionStorage.getItem('campus-analytics-d
   .filter(item => item.properties.location === 'verano_banner');
 try {
   for (const [ruta, programa] of [['/upc/verano-2027/', 'pregrado'], ['/upc/verano-2027/epe/', 'epe']]) {
-    for (const {width, cents} of [{width:320,cents:1500},{width:390,cents:1500},{width:1280,cents:1500},{width:320}]) {
+    for (const width of [320,390,1280]) {
       const context = await browser.newContext({viewport:{width,height:844}, serviceWorkers:'block'});
       const page = await context.newPage(), errores = [];
       page.on('pageerror', error => errores.push(error.message));
       await page.route(url => !url.href.startsWith(base), route => route.abort());
-      const configPath = '/api/app/plus/config/';
-      await page.route(base + configPath, route => cents === undefined
-        ? route.fulfill({ status: 503 })
-        : route.fulfill({ json: { enabled: true, firstMonthCents: cents, monthlyPriceCents: 1500 } }));
-      const configResponse = page.waitForResponse(base + configPath);
       await page.goto(`${base}${ruta}`);
-      await configResponse;
-      const precio = page.locator('[data-reserva-precio]');
-      if (cents === undefined) {
-        assert.ok(await precio.getByText('Precio al continuar').isVisible());
-        assert.equal(await precio.locator('strong:visible').count(), 0);
-      } else {
-        const monto = precio.locator('strong:visible');
-        await monto.waitFor();
-        assert.equal(await precio.locator('[data-reserva-precio-vigente]').textContent(), `S/${cents / 100} al mes`);
-      }
+      assert.match(await page.locator('[data-reserva-precio]').innerText(), /1 mes\s+gratis/);
       const boton = page.locator('[data-reserva-boton]');
-      assert.equal(await boton.innerText(), 'Comprar Plus');
+      assert.equal(await boton.innerText(), 'Empezar gratis');
       assert.match(await page.locator('[data-reserva-gancho]').innerText(), /minuto exacto.*parcial/);
       assert.equal(await page.locator('.v-demo strong').innerText(), '47:12');
       assert.equal(await page.locator('[data-reserva] a, [data-reserva] button').count(), 1);
-      assert.match(await page.locator('[data-reserva-boton]').getAttribute('href'), /^\/app\/plus\/\?utm_source=/);
+      assert.match(await page.locator('[data-reserva-boton]').getAttribute('href'), /^\/empezar\/\?utm_source=/);
       const layout = await boton.evaluate(element => {
         const bounds = element.getBoundingClientRect();
         const priceElement = document.querySelector('[data-reserva-precio]');
@@ -79,14 +65,14 @@ try {
       assert.deepEqual((await page.evaluate(eventosBoton)).map(({event, properties}) => [
         event, properties.verano_program, properties.target,
       ]), [
-        ['campus_cta_viewed', programa, 'plus'],
-        ['campus_cta_clicked', programa, 'plus'],
+        ['campus_cta_viewed', programa, 'start'],
+        ['campus_cta_clicked', programa, 'start'],
       ]);
       assert.deepEqual(errores, []);
       await context.close();
     }
   }
-  console.log('verano-banner-e2e: precio, diseño móvil y vista → clic en Pregrado y EPE, OK');
+  console.log('verano-banner-e2e: oferta gratuita, diseño móvil y vista → clic en Pregrado y EPE, OK');
 } finally {
   await browser.close();
   server.close();
