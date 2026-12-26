@@ -93,17 +93,17 @@ try {
   for (const width of [320, 390, 901, 1280]) {
     await scenario(`portada visita ${width}`, {}, async page => {
       await page.goto(base + '/');
-      const visible = page.locator(`a[href="${LOGIN}"]:visible`);
+      const visible = page.locator('a[href="/login/"]:visible');
       assert.equal(await visible.count(), 1, 'un solo enlace para entrar a la vista');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sin desborde');
       await page.screenshot({path: `${shots}/portada-${width}.png`});
-      await visible.click(); await inAccount(page);
+      await visible.click(); await google(page); await inAccount(page);
     }, width);
     await scenario(`portada con sesión ${width}`, {authenticated: true}, async page => {
       await page.goto(base + '/');
       await page.locator('#home-action[href="/app/"]').waitFor();
       assert.equal(await page.locator('a[href="/empezar/"]').count(), 0);
-      assert.equal(await page.locator(`a[href="${LOGIN}"]`).count(), 0);
+      assert.equal(await page.locator('a[href="/login/"]').count(), 0);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sin desborde');
       await page.screenshot({path: `${shots}/portada-sesion-${width}.png`});
     }, width);

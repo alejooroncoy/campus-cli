@@ -62,12 +62,14 @@
     "react-markdown": "^10.1.0",
     "remark-breaks": "^4.0.0",
     "remark-gfm": "^4.0.1",
+    "three": "0.188.0",
     "web-vitals": "^6.2.3"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.10",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "0.188.0",
     "esbuild": "^0.28.2",
     "jquery": "^4.1.0",
     "jsdom": "^31.3.0",

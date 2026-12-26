@@ -49,6 +49,27 @@ try {
     await page.goto(base + '/');
     assert.equal(await page.getByRole('link', {name:'Probar un mes gratis'}).first().getAttribute('href'), '/empezar/');
     assert.match(await page.locator('.hero .note').innerText(), /S\/15 al mes en Perú \(US\$5 fuera\)/);
+    // «Inicia sesión» lleva a su página, con Google y sin destinos ajenos.
+    // En el celular está bajo el botón principal; en la computadora, en la cabecera.
+    await page.locator('a[href="/login/"]:visible').first().click();
+    await page.waitForURL(url => url.pathname === '/login/');
+    const google = page.getByRole('link', {name:'Continuar con Google'});
+    assert.equal(await google.getAttribute('href'), '/api/app/auth/start/?return=%2Fapp%2F');
+    assert.equal(await page.locator('[data-login-error]').isVisible(), false);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    if (width >= 900) {
+      // Campito aparece: dibujado en canvas o, sin WebGL, como imagen.
+      assert.equal(await page.locator('[data-buddy]').isVisible(), true);
+    } else {
+      // En el celular el panel va debajo, con las tres IA, y el botón se ve sin bajar.
+      assert.equal(await page.locator('[data-ai]').count(), 3);
+      assert.equal(await page.locator('.lg-art').isVisible(), true);
+      const button = await google.boundingBox();
+      assert.ok(button.y + button.height < 900);
+    }
+    await page.goto(base + '/login/?return=%2F%2Fevil.example&error=1', {waitUntil:'networkidle'});
+    assert.equal(await google.getAttribute('href'), '/api/app/auth/start/?return=%2Fapp%2F');
+    assert.equal(await page.locator('[data-login-error]').isVisible(), true);
     // Sin sesión no hay modo invitado: cualquier pantalla de /app lleva al alta.
     for (const path of ['/app/', '/app/asistente/', `/app/asistente/c/${id}/?modal=review`, '/app/novedades/', '/app/perfil/', '/app/mis-resenas/', '/app/biblioteca/']) {
       await page.goto(base + path, {waitUntil:'commit'});
@@ -81,6 +102,9 @@ try {
     await page.getByRole('button', {name:'Enviar pregunta',exact:true}).click();
     await page.getByText('Respuesta de prueba con cuenta.', {exact:true}).waitFor();
     assert.equal(questions, 1);
+    // Con la sesión abierta, la página de entrada pasa directo a la cuenta.
+    await page.goto(base + '/login/?return=%2Fapp%2Fperfil%2F', {waitUntil:'commit'});
+    await page.waitForURL(url => url.pathname === '/app/perfil/');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     // Cerrar sesión es un botón y lleva a la portada pública, sin dejar marcas de sesión.
     await page.goto(base + '/app/perfil/', {waitUntil:'networkidle'});
