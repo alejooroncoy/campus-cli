@@ -34,6 +34,10 @@ footer :focus-visible{outline-color:#fff}
 .site-header nav a{padding:8px 0;text-decoration:none}
 .site-header nav a:hover{color:var(--ink);text-decoration:underline}
 .site-header__actions{display:flex;align-items:center;justify-self:end;gap:16px}
+.site-header__login{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap}
+.site-header__login:hover{text-decoration:underline}
+.back{display:none}
+.back a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
 .site-header .button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:40px;padding:0 16px;border-radius:999px;background:var(--ink);color:#fff;font-size:14px;font-weight:600;line-height:1.25;text-align:center;text-decoration:none}
 .site-header .button:hover{background:#173b52}
 .site-header .button svg{width:16px;height:16px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -44,7 +48,7 @@ footer :focus-visible{outline-color:#fff}
 .site-menu__panel{position:absolute;right:0;top:calc(100% + 10px);z-index:40;width:248px;max-width:calc(100vw - 32px);padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--paper);box-shadow:0 14px 35px #102a3a20}
 .site-menu__panel a{display:flex;align-items:center;min-height:44px;padding:10px 12px;border-radius:7px;font-size:14px;text-decoration:none}
 .site-menu__panel a:hover{background:var(--sky-pale)}
-@media (max-width:900px){.site-header{grid-template-columns:1fr auto}.site-header nav{display:none}.site-menu{display:block}}
+@media (max-width:900px){.site-header__login{display:none}.back{display:block}.site-header{grid-template-columns:1fr auto}.site-header nav{display:none}.site-menu{display:block}}
 @media (max-width:720px){.site-header{width:calc(100% - 32px);min-height:70px}.site-header__actions{gap:8px}}
 @media (max-width:380px){.site-header{gap:8px}.site-header .brand{font-size:19px}.site-header .button{padding:0 11px;font-size:13px}.site-header .button svg{display:none}}
 .brand{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:700;font-size:22px;letter-spacing:-.02em;text-decoration:none}

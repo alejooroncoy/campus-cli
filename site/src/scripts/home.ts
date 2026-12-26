@@ -184,6 +184,21 @@ function dock(root: HTMLElement): void {
   cleanups.push(() => io.disconnect());
 }
 
+/** Con la sesión abierta la portada lleva a la cuenta en vez de ofrecer otra vez el alta. */
+async function member(root: HTMLElement): Promise<void> {
+  const response = await fetch('/api/app/session/', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(8000) });
+  if (!response.ok || !(await response.json())?.authenticated) return;
+  document.querySelectorAll<HTMLElement>('[data-login]').forEach((el) => el.remove());
+  root.querySelector('[data-back]')?.remove();
+  const links = [document.querySelector<HTMLAnchorElement>('#home-action'), ...root.querySelectorAll<HTMLAnchorElement>('a[data-cta][href="/empezar/"]')];
+  links.forEach((link) => {
+    if (!link) return;
+    link.href = '/app/';
+    // El de la cabecera conserva su flecha.
+    if (link.firstChild) link.firstChild.textContent = link.id === 'home-action' ? 'Ir a mi cuenta ' : 'Ir a mi cuenta';
+  });
+}
+
 function teardown(): void { while (cleanups.length) cleanups.pop()?.(); paused = false; }
 
 function setupHome(): void {
@@ -196,6 +211,7 @@ function setupHome(): void {
   sound(root);
   dialog(root);
   dock(root);
+  member(root).catch(() => { /* Sin respuesta, la portada queda como para una visita nueva. */ });
 }
 
 document.addEventListener('astro:before-swap', teardown);
