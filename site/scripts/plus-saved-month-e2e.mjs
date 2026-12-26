@@ -135,5 +135,5 @@ try{
   console.log(`${width}px: S/10 y S/15, revisión de pago, semana vigente/vencida, activación y reintento.`);
  }
  const page=await browser.newPage();await page.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
- await page.goto(base+'/upc/verano-2027/');const banner=page.locator('[data-reserva]');assert.match(await banner.innerText(),/activa tus 30 días cuando quieras/);assert.doesNotMatch(await banner.innerText(),/S\/5|19 de diciembre/);
+ await page.goto(base+'/upc/verano-2027/');const banner=page.locator('[data-reserva]');assert.match(await banner.innerText(),/Tu mes gratis empieza cuando conectas tu universidad/);assert.doesNotMatch(await banner.innerText(),/S\/5|19 de diciembre/);
 }finally{await browser.close();server.close();}
