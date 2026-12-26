@@ -571,3 +571,7 @@ html:not(.v-con-sesion) .v-matricula-cabecera{display:none}
   .v-demo{margin:0;gap:5px}
   .v-demo p{padding:7px 10px;font-size:13px}
 }
+
+.v-campito .v-boton-demo[hidden],.v-campito .v-demo[hidden]{display:none}
+.v-campito .v-boton-demo{border:0;cursor:pointer;font-family:inherit}
+.v-campito .v-compra-secundaria,.v-campito .v-compra-secundaria:hover{grid-column:2;min-height:44px;background:transparent;box-shadow:none;text-decoration:underline;transform:none}

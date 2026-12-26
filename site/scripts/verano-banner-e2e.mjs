@@ -21,7 +21,7 @@ await new Promise(done => server.listen(0, '127.0.0.1', done));
 const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({headless:true});
 const eventosBoton = () => JSON.parse(sessionStorage.getItem('campus-analytics-debug') ?? '[]')
-  .filter(item => item.properties.location === 'verano_banner');
+  .filter(item => item.properties.location === 'verano_banner' && item.event !== 'campus_verano_demo_clicked');
 try {
   for (const [ruta, programa] of [['/upc/verano-2027/', 'pregrado'], ['/upc/verano-2027/epe/', 'epe']]) {
     for (const { variante, width, cents, remaining } of [
@@ -56,8 +56,21 @@ try {
       assert.equal(await contador.isVisible(), false);
       const boton = page.locator('[data-reserva-boton]');
       if (variante === 'test') await boton.scrollIntoViewIfNeeded();
-      const texto = width < 761 && variante === 'test' ? 'Repasa con IA · Plus' : 'Comprar mi mes de Plus';
-      await page.waitForFunction(esperado => document.querySelector('[data-reserva-boton]')?.textContent?.trim() === esperado, texto);
+      const demo = page.locator('[data-verano-demo]');
+      const ejemplo = page.locator('.v-demo');
+      if (width < 761 && variante === 'test') {
+        await demo.waitFor();
+        assert.equal(await ejemplo.isVisible(), false);
+        await demo.click();
+        assert.equal(await ejemplo.isVisible(), true);
+        assert.equal(await demo.getAttribute('aria-expanded'), 'true');
+        assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('campus-analytics-debug') ?? '[]')
+          .filter(({event}) => event === 'campus_verano_demo_clicked').length), 1);
+        assert.equal((await page.evaluate(eventosBoton)).some(({event}) => event === 'campus_cta_clicked'), false);
+      } else {
+        assert.equal(await demo.isVisible(), false);
+      }
+      assert.equal(await boton.innerText(), 'Comprar mi mes de Plus');
       assert.equal((await page.locator('[data-reserva-gancho]').textContent()).trim(), '«Esto entra en el parcial». ¿Lo escuchaste?');
       assert.equal((await page.locator('[data-reserva-pregunta]').textContent()).trim(), '¿Qué dijo el profe que entra en el parcial?');
       assert.match(await page.locator('[data-reserva-boton]').getAttribute('href'), /^\/app\/plus\/\?utm_source=/);
@@ -70,8 +83,14 @@ try {
           priceFits:priceElement.scrollWidth <= priceElement.clientWidth + 1,
           nextToPrice:bounds.left >= price.right && bounds.top < price.bottom, beforeExample:bounds.bottom <= example.top };
       });
-      assert.ok(layout.height >= 48 && layout.fits && layout.priceFits, JSON.stringify(layout));
-      if (width < 761) assert.ok(layout.nextToPrice && layout.beforeExample, JSON.stringify(layout));
+      assert.ok(layout.height >= (width < 761 && variante === 'test' ? 44 : 48) && layout.fits && layout.priceFits, JSON.stringify(layout));
+      if (width < 761) {
+        assert.ok(layout.beforeExample, JSON.stringify(layout));
+        if (variante === 'test') {
+          const bounds = await demo.boundingBox();
+          assert.ok(bounds.height >= 48 && bounds.x + bounds.width <= width);
+        } else assert.ok(layout.nextToPrice, JSON.stringify(layout));
+      }
 
       if (variante === 'control') {
         // Diez píxeles del botón no cuentan como una vista, aunque se deje ahí.
@@ -80,7 +99,7 @@ try {
         assert.deepEqual(await page.evaluate(eventosBoton), []);
         await boton.scrollIntoViewIfNeeded();
         await page.waitForFunction(() => JSON.parse(sessionStorage.getItem('campus-analytics-debug') ?? '[]')
-          .some(item => item.event === 'campus_cta_viewed' && item.properties.location === 'verano_banner'));
+          .some(item => item.event === 'campus_cta_viewed' && item.properties.location === 'verano_banner' && item.event !== 'campus_verano_demo_clicked'));
       }
 
       // Keep the current document to check event order and deduplication after a real click.
