@@ -77,7 +77,14 @@ const line = {
   <div class="wrap">
     <header>
       <a class="logo" href="/app/" aria-label="Campus, inicio"><i><img src="/assets/campus-logo.webp" alt=""></i><b>Campus</b></a>
-      <a class="round" href="/app/perfil/" aria-label="Mi perfil"><svg viewBox="0 0 24 24"><path d={line.person}></path></svg></a>
+      <details class="me" id="me">
+        <summary class="round" aria-label="Mi cuenta"><svg viewBox="0 0 24 24"><path d={line.person}></path></svg></summary>
+        <div>
+          <a href="/app/perfil/">Mi perfil</a>
+          <button id="logout" type="button">Cerrar sesión</button>
+          <p id="logout-error" role="alert" hidden>No pudimos cerrar la sesión. Inténtalo otra vez.</p>
+        </div>
+      </details>
       <label class="search"><svg viewBox="0 0 24 24"><path d={line.search}></path></svg><input id="q" type="search" placeholder="Buscar" aria-label="Buscar un servicio" autocomplete="off"></label>
       <a class="round help" href="https://wa.me/51946189585" target="_blank" rel="noopener noreferrer" aria-label="Ayuda"><svg viewBox="0 0 24 24"><path d={line.head}></path></svg></a>
       <a class="round" href="/app/novedades/?ver=avisos" aria-label="Avisos"><svg viewBox="0 0 24 24"><path d={line.bell}></path></svg></a>
@@ -168,6 +175,7 @@ const line = {
   </dialog>
 
   <script>
+    import { logout } from "../../scripts/logout";
     type Item = { course: string; title: string; dueAt?: string | null; from: string | null; to?: string | null; done: boolean; studentAction: boolean };
     const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
     const many = <T extends HTMLElement>(selector: string) => [...document.querySelectorAll<T>(selector)];
@@ -387,6 +395,21 @@ const line = {
       retry();
     });
 
+    const menu = el<HTMLDetailsElement>("me");
+    addEventListener("click", (event) => { if (!menu.contains(event.target as Node)) menu.open = false; });
+    addEventListener("keydown", (event) => { if (event.key === "Escape") menu.open = false; });
+    el<HTMLButtonElement>("logout").onclick = async (event) => {
+      const button = event.currentTarget as HTMLButtonElement;
+      button.disabled = true;
+      el("logout-error").hidden = true;
+      try {
+        await logout();
+      } catch {
+        button.disabled = false;
+        el("logout-error").hidden = false;
+      }
+    };
+
     const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     function filter(group: string, text: string) {
       many<HTMLAnchorElement>(".grid a").forEach((link) => (link.hidden = Boolean(group && link.dataset.group !== group) || !plain(link.textContent ?? "").includes(plain(text.trim()))));
@@ -453,6 +476,9 @@ h2{font-size:23px;color:#fff;margin:24px 4px 12px}
 @keyframes pop{from{opacity:0;transform:scale(.3)}}@keyframes up{from{opacity:0;transform:translateY(60px)}}
 dialog{margin:auto;border:0;border-radius:32px;padding:30px;width:min(92vw,420px);text-align:center;color:#06283a}dialog::backdrop{background:rgba(6,40,58,.6)}dialog h3{font-size:26px;margin-bottom:12px}dialog [data-ia]{display:block;width:100%;margin-top:12px;background:#dff4fb;border-radius:99px;padding:17px;font-size:21px;font-weight:600}.x{margin-top:14px;font-size:17px}
 [hidden]{display:none!important}
+.me{position:relative;flex:none}.me summary{list-style:none;cursor:pointer}.me summary::-webkit-details-marker{display:none}
+.me>div{position:absolute;top:62px;left:0;z-index:8;width:220px;padding:8px;border-radius:22px;background:#fff;color:#06283a;box-shadow:0 16px 40px rgba(6,40,58,.25)}
+.me>div a,.me>div button{display:block;width:100%;padding:14px 16px;border-radius:14px;text-align:left;font-size:18px;font-weight:600}.me>div a:hover,.me>div button:hover{background:#e7f6fd}.me>div button{color:#b42318}.me>div p{padding:8px 16px;font-size:15px}
 @media(max-width:899px){.help{display:none}}
 @media(min-width:900px){
  .logo{margin-right:12px}.logo b{display:block}.search{max-width:560px;margin:0 auto}
@@ -477,6 +503,7 @@ html.night .item{border-color:#223f68}html.night .item small{color:#a9c4e2}
 html.night .item em{background:#21436f;color:#eaf4ff}
 html.night .head button,html.night .ask{color:#7fd8ff}html.night .ask{border-color:#7fd8ff}
 html.night .banner{filter:brightness(.9);color:#06283a}
+html.night .me>div{background:#132a4c;color:#eaf4ff}html.night .me>div a:hover,html.night .me>div button:hover{background:#21436f}html.night .me>div button{color:#ff9d94}
 html.night .chips button{background:#21436f}html.night .chips button.on{background:#22b8ec;color:#06283a}
 .account picture{display:flex}.account img{width:56px;height:56px;object-fit:contain}
 .hero h1{font-size:34px;line-height:1.1;margin:14px 0 4px;overflow-wrap:anywhere}

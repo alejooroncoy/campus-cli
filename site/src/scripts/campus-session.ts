@@ -126,6 +126,11 @@ export function getCampusSession(forceRefresh = false): Promise<CampusSession> {
 
 export function clearCampusSession(notify = true): void {
   try { forgetOfflineOwner(localStorage); } catch { /* Local storage may be unavailable. */ }
+  try {
+    // Sin estas marcas /app no vuelve a mostrar la pantalla de quien ya salió.
+    localStorage.removeItem("campus_signed_in");
+    localStorage.removeItem("campus_home_ok");
+  } catch { /* Local storage may be unavailable. */ }
   forgetReport();
   cachedSession = undefined;
   pendingSession = undefined;

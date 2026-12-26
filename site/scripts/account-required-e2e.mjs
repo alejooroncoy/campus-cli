@@ -34,6 +34,7 @@ try {
       const path = url.pathname.replace(/\/$/, '');
       const json = data => route.fulfill({contentType:'application/json', body:JSON.stringify(data)});
       if (path === '/api/app/session' && hold) await new Promise(resolve => { const previous = release; release = () => { previous(); resolve(); }; });
+      if (path === '/api/app/logout') { authenticated = false; return json({ok:true}); }
       if (path === '/api/app/session') return json({authenticated, email:authenticated?'fixture@example.test':undefined, plan:authenticated?'free':'anon', aiReady:true, universityConfirmed:true, university:{id:1,name:'UPC',shortName:'UPC'}, profesAvailable:true, usage:{remaining:authenticated?25:5, limit:authenticated?25:5, period:'trial'}});
       if (path === '/api/app/blackboard/connection') return json({status:connectionStatus});
       if (path === '/api/app/profes/conversations') return json({conversations:[]});
@@ -81,6 +82,18 @@ try {
     await page.getByText('Respuesta de prueba con cuenta.', {exact:true}).waitFor();
     assert.equal(questions, 1);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    // Cerrar sesión es un botón y lleva a la portada pública, sin dejar marcas de sesión.
+    await page.goto(base + '/app/perfil/', {waitUntil:'networkidle'});
+    await page.locator('[data-app-logout]').click();
+    await page.waitForURL(url => url.pathname === '/');
+    assert.deepEqual(await page.evaluate(() => [localStorage.getItem('campus_signed_in'), localStorage.getItem('campus_home_ok')]), [null, null]);
+    // También desde la portada de la app, con el menú de la cuenta.
+    authenticated = true;
+    await page.goto(base + '/app/', {waitUntil:'networkidle'});
+    await page.getByLabel('Mi cuenta').click();
+    await page.getByRole('button', {name:'Cerrar sesión', exact:true}).click();
+    await page.waitForURL(url => url.pathname === '/');
+    assert.equal(authenticated, false);
     assert.deepEqual(errors, []);
     await context.close();
     console.log(`Account required: marketing, /app redirects guests to /empezar/ and authenticated query passes at ${width}px.`);
