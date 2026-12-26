@@ -21,23 +21,27 @@ import AppShell from '../../../layouts/AppShell.astro';
   </section>
 </AppShell>
 <script>
-  const box = document.querySelector<HTMLElement>('[data-inv-codigo]')!;
-  const copy = box.querySelector<HTMLButtonElement>('[data-inv-copiar]')!;
-  fetch('/api/app/invite/code/', { credentials: 'same-origin', cache: 'no-store' })
-    .then((r) => (r.ok ? r.json() : null))
-    .then((data) => {
-      if (typeof data?.code !== 'string') return;
-      box.querySelector('[data-inv-valor]')!.textContent = data.code;
-      box.hidden = false;
-      copy.addEventListener('click', () => {
-        // Sin permiso de portapapeles queda el código a la vista para copiarlo a mano.
-        navigator.clipboard?.writeText(data.code).then(() => {
-          copy.textContent = 'Copiado';
-          setTimeout(() => { copy.textContent = 'Copiar'; }, 1800);
-        }, () => {});
-      });
-    })
-    .catch(() => {});
+  // Con la navegación de la app el script corre una sola vez: se monta en cada llegada.
+  document.addEventListener('astro:page-load', () => {
+    const box = document.querySelector<HTMLElement>('[data-inv-codigo]');
+    if (!box) return;
+    const copy = box.querySelector<HTMLButtonElement>('[data-inv-copiar]')!;
+    fetch('/api/app/invite/code/', { credentials: 'same-origin', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (typeof data?.code !== 'string') return;
+        box.querySelector('[data-inv-valor]')!.textContent = data.code;
+        box.hidden = false;
+        copy.addEventListener('click', () => {
+          // Sin permiso de portapapeles queda el código a la vista para copiarlo a mano.
+          navigator.clipboard?.writeText(data.code).then(() => {
+            copy.textContent = 'Copiado';
+            setTimeout(() => { copy.textContent = 'Copiar'; }, 1800);
+          }, () => {});
+        });
+      })
+      .catch(() => {});
+  });
 </script>
 <style is:global>
   .inv{max-width:520px;margin:0 auto;padding:8px 16px 40px;display:grid;gap:16px;justify-items:center;text-align:center}

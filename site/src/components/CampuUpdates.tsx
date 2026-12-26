@@ -809,6 +809,8 @@ function Home({
   incomplete,
   more,
   onMore,
+  onNext,
+  busy,
   calendarSync,
   calendarConnected = false,
   view,
@@ -830,12 +832,16 @@ function Home({
   incomplete: boolean;
   more: boolean;
   onMore: () => void;
+  onNext?: () => void;
+  busy: boolean;
 }) {
   const today = limaDay(Date.now());
   const changed = events.filter((e) => !tidied(e));
   const u = context?.upcoming ?? null;
   const pending = u ? u.items.filter((i) => i.studentAction && !i.done) : [];
-  const shown = notices.slice(0, 5);
+  // Tras la campana se empieza por los últimos cinco; el resto se va pidiendo.
+  const [all, setAll] = useState(false);
+  const shown = view === "avisos" && all ? notices : notices.slice(0, 5);
   return (
     <section className="campu-home" data-view={view}>
       {view === "avisos" ? (
@@ -890,6 +896,20 @@ function Home({
             </ul>
           ) : (
             <p className="campu-free">Todavía no hay avisos.</p>
+          )}
+          {view === "avisos" && ((!all && notices.length > 5) || onNext) && (
+            <button
+              type="button"
+              className="campu-link"
+              disabled={busy}
+              onClick={() => {
+                if (!all && notices.length > 5) return setAll(true);
+                setAll(true);
+                onNext?.();
+              }}
+            >
+              Ver más avisos
+            </button>
           )}
         </>
       )}
@@ -1406,6 +1426,17 @@ export default function CampuUpdates() {
               {simple && (
                 <Home
                   view={view}
+                  busy={busy}
+                  onNext={
+                    next
+                      ? () =>
+                          void guarded(async () => {
+                            const n = await api("/notices?cursor=" + next);
+                            setNotices((v) => [...v, ...n.notices]);
+                            setNext(n.nextCursor);
+                          })
+                      : undefined
+                  }
                   context={context}
                   events={events}
                   notices={notices}
