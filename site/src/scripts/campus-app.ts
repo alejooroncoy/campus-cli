@@ -490,7 +490,7 @@ function initPage() {
         track('campus_logout_completed');
         clearCampusSession();
         writeUICache(null);
-        location.assign("/app/");
+        location.assign("/");
       } catch {
         say("No pudimos cerrar la sesión. Inténtalo otra vez.");
       }
