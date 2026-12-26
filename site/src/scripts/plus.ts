@@ -85,7 +85,7 @@ function mount(){
     void survey.update('',surveySession);
     surveyTimer=setTimeout(()=>{surveyTimer=undefined;if(!disposed&&lastView==='ready'&&!busy)void survey.update('ready',surveySession);},PLUS_SURVEY_DELAY_MS);
   };
-  const show=(view:string)=>{root.querySelectorAll<HTMLElement>('[data-plus-view]').forEach(node=>node.hidden=node.dataset.plusView!==view);if(['guest','unavailable','university','loading'].includes(view)){find('subscription').hidden=true;find('history-panel').hidden=true;}if(view!==lastView){lastView=view;track('campus_plus_step_viewed',{plus_step:view});if(view==='ready')track('campus_plus_offer_viewed',{location:'app'});surveyFor(view);}else if(view!=='ready')void survey.update(view,surveySession);};
+  const show=(view:string)=>{if(view!=='ready'&&view!=='active')find('cards').hidden=true;root.querySelectorAll<HTMLElement>('[data-plus-view]').forEach(node=>node.hidden=node.dataset.plusView!==view);if(['guest','unavailable','university','loading'].includes(view)){find('subscription').hidden=true;find('history-panel').hidden=true;}if(view!==lastView){lastView=view;track('campus_plus_step_viewed',{plus_step:view});if(view==='ready')track('campus_plus_offer_viewed',{location:'app'});surveyFor(view);}else if(view!=='ready')void survey.update(view,surveySession);};
   async function api(path:string,data?:unknown){
     const response=await fetch(`/api/app/plus/${path}`,{method:data===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(30000),
       headers:{...analyticsHeaders(),...(data===undefined?{}:{'content-type':'application/json'})},...(data===undefined?{}:{body:JSON.stringify(data)})});
@@ -133,6 +133,11 @@ function mount(){
     }catch(error){failure(error);surveyFor(lastView);}finally{busy=false;checkoutButtons.forEach(b=>b.disabled=false);expired();}
   }
   flowLink.onclick=()=>{if(!flowLink.href||navigating)return;track('campus_plus_flow_opened',{flow_source:'link',...(flowOrder?{offer:flowOrder.cohort,amount_cents:flowOrder.amountCents}:{})});};
+  let planPrice:number|undefined;
+  const changeDialog=find<HTMLDialogElement>('change-dialog');
+  find<HTMLButtonElement>('change-free').onclick=()=>{changeDialog.showModal();};
+  changeDialog.querySelectorAll<HTMLButtonElement>('[data-plus-change-close]').forEach(button=>{button.onclick=()=>changeDialog.close();});
+  changeDialog.onclick=event=>{if(event.target===changeDialog)changeDialog.close();};
   /** One panel for the paid month: where it stands, when renewal opens and what was paid. */
   function renderSubscription(state:State,email:string|undefined){
     const panel=find('subscription');
@@ -149,8 +154,8 @@ function mount(){
     text('sub-name',phase==='expired'||phase==='none'?'Campus Free':'Campus Plus');
     text('sub-until-label',phase==='reserved'?'Tu mes guardado':byRole?'Mes pagado hasta':'Vigente hasta');
     text('sub-until',phase==='reserved'&&savedCredit?'Sin fecha de vencimiento':subscription?date(subscription.activeUntil):'Sin mes activo');
-    text('sub-renewal',byRole?'No la necesitas':subscription?`${money(subscription.renewalCents,subscription.currency)} por 30 días`:'');
-    const notice=`Te avisaremos${email?` a ${email}`:''} 7, 3 y 1 día antes.`;
+    text('sub-renewal',byRole?'No la necesitas':subscription&&Number.isFinite(subscription.renewalCents)?`${money(subscription.renewalCents,subscription.currency)} por 30 días`:'');
+    const notice=`Te avisaremos${email?` a ${email}`:''} antes de que venza.`;
     facts.hidden=phase==='none'||phase==='expired';
     text('sub-rule',phase==='reserved'?(savedCredit?'Tú eliges cuándo empiezan tus 30 días. No necesitas pagar otra vez.':state.reservation?.startsAt?reservedCopy(state.reservation):'Tu mes de verano todavía no empieza. No se renueva solo.'):byRole&&(phase==='active'||phase==='expiring')?'Tu acceso a Campus Plus viene de tu tipo de cuenta y no vence con este mes. No necesitas renovar y no te enviaremos avisos de vencimiento.'
       :phase==='active'?`No se renueva solo. ${state.renewableFrom?`Podrás renovar desde el ${date(state.renewableFrom)} y los días se suman a los que te quedan. `:''}${notice}`
@@ -159,6 +164,25 @@ function mount(){
       :phase==='expiring'?`Ya puedes renovar: los 30 días nuevos se suman a los que te quedan. Si no renuevas, vuelves a Campus Free. ${notice}`
       :phase==='expired'?`Tu Plus venció el ${date(subscription!.activeUntil)} y tu cuenta volvió a Campus Free.`:'Todavía no tienes un mes de Plus pagado.');
     find('sub-actions').hidden=state.currentPlan!=='plus'||!subscription;
+    // Planes a la vista. Nada se renueva solo: bajar es dejar que termine el mes.
+    const paid=!byRole&&lastView!=='pending'&&(phase==='active'||phase==='expiring');
+    const free=lastView==='ready'&&state.currentPlan!=='plus';
+    find('cards').hidden=!paid&&!free;
+    find('card-plus').hidden=!paid;
+    find('change-free').hidden=!paid;
+    find('card-free-current').hidden=!free;
+    const currency=subscription?.currency??state.currency??'PEN';
+    text('card-zero',money(0,currency));
+    const monthly=subscription?.renewalCents??state.monthlyPriceCents??planPrice;
+    find('card-price').hidden=!Number.isFinite(monthly);
+    if(Number.isFinite(monthly))text('card-amount',money(monthly!,currency));
+    if(subscription)text('change-until',date(subscription.activeUntil));
+    const usage=surveySession?.usage,showUsage=state.currentPlan==='plus'&&usage?.period==='day'&&Number.isFinite(usage.remaining)&&usage.limit>0;
+    find('usage').hidden=!showUsage;
+    if(showUsage){
+      text('usage-text',`${usage!.remaining} de ${usage!.limit} preguntas a Campito hoy`);
+      const meter=find<HTMLMeterElement>('usage-meter');meter.max=usage!.limit;meter.value=usage!.remaining;
+    }
     const list=find('sub-history');list.replaceChildren();
     for(const order of history){
       const item=document.createElement('li'),what=document.createElement('div'),amount=document.createElement('strong'),detail=document.createElement('span'),result=document.createElement('span');
@@ -191,6 +215,7 @@ function mount(){
     try{
       const [session,config]=await Promise.all([readWithRetry(()=>getCampusSession(true)),readWithRetry(()=>api('config'))]);if(disposed)return;
       surveySession=session;find('saved').hidden=true;savedCredit=undefined;
+      planPrice=config.monthlyPriceCents;
       manualActivation=config.manualActivation===true;reserve=manualActivation?null:openProgram(wanted,config);
       find('qa').hidden=true;
       currentOwner=session.authenticated?session.analyticsId??session.email??'account':'guest';

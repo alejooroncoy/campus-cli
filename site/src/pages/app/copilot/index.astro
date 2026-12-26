@@ -1,6 +1,7 @@
 ---
 import AppShell from "../../../layouts/AppShell.astro";
 import {CHARACTER_NAME} from "../../../lib/character.mjs";
+import {WHATSAPP_LOGO} from '../../../lib/whatsapp-logo.mjs';
 import BlackboardOnboarding from '../../../components/BlackboardOnboarding.astro';
 const connectorName = "Campus";
 const connectorUrl = "https://mcp.campuscli.com/mcp";
@@ -38,7 +39,8 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
       <p>Claude abre el formulario con el nombre y la URL de Campus ya escritos.</p>
       <a class="app-button connector-primary" href={claudeConnectorUrl} target="_blank" rel="noopener noreferrer" data-connector-provider-action>Conectar en Claude <svg class="site-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><use href="/assets/lucide.svg#arrow-up-right"></use></svg></a>
       <details class="connector-instructions" id="conectar-claude">
-        <summary>Si el formulario no abre</summary>
+        <summary class="connector-video-summary"><span aria-hidden="true"></span><b class="when-closed">Ver video: cómo se hace</b><b class="when-open">Cerrar video</b></summary>
+        <video class="connector-video" src="/assets/conectar-app-claude.mp4" muted loop playsinline controls preload="metadata" width="960" height="676" aria-label="Video: cómo conectar Campus en Claude, paso a paso"></video>
         <p>En Claude, abre Plugins, elige «Add» y añade un conector web personalizado con el nombre Campus y esta URL.</p>
         <div class="connector-copy">
           <div class="connector-copy__row"><code>{connectorUrl}</code><button type="button" data-copy-value={connectorUrl} data-copy-label="URL" aria-label="Copiar URL de Campus para Claude">Copiar</button></div>
@@ -55,7 +57,8 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
       <a class="app-button connector-primary" href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer" data-connector-provider-action data-copy-connector-url={connectorUrl}>Copiar URL y abrir ChatGPT <svg class="site-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><use href="/assets/lucide.svg#arrow-up-right"></use></svg></a>
       <p class="connector-action-status" data-connector-action-status role="status" aria-live="polite"></p>
       <details class="connector-instructions" id="conectar-chatgpt">
-        <summary>Pasos en ChatGPT</summary>
+        <summary class="connector-video-summary"><span aria-hidden="true"></span><b class="when-closed">Ver video: cómo se hace</b><b class="when-open">Cerrar video</b></summary>
+        <video class="connector-video" src="/assets/conectar-app-chatgpt.mp4" muted loop playsinline controls preload="metadata" width="960" height="676" aria-label="Video: cómo conectar Campus en ChatGPT, paso a paso"></video>
         <ol>
           <li>En Plugins, pulsa «+» y elige «Add custom MCP server».</li>
           <li>Escribe «Campus», pega la URL y crea el plugin.</li>
@@ -75,7 +78,8 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
       <a class="app-button connector-primary" href={`https://gemini.google.com/customize/connectors?pageId=none&hl=en&mcp_url=${encodeURIComponent(connectorUrl)}`} target="_blank" rel="noopener noreferrer" data-connector-provider-action data-copy-connector-url={connectorUrl}>Copiar URL y abrir Gemini <svg class="site-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><use href="/assets/lucide.svg#arrow-up-right"></use></svg></a>
       <p class="connector-action-status" data-connector-action-status role="status" aria-live="polite"></p>
       <details class="connector-instructions" id="conectar-gemini">
-        <summary>Pasos en Gemini</summary>
+        <summary class="connector-video-summary"><span aria-hidden="true"></span><b class="when-closed">Ver video: cómo se hace</b><b class="when-open">Cerrar video</b></summary>
+        <video class="connector-video" src="/assets/conectar-app-gemini.mp4" muted loop playsinline controls preload="metadata" width="960" height="676" aria-label="Video: cómo conectar Campus en Gemini, paso a paso"></video>
         <p>Elige «Create custom app», pega la URL como MCP Server URL y continúa. Deja vacíos Client ID y Client secret.</p>
         <div class="connector-copy">
           <div class="connector-copy__row"><code>{connectorUrl}</code><button type="button" data-copy-value={connectorUrl} data-copy-label="URL" aria-label="Copiar URL de Campus para Gemini">Copiar</button></div>
@@ -87,8 +91,11 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
   </div>
 
   <section class="connector-next" aria-labelledby="connector-next-title">
-    <h2 id="connector-next-title">Al añadir Campus</h2>
-    <p>Autoriza tu cuenta Campus en la ventana que abre tu IA. Si tu Aula Virtual aún no está conectada, entra con el acceso oficial de tu universidad. Luego prueba «Muéstrame mis cursos».</p>
+    <h2 id="connector-next-title">Después, dos pasos</h2>
+    <ol>
+      <li><span aria-hidden="true">1</span><div>Entra con tu cuenta<small>En la ventana que abre tu IA.</small></div></li>
+      <li><span aria-hidden="true">2</span><div>Pregúntale<small>«Muéstrame mis cursos»</small></div></li>
+    </ol>
   </section>
 
   <aside class="connector-mobile-note" aria-labelledby="connector-mobile-title">
@@ -112,30 +119,13 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
     <div class="app-connector-account__actions"><a class="app-button app-button--secondary" data-copilot-account-action hidden></a><a class="app-button connector-plus-action" href="/app/plus/" data-copilot-account-upgrade hidden>Plus: consultas sin límite</a><a class="app-button connector-plus-action" href="/api/app/invite/share/" data-invite="copilot" data-copilot-account-invite hidden>Invitar y ganar 7 días</a><button class="app-button app-button--secondary" type="button" data-copilot-account-retry hidden>Volver a comprobar</button></div>
   </section>
 
-  <section class="app-connector-help" aria-label="Ayuda para conectar Campus">
-    <div class="app-connector-help__content">
-      <span class="app-connector-help__icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><use href="/assets/lucide.svg#message-circle"></use></svg>
-      </span>
-      <div>
-        <h2>¿Necesitas ayuda?</h2>
-        <p>Te ayudamos a conectar Campus con tu IA.</p>
-      </div>
-    </div>
-    <a
-      class="app-button connector-help-action"
-      href="https://wa.me/51946189585"
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label="Pedir ayuda por WhatsApp al 946 189 585 (se abre en otra pestaña)"
-    >
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="/assets/lucide.svg#message-circle"></use></svg>
-      <span>Escríbenos por WhatsApp</span>
-      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><use href="/assets/lucide.svg#arrow-up-right"></use></svg>
-    </a>
-  </section>
+  <a class="connector-help-row" href="https://wa.me/51946189585" target="_blank" rel="noopener noreferrer" aria-label="¿No te sale? Escríbenos por WhatsApp al 946 189 585 (se abre en otra pestaña)">
+    <svg viewBox="0 0 360 362" width="34" height="34" aria-hidden="true"><path fill="#25D366" fill-rule="evenodd" clip-rule="evenodd" d={WHATSAPP_LOGO} /></svg>
+    <span>¿No te sale? Escríbenos</span>
+    <b aria-hidden="true">›</b>
+  </a>
 
-  <p class="app-connector-footnote">Tu Aula Virtual se autoriza en la ventana segura de Campus que abre tu IA al añadir el conector. En esta página nunca escribes tu contraseña universitaria.</p>
+  <p class="app-connector-footnote">Aquí nunca escribes la contraseña de tu universidad.</p>
   </div>
 </AppShell>
 <script>
@@ -176,6 +166,14 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
       }
     });
   }
+  // El video empieza solo al abrirlo y se detiene al cerrarlo.
+  document.addEventListener('toggle',event=>{
+    const guide=event.target;
+    if(!(guide instanceof HTMLDetailsElement))return;
+    const video=guide.querySelector('video');
+    if(!video)return;
+    if(guide.open)void video.play().catch(()=>{});else video.pause();
+  },true);
   bindConnectorShare();
   document.addEventListener('astro:page-load',bindConnectorShare);
   restoreConnectorGuide();
@@ -186,6 +184,35 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
   window.addEventListener('campus:session-updated',event=>restoreAssistantLink((event as CustomEvent<CampusSession>).detail));
 </script>
 <style>
+  .connector-guide .connector-next { margin:16px 0; padding:18px; border:0; border-radius:24px; background:var(--app-paper); box-shadow:var(--app-card-shadow, 0 8px 24px rgba(11,58,102,.14)); }
+  .connector-guide .connector-next h2 { margin:0 0 12px; font-size:22px; }
+  .connector-next ol { display:grid; gap:14px; margin:0; padding:0; list-style:none; }
+  .connector-next li { display:flex; align-items:center; gap:14px; font-size:18px; font-weight:700; color:var(--app-ink); }
+  @media(min-width:700px){.connector-next ol { grid-template-columns:1fr 1fr; }}
+  .connector-guide .connector-next li { align-items:flex-start; padding:16px; border-radius:18px; background:var(--app-sky-pale); }
+  .connector-next li > span { display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:50%; background:#ffcc33; color:#06283a; }
+  .connector-next li small { display:block; font-size:15px; font-weight:400; color:var(--app-muted); }
+  /* La cuenta es un dato, no la acción de la página: compacta y sin botón amarillo. */
+  .connector-guide [data-copilot-account] .app-connector-account__icon { display:none; }
+  /* Con la cuenta en orden no hace falta: el plan ya está en «Mi plan». Solo sale si algo requiere atención. */
+  .connector-guide [data-copilot-account]:is([data-state=loading],[data-state=free],[data-state=plus]) { display:none; }
+  .connector-guide [data-copilot-account] h2 { font-size:18px; }
+  .connector-guide [data-copilot-account] .connector-plus-action[data-copilot-account-invite] { min-height:44px; background:transparent; box-shadow:none; border:2px solid var(--app-line); color:var(--app-link); }
+  .connector-help-row { display:flex; align-items:center; gap:14px; min-height:64px; margin-top:16px; padding:0 18px; border-radius:20px; background:var(--app-paper); box-shadow:var(--app-card-shadow, 0 8px 24px rgba(11,58,102,.14)); color:var(--app-ink); font-weight:700; font-size:17px; text-decoration:none; }
+  .connector-help-row svg { flex:none; }
+  .connector-help-row span { flex:1; }
+  .connector-help-row b { font-size:24px; color:var(--app-muted); }
+  .connector-video { display:block; width:100%; height:auto; margin:10px 0 14px; border:1px solid var(--app-line); border-radius:14px; background:#fff; }
+  .connector-video-summary { display:inline-flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; list-style:none; }
+  .connector-video-summary::-webkit-details-marker { display:none; }
+  /* Abierto, el mismo botón dice cómo cerrarlo y muestra una X. */
+  .connector-video-summary b { font:inherit; }
+  .connector-video-summary .when-open, details[open] > .connector-video-summary .when-closed { display:none; }
+  details[open] > .connector-video-summary .when-open { display:inline; }
+  details[open] > .connector-video-summary span::after { content:"✕"; left:0; top:0; width:28px; border:0; color:#fff; font-size:15px; line-height:28px; text-align:center; }
+  /* Botón de reproducir: círculo con triángulo. */
+  .connector-video-summary span { display:inline-block; width:28px; height:28px; border-radius:50%; background:var(--app-link,#087082); clip-path:circle(); position:relative; }
+  .connector-video-summary span::after { content:""; position:absolute; left:11px; top:8px; border-block:6px solid transparent; border-left:9px solid #fff; }
   [data-connector-guide][hidden] { display:none; }
   .connector-guide { max-width: 890px; margin-inline: auto; }
   .connector-heading > p { max-width: 59ch; margin: 0; color: var(--app-muted); }

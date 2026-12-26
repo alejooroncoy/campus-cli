@@ -16,7 +16,7 @@ const modalSetup=new URL(universitySetupHref('/app/asistente/','?modal=review'),
 assert.equal(modalSetup.searchParams.get('return'),'/app/asistente/?modal=review');
 assert.equal(universityDoneHref(modalSetup.search),'/app/asistente/?modal=review','Preserve review modal when returning from university onboarding');
 assert.equal(universityDoneHref(''),'/app/perfil/');
-assert.equal(universityReturnPath('/app/'),'/app/asistente/');
+assert.equal(universityReturnPath('/app/'),'/app/');
 for(const value of ['https://evil.test/','//evil.test/','javascript:alert(1)','/app/asistente/c/not-a-uuid/','/api/app/logout','/app/copilot/../perfil/']){
  assert.equal(universityReturnPath(value),null);assert.equal(universityDoneHref(`?universidad=pendiente&return=${encodeURIComponent(value)}`),'/app/asistente/');
 }

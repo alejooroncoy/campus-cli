@@ -32,25 +32,23 @@ try {
   await guide.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin !== base) return route.abort();
-    if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { authenticated: false } });
+    if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { authenticated: true } });
     return route.continue();
   });
   await guide.goto(base + '/app/copilot/');
-  const home = guide.getByRole('link', { name: 'Volver a Inicio' });
+  const home = guide.getByRole('link', { name: 'Regresar' });
   const navigation = guide.getByRole('navigation', { name: 'Campus móvil' });
   check(await home.isVisible(), 'La guía móvil ofrece una salida visible a Inicio.');
-  check(await navigation.getByRole('link', { name: 'Hoy' }).isVisible(), 'La navegación inferior de la guía permite ir a Hoy.');
-  check(await navigation.getByRole('link', { name: 'Perfil' }).getAttribute('aria-current') === null, 'La guía no marca Perfil como página actual.');
+  check(await navigation.getByRole('link', { name: 'Preguntar' }).isVisible(), 'La barra inferior de la guía permite preguntar.');
   check(!await guide.locator('.app-campito-pill').isVisible(), 'La barra flotante de Campito no tapa la guía.');
-  const support = guide.getByRole('region', { name: 'Ayuda para conectar Campus' });
-  const headerBox = await support.getByRole('heading').boundingBox();
-  const actionBox = await support.getByRole('link', { name: /Pedir ayuda por WhatsApp/ }).boundingBox();
+  // La ayuda es una sola fila que abre WhatsApp.
+  const support = guide.getByRole('link', { name: /Escríbenos por WhatsApp/ });
   const supportBox = await support.boundingBox();
-  check(supportBox && supportBox.height < 190 && headerBox && actionBox && actionBox.y - headerBox.y < 90, 'La ayuda móvil mantiene el texto cerca del botón.');
+  check(supportBox && supportBox.height < 190, 'La ayuda móvil es una fila compacta.');
   await guide.screenshot({ path: resolve(shots, 'guia-movil-inicio.png') });
   await support.screenshot({ path: resolve(shots, 'guia-movil-ayuda.png') });
   await home.click();
-  await guide.waitForURL(base + '/');
+  await guide.waitForURL(base + '/app/');
   await guide.close();
 
   // Si no llega el CSS, el SVG vuelve al flujo y cambiar su viewBox puede
@@ -108,7 +106,7 @@ try {
   for (const [label, viewport] of [['computadora',{width:1440,height:900}],['celular',{width:390,height:844}]]) {
     const context = await browser.newContext({viewport,serviceWorkers:'block',reducedMotion:label==='celular'?'reduce':'no-preference'});
     const page = await context.newPage();
-    let authenticated=false, release, previewFails=false, networkFails=false, connectionOrigin='https://uniandesec.blackboard.com';
+    let authenticated=false, release, connectionOrigin='https://uniandesec.blackboard.com';
     const gate=new Promise(resolve=>{release=resolve;});
     await context.addCookies([{name:'campus_blackboard_link',value:encodeURIComponent('https://uniandesec.blackboard.com'),url:base}]);
     await page.route(url=>!url.href.startsWith(base),route=>route.abort());
@@ -117,30 +115,14 @@ try {
       check(!route.request().headers().cookie&&!route.request().headers().authorization,'[búsqueda] El relay público no recibe cookies ni autorización.');
       check(JSON.stringify(route.request().postDataJSON())===JSON.stringify({url:'https://uniandesec.blackboard.com'}),'[búsqueda] Solo se envía el origen público.');
       await gate;
-      if(networkFails){await route.abort();return;}
-      if(previewFails){await route.fulfill({status:422,json:{error:'No se pudo abrir el aula virtual.'}});return;}
       await route.fulfill({json:{status:'found',origin:'https://uniandesec.blackboard.com',loginMethod:'credentials'}});
     });
     await page.route('**/api/app/blackboard/connection/',route=>route.fulfill({json:{status:'connected',origin:connectionOrigin,courseCount:3}}));
-    await page.goto(base+'/app/copilot/');
-    await page.locator('[data-blackboard-onboarding][data-state="searching"]').waitFor();
-    check(await page.locator('[data-onboarding-title]').innerText()==='Buscando tu Blackboard…',`[${label}] Se muestra la búsqueda mientras responde el relay.`);
-    check(!await page.locator('[data-connector-guide]').isVisible(),`[${label}] La guía genérica espera a su paso.`);
-    await page.screenshot({path:`${shots}/${label}-6-buscando.png`}); release();
-    await page.locator('[data-blackboard-onboarding][data-state="found"]').waitFor();
-    check(!await page.locator('[data-onboarding-choose]').isVisible(),`[${label}] Encontrar Blackboard no afirma que la cuenta esté conectada.`);
-    check((await page.locator('[data-onboarding-account]').getAttribute('href')).includes('connect=blackboard'),`[${label}] Crear cuenta continúa al acceso universitario.`);
-    const contrast=await page.locator('[data-onboarding-account]').evaluate(button=>{
-      const style=getComputedStyle(button);
-      const luminance=color=>{const c=color.match(/[\d.]+/g).slice(0,3).map(Number).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return c[0]*.2126+c[1]*.7152+c[2]*.0722;};
-      const a=luminance(style.color),b=luminance(style.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
-    });
-    check(contrast>=7,`[${label}] El botón de crear cuenta tiene alto contraste (${contrast.toFixed(2)}:1).`);
-    check(await page.locator('[data-onboarding-account] svg').isVisible(),`[${label}] La flecha se conserva al actualizar el texto del botón.`);
-    await page.screenshot({path:`${shots}/${label}-7-encontrado.png`});
+    // Sin sesión no hay modo invitado: la guía también lleva al alta.
+    await page.goto(base+'/app/copilot/',{waitUntil:'commit'});
+    await page.waitForURL(url=>url.pathname==='/empezar/');
     // La fixture simula el retorno de la cuenta, sin abrir Google ni usar una sesión real.
-    authenticated=true;
-    await context.clearCookies({name:'campus_blackboard_link'});
+    authenticated=true; release();
     await page.goto(base+'/app/copilot/?onboarding=blackboard');
     await page.locator('[data-blackboard-onboarding][data-state="connected"]').waitFor();
     check(await page.locator('[data-onboarding-domain]').innerText()==='uniandesec.blackboard.com',`[${label}] El link se conserva al volver aunque el relay ya consumió la sugerencia.`);
@@ -157,18 +139,6 @@ try {
     await page.locator('[data-blackboard-onboarding][data-state="conflict"]').waitFor();
     check(await page.locator('[data-onboarding-account]').getAttribute('href')==='/app/perfil/',`[${label}] Otra conexión se revisa sin sustituirla.`);
     check(!await page.locator('[data-onboarding-choose]').isVisible(),`[${label}] Una universidad distinta nunca aparece como conectada.`);
-    authenticated=false;previewFails=true;
-    await page.reload();
-    await page.locator('[data-blackboard-onboarding][data-state="error"]').waitFor();
-    check(!await page.locator('[data-onboarding-account]').isVisible(),`[${label}] Un fallo de búsqueda no muestra un éxito ni crea una cuenta.`);
-    previewFails=false;
-    await page.getByRole('button',{name:'Volver a buscar'}).click();
-    await page.locator('[data-blackboard-onboarding][data-state="found"]').waitFor();
-    check(await page.locator('[data-onboarding-account]').isVisible(),`[${label}] El reintento vuelve a buscar y recupera el recorrido.`);
-    networkFails=true;
-    await page.reload();
-    await page.locator('[data-blackboard-onboarding][data-state="error"]').waitFor();
-    check(await page.locator('[data-onboarding-description]').innerText()==='No pudimos abrir tu aula virtual. Revisa tu conexión e inténtalo otra vez.',`[${label}] Una caída de red muestra una recuperación clara, sin errores técnicos.`);
     await context.close();
   }
   console.log(`Portada y alta de universidad: ${checks} comprobaciones pasaron. Capturas en .test-results/home-header/`);

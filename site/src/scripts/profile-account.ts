@@ -61,6 +61,9 @@ export function renderProfileAccount(root: HTMLElement | null, session: CampusSe
       meter.value = view.balance.remaining;
     }
   }
+  // Con saldo a la vista no hace falta explicarlo; el aviso queda para cuando importa.
+  const note = root.querySelector<HTMLElement>('[data-profile-note]');
+  if (note && view.balance?.period === 'day' && view.balance.remaining > 0) note.hidden = true;
   const upgrade = root.querySelector<HTMLElement>('[data-profile-upgrade]');
   if (upgrade) upgrade.hidden = !view.upgrade;
   const manage = root.querySelector<HTMLElement>('[data-profile-manage]');
@@ -74,5 +77,6 @@ export function renderProfileAccount(root: HTMLElement | null, session: CampusSe
       refresh.replaceChildren(skeleton, accessible);
     } else refresh.textContent = 'Actualizar saldo';
     refresh.setAttribute('aria-busy', String(view.state === 'loading'));
+    refresh.hidden = Boolean(view.balance);
   }
 }

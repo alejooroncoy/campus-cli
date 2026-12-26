@@ -1,0 +1,61 @@
+---
+// Invitar a un amigo y ganar días. El enlace personal lo arma el servidor al tocar el botón.
+import AppShell from '../../../layouts/AppShell.astro';
+---
+<AppShell title="Invitar" active="invitar">
+  <section class="inv" aria-labelledby="inv-titulo">
+    <img src="/assets/campu/campito-compartir-resultado.webp" alt="" width="200" height="200">
+    <h1 id="inv-titulo">Gana 7 días gratis</h1>
+    <p>Por cada amigo que invites.</p>
+    <a class="app-button" href="/api/app/invite/share/" target="_blank" rel="noopener">Invitar por WhatsApp</a>
+    <div class="inv-codigo" data-inv-codigo hidden>
+      <span>Tu código</span>
+      <output data-inv-valor></output>
+      <button type="button" data-inv-copiar>Copiar</button>
+    </div>
+    <ol>
+      <li><span aria-hidden="true">1</span><div>Mándale tu enlace<small>Por WhatsApp, con un toque.</small></div></li>
+      <li><span aria-hidden="true">2</span><div>Tu amigo conecta su universidad<small>Recibe su mes gratis.</small></div></li>
+      <li><span aria-hidden="true">3</span><div>Tú ganas 7 días<small>Hasta con 4 amigos.</small></div></li>
+    </ol>
+  </section>
+</AppShell>
+<script>
+  // Con la navegación de la app el script corre una sola vez: se monta en cada llegada.
+  document.addEventListener('astro:page-load', () => {
+    const box = document.querySelector<HTMLElement>('[data-inv-codigo]');
+    if (!box) return;
+    const copy = box.querySelector<HTMLButtonElement>('[data-inv-copiar]')!;
+    fetch('/api/app/invite/code/', { credentials: 'same-origin', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (typeof data?.code !== 'string') return;
+        box.querySelector('[data-inv-valor]')!.textContent = data.code;
+        box.hidden = false;
+        copy.addEventListener('click', () => {
+          // Sin permiso de portapapeles queda el código a la vista para copiarlo a mano.
+          navigator.clipboard?.writeText(data.code).then(() => {
+            copy.textContent = 'Copiado';
+            setTimeout(() => { copy.textContent = 'Copiar'; }, 1800);
+          }, () => {});
+        });
+      })
+      .catch(() => {});
+  });
+</script>
+<style is:global>
+  .inv{max-width:520px;margin:0 auto;padding:8px 16px 40px;display:grid;gap:16px;justify-items:center;text-align:center}
+  .inv img{width:min(200px,50vw);height:auto}
+  .inv h1{margin:0;font-size:32px;line-height:1.1}
+  .inv>p{margin:0;color:var(--app-muted);font-size:17px}
+  .inv-codigo{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;width:100%;text-align:left;background:var(--app-paper);color:var(--app-ink);border-radius:20px;padding:14px 16px;box-shadow:var(--app-card-shadow)}
+  .inv-codigo[hidden]{display:none}
+  .inv-codigo span{grid-column:1;font-size:14px;color:var(--app-muted)}
+  .inv-codigo output{grid-column:1;font:700 22px/1.2 ui-monospace,monospace;letter-spacing:.04em;user-select:all;overflow-wrap:anywhere}
+  .inv-codigo button{grid-column:2;grid-row:1/span 2;min-height:48px;padding:0 18px;border:0;border-radius:14px;background:#ffcc33;color:#06283a;font:inherit;font-weight:700;cursor:pointer}
+  .inv ol{display:grid;gap:12px;width:100%;margin:0;padding:0;list-style:none;text-align:left}
+  .inv li{display:flex;gap:14px;align-items:flex-start;background:var(--app-paper);color:var(--app-ink);border-radius:20px;padding:16px;box-shadow:var(--app-card-shadow);font-weight:700;font-size:17px}
+  .inv li>span{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:#ffcc33;color:#06283a}
+  .inv li small{display:block;margin-top:4px;font-weight:400;font-size:15px;color:var(--app-muted)}
+  .inv .app-button{width:100%;justify-content:center}
+</style>

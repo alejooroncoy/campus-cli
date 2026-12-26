@@ -167,7 +167,7 @@ export function downloadName(course: string | undefined, iso: string | null | un
 /** La transcripción como texto plano: cada turno con su minuto, como en pantalla. */
 export function transcriptText(opts: { course: string; recordedAt?: string | null; durationMs?: number; list: Turn[] }) {
   const meta = [limaDate(opts.recordedAt ?? undefined), opts.durationMs ? duration(opts.durationMs) : ''].filter(Boolean).join(' · ');
-  const out = [opts.course, meta, 'Transcripción automática de Campito, sin revisión humana. Los nombres salen del indicador de UClass.', ''];
+  const out = [opts.course, meta, 'Transcripción automática de Campito, sin revisión humana. Los nombres salen del indicador de la sala.', ''];
   for (const t of opts.list) {
     if (t.type === 'gap') out.push(`[${clock(t.start)}–${clock(t.end)}] (${t.text})`, '');
     else if (t.type === 'chat') out.push(`[${clock(t.start)}] ${t.author} (chat): ${t.text}`, '');

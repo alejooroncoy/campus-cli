@@ -123,13 +123,13 @@ try {
       ['Plus', {session:{...freeSession, plan:'plus'}}],
       ['mes guardado', {state:{...freeState,savedMonths:[{id:'saved'}]}}],
       ['pago en revisión', {state:{...freeState, orders:[{status:'payment_review'}]}}],
-      ['invitado', {session:{authenticated:false}}],
     ]) {
       const {context, page, errors, calls} = await open(width, '/app/novedades/', options);
       await decided(page, 'none');
       assert.equal(await banner(page).isVisible(), false, `${label}: sin oferta`);
-      if (label === 'Plus' || label === 'invitado') assert.equal(calls.state, 0, `${label}: no consulta pagos`);
-      if (width >= 1024 && label !== 'invitado') await page.locator('[data-app-plan-card-btn] span', {hasText:'Ver mi plan'}).waitFor({timeout:15000});
+      if (label === 'Plus') assert.equal(calls.state, 0, `${label}: no consulta pagos`);
+      // La barra lateral ya no se muestra en la app: basta con que la tarjeta lleve el texto correcto.
+      if (width >= 1024) await page.locator('[data-app-plan-card-btn] span', {hasText:'Ver mi plan'}).waitFor({state:'attached', timeout:15000});
       assert.deepEqual(errors, []);
       await context.close();
     }

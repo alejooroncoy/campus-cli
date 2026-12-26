@@ -22,7 +22,7 @@ const schemas = [
 <Base title={title} description={description} canonical={url} schemas={schemas} compact
   ogTitle="Tu universidad, en tu IA"
   headerAction={{ label: 'Necesito ayuda', href: 'https://wa.me/51946189585?text=Hola%2C%20necesito%20ayuda%20para%20empezar%20con%20Campito' }}>
-  <link slot="head" rel="stylesheet" href="/empezar.css?v=15" />
+  <link slot="head" rel="stylesheet" href="/empezar.css?v=16" />
   <main id="inicio" class="st">
     <ol class="st-steps" aria-label="Pasos">
       <li data-tab="1" aria-current="step">Tu universidad</li><li data-tab="2">Tu IA</li><li data-tab="3">Preguntar</li>
@@ -38,6 +38,14 @@ const schemas = [
         <span data-connect-label>Continuar con Google</span>
       </a>
       <p class="st-back" data-back>¿Ya tienes cuenta? <a href="/api/app/auth/start/?return=%2Fapp%2F">Inicia sesión</a></p>
+      <details class="st-codigo" data-invite hidden>
+        <summary>¿Te invitó un amigo? Pon su código</summary>
+        <form data-invite-form>
+          <input type="text" name="code" maxlength="200" placeholder="Código de tu amigo" aria-label="Código de tu amigo" autocomplete="off" autocapitalize="off" spellcheck="false" required />
+          <button type="submit">Usar</button>
+        </form>
+        <p role="status" data-invite-status></p>
+      </details>
       <p class="st-note">Tu mes gratis empieza cuando conectas tu universidad.</p>
       <p class="st-note">Al continuar aceptas los <a href="/terminos/">términos</a> y la <a href="/privacidad/">política de privacidad</a>.</p>
     </section>
@@ -70,12 +78,12 @@ const schemas = [
       <p class="st-lead">Abre un chat nuevo en <span data-ia-name>tu IA</span> y pega esto:</p>
       <div class="st-card"><div class="st-copy"><span data-copy-text>Usa Campus y muéstrame qué tareas tengo que entregar esta semana</span><button type="button" data-copy>Copiar</button></div></div>
       <a class="st-button" data-open target="_blank" rel="noopener" href="https://claude.ai/new">Abrir mi IA</a>
-      <div class="st-nav"><button type="button" class="st-quiet" data-go="2">Atrás</button></div>
+      <div class="st-nav"><button type="button" class="st-quiet" data-go="2">Atrás</button><a class="st-quiet" href="/app/">Ir a mi inicio</a></div>
       <div class="st-phone"><p><b>Invita a un amigo y gana 7 días.</b> Se suman a tu mes cuando conecta su universidad. Hasta 4 amigos.</p><a href="/api/app/invite/share/" target="_blank" rel="noopener">Invitar por WhatsApp</a></div>
       <p class="st-back"><a href="/app/">Ir a mi cuenta</a></p>
       <p class="st-note"><a href={community} target="_blank" rel="noopener">Unirme a la comunidad de WhatsApp</a></p>
     </section>
     <p class="st-status" role="status" data-status></p>
   </main>
-  <script is:inline src="/empezar.js?v=14" defer></script>
+  <script is:inline src="/empezar.js?v=15" defer></script>
 </Base>

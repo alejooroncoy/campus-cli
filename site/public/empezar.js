@@ -99,6 +99,21 @@
   }
 
   const get = url => fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() : null);
+  // El enlace de invitación se pierde si se abre en otro navegador: el código se puede escribir antes de conectar.
+  async function offerInvite() {
+    if (!(await get('/api/app/invite/code/'))?.canRedeem) return;
+    const box = $('[data-invite]'), form = $('[data-invite-form]'), status = $('[data-invite-status]');
+    box.hidden = false;
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      // También sirve pegar el enlace completo.
+      const code = form.elements.code.value.trim().split(/[?#]/)[0].replace(/\/+$/, '').split('/').pop();
+      const answer = await fetch('/api/app/invite/code/', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) }).catch(() => null);
+      const data = await answer?.json().catch(() => null);
+      if (answer?.ok) { form.hidden = true; status.textContent = 'Listo. Ahora conecta tu universidad.'; }
+      else status.textContent = data?.error || 'No pudimos guardar el código. Inténtalo otra vez.';
+    });
+  }
   async function check() {
     const session = await get('/api/app/session/');
     if (!session?.authenticated) return;
@@ -109,7 +124,7 @@
     const account = Object.assign(document.createElement('a'), { href: '/app/', textContent: 'Ir a mi cuenta' });
     $('[data-back]').replaceChildren(account);
     const connection = await get('/api/app/blackboard/connection/');
-    if (connection?.status !== 'connected') return;
+    if (connection?.status !== 'connected') return void offerInvite();
     // Cuentas anteriores al mes gratis: ya tenían la universidad conectada.
     if (!alta) { location.replace('/app/'); return; }
     pick(params.get('ia'));

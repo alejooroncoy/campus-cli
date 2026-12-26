@@ -34,15 +34,14 @@ try{for(const [engine,device,label] of [[chromium,devices['Pixel 7'],'android'],
   assert.match(await page.locator('.my-review').last().innerText(),/Nota 0\/10/);
   for(const width of [320,375,device.viewport.width]){await page.setViewportSize({width,height:device.viewport.height});await capture('ancho-'+width);}
   await page.setViewportSize(device.viewport);
-  await page.getByRole('link',{name:'Mi perfil',exact:true}).filter({visible:true}).last().click();await page.locator('[data-app-profile-authenticated]').waitFor();
-  await page.locator('.profile-reviews-link').click();await page.locator('.my-review').nth(3).waitFor();assert.equal(await page.locator('.my-review').count(),4);
+  await page.goto(new URL('/app/mis-resenas/',page.url()).href);await page.locator('.my-review').nth(3).waitFor();assert.equal(await page.locator('.my-review').count(),4);
   fixture.state.savedReviews=Array.from({length:25},(_,i)=>({...fixture.state.savedReviews[0],id:i+1,professor:{id:i+100,name:i===24?'Docente con un nombre muy largo para comprobar el ajuste en celular':'Docente de prueba '+(i+1)},text:i===24?'<img src=x onerror=alert(1)> Texto ilustrativo, no una imagen.':'Opinión ilustrativa '+(i+1),university:i===24?'Universidad Nueva de Ciencia y Tecnología de Prueba':fixture.state.savedReviews[0].university,status:i===23?'not_published':'pending',statusMessage:i===23?'Esta reseña no se publica.':'Estamos revisando tu reseña.'}));
   await page.reload();await page.locator('.my-review').nth(19).waitFor();assert.equal(await page.locator('.my-review img').count(),0);await capture('05-lista-larga');
   fixture.state.ownReviewsOffline=true;await page.getByRole('button',{name:'Ver más reseñas',exact:true}).click();await page.getByText('No pudimos cargar más reseñas. Las que ya abriste siguen aquí.',{exact:true}).waitFor();assert.equal(await page.locator('.my-review').count(),20);
   fixture.state.ownReviewsOffline=false;await page.getByRole('button',{name:'Volver a intentar',exact:true}).click();await page.locator('.my-review').nth(24).waitFor();assert.equal(await page.locator('.my-review').count(),25);assert.equal(await page.getByRole('button',{name:'Ver más reseñas',exact:true}).isVisible(),false);
   fixture.state.ownReviewsOffline=true;await page.reload();await page.getByText('No pudimos cargar tus reseñas.',{exact:true}).waitFor();await capture('06-error');
   fixture.state.ownReviewsOffline=false;await page.getByRole('button',{name:'Volver a intentar',exact:true}).click();await page.locator('.my-review').nth(19).waitFor();
-  fixture.state.scenario='guest';await page.reload();await page.getByRole('heading',{name:'Entra para ver tus reseñas'}).waitFor();assert.equal(await page.locator('.my-review').count(),0);assert.equal(await page.locator('[data-my-reviews-write]').isVisible(),false);assert.match(await page.getByRole('link',{name:'Continuar con Google',exact:true}).getAttribute('href'),/return=%2Fapp%2Fmis-resenas%2F/);await capture('07-sin-sesion');
+  fixture.state.scenario='guest';await page.reload();await page.waitForURL(url=>url.pathname==='/empezar/');
   assert.deepEqual(errors,[]);console.log(JSON.stringify({device:label,engine:engine.name(),result:'passed',consecutiveReviews:4,repeatedLogins:0,universityAndTermPreserved:true,historyAcrossUniversities:true,pagination:25,retryPreservesList:true,guestPrivacy:true,htmlEscaped:true}));
  }finally{await context.close();await browser.close();}
 }}finally{await fixture.close();}

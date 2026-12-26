@@ -648,3 +648,19 @@ document.addEventListener('click',event=>{
   const url=new URL(link.href,location.href);
   if(url.origin===location.origin && url.pathname==='/api/app/auth/start')markGuestDraftHandoff();
 },true);
+
+// «Regresar» vuelve a la pantalla anterior de la app. Si se entró directo, el enlace lleva al inicio.
+// En captura, para llegar antes que la navegación de Astro.
+document.addEventListener("click", event => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (!(event.target instanceof Element) || !event.target.closest("[data-app-back]")) return;
+  const navigation = (window as { navigation?: { currentEntry: { index: number } | null; entries(): { url: string | null }[] } }).navigation;
+  const previous = navigation?.currentEntry
+    ? navigation.entries()[navigation.currentEntry.index - 1]?.url
+    : history.length > 1 ? document.referrer : null;
+  if (!previous) return;
+  const url = new URL(previous, window.location.href);
+  if (url.origin !== window.location.origin || !url.pathname.startsWith("/app/")) return;
+  event.preventDefault();
+  history.back();
+}, true);

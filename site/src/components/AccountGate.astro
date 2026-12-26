@@ -1,0 +1,18 @@
+---
+// Todo /app es con cuenta, sin modo invitado: sin sesión se va a /empezar/ a crearla. Solo el enlace de baja de un correo
+// funciona sin entrar. Un fallo del servidor no saca a nadie. Los datos los protege la API; esto solo lleva al alta.
+---
+<script is:inline>
+  (function () {
+    if (window.__campusGate || new URLSearchParams(location.search).has("baja")) return;
+    window.__campusGate = true;
+    var root = document.documentElement;
+    root.style.visibility = "hidden";
+    function show() { root.style.visibility = ""; }
+    setTimeout(show, 10000);
+    fetch("/api/app/session/", { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.status === 401 ? { authenticated: false } : r.ok ? r.json() : null; })
+      .then(function (s) { if (s && s.authenticated === false) location.replace("/empezar/"); else show(); })
+      .catch(show);
+  })();
+</script>

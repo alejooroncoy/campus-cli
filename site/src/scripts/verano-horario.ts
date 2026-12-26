@@ -325,7 +325,7 @@ async function guardarEnCuenta() {
         ? `Listo: tu horario «${ETIQUETA}» quedó en tu cuenta Campus. `
         : 'Guardamos tu selección anterior. Hay cambios nuevos pendientes de guardar. ';
       const ver = document.createElement('a');
-      ver.href = 'https://profes.campuscli.com/matricula';
+      ver.href = '/app/horarios/';
       ver.textContent = 'Ver mis horarios guardados';
       estadoCuenta.append(ver);
     });

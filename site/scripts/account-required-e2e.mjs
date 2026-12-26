@@ -1,5 +1,5 @@
 import {createServer} from 'node:http';
-import {readFile, stat, mkdir} from 'node:fs/promises';
+import {readFile, stat} from 'node:fs/promises';
 import {resolve, extname} from 'node:path';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -26,7 +26,7 @@ try {
     await context.addInitScript(() => localStorage.setItem('campus-university-choice-v1', JSON.stringify({version:1, university:{id:1, name:'UPC', shortName:'UPC'}})));
     const page = await context.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    let authenticated = false, questions = 0, authReturn;
+    let authenticated = false, questions = 0;
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
       if (url.origin !== base) return route.abort();
@@ -36,11 +36,6 @@ try {
       if (path === '/api/app/session') return json({authenticated, email:authenticated?'fixture@example.test':undefined, plan:authenticated?'free':'anon', aiReady:true, universityConfirmed:true, university:{id:1,name:'UPC',shortName:'UPC'}, profesAvailable:true, usage:{remaining:authenticated?25:5, limit:authenticated?25:5, period:'trial'}});
       if (path === '/api/app/profes/conversations') return json({conversations:[]});
       if (path === '/api/app/profes/conversation') return json({messages:[], hasMore:false});
-      if (path === '/api/app/auth/start') {
-        authReturn = url.searchParams.get('return');
-        authenticated = true;
-        return route.fulfill({status:302, headers:{location:base + authReturn}, body:''});
-      }
       if (path === '/api/app/profes/message') {
         assert.equal(authenticated, true);
         questions++;
@@ -51,73 +46,22 @@ try {
     await page.goto(base + '/');
     assert.equal(await page.getByRole('link', {name:'Probar un mes gratis'}).first().getAttribute('href'), '/empezar/');
     assert.match(await page.locator('.hero .note').innerText(), /S\/15 al mes en Perú \(US\$5 fuera\)/);
-    await page.goto(base + '/app/asistente/');
-    await page.getByRole('heading', {name:'Tu ciclo, más claro con Campito.'}).waitFor();
-    assert.equal(await page.getByRole('textbox', {name:'Escribe tu pregunta a Campito'}).count(), 0);
-    assert.equal(await page.getByRole('group', {name:'Ideas para empezar'}).count(), 0);
-    assert.equal(questions, 0);
-    const mascot = page.getByRole('img', {name:'Campito saludando'});
-    await mascot.waitFor();
-    await page.locator('[data-character-greeting][data-ready="true"]').waitFor();
-    assert.equal(await mascot.evaluate(root => [...root.querySelectorAll('img')].every(image => image.complete && image.naturalWidth > 0)), true);
-    const poses = await mascot.evaluate(root => {
-      const arm = root.querySelector('.character-greeting__arm');
-      const animation = arm.getAnimations()[0];
-      if (!animation) return [];
-      animation.pause();
-      animation.currentTime = 650;
-      const first = getComputedStyle(arm).transform;
-      animation.currentTime = 1050;
-      return [first, getComputedStyle(arm).transform];
-    });
-    assert.equal(poses.length, 2);
-    assert.notEqual(poses[0], poses[1], 'The greeting moves the arm independently of the body');
-    await mascot.evaluate(root => root.getAnimations({subtree:true}).forEach(animation => animation.finish()));
-    const imageBox = await mascot.boundingBox();
-    const buttonBox = await page.getByRole('link', {name:'Crear cuenta gratis',exact:true}).boundingBox();
-    assert.ok(imageBox.y >= buttonBox.y + buttonBox.height);
-    if (width < 700) {
-      // En el celular Campito ya no es una pestaña: es la barra flotante, que no sale en su propio chat.
-      const navigation = page.locator('.app-mobile-nav');
-      assert.equal(await navigation.getByRole('link', {name:'Hoy',exact:true}).count(), 1);
-      assert.equal(await navigation.getByRole('link', {name:'Campito',exact:true}).count(), 0);
-      assert.equal(await page.locator('.app-campito-pill').count(), 0);
-    } else {
-      assert.equal(await page.locator('nav[aria-label="Plataforma"]').getByRole('link', {name:'Campito',exact:true}).count(), 1);
+    // Sin sesión no hay modo invitado: cualquier pantalla de /app lleva al alta.
+    for (const path of ['/app/', '/app/asistente/', `/app/asistente/c/${id}/?modal=review`, '/app/novedades/', '/app/perfil/', '/app/mis-resenas/', '/app/biblioteca/']) {
+      await page.goto(base + path, {waitUntil:'commit'});
+      await page.waitForURL(url => url.pathname === '/empezar/');
     }
-
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    await mkdir('.test-results/account-required', {recursive:true});
-    await page.screenshot({path:`.test-results/account-required/${width}.png`, fullPage:true});
-    await page.getByRole('link', {name:'Crear cuenta gratis',exact:true}).click();
-    await page.getByRole('textbox', {name:'Escribe tu pregunta a Campito'}).waitFor();
-    assert.equal(authReturn, '/app/asistente/');
+    assert.equal(questions, 0);
+    // Con cuenta el chat abre y responde.
+    authenticated = true;
+    await page.goto(base + '/app/asistente/');
     await page.getByRole('textbox', {name:'Escribe tu pregunta a Campito'}).fill('Hola');
     await page.getByRole('button', {name:'Enviar pregunta',exact:true}).click();
     await page.getByText('Respuesta de prueba con cuenta.', {exact:true}).waitFor();
     assert.equal(questions, 1);
-
-    authenticated = false;
-    const returnPath = `/app/asistente/c/${id}/?modal=review`;
-    await page.goto(base + returnPath);
-    await page.getByRole('heading', {name:'Tu ciclo, más claro con Campito.'}).waitFor();
-    const login = page.getByRole('link', {name:'Crear cuenta gratis',exact:true});
-    assert.equal(new URL(await login.getAttribute('href'), base).searchParams.get('return'), returnPath);
-    assert.equal(await page.getByRole('dialog').count(), 0, 'Review entry also waits for login');
-    await page.emulateMedia({reducedMotion:'reduce'});
-    await page.locator('[data-character-greeting][data-ready="true"]').waitFor();
-    assert.equal(await page.locator('[data-character-greeting]').evaluate(root => root.getAnimations({subtree:true}).length), 0, 'Reduced motion keeps the greeting still');
-    // A failed layer must keep the complete original illustration visible.
-    await page.emulateMedia({reducedMotion:'no-preference'});
-    await page.route('**/assets/campu/campu-body-*.webp', route => route.abort());
-    await page.reload();
-    const fallback = page.locator('.character-greeting__fallback');
-    await fallback.waitFor({state:'visible'});
-    await page.waitForFunction(() => document.querySelector('.character-greeting__fallback')?.complete);
-    assert.equal(await fallback.evaluate(image => image.naturalWidth > 0), true);
-    assert.equal(await page.locator('[data-character-greeting]').getAttribute('data-ready'), 'false');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
     await context.close();
-    console.log(`Account required: marketing, legacy guest, login, authenticated query and return path pass at ${width}px.`);
+    console.log(`Account required: marketing, /app redirects guests to /empezar/ and authenticated query passes at ${width}px.`);
   }
 } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }

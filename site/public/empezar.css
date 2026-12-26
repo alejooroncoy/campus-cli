@@ -44,3 +44,11 @@ body.site-compact > main { flex: 1 0 auto; }
 .st-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 420px) { .st-steps li { font-size: 13px; } }
 body.site-compact .site-header__actions { grid-column: -2; justify-self: end; margin-left: auto; }
+
+.st-codigo{margin:14px 0 0;text-align:center}
+.st-codigo[hidden]{display:none}
+.st-codigo summary{min-height:44px;line-height:44px;cursor:pointer;font-weight:600;text-decoration:underline}
+.st-codigo form{display:flex;gap:8px}
+.st-codigo form[hidden]{display:none}
+.st-codigo input{flex:1;min-width:0;min-height:48px;padding:0 14px;border:2px solid #c9d8e6;border-radius:14px;font:inherit}
+.st-codigo button{min-height:48px;padding:0 18px;border:0;border-radius:14px;background:#ffcc33;color:#06283a;font:inherit;font-weight:700;cursor:pointer}

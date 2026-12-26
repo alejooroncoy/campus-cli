@@ -111,15 +111,6 @@ jobs:
       - name: Semana gratis y mes guardado con activación manual
         run: npm --prefix site run test:plus-saved-month
         timeout-minutes: 2
-      - name: Sidebar guest note only after the session confirms a guest
-        run: npm --prefix site run test:sidebar-guest-note
-        timeout-minutes: 2
-      - name: Guest sample question and account call to action
-        run: npm --prefix site run test:guest-sample
-        timeout-minutes: 2
-      - name: Guest wall experiment variants
-        run: npm --prefix site run test:guest-wall
-        timeout-minutes: 2
       - name: Direct university choice and one-tap first questions
         run: npm --prefix site run test:first-question
         timeout-minutes: 2

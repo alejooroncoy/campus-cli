@@ -465,3 +465,280 @@
 /* Descargar la transcripción: .txt y PDF directo. */
 .campu-download{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .campu-download p{flex-basis:100%;margin:0}
+
+/* Mis clases con las mismas piezas del inicio: título sobre el cielo, tarjeta azul con Campito, tarjetas blancas con filas. */
+.classes{max-width:1132px}
+.classes [hidden]{display:none!important}
+.cq-cols{display:flex;flex-direction:column}
+.cq-col{min-width:0}
+.classes .cq-col>h2,.classes .classes-library-heading h2{font-size:23px;margin:24px 4px 12px;color:var(--app-ink);letter-spacing:0}
+.cq-card,.classes .classes-library,.classes .classes-side>*{background:var(--app-paper);border:0;border-radius:28px;padding:24px;box-shadow:0 8px 24px rgba(11,58,102,.14);min-width:0}
+.cq-hero{color:#fff;border-radius:28px;padding:24px;background:radial-gradient(85% 95% at 8% 0%,rgba(110,214,255,.2),transparent 62%),linear-gradient(170deg,#1474b4 0%,#0f5c94 48%,#0a4272 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.28),0 8px 0 #07335a,0 22px 36px rgba(11,58,102,.3);scroll-margin-top:12px}
+.cq-account{display:flex;align-items:center;gap:14px}
+.cq-account img{width:68px;height:68px;flex:none;padding:5px;border-radius:50%;background:#fff;object-fit:contain;box-shadow:0 4px 0 rgba(3,30,55,.25)}
+.classes .cq-bubble{position:relative;margin:0;background:#fff;color:#0b4f82;border-radius:18px;padding:10px 14px;font-size:15px;font-weight:600;line-height:1.35}
+.cq-bubble:before{content:"";position:absolute;left:-6px;top:50%;margin-top:-6px;border:6px solid transparent;border-left:0;border-right-color:#fff}
+.classes .cq-hero h1{font-size:34px;line-height:1.1;margin:16px 0 0;color:#fff;overflow-wrap:anywhere}
+.classes .cq-hero .classes-record-actions:empty{display:none}
+.classes .cq-hero .classes-record-actions:not(.classes-record-actions--active):not(:empty){display:flex;flex-direction:row;flex-wrap:wrap;gap:12px;margin:20px 0 0}
+.cq-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.cq-go,.cq-soft,.classes .cq-hero .classes-record-actions--active>.app-button,.classes .cq-hero .classes-ios-upload{display:flex;align-items:center;justify-content:center;height:58px;border:0;border-radius:18px;font-family:inherit;font-size:20px;font-weight:600;cursor:pointer;text-decoration:none;transition:transform .15s}
+.cq-go,.classes .cq-hero .classes-record-actions--active>.app-button:not(.app-button--secondary),.classes .cq-hero .classes-ios-upload{background:#ffcc33;color:#06283a;box-shadow:0 5px 0 #c9960a}
+.cq-soft,.classes .cq-hero .classes-record-actions--active>.app-button--secondary{background:#fff;color:#0b4f82}
+.cq-go:hover,.cq-soft:hover{transform:translateY(-3px)}.cq-go:disabled{opacity:.6;cursor:wait}
+.classes .cq-hero .cq-consent,.classes .cq-hero .classes-device-note{margin:0;font-size:13px;line-height:1.5;color:#cfeaf8}
+.classes .cq-hero .classes-ios,.classes .cq-hero .classes-resume,.classes .cq-hero .classes-sample{background:#fff;color:#06283a;border:0;border-radius:18px;padding:16px;margin:16px 0 0}
+.classes .cq-hero .classes-live{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:12px 0 0;padding:0;border:0;background:none;color:#fff;text-align:left}
+.classes .cq-hero .classes-live .classes-listener,.classes .cq-hero .classes-live>small:not(.classes-signal){display:none}
+.classes .cq-hero .classes-live .classes-timer{font-size:56px;line-height:1;color:#fff}
+.classes .cq-hero .classes-live span,.classes .cq-hero .classes-live small{color:#cfeaf8;font-size:15px}
+.classes .cq-hero .classes-levelbars{width:100%;height:32px}.classes .cq-hero .classes-levelbars>*{background:#8fe0ff}
+.classes .cq-hero .classes-record-actions--active{position:static;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;width:auto;margin:18px 0 0;padding:0;background:none;border:0;box-shadow:none}
+.classes .cq-hero .classes-record-actions--active .classes-controls-time{display:none}
+.cq-rows{list-style:none;margin:0;padding:0}
+.cq-rows button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:60px;padding:13px 0;background:none;border:0;border-bottom:2px solid #edf4f6;color:inherit;font-family:inherit;text-align:left;cursor:pointer;transition:transform .25s}
+.cq-rows button:hover{transform:translateX(6px)}
+.cq-rows b{font-size:19px;font-weight:700;overflow-wrap:anywhere}
+.cq-rows em{flex:none;font-style:normal;font-weight:600;font-size:15px;border-radius:99px;padding:6px 12px;background:#dff4fb;color:#06283a}
+.cq-rows button[aria-pressed=true] em{background:#ffcc33}
+.cq-hint{font-size:14px;color:var(--app-muted);margin:10px 0 0}
+.cq-field{margin-top:14px}
+.classes .cq-field input{min-height:52px;font-size:16px;border-radius:16px}
+.cq-more{margin-top:14px}
+.cq-more>summary{min-height:44px;align-content:center;font-weight:600;color:var(--app-link);cursor:pointer}
+.cq-more[open]{display:flex;flex-direction:column;gap:14px}
+.cq-talk{display:flex;flex-direction:column;gap:12px}
+.cq-chat{display:flex;flex-direction:column;gap:10px;max-height:40vh;overflow:auto}
+.cq-turn{display:flex;flex-direction:column;gap:10px}
+.classes .cq-msg,.classes .cq-me{margin:0;padding:12px 16px;font-size:16px;line-height:1.5;border-radius:18px;max-width:88%;overflow-wrap:anywhere;white-space:pre-wrap}
+.cq-msg{align-self:flex-start;background:#e7f6fc;color:#06283a}
+.cq-msg small{display:block;margin-top:6px;font-size:12px;opacity:.75}
+.cq-me{align-self:flex-end;background:#0f5c94;color:#fff}
+.cq-chips{display:flex;flex-wrap:wrap;gap:8px}
+.cq-chips button{border:0;border-radius:99px;min-height:44px;padding:0 16px;background:#dff4fb;color:#06283a;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.cq-chips button:disabled,.cq-ask button:disabled{opacity:.55;cursor:default}
+.cq-ask{display:flex;gap:10px}
+.classes .cq-ask input{flex:1;min-width:0;min-height:56px;font-size:16px;border-radius:18px}
+.cq-ask button{width:58px;border:0;border-radius:18px;background:#ffcc33;color:#06283a;box-shadow:0 5px 0 #c9960a;font-size:22px;font-weight:800;cursor:pointer}
+.cq-text summary{min-height:44px;align-content:center;font-weight:600;color:var(--app-link);cursor:pointer}
+.classes .classes-layout{margin-top:28px}
+.classes .classes-library{margin:0}.classes .classes-library-heading h2{margin:0;font-size:21px}
+.classes .classes-list{gap:0;margin:0}
+.classes .classes-list>li{border:0;border-bottom:2px solid #edf4f6;border-radius:0;background:none;box-shadow:none;padding:16px 0}
+html.night .cq-card,html.night .classes .classes-library{box-shadow:0 10px 30px rgba(0,0,0,.35)}
+html.night .cq-rows button,html.night .classes .classes-list>li{border-color:#223f68}
+html.night .cq-rows em,html.night .cq-msg,html.night .cq-chips button{background:#21436f;color:#eaf4ff}
+html.night .cq-rows button[aria-pressed=true] em{background:#ffcc33;color:#06283a}
+@media(min-width:900px){.cq-cols{display:grid;grid-template-columns:420px minmax(0,1fr);gap:28px;align-items:start}.classes .classes-layout{grid-template-columns:minmax(0,1fr) 420px}}
+.classes .cq-two{width:100%}
+/* En computadora: primero eliges el curso (izquierda) y grabas a la derecha. */
+@media(min-width:900px){.cq-cols{grid-template-columns:minmax(0,1fr) 420px}.cq-cols>.cq-col:first-child{grid-column:2;grid-row:1}.cq-cols>.cq-col:last-child{grid-column:1;grid-row:1}}
+/* El medidor para lectores de pantalla no debe ensanchar la página (.classes-live meter le daba 100% de ancho). */
+.classes meter.classes-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* Cada clase: una fila; al abrirla, un botón principal, el audio y las descargas como enlaces. */
+.classes .classes-list>li{gap:12px;padding:16px 0}
+.classes .classes-list>li:last-child{border-bottom:0}
+.classes .classes-list .classes-item-actions{border:0;padding:0;margin:0}
+.classes .classes-list .classes-item-actions>.app-button--secondary:first-child{flex:1 1 100%;min-height:56px;border:0;border-radius:18px;background:#ffcc33;color:#06283a;font-size:18px;box-shadow:0 5px 0 #c9960a;margin-bottom:5px}
+.classes .classes-list .classes-detail{margin:0;padding:0;border:0;background:none;display:grid;gap:10px}
+.cq-downloads{display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:center}
+.classes .cq-link{min-height:44px;padding:0;border:0;background:none;color:var(--app-link);font-family:inherit;font-size:15px;font-weight:600;cursor:pointer}
+/* Cerrada: solo una píldora pequeña. El botón grande queda para la clase abierta. */
+.classes .classes-list>li:not(:has(.classes-detail)) .classes-item-actions>.app-button--secondary:first-child{flex:0 0 auto;min-height:40px;margin:0 0 0 56px;padding:0 16px;font-size:14px;border-radius:99px;background:#dff4fb;box-shadow:none}
+html.night .classes .classes-list>li:not(:has(.classes-detail)) .classes-item-actions>.app-button--secondary:first-child{background:#21436f;color:#eaf4ff}
+
+/* El chat tiene altura fija: la tarjeta no salta al llegar respuestas. */
+.classes .cq-talk{height:520px}
+.classes .cq-talk .cq-chat{flex:1;min-height:0;max-height:none}
+.classes .cq-talk>.cq-chips,.classes .cq-talk>.cq-ask,.classes .cq-talk>.cq-hint,.classes .cq-talk>.cq-text{flex:none}
+.classes .cq-talk .cq-text[open]{max-height:180px;overflow:auto}
+
+/* Clases de Campito con el mismo estilo simple: sin líneas, pestañas como píldoras y un botón principal. */
+.classes .classes-row .campu-notes{padding-top:0;display:flex;flex-direction:column}
+.classes .campu-notes .campu-head-actions{margin:0;width:100%;order:-1}
+.classes .campu-notes .campu-meta{gap:10px}
+.classes .campu-notes .campu-share-button{width:100%;min-height:56px;border:0;border-radius:18px;background:#ffcc33;color:#06283a;font-size:18px;font-weight:600;box-shadow:0 5px 0 #c9960a;margin-bottom:5px}
+.classes .campu-notes .campu-tabs{gap:8px;flex-wrap:wrap;border:0;margin:12px 0 4px}
+.classes .campu-notes .campu-tabs button{min-height:44px;padding:0 16px;border-radius:99px;background:#dff4fb;color:#06283a;box-shadow:none;font-size:14px}
+.classes .campu-notes .campu-tabs button[aria-selected=true]{background:#0f5c94;color:#fff;box-shadow:none}
+.classes .campu-notes .campu-task{border:0;border-radius:18px;background:#e7f6fc;color:#06283a}
+.classes .campu-notes .campu-topic{border-bottom:2px solid #edf4f6}
+.classes .campu-notes .campu-details{border:0;margin-top:10px;padding-top:0}
+.classes .campu-notes h5{font-size:19px}
+html.night .classes .campu-notes .campu-tabs button,html.night .classes .campu-notes .campu-task{background:#21436f;color:#eaf4ff}
+html.night .classes .campu-notes .campu-tabs button[aria-selected=true]{background:#eaf4ff;color:#06283a}
+html.night .classes .campu-notes .campu-topic{border-color:#223f68}
+
+/* Fotos y PDF dentro de cada clase. */
+.cq-files{display:grid;gap:10px;border-radius:20px}
+.cq-files[data-over=true]{outline:3px dashed var(--app-link);outline-offset:6px}
+.cq-files ul{display:grid;gap:8px;list-style:none;margin:0;padding:0}
+.classes .cq-files h3{margin:0;font-size:18px;font-weight:700;text-align:left}
+.cq-files li{display:flex;align-items:center;gap:4px;min-width:0;border-radius:18px;background:#f0f8fc}
+.cq-file{display:flex;flex:1;align-items:center;gap:12px;min-width:0;min-height:68px;padding:10px 4px 10px 10px;border:0;background:none;color:#06283a;font-family:inherit;text-align:left;cursor:pointer}
+.cq-file__icon{display:grid;flex:none;place-items:center;width:48px;height:48px;overflow:hidden;border-radius:14px;background:#dff4fb;color:#0b4f82;font-size:13px;font-weight:700}
+.cq-file__icon[data-pdf=true]{background:#ffe5e0;color:#b3261e}
+.cq-file__icon img{width:100%;height:100%;object-fit:cover}
+.cq-file__text{display:grid;gap:2px;min-width:0}
+.cq-file__text strong{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;font-size:15px;font-weight:600;line-height:1.3}
+.classes .cq-files .cq-file__text small{text-align:left}
+.cq-file-remove{flex:none;width:44px;height:44px;margin-right:6px;border:0;border-radius:50%;background:none;color:var(--app-muted);font-size:24px;line-height:1;cursor:pointer}
+.cq-file-remove:hover{background:#dff4fb}
+.classes label.cq-add{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:18px;background:#dff4fb;color:#0b4f82;font-size:16px;font-weight:600;cursor:pointer;position:relative}
+.classes .cq-add input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.classes .cq-add:focus-within{outline:2px solid var(--app-link);outline-offset:3px}
+.cq-files small{font-size:12px;color:var(--app-muted);text-align:center}
+.cq-card--files{margin-top:18px}
+html.night .cq-files li,html.night .classes label.cq-add{background:#21436f;color:#eaf4ff}
+html.night .cq-file,html.night .cq-file-remove{color:#eaf4ff}
+
+/* El día manda: cuadrito de calendario y «lunes 21 dic» encima del curso. */
+.classes .classes-row .classes-row__icon.cq-day{display:flex;flex-direction:column;align-items:center;justify-content:center;width:56px;height:60px;flex:none;border-radius:16px;background:#dff4fb;color:#06283a;line-height:1}
+.cq-day small{font-size:12px;font-weight:700;text-transform:uppercase;color:#0b4f82}
+.cq-day b{font-size:24px;font-weight:700;margin-top:4px}
+.cq-when{display:block;font-style:normal;font-size:18px;font-weight:700;margin-bottom:2px}
+.cq-when:first-letter{text-transform:uppercase}
+.classes .classes-row .classes-row__title:has(.cq-when){font-size:15px;font-weight:500}
+html.night .classes .classes-row .classes-row__icon.cq-day{background:#21436f;color:#eaf4ff}
+html.night .cq-day small{color:#7fd8ff}
+
+/* Primero el curso: tarjetas grandes con color; dentro, los días. */
+.classes .classes-library-heading[hidden]{display:none}
+.cq-courses{display:grid;gap:14px}
+.cq-courses ul{display:grid;gap:12px;list-style:none;margin:0;padding:0}
+.classes .cq-course,.classes .cq-latest{display:flex;align-items:center;gap:16px;width:100%;min-height:88px;padding:14px 18px;border:0;border-radius:24px;font-family:inherit;text-align:left;cursor:pointer}
+.cq-course>span:first-child{display:flex;align-items:center;justify-content:center;width:56px;height:56px;flex:none;border-radius:50%;background:#fff;font-size:26px;font-weight:700}
+.cq-course>span:last-child,.cq-latest>span{display:grid;gap:3px;min-width:0}
+.cq-course b,.cq-latest b{font-size:19px;line-height:1.25}
+.cq-course small,.cq-latest small{font-size:13px}
+.cq-course[data-tone="0"]{background:#dff4fb;color:#0b4f82}
+.cq-course[data-tone="1"]{background:#ece8ff;color:#43309f}
+.cq-course[data-tone="2"]{background:#dff3e6;color:#0b5c3b}
+.cq-course[data-tone="3"]{background:#ffefdc;color:#7a3d05}
+.classes .cq-latest{justify-content:space-between;background:#ffcc33;color:#06283a;box-shadow:0 5px 0 #c9960a;margin-bottom:5px}
+.cq-latest i{font-style:normal;font-size:34px}
+.classes .cq-back{min-height:44px;padding:0 18px;border:0;border-radius:99px;background:#dff4fb;color:#0b4f82;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.classes .classes-library-heading{flex-wrap:wrap}
+.classes .classes-library-heading h2.cq-course-title{width:100%;margin:6px 0;font-size:24px}
+html.night .classes .cq-back{background:#21436f;color:#eaf4ff}
+
+/* Aire entre el cuadrito del día y el texto, y alrededor de la fila al resaltarse. */
+.classes .classes-row .classes-row__open{gap:16px;padding:12px;border-radius:20px}
+.classes .classes-row .classes-item-actions{margin-top:8px}
+
+.cq-rows b small{display:block;margin-top:2px;font-size:13px;font-weight:400;color:var(--app-muted)}
+.classes .cq-card>.cq-latest{margin-bottom:14px}
+.classes .classes-library[hidden]{display:none}
+
+/* Grabar pregunta el curso; Mis clases solo lista lo que existe. */
+.cq-ask-course{display:grid;gap:10px}
+.classes .cq-ask-course button{min-height:56px;padding:10px 18px;border:0;border-radius:18px;background:#fff;color:#0b4f82;font-family:inherit;font-size:18px;font-weight:600;cursor:pointer}
+.classes .cq-ask-course button.cq-cancel{min-height:44px;background:transparent;color:#fff;font-size:15px}
+ul.cq-courses{margin:0}
+.cq-course i{margin-left:auto;font-style:normal;font-size:32px}
+.classes .cq-course[aria-pressed=true]{outline:3px solid currentColor;outline-offset:-3px}
+.classes ul.cq-courses{list-style:none;padding:0}
+.classes ul.cq-courses li{list-style:none;padding:0}
+.classes .cq-course>span:nth-child(2){display:grid;gap:3px;min-width:0}
+.classes .cq-course>i{flex:none}
+
+/* Dos pasos: en el celular se ve uno a la vez; en computadora, cursos a la izquierda y el curso elegido a la derecha. */
+.classes .cq-change{margin-bottom:12px}
+.classes .cq-ask-course button.cq-go{background:#ffcc33;color:#06283a;box-shadow:0 5px 0 #c9960a;margin-bottom:5px;font-size:20px}
+@media(max-width:899px){
+  .classes .cq-cols[data-step=choose]>.cq-col:first-child{display:none}
+  .classes .cq-cols[data-step=course]>.cq-col:last-child{display:none}
+}
+
+/* Computadora: cursos fijos a la izquierda y todo lo del curso elegido a la derecha. */
+@media(min-width:900px){
+  .classes .cq-cols{grid-template-columns:380px minmax(0,1fr);align-items:start}
+  .classes .cq-cols>.cq-col:first-child>*{max-width:none}
+  .classes .classes-layout{display:block}
+  .classes .classes-side{max-width:380px;margin-top:18px}
+}
+.classes .cq-col>.classes-library{margin-top:18px}
+/* Los cursos acompañan al bajar: el lado izquierdo no se queda vacío. */
+@media(min-width:900px) and (min-height:720px){.classes .cq-cols>.cq-col:last-child{position:sticky;top:12px}}
+/* La tarjeta de «tu IA» ocupa todo el ancho de abajo. */
+.classes .classes-layout>.classes-library[hidden]+.classes-side,.classes .classes-side{position:static;max-width:none;width:100%}
+.classes .classes-ai__cta{justify-self:stretch;justify-content:center;text-align:center}
+@media(min-width:900px){.classes .classes-ai__examples{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* Los apuntes de Campito usan la misma letra que el resto, también en los minutos. */
+.classes .campu-notes,.classes .campu-notes :is(h4,h5,p,li,label,strong,small,time,span,button,input){font-family:inherit}
+.classes .campu-notes :is(.campu-ts,.campu-turn>time,.campu-inline-time){font-family:inherit;font-variant-numeric:tabular-nums}
+.classes .campu-notes h5{font-size:20px;font-weight:700;margin:26px 0 10px}
+.classes .campu-notes .campu-highlights{list-style:none;padding:0;font-size:16px}
+.classes .campu-notes .campu-highlights li{position:relative;padding-left:20px;margin:8px 0}
+.classes .campu-notes .campu-highlights li::before{content:'';position:absolute;left:2px;top:.6em;width:8px;height:8px;border-radius:50%;background:#1474b4}
+.classes .campu-notes :is(.campu-task strong,.campu-topic){font-size:16px}
+.classes .campu-notes .campu-ts{font-size:14px;font-weight:600;border-radius:99px;padding:4px 12px}
+.classes .campu-notes .campu-task input{width:24px;height:24px;margin-top:0;accent-color:#1474b4}
+.classes .campu-notes .campu-task{grid-template-columns:24px 1fr auto;gap:12px;padding:16px}
+.classes .campu-notes .campu-rate{margin-bottom:16px}
+.classes .campu-notes .campu-rate>button:not(.campu-link){border:0;border-radius:99px;width:48px;min-height:44px;background:#e7f6fc}
+html.night .classes .campu-notes .campu-rate>button:not(.campu-link){background:#21436f}
+/* Grabando: en computadora, la grabación a la izquierda y el chat con Campito a la derecha, centrados. */
+@media(min-width:900px){
+  .classes[data-recording=true] .cq-cols{display:block}
+  .classes[data-recording=true] .cq-cols>.cq-col:last-child{display:none}
+  .classes[data-recording=true] .cq-cols>.cq-col:first-child{max-width:560px;margin:0 auto}
+  .classes[data-recording=true] .cq-cols>.cq-col:first-child:has(>.cq-talk){max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:28px;align-items:start}
+  .classes[data-recording=true] .cq-col:has(>.cq-talk)>h2:first-child{grid-area:1/1}
+  .classes[data-recording=true] .cq-col:has(>.cq-talk)>.cq-hero{grid-area:2/1}
+  .classes[data-recording=true] .cq-col:has(>.cq-talk)>.cq-card--files{grid-area:3/1;margin-top:18px}
+  .classes[data-recording=true] .cq-col:has(>.cq-talk)>h2:not(:first-child){grid-area:1/2}
+  .classes[data-recording=true] .cq-col>.cq-talk{grid-area:2/2/span 2;margin:0}
+}
+.classes .cq-hero .classes-record-actions--active>.app-button{font-size:20px}
+/* «Pausar» y «Terminar» con la misma letra. */
+.classes .cq-hero .classes-record-actions.classes-record-actions--active>button.app-button{font-size:19px!important;font-weight:600}
+/* Grabando en el celular: tarjeta corta y el chat a la vista, sin la barra de abajo. */
+@media(max-width:899px){
+  body:has(.classes[data-recording=true]) :has(>a.run){display:none!important}
+  .classes[data-recording=true] .cq-col>h2:first-child{display:none}
+  .classes[data-recording=true] .cq-hero{padding:16px}
+  .classes[data-recording=true] .cq-hero :is(.cq-mascot,.cq-bubble),.classes[data-recording=true] .cq-hero :has(>.cq-bubble){display:none}
+  .classes[data-recording=true] .cq-hero h1{font-size:22px;margin:0}
+  .classes[data-recording=true] .cq-hero .classes-live{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"time state" "meter meter";align-items:center;gap:8px 12px;margin:6px 0 10px;padding:0}
+  .classes[data-recording=true] .cq-hero .classes-live .classes-listener{display:none}
+  .classes[data-recording=true] .cq-hero .classes-live .classes-timer{grid-area:time;font-size:40px;margin:0;justify-self:start}
+  .classes[data-recording=true] .cq-hero .classes-live-state{grid-area:state;justify-self:end}
+  .classes[data-recording=true] .cq-hero .classes-levelbars{grid-area:meter;height:20px}
+  .classes[data-recording=true] .cq-hero .classes-live small{display:none}
+  .classes[data-recording=true] .cq-hero .classes-record-actions--active>.app-button{height:50px}
+  .classes[data-recording=true] .cq-col>h2:not(:first-child){display:none}
+  .classes[data-recording=true] .cq-talk{height:max(360px,calc(100dvh - 370px));margin-top:12px;padding:14px}
+  .classes[data-recording=true] .cq-talk .cq-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .classes[data-recording=true] .cq-talk .cq-chips button{flex:none}
+}
+
+/* Más opciones: tres filas y una nota pequeña, sin tarjetas */
+.cq-more[open]{gap:0}
+.cq-more__tip{margin:4px 0 10px;font-size:14px;line-height:1.5;color:var(--app-muted)}
+.classes .cq-more__row,.cq-more .classes-import>summary,.cq-more__name>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;margin:0;padding:0 2px;border:0;border-top:1px solid var(--app-line);border-radius:0;background:none;box-shadow:none;font-family:inherit;font-size:15px;font-weight:600;line-height:1.3;color:var(--app-ink);text-align:left;cursor:pointer;list-style:none}
+.cq-more .classes-import,.cq-more__name{margin:0;padding:0;border:0}
+.cq-more .classes-import>summary::-webkit-details-marker,.cq-more__name>summary::-webkit-details-marker{display:none}
+.cq-more .classes-import>summary::after,.cq-more__name>summary::after{content:'›'}
+.cq-more .classes-import>summary::after,.cq-more__name>summary::after,.cq-more__row i{font-style:normal;font-size:20px;color:var(--app-muted)}
+.cq-more .classes-import[open]>summary::after,.cq-more__name[open]>summary::after{content:'⌄'}
+.cq-more .classes-import[open],.cq-more__name[open]{padding-bottom:14px}
+.cq-more__name .cq-field{margin-top:0}
+.cq-more__foot{border-top:1px solid var(--app-line);padding-top:12px;font-size:12px;line-height:1.5;color:var(--app-muted)}
+.cq-more__foot p{margin:0 0 4px}
+.cq-more__foot .classes-course-source{margin:0;font-size:12px;border:0;padding:0;background:none}
+/* Los dos botones de la tarjeta van en fila, también en el celular */
+.classes .cq-hero .cq-ask-course{display:flex;flex-wrap:wrap;align-items:stretch;gap:12px;width:100%}
+.classes .cq-hero .cq-ask-course>button{flex:1 1 0;min-width:0;width:auto;height:auto;min-height:58px;margin:0 0 5px;line-height:1.2}
+.classes .cq-hero .cq-ask-course>button.cq-cancel{flex-basis:100%;min-height:44px}
+@media(max-width:479px){.classes .cq-hero .cq-ask-course>button{padding:8px 10px;font-size:16px}}
+
+/* Pantalla de clase terminada: una sola columna, dónde quedó y qué hacer */
+.classes .cq-cols[data-step=done]{display:block;max-width:640px;margin:0 auto}
+.classes .cq-cols[data-step=done]>.cq-col:last-child{display:none}
+.cq-done__where{display:grid;gap:4px;margin:18px 0;padding:16px 18px;border-radius:20px;background:#fff;color:#06283a}
+.cq-done__where small{font-size:13px;font-weight:600;color:#0b4f82}
+.cq-done__where b{font-size:19px;line-height:1.3;overflow-wrap:anywhere}
+.cq-done__where span{font-size:14px}
+.cq-done__where em{justify-self:start;margin-top:6px;padding:4px 12px;border-radius:999px;background:#e7f6fc;font-size:13px;font-style:normal;font-weight:600}

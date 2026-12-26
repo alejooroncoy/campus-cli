@@ -29,7 +29,7 @@ export function universityReturnPath(value: string | null): string | null {
   if (value === '/escribir-mi-resena/' || value === '/profes/resena/') return value;
   const chat = assistantReturnPath(value);
   if (chat) return chat;
-  if (value === '/app/') return '/app/asistente/';
+  if (value === '/app/') return value;
   if (value === '/app/perfil/' || value === '/app/copilot/' || value === '/app/plus/') return value;
   if (value.startsWith('/app/plus/?')) return plusReturnPath(requestedProgram(value.slice('/app/plus/'.length)));
   if (value.startsWith('/app/copilot/?')) {

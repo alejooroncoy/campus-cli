@@ -1,0 +1,175 @@
+/* Las páginas internas con la misma línea del inicio: cielo, tarjetas redondas y botones con volumen.
+   Va después de app-dashboard.css y solo pisa lo visual. */
+body.campus-app-body{
+  --app-canvas:#eef8fd;--app-paper:#fff;--app-line:#d8e9f2;--app-ink:#06283a;--app-muted:#35576a;
+  --app-accent:#17b6e7;--app-link:#0b5f86;--app-sky-pale:#e7f6fc;
+  --app-card-shadow:0 8px 24px rgba(11,58,102,.14);
+  --app-mobile-nav-height:calc(84px + var(--app-safe-bottom));
+  font-size:16px;color:var(--app-ink);min-height:100dvh}
+html.night body.campus-app-body{
+  --app-canvas:#0f2342;--app-paper:#132a4c;--app-line:#264670;--app-ink:#eaf4ff;--app-muted:#a9c4e2;
+  --app-link:#7fd8ff;--app-sky-pale:#1d3a62;--app-mint:#163f3b;--app-green:#6fe0b4;--app-danger:#ffa89d;
+  --app-card-shadow:0 10px 30px rgba(0,0,0,.35);color-scheme:dark}
+html:has(body.campus-app-body){background:#bfe8fb}
+html.night:has(body.campus-app-body){background:#0b1d3a}
+.app-workspace,.app-main{background:transparent}
+
+/* Sin barra lateral salvo en el chat, que la usa para el historial. */
+.campus-app-body .app-shell{grid-template-columns:minmax(0,1fr)}
+.campus-app-body .app-shell .shadcn-sidebar{display:none}
+.campus-app-body .app-shell .app-workspace{grid-column:1;width:100%;max-width:1180px;margin:0 auto}
+
+.campus-app-body .app-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;height:auto;min-height:0;padding:20px 24px 8px;background:transparent;border:0;backdrop-filter:none;position:static}
+.app-topbar-end{display:flex;align-items:center;gap:10px;margin-left:auto}
+.app-back,.app-round{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;min-width:52px;border-radius:99px;background:#fff;color:var(--app-ink);box-shadow:var(--app-card-shadow);font-size:18px;font-weight:600;transition:transform .2s}
+.app-back{padding:0 20px 0 16px}.app-back:hover,.app-round:hover{transform:translateY(-2px)}
+.app-round--ask{padding:0 20px 0 12px}
+.app-round .own{width:34px;height:34px;fill:initial;stroke:none}
+html.night .app-back,html.night .app-round{background:rgba(255,255,255,.14);box-shadow:none}
+.app-shell--chat .app-topbar{padding:10px 16px}
+@media(max-width:700px){.app-shell--chat .app-round{display:none}}
+
+/* Títulos sobre el cielo */
+.campus-app-body .app-main h1{font-size:34px;line-height:1.1;letter-spacing:0;color:var(--app-ink)}
+.campus-app-body .app-main h2{font-size:22px;letter-spacing:0}
+.campus-app-body .app-kicker{color:var(--app-link);letter-spacing:.06em}
+
+/* Tarjetas */
+.campus-app-body .app-panel{background:var(--app-paper);border:0;border-radius:28px;padding:24px;box-shadow:var(--app-card-shadow)}
+
+/* Botones */
+body.campus-app-body .app-main .app-button:not(.app-button--secondary){min-height:54px;padding:0 24px;border:0;border-radius:18px;background:#ffcc33;color:#06283a;font-size:17px;font-weight:600;box-shadow:0 5px 0 #c9960a;transition:transform .15s,box-shadow .15s}
+body.campus-app-body .app-main .app-button:not(.app-button--secondary):hover:not(:disabled){transform:translateY(-2px);background:#ffd44d}
+body.campus-app-body .app-main .app-button:not(.app-button--secondary):active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 #c9960a}
+body.campus-app-body .app-main .app-button--secondary,body.campus-app-body .app-main .app-button--secondary:hover:not(:disabled){min-height:54px;padding:0 24px;border:0;border-radius:18px;font-size:17px;font-weight:600;background:var(--app-sky-pale);color:var(--app-link);box-shadow:0 5px 0 rgba(11,95,134,.22)}
+.campus-app-body input:not([type=checkbox]):not([type=radio]):not([type=file]),.campus-app-body select{border-radius:16px}
+
+/* La barra de abajo del inicio */
+.campus-app-body .app-mobile-nav{display:none}
+@media(max-width:700px){
+  .campus-app-body .app-mobile-nav{position:fixed;left:0;right:0;bottom:0;z-index:80;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:12px;height:auto;padding:10px 18px calc(14px + var(--app-safe-bottom));background:var(--app-paper);border:0;border-radius:0;box-shadow:0 -6px 20px rgba(6,40,58,.15)}
+  .campus-app-body .app-mobile-nav a{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:16px;font-size:17px;font-weight:700}
+  .campus-app-body .app-mobile-nav a[hidden]{display:none}
+  .campus-app-body .app-mobile-nav .own{width:30px;height:30px;fill:initial;stroke:none}
+  .campus-app-body .app-mobile-nav .ask{background:#fff;color:#0b4f82;box-shadow:inset 0 0 0 2px #bfe3f4,0 6px 0 #a9d3e8}
+  .campus-app-body .app-mobile-nav .run{background:linear-gradient(170deg,#1474b4,#0b4f82);color:#fff;box-shadow:inset 0 2px 0 rgba(255,255,255,.25),0 6px 0 #07335a}
+  html.night .campus-app-body .app-mobile-nav .ask{background:#e8f2fb;box-shadow:0 6px 0 #9db9d8}
+  .campus-app-body .app-topbar{padding:16px 16px 4px}
+  .app-round--ask{display:none}
+  .app-shell--chat{--app-mobile-nav-height:var(--app-safe-bottom)}
+}
+@media(prefers-reduced-motion:reduce){.app-back,.app-round,body.campus-app-body .app-main .app-button:not(.app-button--secondary){transition:none}}
+
+/* Accesos y secciones que no eran tarjetas */
+.campus-app-body .hoy-acceso,.campus-app-body .profile-index a{border:0;border-radius:20px;background:var(--app-paper);box-shadow:var(--app-card-shadow)}
+.campus-app-body .profile-card,.campus-app-body .ti-panel,.campus-app-body .wa-chat,.campus-app-body .my-reviews__empty{border-radius:28px}
+.campus-app-body .profile-card,.campus-app-body .ti-panel{border-color:transparent;box-shadow:var(--app-card-shadow)}
+.campus-app-body .my-reviews__empty{background:var(--app-paper);padding:24px;box-shadow:var(--app-card-shadow)}
+.campus-app-body .my-reviews{--reviews-muted:var(--app-muted);--reviews-rule:var(--app-line)}
+html.night body.campus-app-body .wa-chat{background:var(--app-canvas);border-color:var(--app-line)}
+html.night body.campus-app-body .wa-chat__bubble{background:var(--app-sky-pale);border-color:var(--app-line)}
+html.night body.campus-app-body .wa-chat__bubble p,html.night body.campus-app-body .wa-chat__meta{color:var(--app-ink)}
+html.night body.campus-app-body .app-connector-account[data-state] .app-connector-account__badge,html.night body.campus-app-body .ti-request-progress button[aria-current=step]>span{background:#ffcc33;border-color:#ffcc33;color:#06283a}
+.campus-app-body .app-profes-ai__composer-dock{background:transparent}
+html.night body.campus-app-body .wa-chat__button{color:#7fd8ff;border-color:var(--app-line)}
+
+/* Cada página empieza como el inicio: tarjeta azul con volumen y Campito en su círculo. */
+body.campus-app-body .app-main :is(.ti-order-head,.classes-top,.app-page-heading--compact,.my-reviews__heading,.profile-heading,.campu-heading){
+  position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-height:124px;margin:8px 0 26px;padding:24px 108px 24px 24px;border:0;border-radius:28px;color:#fff;text-align:left;
+  background:radial-gradient(85% 95% at 8% 0%,rgba(110,214,255,.2),transparent 62%),linear-gradient(170deg,#1474b4 0%,#0f5c94 48%,#0a4272 100%);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.28),0 8px 0 #07335a,0 22px 36px rgba(11,58,102,.3)}
+body.campus-app-body .app-main :is(.ti-order-head,.classes-top,.app-page-heading--compact,.my-reviews__heading,.profile-heading,.campu-heading) :is(div,h1,p,small,span:not(.app-button span)){margin:0;max-width:none;text-align:left}
+body.campus-app-body .app-main :is(.ti-order-head,.classes-top,.app-page-heading--compact,.my-reviews__heading,.profile-heading,.campu-heading) h1{color:#fff;font-size:32px;line-height:1.1}
+body.campus-app-body .app-main :is(.ti-order-head,.classes-top,.app-page-heading--compact,.my-reviews__heading,.profile-heading,.campu-heading) :is(p,small,.app-kicker,.campu-eyebrow){color:#cfeaf8}
+body.campus-app-body .app-main :is(.ti-order-head,.classes-top,.app-page-heading--compact,.my-reviews__heading,.profile-heading,.campu-heading) a:not(.app-button){color:#fff;font-weight:600}
+body.campus-app-body .app-main :is(.ti-order-head,.classes-top,.app-page-heading--compact,.my-reviews__heading,.profile-heading)::after{
+  content:"";position:absolute;top:20px;right:20px;width:72px;height:72px;border-radius:50%;background:#fff url(/assets/campu/campu-wave-v2-192.webp) center/82% no-repeat;box-shadow:0 4px 0 rgba(3,30,55,.25)}
+body.campus-app-body .app-main .ti-order-head::after{background-image:url(/assets/campu/campito-tesis-v1-256.webp)}
+body.campus-app-body .app-main .classes-top::after{background-image:url(/assets/campu/campito-clase-v1-256.webp)}
+body.campus-app-body .app-main .my-reviews__heading::after{background-image:url(/assets/campu/campito-cuaderno-v1-256.webp)}
+body.campus-app-body .app-main .campu-heading img{position:absolute;top:20px;right:20px;width:72px;height:72px;padding:5px;object-fit:contain;border-radius:50%;background:#fff;box-shadow:0 4px 0 rgba(3,30,55,.25)}
+html.night body.campus-app-body .app-main :is(.ti-order-head,.classes-top,.app-page-heading--compact,.my-reviews__heading,.profile-heading,.campu-heading){
+  background:radial-gradient(85% 95% at 8% 0%,rgba(120,220,255,.2),transparent 62%),linear-gradient(170deg,#1b6fae 0%,#175f97 48%,#12497c 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.3),0 8px 0 #0a2f55,0 22px 40px rgba(0,0,0,.5)}
+@media(max-width:700px){body.campus-app-body .app-main :is(.ti-order-head,.classes-top,.app-page-heading--compact,.my-reviews__heading,.profile-heading,.campu-heading){padding-right:104px}}
+/* El perfil se recorre de arriba abajo, sin pestañas de tablero. */
+body.campus-app-body .profile-index{display:none}
+body.campus-app-body .app-main .ti-order-head a:not(.app-button){position:static;inset:auto;margin:0}
+/* La tarjeta del plan usa el mismo azul que el inicio, no un azul marino suelto. */
+body.campus-app-body .app-main .profile-card.profile-plan{background:radial-gradient(85% 95% at 8% 0%,rgba(110,214,255,.2),transparent 62%),linear-gradient(170deg,#1474b4 0%,#0f5c94 48%,#0a4272 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.28),0 8px 0 #07335a,0 22px 36px rgba(11,58,102,.3)}
+
+/* «Instala Campus»: una tarjeta como las del inicio, al final de la página y no encima del contenido. */
+body.campus-app-body #app-pwa-banner:not([hidden]){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;width:calc(100% - 32px);max-width:560px;margin:8px auto 48px;padding:14px 14px 18px;border:0;border-radius:26px;background:var(--app-paper);box-shadow:0 6px 16px rgba(11,58,102,.1)}
+body.campus-app-body #app-pwa-banner .app-pwa-banner__content{display:flex;align-items:center;gap:12px;flex:1 1 220px}
+body.campus-app-body #app-pwa-banner .app-pwa-banner__icon{width:48px;height:48px;border-radius:50%;background:var(--app-sky-pale);display:grid;place-items:center;flex:none}
+body.campus-app-body #app-pwa-banner .app-button--pwa{min-height:46px;padding:0 22px;border:0;border-radius:18px;background:#ffcc33;color:#0d2a3f;font-weight:700;box-shadow:0 5px 0 #c9960a}
+body.campus-app-body #app-pwa-banner .app-pwa-banner__close{min-width:44px;min-height:44px;border:0;background:none}
+body.campus-app-body .app-workspace{display:flow-root}
+@media(max-width:700px){body.campus-app-body #app-pwa-banner:not([hidden]){margin-bottom:calc(var(--app-mobile-nav-height,100px) + 24px)}}
+
+/* Campito como el resto: sin menú lateral, historial arriba y todo grande. */
+.app-shell--chat .app-topbar-connect{display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:0 18px;border:0;border-radius:999px;background:var(--app-paper);color:var(--app-ink);font-weight:700;box-shadow:var(--app-card-shadow)}
+.app-shell--chat .app-guest-quota-overlay{left:0}
+.campus-app-body .app-main--profes{max-width:808px;margin:0 auto;box-sizing:border-box}
+@media(min-width:701px){
+  .campus-app-body .app-profes-toolbar__history-btn,.campus-app-body .app-profes-toolbar__right{display:inline-flex}
+  .campus-app-body .app-profes-toolbar__btn{min-height:44px;padding:8px 18px;border:0;border-radius:999px;background:var(--app-paper);color:var(--app-ink);font-size:15px;box-shadow:var(--app-card-shadow)}
+  .campus-app-body .app-assistant-account{flex:0 0 auto}
+  .campus-app-body .app-university-context{min-height:44px;padding:8px 18px;border:0;border-radius:999px;background:var(--app-paper);color:var(--app-ink);font-weight:700;box-shadow:var(--app-card-shadow)}
+  .campus-app-body .app-profes-toolbar__right{margin-left:auto}
+  .campus-app-body .app-profes-ai:not(.has-messages) .app-profes-toolbar{margin-bottom:36px}
+  .campus-app-body .app-profes-ai__campu-intro{justify-content:center}
+  .campus-app-body .app-main .app-profes-ai__welcome h1{font-size:36px;font-weight:700}
+  .campus-app-body .app-profes-ai__composer{padding:14px 14px 14px 26px;border:0;border-radius:32px;background:var(--app-paper);box-shadow:var(--app-card-shadow)}
+  .campus-app-body .app-profes-ai__composer textarea{font-size:18px}
+  .campus-app-body .app-profes-ai__starters{margin-top:24px}
+  .campus-app-body .app-profes-ai__starters>p{font-size:15px}
+  .campus-app-body .app-profes-ai__suggestions{gap:14px}
+  .campus-app-body .app-profes-ai__suggestions button{min-height:112px;flex-direction:column;align-items:flex-start;gap:10px;padding:18px;border:0;border-radius:24px;background:var(--app-paper);box-shadow:var(--app-card-shadow);font-size:15px;font-weight:600}
+  .campus-app-body .app-profes-ai__suggestions button svg{width:26px;height:26px;flex-basis:26px}
+}
+
+/* Campito con el mismo tono que las demás pantallas: tarjeta azul, iconos propios y botón amarillo. */
+body.campus-app-body .app-main .app-profes-ai__welcome{position:relative;display:flex;align-items:center;width:100%;box-sizing:border-box;min-height:132px;margin:8px 0 26px;padding:24px 116px 24px 24px;border-radius:28px;text-align:left;
+  background:radial-gradient(85% 95% at 8% 0%,rgba(110,214,255,.2),transparent 62%),linear-gradient(170deg,#1474b4 0%,#0f5c94 48%,#0a4272 100%);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.28),0 8px 0 #07335a,0 22px 36px rgba(11,58,102,.3)}
+body.campus-app-body .app-main .app-profes-ai__welcome h1{margin:0;color:#fff;font-size:32px;font-weight:700;line-height:1.12;text-align:left}
+body.campus-app-body .app-main .app-profes-ai__campu-intro{position:absolute;top:50%;right:20px;transform:translateY(-50%);width:80px;height:80px;margin:0;display:grid;place-items:center;border-radius:50%;background:#fff;box-shadow:0 4px 0 rgba(3,30,55,.25)}
+body.campus-app-body .app-main .app-profes-ai__campu-intro p{display:none}
+body.campus-app-body .app-main .app-profes-ai__campu-intro .character-greeting{width:66px!important;max-width:66px}
+body.campus-app-body .app-main .app-profes-ai__composer{padding:12px 12px 12px 22px;border:0;border-radius:32px;background:var(--app-paper);box-shadow:var(--app-card-shadow)}
+body.campus-app-body .app-main .app-profes-ai__composer textarea{font-size:18px}
+body.campus-app-body .app-main .app-profes-ai__send{width:52px;height:52px;background:#ffcc33;color:#06283a;box-shadow:0 4px 0 #c89600}
+body.campus-app-body .app-main .app-profes-ai__composer{grid-template-columns:minmax(0,1fr) 52px}
+body.campus-app-body .app-main .app-profes-ai__starters>p{margin:6px 0 12px;font-size:18px;font-weight:700;color:var(--app-ink);text-align:left}
+body.campus-app-body .app-main .app-profes-ai__suggestions button{flex-direction:row;align-items:center;gap:14px;min-height:84px;padding:14px 16px;border:0;border-radius:24px;background:var(--app-paper);color:var(--app-ink);box-shadow:var(--app-card-shadow);font-size:16px;font-weight:700}
+body.campus-app-body .app-main .app-profes-ai__suggestions button svg{flex:none;width:44px;height:44px;fill:initial;stroke:none}
+body.campus-app-body .app-main .app-profes-ai__review-start{margin-top:18px;min-height:48px;padding:0 22px;border-radius:999px;background:var(--app-paper);box-shadow:var(--app-card-shadow);text-decoration:none;font-size:15px;font-weight:700}
+/* La línea de plan y consultas ya está en Mi suscripción; aquí queda solo la universidad. */
+body.campus-app-body .app-assistant-account--in-sidebar :is(.app-assistant-account__label,.app-assistant-account__balance,.app-assistant-account__link){display:none}
+@media(min-width:701px){
+  body.campus-app-body .app-main .app-profes-ai__suggestions button{flex-direction:column;align-items:flex-start;min-height:140px;padding:18px}
+}
+body.campus-app-body .app-main .app-profes-ai__welcome{max-width:none;margin-inline:0;justify-content:flex-start}
+@media(max-width:700px){
+  body.campus-app-body .app-main .app-profes-toolbar__history-btn{width:44px;min-height:44px;border-radius:50%;background:var(--app-paper);color:var(--app-ink);box-shadow:var(--app-card-shadow)}
+  body.campus-app-body .app-main .app-university-context{min-height:44px;padding:8px 16px;border:0;border-radius:999px;background:var(--app-paper);color:var(--app-ink);font-weight:700;box-shadow:var(--app-card-shadow)}
+}
+
+/* Si Campito falla: una tarjeta clara, con qué hacer a continuación. */
+body.campus-app-body .app-main .app-profes-ai__recovery{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:14px 16px;margin:0 0 14px;padding:18px;border-radius:24px;background:var(--app-paper);box-shadow:var(--app-card-shadow)}
+body.campus-app-body .app-main .app-profes-ai__recovery img{width:64px;height:64px;object-fit:contain}
+body.campus-app-body .app-main .app-profes-ai__recovery .app-profes-ai__error{color:var(--app-ink);font-size:17px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+body.campus-app-body .app-main .app-profes-ai__recovery-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px}
+body.campus-app-body .app-main .app-profes-ai__recovery-actions>*{flex:1 1 160px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:52px;margin:0;padding:10px 18px;border-radius:999px;font:inherit;font-size:15px;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
+body.campus-app-body .app-main .app-profes-ai__recovery-actions button{border:0;background:#ffcc33;color:#06283a;box-shadow:0 4px 0 #c89600}
+body.campus-app-body .app-main .app-profes-ai__recovery-actions a{border:2px solid var(--app-line);color:var(--app-ink)}
+/* Con la tarjeta de fallo a la vista, sobran el aviso gris y el título vacío. */
+body.campus-app-body .app-main .app-profes-ai:has(.app-profes-ai__recovery) .app-chat-activity{display:none}
+body.campus-app-body .app-main .app-profes-ai__conversation-top>span{font-weight:700;color:var(--app-ink);font-size:17px}
+body.campus-app-body .app-main .app-profes-toolbar__new-btn{width:44px;min-height:44px;padding:0;border-radius:50%;background:var(--app-paper);box-shadow:var(--app-card-shadow);color:var(--app-ink)}
+@media(min-width:701px){body.campus-app-body .app-main .app-profes-toolbar__new-btn{width:auto;padding:8px 18px;border-radius:999px}}
+
+/* El cielo de noche sombrea los textos sueltos; dentro de las tarjetas esa sombra los emborrona. */
+html.night body.campus-app-body .app-main :is(h1,h2,h3,p){text-shadow:none}
+/* En las pantallas con cabecera la luna se queda arriba, en el hueco entre los botones: nunca detrás de un título. */
+html.sky-live.night body.campus-app-body .sky__moon{left:50%;top:46px}

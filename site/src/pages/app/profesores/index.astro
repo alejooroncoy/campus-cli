@@ -1,0 +1,261 @@
+---
+// Buscar un profe, ver qué dicen y dejar tu reseña, sin salir de la app.
+import AppShell from '../../../layouts/AppShell.astro';
+---
+<AppShell title="Profes" active="docentes">
+  <section class="pf" data-pf>
+    <div class="pf-lista" data-pf-lista>
+      <h1>Profes</h1>
+      <div class="pf-uni">
+        <input class="pf-buscar" type="text" data-pf-uni maxlength="160" placeholder="Tu universidad" aria-label="Universidad" autocomplete="off">
+        <ul class="pf-unis" data-pf-unis hidden></ul>
+      </div>
+      <input class="pf-buscar" type="search" data-pf-buscar maxlength="100" placeholder="Nombre del profe o curso" aria-label="Buscar profe o curso" autocomplete="off">
+      <a class="app-button" href="/app/profesores/resena/" data-pf-escribir>Escribir una reseña</a>
+    </div>
+    <p class="pf-estado" data-pf-estado role="status">Buscando profes…</p>
+    <ul class="pf-filas" data-pf-filas></ul>
+    <button class="app-button app-button--secondary" type="button" data-pf-mas hidden>Ver más</button>
+    <button class="app-button app-button--secondary" type="button" data-pf-reintentar hidden>Volver a intentar</button>
+    <article class="pf-ficha" data-pf-ficha hidden></article>
+  </section>
+</AppShell>
+
+<style is:global>
+  .pf{max-width:640px;margin:0 auto;padding:8px 16px 40px;display:grid;gap:14px}
+  .pf [hidden]{display:none!important}
+  .pf h1,.pf h2{margin:0;font-size:32px;line-height:1.15;overflow-wrap:anywhere}
+  .pf-lista{display:grid;gap:14px}
+  .pf-unis{display:grid;gap:2px;margin:8px 0 0;padding:6px;list-style:none;background:var(--app-paper);border-radius:18px;box-shadow:var(--app-card-shadow)}
+  .pf-unis button{width:100%;min-height:48px;padding:10px 12px;border:0;border-radius:12px;background:none;color:var(--app-ink);font:inherit;text-align:left;cursor:pointer}
+  .pf-unis button:hover,.pf-unis button:focus-visible{background:var(--app-sky-pale)}
+  .pf-buscar{min-height:54px;border:0;border-radius:18px;background:var(--app-paper);color:var(--app-ink);box-shadow:var(--app-card-shadow);padding:0 16px;font:inherit;font-size:17px}
+  .pf-buscar{width:100%;box-sizing:border-box}
+  .pf-estado{margin:0;color:var(--app-muted)}
+  .pf-estado:empty{display:none}
+  .pf-filas{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+  .pf-filas:empty{display:none}
+  .pf-filas button,.pf-tarjeta{display:block;width:100%;box-sizing:border-box;text-align:left;background:var(--app-paper);color:var(--app-ink);border:0;border-radius:24px;padding:16px;box-shadow:var(--app-card-shadow);font:inherit}
+  .pf-filas button{cursor:pointer}
+  .pf-filas b,.pf-tarjeta b{display:block;font-size:18px;line-height:1.3;overflow-wrap:anywhere}
+  .pf-filas span,.pf-tarjeta p,.pf-tarjeta small{display:block;margin:6px 0 0;color:var(--app-muted);font-size:14px;line-height:1.55}
+  .pf-tarjeta p.pf-texto{color:var(--app-ink);font-size:16px;white-space:pre-line;overflow-wrap:anywhere}
+  .pf-ficha{display:grid;gap:12px}
+  .pf-hueco{display:grid;gap:10px;min-height:116px}
+  .pf-hueco .app-skeleton{margin:0}
+  .pf-volver{justify-self:start;border:0;background:none;padding:0;min-height:44px;color:inherit;font:600 16px/1.2 inherit;font-family:inherit;text-decoration:underline;cursor:pointer}
+  .pf .app-button{justify-content:center;text-align:center}
+</style>
+
+<script>
+  import { PROFESSOR_UNIVERSITIES } from '../../../lib/professor-universities.mjs';
+  import { reviewProfessorMatchesUniversity, reviewUniversityMatches, reviewUniversitySearchMatches, validReviewUniversityChoice, type ReviewUniversityChoice } from '../../../scripts/review-university-choice';
+  type Row = { slug: string; name: string; courses?: string[]; reviewCount?: number; catalogReviewCount?: number; publicAverageRating?: number | null };
+  type Review = { rating?: number | null; course?: string | null; term?: string | null; text: string };
+  type Profile = { professor: { name: string }; courses: { name: string; code?: string }[]; reviews: Review[]; stats?: { averageRating?: number | null } };
+
+  function mount() {
+    const root = document.querySelector<HTMLElement>('[data-pf]');
+    if (!root || root.dataset.mounted) return;
+    root.dataset.mounted = 'true';
+    const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const list = $('[data-pf-lista]'), rows = $('[data-pf-filas]'), card = $('[data-pf-ficha]'), status = $('[data-pf-estado]');
+    const more = $<HTMLButtonElement>('[data-pf-mas]'), retry = $<HTMLButtonElement>('[data-pf-reintentar]');
+    const uni = $<HTMLInputElement>('[data-pf-uni]'), unis = $('[data-pf-unis]'), search = $<HTMLInputElement>('[data-pf-buscar]'), write = $<HTMLAnchorElement>('[data-pf-escribir]');
+    let page = 1, pages = 1, turn = 0, timer = 0, again = () => {};
+    // Cualquier universidad vale. Solo las del catálogo público tienen lista de profes.
+    let chosen: ReviewUniversityChoice = PROFESSOR_UNIVERSITIES[0];
+    let catalog: ReviewUniversityChoice[] | null = null;
+    const slug = () => PROFESSOR_UNIVERSITIES.find((u: { slug: string }) => reviewProfessorMatchesUniversity({ universitySlug: u.slug }, chosen))?.slug;
+    const label = () => chosen.shortName || chosen.name;
+    const universities = async () => catalog ??= ((await (await fetch('/api/app/universities/', { credentials: 'same-origin', signal: AbortSignal.timeout(10000) })).json()).universities as unknown[]).filter(validReviewUniversityChoice);
+
+    const el = (tag: string, text = '', className = '') => {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      if (className) node.className = className;
+      return node;
+    };
+    const universityParams = (): Record<string, string> => {
+      const known = slug();
+      return known ? { university: known } : { uni: chosen.name, ...(chosen.id ? { uni_id: String(chosen.id) } : {}) };
+    };
+    const reviewLink = (name?: string) => {
+      const params = new URLSearchParams(universityParams());
+      if (name) params.set('q', name);
+      return `/app/profesores/resena/?${params}`;
+    };
+    const get = async (params: Record<string, string>) => {
+      const response = await fetch(`/api/app/profes/public/?${new URLSearchParams({ ...params, university: slug()! })}`, { cache: 'no-store', signal: AbortSignal.timeout(12000) });
+      // Una página más allá del final responde 404 con la lista vacía: no es un fallo.
+      if (!response.ok && !(response.status === 404 && params.page)) throw Error(String(response.status));
+      return response.json();
+    };
+
+    // Tarjetas vacías del mismo alto que las reales mientras llegan los datos.
+    const waiting = (count: number) => Array.from({ length: count }, () => {
+      const box = el('div', '', 'pf-tarjeta pf-hueco');
+      box.setAttribute('aria-hidden', 'true');
+      box.append(...['app-skeleton--title', 'app-skeleton--line', 'app-skeleton--short'].map(size => el('span', '', `app-skeleton ${size}`)));
+      return box;
+    });
+
+    async function load(next: number) {
+      const current = ++turn;
+      status.textContent = 'Buscando profes…';
+      retry.hidden = more.hidden = true;
+      status.className = 'app-sr-only';
+      if (next === 1) rows.replaceChildren(...waiting(4));
+      if (!slug()) {
+        rows.replaceChildren();
+        status.className = 'pf-estado';
+        status.textContent = `Todavía no tenemos la lista de profes de ${label()}. Escribe una reseña y agrega al tuyo.`;
+        return;
+      }
+      try {
+        const data: { professors: Row[]; pages: number } = await get({ q: search.value.trim(), page: String(next) });
+        if (current !== turn) return;
+        page = next; pages = data.pages;
+        if (next === 1) rows.replaceChildren();
+        for (const professor of data.professors) {
+          const button = el('button') as HTMLButtonElement;
+          button.type = 'button';
+          const count = (professor.reviewCount ?? 0) + (professor.catalogReviewCount ?? 0);
+          const rating = professor.publicAverageRating;
+          button.append(el('b', professor.name), el('span', (professor.courses ?? []).slice(0, 2).join(' · ')),
+            el('span', count ? `${count} ${count === 1 ? 'reseña' : 'reseñas'}${rating == null ? '' : ` · ${rating} de 10`}` : 'Sin reseñas todavía'));
+          button.addEventListener('click', () => {
+            history.pushState({ pf: true }, '', `?${new URLSearchParams({ u: slug()!, p: professor.slug })}`);
+            void open(professor.slug);
+          });
+          const item = el('li');
+          item.append(button);
+          rows.append(item);
+        }
+        status.className = 'pf-estado';
+        status.textContent = rows.children.length ? '' : 'No encontramos a nadie con esa búsqueda. Puedes agregarlo al dejar tu reseña.';
+        write.href = reviewLink(rows.children.length ? undefined : search.value.trim());
+        more.hidden = page >= pages;
+      } catch {
+        if (current !== turn) return;
+        if (next === 1) rows.replaceChildren();
+        status.className = 'pf-estado';
+        status.textContent = 'No pudimos cargar los profes.';
+        again = () => void load(next);
+        retry.hidden = false;
+      }
+    }
+
+    async function open(professor: string) {
+      // Una búsqueda que aún esperaba no debe dejar a medias la ficha.
+      window.clearTimeout(timer);
+      const current = ++turn;
+      list.hidden = rows.hidden = more.hidden = retry.hidden = true;
+      card.replaceChildren(...waiting(3));
+      card.hidden = false;
+      status.className = 'app-sr-only';
+      status.textContent = 'Abriendo su ficha…';
+      try {
+        const data: Profile = await get({ slug: professor });
+        if (current !== turn) return;
+        const back = el('button', '‹ Todos los profes', 'pf-volver') as HTMLButtonElement;
+        back.type = 'button';
+        back.addEventListener('click', () => {
+          if (history.state?.pf) history.back();
+          else { history.replaceState(null, '', location.pathname); route(); }
+        });
+        const about = el('div', '', 'pf-tarjeta');
+        const average = data.stats?.averageRating;
+        about.append(el('b', average == null ? 'Sin nota todavía' : `Nota: ${average} de 10`),
+          el('p', data.courses.map(c => c.name).join(' · ') || 'Sin cursos registrados'));
+        const action = el('a', 'Dejar mi reseña', 'app-button') as HTMLAnchorElement;
+        action.href = reviewLink(data.professor.name);
+        const reviews = data.reviews.map(review => {
+          const box = el('div', '', 'pf-tarjeta');
+          const detail = [review.course, review.term && `Ciclo ${review.term}`, review.rating != null && `${review.rating} de 10`].filter(Boolean).join(' · ');
+          box.append(el('p', review.text, 'pf-texto'), el('small', detail));
+          return box;
+        });
+        const full = el('a', 'Ver la ficha completa en la web', 'pf-volver') as HTMLAnchorElement;
+        full.href = `/profes/${slug()}/${professor}/`;
+        card.replaceChildren(back, el('h2', data.professor.name), about, action,
+          ...(reviews.length ? reviews : [el('p', 'Todavía no hay reseñas en Campus. La tuya puede ser la primera.', 'pf-estado')]), full);
+        card.hidden = false;
+        status.textContent = '';
+        window.scrollTo(0, 0);
+      } catch {
+        if (current !== turn) return;
+        card.hidden = true;
+        status.className = 'pf-estado';
+        status.textContent = 'No pudimos abrir su ficha.';
+        again = () => void open(professor);
+        retry.hidden = false;
+      }
+    }
+
+    // La dirección manda: con ?p= se ve una ficha, sin él la lista (así funciona el botón atrás).
+    function route() {
+      if (!root!.isConnected) return;
+      const params = new URLSearchParams(location.search);
+      const fromAddress = PROFESSOR_UNIVERSITIES.find((u: { slug: string }) => u.slug === params.get('u'));
+      if (fromAddress) chosen = fromAddress;
+      uni.value = label();
+      write.href = reviewLink();
+      const professor = params.get('p');
+      if (professor) return void open(professor);
+      card.hidden = true;
+      list.hidden = rows.hidden = false;
+      if (rows.querySelector('button')) { turn++; status.textContent = ''; more.hidden = page >= pages; retry.hidden = true; }
+      else void load(1);
+    }
+
+    const choose = (choice: ReviewUniversityChoice) => {
+      chosen = choice;
+      uni.value = label();
+      unis.hidden = true;
+      write.href = reviewLink();
+      void load(1);
+    };
+    const suggest = async () => {
+      const typed = uni.value.replace(/\s+/g, ' ').trim();
+      if (typed.length < 2) return void (unis.hidden = true);
+      const found = (await universities().catch(() => [])).filter((u) => reviewUniversitySearchMatches(u, typed)).slice(0, 6);
+      if (typed !== uni.value.replace(/\s+/g, ' ').trim()) return;
+      const options = found.map((u) => ({ text: u.shortName && u.shortName !== u.name ? `${u.name} (${u.shortName})` : u.name, choice: u }));
+      if (validReviewUniversityChoice({ name: typed }) && !found.some((u) => reviewUniversitySearchMatches(u, typed, true))) options.push({ text: `Usar «${typed}»`, choice: { name: typed } });
+      unis.replaceChildren(...options.map(({ text, choice }) => {
+        const button = el('button', text) as HTMLButtonElement;
+        button.type = 'button';
+        button.addEventListener('click', () => choose(choice));
+        const item = el('li');
+        item.append(button);
+        return item;
+      }));
+      unis.hidden = !options.length;
+    };
+    uni.addEventListener('input', () => void suggest());
+    uni.addEventListener('focus', () => uni.select());
+    // Salir sin elegir deja la universidad que estaba.
+    $('.pf-uni').addEventListener('focusout', (event) => {
+      if ((event.currentTarget as HTMLElement).contains(event.relatedTarget as Node)) return;
+      unis.hidden = true;
+      uni.value = label();
+    });
+    search.addEventListener('input', () => { window.clearTimeout(timer); timer = window.setTimeout(() => void load(1), 300); });
+    more.addEventListener('click', () => void load(page + 1));
+    retry.addEventListener('click', () => again());
+    window.addEventListener('popstate', route);
+
+    // La lista empieza en la universidad de la cuenta, si está en el catálogo.
+    void (async () => {
+      try {
+        const session = await (await fetch('/api/app/session/', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(6000) })).json();
+        const mine = session.university;
+        if (mine && validReviewUniversityChoice(mine)) chosen = PROFESSOR_UNIVERSITIES.find((u: ReviewUniversityChoice) => reviewUniversityMatches(u, mine)) ?? mine;
+      } catch { /* sin cuenta legible se queda la primera */ }
+      route();
+    })();
+  }
+  document.addEventListener('astro:page-load', mount);
+  mount();
+</script>

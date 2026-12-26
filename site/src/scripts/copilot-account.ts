@@ -56,7 +56,7 @@ export function copilotAccountView(session: CampusSession | "loading" | "error")
   };
   if (plan === "plus" && session.freeUntil && !session.planByRole) return {
     state: "plus", label: "Campus Plus · gratis",
-    description: `Tienes días gratis hasta el ${new Date(session.freeUntil).toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "numeric", month: "long" })}. Elige tu IA, añade Campus y autoriza esta misma cuenta.`,
+    description: `Tienes días gratis hasta el ${new Date(session.freeUntil).toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "numeric", month: "long" })}.`,
     usage: usageText, action: { label: "Ver mi cuenta", href: "/app/perfil/" }, invite: true,
   };
   return {
