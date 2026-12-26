@@ -106,7 +106,7 @@ const schemas = [
 >
   <link slot="head" rel="stylesheet" href="/campito-home.css" crossorigin="anonymous" />
   <a class="club" href="https://chat.whatsapp.com/Hs5SpTt5VAjEzAw8rc5mW4" target="_blank" rel="noopener noreferrer">Únete a la comunidad de Campus en WhatsApp</a>
-  <SiteHeader action={{ label: "Probar gratis", href: "/empezar/" }} />
+  <SiteHeader action={{ label: "Probar gratis", href: "/empezar/", id: "home-action" }} loginHref="/api/app/auth/start/?return=%2Fapp%2F" />
   <Fragment set:html={body} />
   <footer>
     <div class="wrap foot">

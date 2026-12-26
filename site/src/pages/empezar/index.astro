@@ -22,7 +22,7 @@ const schemas = [
 <Base title={title} description={description} canonical={url} schemas={schemas} compact
   ogTitle="Tu universidad, en tu IA"
   headerAction={{ label: 'Necesito ayuda', href: 'https://wa.me/51946189585?text=Hola%2C%20necesito%20ayuda%20para%20empezar%20con%20Campito' }}>
-  <link slot="head" rel="stylesheet" href="/empezar.css?v=14" />
+  <link slot="head" rel="stylesheet" href="/empezar.css?v=15" />
   <main id="inicio" class="st">
     <ol class="st-steps" aria-label="Pasos">
       <li data-tab="1" aria-current="step">Tu universidad</li><li data-tab="2">Tu IA</li><li data-tab="3">Preguntar</li>
@@ -37,6 +37,7 @@ const schemas = [
         <svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.6z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.4 0 20.1 0 24s1 7.6 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.5 42.6 14.6 48 24 48z"/></svg>
         <span data-connect-label>Continuar con Google</span>
       </a>
+      <p class="st-back" data-back>¿Ya tienes cuenta? <a href="/api/app/auth/start/?return=%2Fapp%2F">Inicia sesión</a></p>
       <p class="st-note">Tu mes gratis empieza cuando conectas tu universidad.</p>
       <p class="st-note">Al continuar aceptas los <a href="/terminos/">términos</a> y la <a href="/privacidad/">política de privacidad</a>.</p>
     </section>
@@ -60,6 +61,7 @@ const schemas = [
         <a class="st-button" data-connect-ia target="_blank" rel="noopener" href="#">Conectar</a>
         <div class="st-nav"><span></span><button type="button" class="st-quiet" data-go="3">Ya lo conecté</button></div>
       </div>
+      <p class="st-back"><a href="/app/">Ir a mi cuenta</a></p>
     </section>
 
     <section data-step="3" hidden>
@@ -70,9 +72,10 @@ const schemas = [
       <a class="st-button" data-open target="_blank" rel="noopener" href="https://claude.ai/new">Abrir mi IA</a>
       <div class="st-nav"><button type="button" class="st-quiet" data-go="2">Atrás</button></div>
       <div class="st-phone"><p><b>Invita a un amigo y gana 7 días.</b> Se suman a tu mes cuando conecta su universidad. Hasta 4 amigos.</p><a href="/api/app/invite/share/" target="_blank" rel="noopener">Invitar por WhatsApp</a></div>
+      <p class="st-back"><a href="/app/">Ir a mi cuenta</a></p>
       <p class="st-note"><a href={community} target="_blank" rel="noopener">Unirme a la comunidad de WhatsApp</a></p>
     </section>
     <p class="st-status" role="status" data-status></p>
   </main>
-  <script is:inline src="/empezar.js?v=13" defer></script>
+  <script is:inline src="/empezar.js?v=14" defer></script>
 </Base>
