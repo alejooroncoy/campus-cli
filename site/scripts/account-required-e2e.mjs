@@ -26,13 +26,14 @@ try {
     await context.addInitScript(() => localStorage.setItem('campus-university-choice-v1', JSON.stringify({version:1, university:{id:1, name:'UPC', shortName:'UPC'}})));
     const page = await context.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    let authenticated = false, questions = 0;
+    let authenticated = false, questions = 0, hold = false, release = () => {};
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
       if (url.origin !== base) return route.abort();
       if (!url.pathname.startsWith('/api/app/')) return route.continue();
       const path = url.pathname.replace(/\/$/, '');
       const json = data => route.fulfill({contentType:'application/json', body:JSON.stringify(data)});
+      if (path === '/api/app/session' && hold) await new Promise(resolve => { const previous = release; release = () => { previous(); resolve(); }; });
       if (path === '/api/app/session') return json({authenticated, email:authenticated?'fixture@example.test':undefined, plan:authenticated?'free':'anon', aiReady:true, universityConfirmed:true, university:{id:1,name:'UPC',shortName:'UPC'}, profesAvailable:true, usage:{remaining:authenticated?25:5, limit:authenticated?25:5, period:'trial'}});
       if (path === '/api/app/profes/conversations') return json({conversations:[]});
       if (path === '/api/app/profes/conversation') return json({messages:[], hasMore:false});
@@ -54,6 +55,12 @@ try {
     assert.equal(questions, 0);
     // Con cuenta el chat abre y responde.
     authenticated = true;
+    await page.goto(base + '/app/perfil/', {waitUntil:'networkidle'});
+    // Quien ya entró no ve la pantalla en blanco mientras el servidor contesta.
+    hold = true;
+    await page.goto(base + '/app/perfil/', {waitUntil:'domcontentloaded'});
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).visibility), 'visible');
+    hold = false; release();
     await page.goto(base + '/app/asistente/');
     await page.getByRole('textbox', {name:'Escribe tu pregunta a Campito'}).fill('Hola');
     await page.getByRole('button', {name:'Enviar pregunta',exact:true}).click();
