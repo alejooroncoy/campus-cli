@@ -1061,8 +1061,9 @@ try {
       await correoFranja.waitFor();
       const cajaCorreo = await correoFranja.boundingBox();
       assert.ok(cajaCorreo.y >= (await franja.boundingBox()).y, "debajo de los canales");
-      assert.match(await correoFranja.innerText(), /Correos de la UPC\s*Activar/);
-      assert.ok(cajaCorreo.height <= 48, "una sola línea");
+      assert.match(await correoFranja.innerText(), /Correos de la UPC\s*Te aviso si la UPC te pide algo\s*Activar/);
+      assert.ok(cajaCorreo.height <= 76, "nombre y una explicación corta");
+      if (process.env.CAL_SHOT_DIR) await correoFranja.screenshot({ path: process.env.CAL_SHOT_DIR + `/franja-correos-${width}.png` });
       await correoFranja.click();
       const correoHoja = page.locator('.campu-cal-sheet[data-sheet="mail"]');
       await correoHoja.waitFor();
@@ -1085,7 +1086,7 @@ try {
       await correoHoja.getByText(/^Activo\./).waitFor({ timeout: 15000 });
       page.off("popup", contar);
       assert.equal(pestanas, 0, "sin abrir ninguna pestaña");
-      assert.match(await correoFranja.innerText(), /Tus correos de la UPC\s*Ajustes/);
+      assert.match(await correoFranja.innerText(), /Tus correos de la UPC\s*Activado: te aviso si te piden algo\s*Ajustes/);
       assert.deepEqual(outlookCalls.slice(0, 2), ['POST {"consent":true,"policy":"upc-important-mail-v3"}', "CONNECT"]);
       if (process.env.CAL_SHOT_DIR && width === 390) await page.screenshot({ path: process.env.CAL_SHOT_DIR + "/celular-correos-activo.png" });
       await correoHoja.getByRole("button", { name: "Desactivar y borrar avisos" }).click();

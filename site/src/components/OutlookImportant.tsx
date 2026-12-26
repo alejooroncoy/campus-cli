@@ -242,6 +242,7 @@ export default function OutlookImportant({
       kind="mail"
       logo={LOGOS.outlook}
       text={on ? "Tus correos de la UPC" : "Correos de la UPC"}
+      hint={on ? "Activado: te aviso si te piden algo" : "Te aviso si la UPC te pide algo"}
       action={on ? "Ajustes" : state.status.enabled && waiting(state.status.connection) ? "Conectando" : state.status.enabled ? "Conectar" : "Activar"}
       quiet={on}
       label="Correos importantes de la UPC"
