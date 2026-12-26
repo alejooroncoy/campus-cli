@@ -12,13 +12,12 @@ const all: (Service | false)[] = [
   turnitinServiceEnabled && { label: "Turnitin", href: "/app/turnitin/", group: "entregar" },
   libraryServiceEnabled && { label: "Biblioteca", href: "/app/mi-biblioteca/", group: "estudiar" },
   { label: "Conectar IA", href: "/app/copilot/", group: "estudiar" },
-  { label: "Profes", href: "/profes/", group: "estudiar" },
+  { label: "Profes", href: "/app/profesores/", group: "estudiar" },
   { label: "Mis reseñas", href: "/app/mis-resenas/", group: "cuenta" },
   { label: "Mis horarios", href: "/app/horarios/", group: "estudiar" },
   { label: "Campito en vivo", href: "/campito/", group: "estudiar" },
   { label: "Mi plan", href: "/app/plus/", group: "cuenta" },
-  { label: "Invitar", href: "/api/app/invite/share/", group: "cuenta", external: true },
-  { label: "Guía", href: "/blackboard-mcp/", group: "cuenta" },
+  { label: "Invitar", href: "/app/invitar/", group: "cuenta" },
   { label: "Ayuda", href: "https://wa.me/51946189585", group: "cuenta", external: true },
 ];
 const services = all.filter((service): service is Service => Boolean(service));
@@ -117,7 +116,7 @@ const line = {
         <section class="card more">
           <div class="head">Te podría interesar<button id="open" type="button">Ver todo ›</button></div>
           <div class="banners">
-            <a class="banner pink" href="/api/app/invite/share/" target="_blank" rel="noopener"><i>Invita</i><b>Gana 7 días</b><img src="/assets/campu/campito-compartir-resultado.webp" alt=""></a>
+            <a class="banner pink" href="/app/invitar/"><i>Invita</i><b>Gana 7 días</b><img src="/assets/campu/campito-compartir-resultado.webp" alt=""></a>
             <a class="banner violet" href="/campito/"><i>En vivo</i><b>Campito en tu clase</b><img src="/assets/campu/campito-clase-v1-256.webp" alt=""></a>
             <a class="banner yellow" id="summer" href="/upc/verano-2027/matricula/" hidden><i>Verano 2027</i><b>Cómo matricularte</b><img src="/assets/campu/campito-tesis-v1-256.webp" alt=""></a>
           </div>

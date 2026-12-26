@@ -1,0 +1,28 @@
+---
+// Invitar a un amigo y ganar días. El enlace personal lo arma el servidor al tocar el botón.
+import AppShell from '../../../layouts/AppShell.astro';
+---
+<AppShell title="Invitar" active="invitar">
+  <section class="inv" aria-labelledby="inv-titulo">
+    <img src="/assets/campu/campito-compartir-resultado.webp" alt="" width="200" height="200">
+    <h1 id="inv-titulo">Gana 7 días gratis</h1>
+    <p>Por cada amigo que invites.</p>
+    <a class="app-button" href="/api/app/invite/share/" target="_blank" rel="noopener">Invitar por WhatsApp</a>
+    <ol>
+      <li><span aria-hidden="true">1</span><div>Mándale tu enlace<small>Por WhatsApp, con un toque.</small></div></li>
+      <li><span aria-hidden="true">2</span><div>Tu amigo conecta su universidad<small>Recibe su mes gratis.</small></div></li>
+      <li><span aria-hidden="true">3</span><div>Tú ganas 7 días<small>Hasta con 4 amigos.</small></div></li>
+    </ol>
+  </section>
+</AppShell>
+<style is:global>
+  .inv{max-width:520px;margin:0 auto;padding:8px 16px 40px;display:grid;gap:16px;justify-items:center;text-align:center}
+  .inv img{width:min(200px,50vw);height:auto}
+  .inv h1{margin:0;font-size:32px;line-height:1.1}
+  .inv>p{margin:0;color:var(--app-muted);font-size:17px}
+  .inv ol{display:grid;gap:12px;width:100%;margin:0;padding:0;list-style:none;text-align:left}
+  .inv li{display:flex;gap:14px;align-items:flex-start;background:var(--app-paper);color:var(--app-ink);border-radius:20px;padding:16px;box-shadow:var(--app-card-shadow);font-weight:700;font-size:17px}
+  .inv li>span{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:#ffcc33;color:#06283a}
+  .inv li small{display:block;margin-top:4px;font-weight:400;font-size:15px;color:var(--app-muted)}
+  .inv .app-button{width:100%;justify-content:center}
+</style>
