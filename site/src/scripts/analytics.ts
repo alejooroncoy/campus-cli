@@ -100,8 +100,9 @@ function scheduleSectionView(element: HTMLElement): void {
   sectionTimers.set(element, setTimeout(() => {
     sectionTimers.delete(element);
     if (!visibleHeadings.has(element) || document.visibilityState === 'hidden' || seen.has(`section:${section}`)) return;
-    if (element instanceof HTMLAnchorElement && element.dataset.veranoPrograma) {
-      trackVeranoCtaView(element.dataset.veranoPrograma, analyticsPage(new URL(element.href).pathname));
+    if (element.dataset.veranoPrograma) {
+      const href = (element as HTMLAnchorElement).href;
+      trackVeranoCtaView(element.dataset.veranoPrograma, analyticsPage(new URL(href).pathname));
       return;
     }
     seen.add(`section:${section}`);
