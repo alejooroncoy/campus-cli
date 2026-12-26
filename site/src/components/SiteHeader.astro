@@ -5,8 +5,10 @@ interface Props {
   compact?: boolean;
   /** phoneHref: destino en pantallas táctiles (lo aplica la isla de la página). */
   action?: { label: string; href: string; phoneHref?: string; id?: string };
+  /** Enlace para quien ya tiene cuenta. En celular va dentro del menú. */
+  loginHref?: string;
 }
-const { compact = false, action = { label: "Conectar IA", href: "/app/copilot/" } } = Astro.props;
+const { compact = false, action = { label: "Conectar IA", href: "/app/copilot/" }, loginHref } = Astro.props;
 ---
 
 <header class="shell site-header">
@@ -18,6 +20,7 @@ const { compact = false, action = { label: "Conectar IA", href: "/app/copilot/" 
     <a href="/profes/">Profesores</a>
   </nav>}
   <div class="site-header__actions">
+    {!compact&&loginHref&&<a class="site-header__login" href={loginHref} data-login>Iniciar sesión</a>}
     {compact?<a id={action.id} class="site-header__plain" href={action.href}>{action.label}</a>:<a id={action.id} class="button button--small" href={action.href} data-phone-href={action.phoneHref}>{action.label} <svg class="cp-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></a>}
     {!compact&&<details class="site-menu">
       <summary role="button" aria-label="Menú de navegación"><svg class="site-menu__mobile-icon" viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg></summary>
@@ -26,6 +29,7 @@ const { compact = false, action = { label: "Conectar IA", href: "/app/copilot/" 
         <a href="/campito/">{CHARACTER_NAME}</a>
         <a href="/#planes">Precios</a>
         <a href="/profes/">Profesores</a>
+        {loginHref&&<a href={loginHref} data-login>Iniciar sesión</a>}
       </div>
     </details>}
   </div>

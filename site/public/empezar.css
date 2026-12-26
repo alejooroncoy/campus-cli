@@ -17,6 +17,8 @@ body.site-compact > main { flex: 1 0 auto; }
 .st-button { display: flex; align-items: center; justify-content: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 58px; margin-top: 26px; padding: 14px 20px; border-radius: 16px; background: var(--night); color: #fff; font-size: 19px; font-weight: 700; text-align: center; text-decoration: none; box-shadow: 0 14px 28px -14px rgba(17, 38, 51, .7); }
 .st-button:hover { background: #1d3d50; }
 .st-button svg { flex: none; }
+.st-back { margin: 14px 0 0; font-size: 16px; text-align: center; }
+.st-back a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 .st-note { margin: 12px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; text-align: center; }
 .st-note a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .st-nav { display: flex; justify-content: space-between; gap: 16px; margin-top: 14px; }

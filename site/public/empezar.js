@@ -40,6 +40,8 @@
     show(step);
     params.set('paso', step);
     history.replaceState(null, '', `?${params}`);
+    // Desde aquí el paso va en la dirección; volver a /empezar/ más tarde ya no repite el alta.
+    try { sessionStorage.removeItem('campus_alta_nueva'); } catch { /* Opcional. */ }
     $(`[data-step="${step}"] h1`).focus({ preventScroll: true });
     scrollTo(0, 0);
   };
@@ -78,32 +80,42 @@
     b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar'; }, 1800);
   }));
   $('[data-share]').addEventListener('click', async () => {
-    const url = `${location.origin}${location.pathname}`;
+    const url = `${location.origin}${location.pathname}?paso=2${params.has('ia') ? `&ia=${params.get('ia')}` : ''}`;
     if (navigator.share) { try { await navigator.share({ title: 'Conectar Campus', url }); } catch {} }
     else location.href = `https://wa.me/?text=${encodeURIComponent(`Para conectar Campus desde mi compu: ${url}`)}`;
   });
 
-  // La marca sobrevive a la ida y vuelta del inicio de sesión porque es la misma pestaña.
-  const ALTA = 'campus_alta';
-  const enAlta = () => { try { return sessionStorage.getItem(ALTA) === '1'; } catch { return true; } };
-  $$('[data-connect]').forEach(a => a.addEventListener('click', () => {
-    try { sessionStorage.setItem(ALTA, '1'); } catch { /* Sin almacenamiento se muestran los pasos. */ }
-  }));
+  // Los pasos son solo para quien se está dando de alta. Lo dice el servidor al crear la cuenta (?alta=1)
+  // o un enlace que ya trae el paso, como el que se manda del celular a la compu. La marca sobrevive a la
+  // ida y vuelta del inicio de sesión porque es la misma pestaña.
+  const ALTA = 'campus_alta_nueva';
+  let alta = params.has('alta') || params.has('paso');
+  const marcar = () => { alta = true; try { sessionStorage.setItem(ALTA, '1'); } catch { /* Opcional. */ } };
+  try { alta ||= sessionStorage.getItem(ALTA) === '1'; } catch { /* Opcional. */ }
+  if (alta) marcar();
+  if (params.has('alta')) {
+    params.delete('alta');
+    history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}`);
+  }
 
-  const get = url =>fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() : null);
+  const get = url => fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() : null);
   async function check() {
-    const session = await get('/api/app/session');
+    const session = await get('/api/app/session/');
     if (!session?.authenticated) return;
+    // Quien ya usó Campus entra a su cuenta sin esperar a que responda la universidad.
+    if (!alta && !session.freePending) { location.replace('/app/'); return; }
     $('[data-connect-label]').textContent = 'Conectar mi universidad';
+    $('[data-connect]').addEventListener('click', marcar);
+    const account = Object.assign(document.createElement('a'), { href: '/app/', textContent: 'Ir a mi cuenta' });
+    $('[data-back]').replaceChildren(account);
     const connection = await get('/api/app/blackboard/connection/');
     if (connection?.status !== 'connected') return;
-    // Los pasos son para quien se está dando de alta: llega de conectar desde aquí o ya trae el paso.
-    // Quien ya tenía la universidad conectada va directo a su cuenta.
-    if (!params.has('paso') && !enAlta()) { location.replace('/app/'); return; }
+    // Cuentas anteriores al mes gratis: ya tenían la universidad conectada.
+    if (!alta) { location.replace('/app/'); return; }
     pick(params.get('ia'));
     go(params.get('paso') === '3' && params.has('ia') ? 3 : 2);
     // La comprobación anterior es la que activa el mes: la fecha se lee después.
-    const freeUntil = (await get('/api/app/session'))?.freeUntil;
+    const freeUntil = (await get('/api/app/session/'))?.freeUntil;
     if (!freeUntil) return;
     const day = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', day: 'numeric', month: 'long' }).format(new Date(freeUntil));
     $('[data-free]').textContent = `Tienes Campus Plus gratis hasta el ${day}.`;

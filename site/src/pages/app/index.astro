@@ -348,7 +348,10 @@ const line = {
       const connection = session.authenticated ? await get("/api/app/blackboard/connection/") : null;
       if (connection?.status !== "connected") {
         try { sessionStorage.removeItem("campus_home_ok"); } catch { /* Se vuelve a comprobar la próxima vez. */ }
-        location.replace("/empezar/" + location.search);
+        // Sin universidad conectada se está en el alta: sin «alta», /empezar/ devolvería aquí en círculo.
+        const query = new URLSearchParams(location.search);
+        query.set("alta", "1");
+        location.replace(`/empezar/?${query}`);
         return null;
       }
       try { sessionStorage.setItem("campus_home_ok", "1"); } catch { /* Se vuelve a comprobar la próxima vez. */ }
