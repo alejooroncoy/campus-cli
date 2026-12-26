@@ -87,6 +87,13 @@ try {
     await page.locator('[data-app-logout]').click();
     await page.waitForURL(url => url.pathname === '/');
     assert.deepEqual(await page.evaluate(() => [localStorage.getItem('campus_signed_in'), localStorage.getItem('campus_home_ok')]), [null, null]);
+    // También desde la portada de la app, con el menú de la cuenta.
+    authenticated = true;
+    await page.goto(base + '/app/', {waitUntil:'networkidle'});
+    await page.getByLabel('Mi cuenta').click();
+    await page.getByRole('button', {name:'Cerrar sesión', exact:true}).click();
+    await page.waitForURL(url => url.pathname === '/');
+    assert.equal(authenticated, false);
     assert.deepEqual(errors, []);
     await context.close();
     console.log(`Account required: marketing, /app redirects guests to /empezar/ and authenticated query passes at ${width}px.`);
