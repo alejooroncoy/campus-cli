@@ -26,7 +26,7 @@ try {
     await context.addInitScript(() => localStorage.setItem('campus-university-choice-v1', JSON.stringify({version:1, university:{id:1, name:'UPC', shortName:'UPC'}})));
     const page = await context.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    let authenticated = false, questions = 0, hold = false, release = () => {};
+    let authenticated = false, questions = 0, hold = false, release = () => {}, connectionStatus = 'unavailable';
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
       if (url.origin !== base) return route.abort();
@@ -35,6 +35,7 @@ try {
       const json = data => route.fulfill({contentType:'application/json', body:JSON.stringify(data)});
       if (path === '/api/app/session' && hold) await new Promise(resolve => { const previous = release; release = () => { previous(); resolve(); }; });
       if (path === '/api/app/session') return json({authenticated, email:authenticated?'fixture@example.test':undefined, plan:authenticated?'free':'anon', aiReady:true, universityConfirmed:true, university:{id:1,name:'UPC',shortName:'UPC'}, profesAvailable:true, usage:{remaining:authenticated?25:5, limit:authenticated?25:5, period:'trial'}});
+      if (path === '/api/app/blackboard/connection') return json({status:connectionStatus});
       if (path === '/api/app/profes/conversations') return json({conversations:[]});
       if (path === '/api/app/profes/conversation') return json({messages:[], hasMore:false});
       if (path === '/api/app/profes/message') {
@@ -69,6 +70,11 @@ try {
     await page.goto(base + '/app/perfil/', {waitUntil:'domcontentloaded'});
     assert.equal(await page.evaluate(() => getComputedStyle(document.body).visibility), 'visible');
     hold = false; release();
+    // Un fallo de la universidad no saca de la portada a quien tiene cuenta.
+    for (connectionStatus of ['unavailable', 'connection_required']) {
+      await page.goto(base + '/app/', {waitUntil:'networkidle'});
+      assert.equal(new URL(page.url()).pathname, '/app/', connectionStatus);
+    }
     await page.goto(base + '/app/asistente/');
     await page.getByRole('textbox', {name:'Escribe tu pregunta a Campito'}).fill('Hola');
     await page.getByRole('button', {name:'Enviar pregunta',exact:true}).click();

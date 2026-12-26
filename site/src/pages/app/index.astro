@@ -347,16 +347,13 @@ const line = {
 
     const reveal = () => document.documentElement.removeAttribute("data-campus-wait");
 
-    /** Sin alta terminada (cuenta y universidad conectada, lo mismo que mira /empezar/) se vuelve allí. */
+    /** Solo quien no tiene cuenta va al alta. Con sesión iniciada no se saca a nadie de su portada: si la
+     * universidad no está conectada, se le dice aquí mismo. */
     async function gate() {
       const session = await get("/api/app/session/");
-      const connection = session.authenticated ? await get("/api/app/blackboard/connection/") : null;
-      if (connection?.status !== "connected") {
+      if (!session.authenticated && !session.accessUnavailable) {
         try { localStorage.removeItem("campus_home_ok"); } catch { /* Se vuelve a comprobar la próxima vez. */ }
-        // Sin universidad conectada se está en el alta: sin «alta», /empezar/ devolvería aquí en círculo.
-        const query = new URLSearchParams(location.search);
-        query.set("alta", "1");
-        location.replace(`/empezar/?${query}`);
+        location.replace(`/empezar/${location.search}`);
         return null;
       }
       try { localStorage.setItem("campus_home_ok", "1"); } catch { /* Se vuelve a comprobar la próxima vez. */ }
@@ -380,7 +377,8 @@ const line = {
       greet(session);
       reveal();
       await load(session).catch((error: Error) => {
-        if (error.message === "LOGIN_REQUIRED" || error.message === "CONNECTION_REQUIRED") return location.replace("/empezar/");
+        if (error.message === "LOGIN_REQUIRED") return location.replace("/empezar/");
+        if (error.message === "CONNECTION_REQUIRED") return say("Conecta tu universidad", "Así puedo mirar tus entregas.", { text: "Conectar", href: "/empezar/?alta=1" });
         retry();
       });
     }).catch(() => {
