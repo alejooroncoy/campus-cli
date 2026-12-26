@@ -194,6 +194,8 @@ const claudeConnectorUrl = `https://claude.ai/customize/connectors?modal=add-cus
   .connector-next li small { display:block; font-size:15px; font-weight:400; color:var(--app-muted); }
   /* La cuenta es un dato, no la acción de la página: compacta y sin botón amarillo. */
   .connector-guide [data-copilot-account] .app-connector-account__icon { display:none; }
+  /* Con la cuenta en orden no hace falta: el plan ya está en «Mi plan». Solo sale si algo requiere atención. */
+  .connector-guide [data-copilot-account]:is([data-state=loading],[data-state=free],[data-state=plus]) { display:none; }
   .connector-guide [data-copilot-account] h2 { font-size:18px; }
   .connector-guide [data-copilot-account] .connector-plus-action[data-copilot-account-invite] { min-height:44px; background:transparent; box-shadow:none; border:2px solid var(--app-line); color:var(--app-link); }
   .connector-help-row { display:flex; align-items:center; gap:14px; min-height:64px; margin-top:16px; padding:0 18px; border-radius:20px; background:var(--app-paper); box-shadow:var(--app-card-shadow, 0 8px 24px rgba(11,58,102,.14)); color:var(--app-ink); font-weight:700; font-size:17px; text-decoration:none; }

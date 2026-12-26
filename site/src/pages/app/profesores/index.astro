@@ -39,6 +39,8 @@ import { PROFESSOR_UNIVERSITIES } from '../../../lib/professor-universities.mjs'
   .pf-filas span,.pf-tarjeta p,.pf-tarjeta small{display:block;margin:6px 0 0;color:var(--app-muted);font-size:14px;line-height:1.55}
   .pf-tarjeta p.pf-texto{color:var(--app-ink);font-size:16px;white-space:pre-line;overflow-wrap:anywhere}
   .pf-ficha{display:grid;gap:12px}
+  .pf-hueco{display:grid;gap:10px;min-height:116px}
+  .pf-hueco .app-skeleton{margin:0}
   .pf-volver{justify-self:start;border:0;background:none;padding:0;min-height:44px;color:inherit;font:600 16px/1.2 inherit;font-family:inherit;text-decoration:underline;cursor:pointer}
   .pf .app-button{justify-content:center;text-align:center}
 </style>
@@ -76,15 +78,25 @@ import { PROFESSOR_UNIVERSITIES } from '../../../lib/professor-universities.mjs'
       return response.json();
     };
 
+    // Tarjetas vacías del mismo alto que las reales mientras llegan los datos.
+    const waiting = (count: number) => Array.from({ length: count }, () => {
+      const box = el('div', '', 'pf-tarjeta pf-hueco');
+      box.setAttribute('aria-hidden', 'true');
+      box.append(...['app-skeleton--title', 'app-skeleton--line', 'app-skeleton--short'].map(size => el('span', '', `app-skeleton ${size}`)));
+      return box;
+    });
+
     async function load(next: number) {
       const current = ++turn;
       status.textContent = 'Buscando profes…';
       retry.hidden = more.hidden = true;
-      if (next === 1) rows.replaceChildren();
+      status.className = 'app-sr-only';
+      if (next === 1) rows.replaceChildren(...waiting(4));
       try {
         const data: { professors: Row[]; pages: number } = await get({ q: search.value.trim(), page: String(next) });
         if (current !== turn) return;
         page = next; pages = data.pages;
+        if (next === 1) rows.replaceChildren();
         for (const professor of data.professors) {
           const button = el('button') as HTMLButtonElement;
           button.type = 'button';
@@ -100,10 +112,13 @@ import { PROFESSOR_UNIVERSITIES } from '../../../lib/professor-universities.mjs'
           item.append(button);
           rows.append(item);
         }
+        status.className = 'pf-estado';
         status.textContent = rows.children.length ? '' : 'No encontramos a nadie con esa búsqueda.';
         more.hidden = page >= pages;
       } catch {
         if (current !== turn) return;
+        if (next === 1) rows.replaceChildren();
+        status.className = 'pf-estado';
         status.textContent = 'No pudimos cargar los profes.';
         again = () => void load(next);
         retry.hidden = false;
@@ -113,7 +128,9 @@ import { PROFESSOR_UNIVERSITIES } from '../../../lib/professor-universities.mjs'
     async function open(slug: string) {
       const current = ++turn;
       list.hidden = rows.hidden = more.hidden = retry.hidden = true;
-      card.hidden = true;
+      card.replaceChildren(...waiting(3));
+      card.hidden = false;
+      status.className = 'app-sr-only';
       status.textContent = 'Abriendo su ficha…';
       try {
         const data: Profile = await get({ slug });
@@ -145,6 +162,8 @@ import { PROFESSOR_UNIVERSITIES } from '../../../lib/professor-universities.mjs'
         window.scrollTo(0, 0);
       } catch {
         if (current !== turn) return;
+        card.hidden = true;
+        status.className = 'pf-estado';
         status.textContent = 'No pudimos abrir su ficha.';
         again = () => void open(slug);
         retry.hidden = false;
@@ -162,7 +181,7 @@ import { PROFESSOR_UNIVERSITIES } from '../../../lib/professor-universities.mjs'
       if (slug) return void open(slug);
       card.hidden = true;
       list.hidden = rows.hidden = false;
-      if (rows.children.length) { turn++; status.textContent = ''; more.hidden = page >= pages; retry.hidden = true; }
+      if (rows.querySelector('button')) { turn++; status.textContent = ''; more.hidden = page >= pages; retry.hidden = true; }
       else void load(1);
     }
 

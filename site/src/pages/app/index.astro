@@ -84,7 +84,7 @@ const line = {
       <div class="left">
         <div class="o1">
           <h2 id="university">Tu universidad</h2>
-          <section class="card hero" aria-live="polite">
+          <section class="card hero busy" aria-live="polite">
             <div class="account">
               <picture>
                 <source media="(prefers-reduced-motion: reduce)" srcset="/assets/campu/campito-clase-v1-256.webp">
@@ -244,6 +244,7 @@ const line = {
     }
 
     function say(title: string, subtitle = "", cta?: { text: string; href: string }) {
+      document.querySelector(".hero")!.classList.remove("busy");
       el("title").textContent = title;
       el("subtitle").textContent = subtitle;
       const link = el<HTMLAnchorElement>("cta");
@@ -400,6 +401,11 @@ const line = {
   <Analytics />
 
   <style is:global>
+  /* Esqueleto: el título y la línea de abajo ya ocupan su alto, así la tarjeta no salta al llegar los datos. */
+  .hero.busy #title,.hero.busy #subtitle{color:transparent!important;text-shadow:none!important;border-radius:10px;background:linear-gradient(90deg,rgba(255,255,255,.14) 25%,rgba(255,255,255,.3) 50%,rgba(255,255,255,.14) 75%);background-size:200% 100%;animation:hero-wait 1.35s ease-in-out infinite;user-select:none}
+  .hero.busy #subtitle{min-height:1.4em;width:62%}
+  @keyframes hero-wait{to{background-position:-200% 0}}
+  @media(prefers-reduced-motion:reduce){.hero.busy #title,.hero.busy #subtitle{animation:none}}
 html.checking body{visibility:hidden}
 @font-face{font-family:Campus;src:url(/assets/fonts/GoogleSansFlex-Regular.woff2) format("woff2");font-weight:400}@font-face{font-family:Campus;src:url(/assets/fonts/GoogleSansFlex-SemiBold.woff2) format("woff2");font-weight:600 700}
 *{box-sizing:border-box;margin:0;padding:0}body{color:#06283a;font-family:Campus,system-ui,sans-serif;min-height:100vh}
