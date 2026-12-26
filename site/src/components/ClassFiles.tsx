@@ -13,12 +13,22 @@ async function api(owner: string, classId: string, path = '', init: RequestInit 
   return response;
 }
 
-async function upload(owner: string, classId: string, file: ClassFile) {
+// Quitar un archivo mientras sube: la subida se corta o se espera antes de borrarlo de la cuenta.
+const removed = new Set<string>(), uploading = new Map<string, Promise<void>>();
+
+function upload(owner: string, classId: string, file: ClassFile) {
+  let pending = uploading.get(file.id);
+  if (!pending) uploading.set(file.id, pending = send(owner, classId, file).finally(() => uploading.delete(file.id)));
+  return pending;
+}
+
+async function send(owner: string, classId: string, file: ClassFile) {
+  if (removed.has(file.id)) return;
   const thumb = file.thumb && file.thumb.length <= 40_000 ? file.thumb : undefined;
   await api(owner, classId, `/${file.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: file.name.slice(0, 200), type: file.type, bytes: file.blob.size, thumb }) });
-  for (let part = 0; part * PART_BYTES < file.blob.size; part++)
+  for (let part = 0; part * PART_BYTES < file.blob.size && !removed.has(file.id); part++)
     await api(owner, classId, `/${file.id}/${part}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file.blob.slice(part * PART_BYTES, (part + 1) * PART_BYTES) });
-  await run('readwrite', store => store.put({ ...file, synced: true }));
+  if (!removed.has(file.id)) await run('readwrite', store => store.put({ ...file, synced: true }));
 }
 const MAX_BYTES = 20 * 1024 * 1024;
 // Sin SVG: abierto desde el propio sitio podría ejecutar código.
@@ -48,7 +58,11 @@ const drop = (id: string) => run('readwrite', store => store.delete(id));
 /** Al eliminar una clase se van también sus archivos. */
 export async function removeClassFiles(owner: string, classIds: string[]) {
   for (const id of classIds) {
-    for (const file of await list(`${owner}|${id}`)) await drop(file.id);
+    for (const file of await list(`${owner}|${id}`)) {
+      removed.add(file.id);
+      await uploading.get(file.id)?.catch(() => {});
+      await drop(file.id);
+    }
     // También los de la cuenta: una clase que solo estaba en este equipo no los borra en el servidor.
     try {
       const remote: Remote[] = (await (await api(owner, id)).json()).files;
@@ -91,15 +105,15 @@ export default function ClassFiles({ owner, classId }: { owner: string; classId:
         // Ya estaba en la cuenta y no aparece: se quitó desde otro dispositivo.
         if (file.synced) { await drop(file.id); continue; }
         // La lista se pidió antes de subirlo: se anota aquí para que no parezca quitado.
-        try { await upload(owner, classId, file); file.synced = true; remote.push({ id: file.id, name: file.name, type: file.type, bytes: file.blob.size, thumb: file.thumb, partCount: Math.ceil(file.blob.size / PART_BYTES) }); }
+        try { await upload(owner, classId, file); if (removed.has(file.id)) continue; file.synced = true; remote.push({ id: file.id, name: file.name, type: file.type, bytes: file.blob.size, thumb: file.thumb, partCount: Math.ceil(file.blob.size / PART_BYTES) }); }
         catch (e) { if (current.current === key) setNote((e as Error).message); }
       }
     }
     if (current.current !== key) return;
-    const here = local.filter(file => !file.synced || !remote || remote.some(r => r.id === file.id));
+    const here = local.filter(file => !removed.has(file.id) && (!file.synced || !remote || remote.some(r => r.id === file.id)));
     setFiles([
       ...here.map(file => ({ id: file.id, name: file.name, type: file.type, size: file.blob.size, thumb: file.thumb, local: file, remote: remote?.find(r => r.id === file.id) })),
-      ...(remote ?? []).filter(r => !local.some(file => file.id === r.id)).map(r => ({ id: r.id, name: r.name, type: r.type, size: r.bytes, thumb: r.thumb, remote: { partCount: r.partCount } })),
+      ...(remote ?? []).filter(r => !removed.has(r.id) && !local.some(file => file.id === r.id)).map(r => ({ id: r.id, name: r.name, type: r.type, size: r.bytes, thumb: r.thumb, remote: { partCount: r.partCount } })),
     ]);
   }, [key, owner, classId]);
   useEffect(() => { setFiles([]); setNote(''); void load().catch(() => setNote('Este navegador no permite guardar archivos.')); }, [load]);
@@ -136,11 +150,14 @@ export default function ClassFiles({ owner, classId }: { owner: string; classId:
   async function remove(file: Shown) {
     if (!window.confirm(`¿Quitar «${file.name}» de esta clase?`)) return;
     try {
-      if (file.remote || file.local?.synced) await api(owner, classId, `/${file.id}`, { method: 'DELETE' });
+      removed.add(file.id);
+      const pending = uploading.get(file.id);
+      await pending?.catch(() => {});
+      if (pending || file.remote || file.local?.synced) await api(owner, classId, `/${file.id}`, { method: 'DELETE' });
       await drop(file.id);
       setNote('');
       await load();
-    } catch { setNote('No se pudo quitar. Inténtalo otra vez.'); }
+    } catch { removed.delete(file.id); setNote('No se pudo quitar. Inténtalo otra vez.'); }
   }
   const saved = files.length > 0 && files.every(file => file.remote || file.local?.synced);
 
