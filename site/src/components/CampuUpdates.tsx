@@ -1424,6 +1424,7 @@ export default function CampuUpdates() {
                     onStatus={(next) => setStatus((st: any) => ({ ...st, outlook: next }))}
                     local={outlookLocal}
                     onLocal={setOutlookLocal}
+                    university={session?.university?.shortName}
                   />
                 )}
               />

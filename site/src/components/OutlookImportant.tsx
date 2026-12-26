@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LOGOS, SheetStrip } from "./CalendarSubscribe";
 
-/** Correos importantes de la UPC en Campito. El alumno acepta el permiso (con el texto
+/** Correos importantes de la universidad en Campito. El alumno acepta el permiso (con el texto
  * vigente que manda el relay) y conecta Outlook en la página de Microsoft. Campus solo
  * guarda el aviso estructurado: nunca asuntos, cuerpos ni adjuntos. */
 
@@ -138,18 +138,18 @@ function useOutlook(
   return { status, busy, error, connect, remove, loginUrl, silent };
 }
 
-function Card({ state }: { state: ReturnType<typeof useOutlook> }) {
+function Card({ state, uni }: { state: ReturnType<typeof useOutlook>; uni: string }) {
   const { status, busy, error, connect, remove, loginUrl, silent } = state;
   if (!status?.available) return null;
   const on = status.enabled && status.connection === "connected";
   const pending = status.enabled && waiting(status.connection);
   return (
     <section className="campu-cal-sync campu-mail" aria-labelledby="campu-mail-title" aria-busy={busy}>
-      <h2 id="campu-mail-title">Correos importantes de la UPC</h2>
+      <h2 id="campu-mail-title">Correos importantes de {uni}</h2>
       {on ? (
         <>
           <p className="campu-cal-sync-lead">
-            Activo. Reviso tu Outlook de la UPC y te aviso cuando la universidad te pida algo: trámites,
+            Activo. Reviso tu Outlook de {uni} y te aviso cuando la universidad te pida algo: trámites,
             documentos, matrícula, becas, respuestas de tus profesores y biblioteca.
           </p>
           <p className="campu-cal-sync-fine">Lo que ya está en Blackboard no te lo repito.</p>
@@ -163,12 +163,12 @@ function Card({ state }: { state: ReturnType<typeof useOutlook> }) {
         <>
           <p className="campu-cal-sync-lead" role="status">
             {pending && silent
-              ? "Conectando tu Outlook de la UPC con tu cuenta de Campus. Tarda unos segundos."
+              ? `Conectando tu Outlook de ${uni} con tu cuenta de Campus. Tarda unos segundos.`
               : pending && loginUrl
-                ? "Falta un paso: entra con tu cuenta de la UPC en Microsoft. Esta tarjeta se actualiza sola."
+                ? `Falta un paso: entra con tu cuenta de ${uni} en Microsoft. Esta tarjeta se actualiza sola.`
                 : pending
-                  ? "Conectando tu Outlook de la UPC. Esta tarjeta se actualiza sola."
-                  : "Falta conectar tu Outlook de la UPC para revisar tus correos."}
+                  ? `Conectando tu Outlook de ${uni}. Esta tarjeta se actualiza sola.`
+                  : `Falta conectar tu Outlook de ${uni} para revisar tus correos.`}
           </p>
           {!(pending && silent) && (
             <div className="campu-cal-sync-actions">
@@ -203,7 +203,7 @@ function Card({ state }: { state: ReturnType<typeof useOutlook> }) {
             </button>
           </div>
           <p className="campu-cal-sync-fine">
-            Al aceptar autorizas lo que explica «Qué reviso y qué no». Uso la cuenta de la UPC con la que entras a
+            Al aceptar autorizas lo que explica «Qué reviso y qué no». Uso la cuenta de {uni} con la que entras a
             Campus y puedes desactivarlo cuando quieras.
           </p>
         </>
@@ -225,6 +225,7 @@ export default function OutlookImportant({
   mode,
   local,
   onLocal,
+  university,
 }: {
   api: Api;
   status: OutlookStatus | null | undefined;
@@ -232,22 +233,25 @@ export default function OutlookImportant({
   mode: "card" | "strip";
   local: OutlookLocal;
   onLocal: (next: OutlookLocal) => void;
+  /** Nombre corto de la universidad del alumno, si se conoce. */
+  university?: string | null;
 }) {
+  const uni = university ? `la ${university}` : "tu universidad";
   const state = useOutlook(api, status ?? null, onStatus, local, onLocal);
   if (!state.status?.available) return null;
-  if (mode === "card") return <Card state={state} />;
+  if (mode === "card") return <Card state={state} uni={uni} />;
   const on = state.status.enabled && state.status.connection === "connected";
   return (
     <SheetStrip
       kind="mail"
       logo={LOGOS.outlook}
-      text={on ? "Tus correos de la UPC" : "Correos de la UPC"}
-      hint={on ? "Activado: te aviso si te piden algo" : "Te aviso si la UPC te pide algo"}
+      text={on ? `Tus correos de ${uni}` : `Correos de ${uni}`}
+      hint={on ? "Activado: te aviso si te piden algo" : `Te aviso si ${uni} te pide algo`}
       action={on ? "Ajustes" : state.status.enabled && waiting(state.status.connection) ? "Conectando" : state.status.enabled ? "Conectar" : "Activar"}
       quiet={on}
-      label="Correos importantes de la UPC"
+      label={`Correos importantes de ${uni}`}
     >
-      <Card state={state} />
+      <Card state={state} uni={uni} />
     </SheetStrip>
   );
 }
