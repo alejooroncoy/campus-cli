@@ -25,6 +25,8 @@ const PHRASES = [
 /** En el celular saluda cada tantos segundos; en la compu, un saludo dura esto. */
 const PHONE_TURN = 6;
 const HELLO = 4.2;
+/** En pantalla salta el doble que en el rig, para alcanzar las IA. */
+const HOP = 2;
 
 /** Un plano con algo dibujado en canvas 2D: logo, nombre o halo. */
 const drawn = (width: number, height: number, paint: (context: CanvasRenderingContext2D) => void) => {
@@ -392,7 +394,7 @@ export async function mountCampito(panel: HTMLElement) {
     const before = { x: buddy.x, y: buddy.y };
     if (dragged) {
       offset = buddy.x - pose.x * s;
-      lift = Math.max(0, buddy.y - pose.jump * s);
+      lift = Math.max(0, buddy.y - pose.jump * HOP * s);
       fall = 0;
     } else {
       if (lift > 0) {
@@ -403,7 +405,7 @@ export async function mountCampito(panel: HTMLElement) {
       const inside = clamp(x, bounds[0], bounds[1]);
       offset += inside - x;
       buddy.x = inside;
-      buddy.y = pose.jump * s + lift;
+      buddy.y = pose.jump * HOP * s + lift;
       buddy.vx = (buddy.x - before.x) / dt;
       buddy.vy = (buddy.y - before.y) / dt;
     }
@@ -532,7 +534,8 @@ export async function mountCampito(panel: HTMLElement) {
     campito.scale.setScalar(s);
     campito.rotation.z = held?.target === buddy ? clamp(-buddy.vx / 2500, -0.35, 0.35) : 0;
     // El rig camina en su propio mundo; la posición en pantalla ya la pone el grupo.
-    model.position.set(-pose.x, 0, -pose.z);
+    // También se descuenta el salto: la altura en pantalla es solo buddy.y, la misma que usan el globito y el dedo.
+    model.position.set(-pose.x, -pose.jump, -pose.z);
 
     // Solo levanta la vista por una IA que le interesa, lanzas o sostienes. Cuando habla, te mira a ti.
     // Al fijarse en una, a ratos mira otra y vuelve.
