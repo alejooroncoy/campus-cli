@@ -76,6 +76,12 @@ export async function loginWithCampusAccount(): Promise<CampusAccountSession> {
         return;
       }
       const receivedState = url.searchParams.get('state');
+      // Cualquier otro proceso local puede pegarle a /callback: sin el state correcto
+      // se ignora la petición y el login sigue esperando al navegador real.
+      if (receivedState !== state) {
+        res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Estado OAuth incorrecto.');
+        return;
+      }
       const error = url.searchParams.get('error');
       const receivedCode = url.searchParams.get('code');
 
@@ -89,7 +95,6 @@ export async function loginWithCampusAccount(): Promise<CampusAccountSession> {
       clearTimeout(timeout);
       server.close();
       if (error) return reject(new Error(`Login cancelado: ${error}`));
-      if (receivedState !== state) return reject(new Error('El estado de OAuth no coincide (posible ataque CSRF)'));
       if (!receivedCode) return reject(new Error('Google no devolvió un código de autorización'));
       resolve({ code: receivedCode, redirectUri: currentRedirectUri });
     });

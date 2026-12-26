@@ -321,18 +321,36 @@ test('raw API sends PDF bytes, returns a signed download redirect, and rejects u
  assert.equal(calls,2);
 });
 
-test('raw API writes work without MCP elicitation and still require account authorization',async()=>{
- const tools=new Map<string,any>();let invoked=0;let annotations:any;
- registerMendeleyTools({registerTool:(name:any,config:any,handler:any)=>{tools.set(name,handler);if(name==='campus_mendeley_raw_api')annotations=config.annotations;}} as any,{
-  authorize:()=>true,
-  service:{rawApi:async()=>{invoked++;return {status:204};}} as any,
- });
- const raw=tools.get('campus_mendeley_raw_api');
- assert.notEqual((await raw({method:'GET',path:'/folders'})).isError,true);
- assert.equal(annotations.destructiveHint,true);
- assert.notEqual((await raw({method:'POST',path:'/files',bodyBase64:'JVBERi0=',contentType:'application/pdf'})).isError,true);
- assert.notEqual((await raw({method:'DELETE',path:'/folders/123e4567-e89b-12d3-a456-426614174000'})).isError,true);
- assert.equal(invoked,3);
+test('raw API writes require MCP elicitation confirmation and account authorization',async()=>{
+ const build=(elicit:any)=>{
+  const tools=new Map<string,any>();let annotations:any;let invoked=0;
+  registerMendeleyTools({server:{elicitInput:elicit},registerTool:(name:any,config:any,handler:any)=>{tools.set(name,handler);if(name==='campus_mendeley_raw_api')annotations=config.annotations;}} as any,{
+   authorize:()=>true,
+   service:{rawApi:async()=>{invoked++;return {status:204};}} as any,
+  });
+  return {raw:tools.get('campus_mendeley_raw_api'),annotations,calls:()=>invoked};
+ };
+ let asked=0;
+ const ok=build(async()=>{asked++;return {action:'accept',content:{confirm:true}};});
+ assert.equal(ok.annotations.destructiveHint,true);
+ assert.notEqual((await ok.raw({method:'GET',path:'/folders'})).isError,true);
+ assert.equal(asked,0);
+ assert.notEqual((await ok.raw({method:'POST',path:'/files',bodyBase64:'JVBERi0=',contentType:'application/pdf'})).isError,true);
+ assert.notEqual((await ok.raw({method:'DELETE',path:'/folders/123e4567-e89b-12d3-a456-426614174000'})).isError,true);
+ assert.equal(asked,2);assert.equal(ok.calls(),3);
+ const messages:string[]=[];
+ const preview=build(async(request:any)=>{messages.push(request.message);return {action:'accept',content:{confirm:true}};});
+ await preview.raw({method:'POST',path:'/documents',query:'view=all',contentType:'application/vnd.mendeley-document.1+json',body:JSON.stringify({title:'T'.repeat(500)})});
+ assert.match(messages[0],/POST \/documents\?view=all/);
+ assert.match(messages[0],/Cuerpo \(application\/vnd\.mendeley-document\.1\+json\): \{"title":"T+… \(\+\d+ caracteres\)/);
+ assert.ok(messages[0].length<600);
+ await preview.raw({method:'POST',path:'/files',contentType:'application/pdf',bodyBase64:Buffer.from('%PDF-1.7 x').toString('base64')});
+ assert.match(messages[1],/Archivo adjunto \(application\/pdf\): 10 bytes/);
+ const declined=build(async()=>({action:'accept',content:{confirm:false}}));
+ assert.equal((await declined.raw({method:'DELETE',path:'/folders/x'})).isError,true);
+ const unsupported=build(async()=>{throw new Error('elicitation unsupported');});
+ assert.equal((await unsupported.raw({method:'POST',path:'/folders',body:'{}'})).isError,true);
+ assert.equal(declined.calls()+unsupported.calls(),0);
  const denied=new Map<string,any>();
  registerMendeleyTools({registerTool:(name:any,_config:any,handler:any)=>denied.set(name,handler)} as any,{
   authorize:()=>false,service:{rawApi:async()=>{throw new Error('must not run');}} as any,
