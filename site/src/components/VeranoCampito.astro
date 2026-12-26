@@ -4,40 +4,34 @@ interface Props { origen: string; programa?: 'pregrado' | 'epe' }
 const { origen, programa = 'pregrado' } = Astro.props;
 const href = `/app/plus/?utm_source=${origen}&utm_medium=web&utm_campaign=mes-guardado`;
 ---
-<section class="v-campito" aria-labelledby={`v-campito-${origen}`} data-reserva>
-  <h2 id={`v-campito-${origen}`} data-reserva-gancho>«Esto entra en el parcial». ¿Lo escuchaste?</h2>
-  <p class="v-campito-cuerpo" data-reserva-cuerpo>Campito guarda lo que dijo el profe. Pregúntaselo a tu IA, que también lee tu Blackboard.</p>
+<section class="v-campito v-campito-minuto" aria-labelledby={`v-campito-${origen}`} data-reserva>
+  <h2 id={`v-campito-${origen}`} data-reserva-gancho>Encuentra el minuto exacto en que tu profe explicó lo del parcial</h2>
+  <p class="v-campito-cuerpo" data-reserva-cuerpo>Con Campus Plus, Campito guarda tus clases para que puedas preguntar a tu IA y volver al momento exacto.</p>
   <div class="v-reserva">
-    <img src="/assets/campu/campito-clase-v1-256.webp" alt="" width="84" height="84" loading="lazy" />
     <div class="v-reserva-accion">
       <p class="v-reserva-precio" data-reserva-precio>
         <span data-reserva-precio-vigente hidden><strong data-reserva-monto></strong> al mes</span>
         <span data-reserva-precio-pendiente>Precio al continuar</span>
       </p>
-      <button class="v-boton v-boton-demo" type="button" aria-expanded="false" aria-controls={`v-demo-${origen}`} data-verano-demo hidden>Ver cómo repaso con IA</button>
-      <a class="v-boton" href={href} data-reserva-boton data-verano-programa={programa} data-analytics-section="verano_banner">Comprar mi mes de Plus</a>
+      <a class="v-boton" href={href} data-reserva-boton data-verano-programa={programa} data-analytics-section="verano_banner">Comprar Plus</a>
     </div>
-    <p class="v-reserva-cuenta" data-reserva-cuenta hidden></p>
     <p class="v-reserva-nota" data-reserva-nota>Una semana gratis al confirmar tu pago. <span data-reserva-periodo>Después activa tus 30 días cuando quieras.</span> Tu mes guardado no vence.</p>
   </div>
-  <div class="v-demo" id={`v-demo-${origen}`} data-verano-ejemplo role="img" aria-label="Ejemplo: le preguntas a tu IA qué entra en el parcial y responde con el minuto de la clase en que lo dijo el profe.">
-    <p class="v-demo-yo" data-reserva-pregunta>¿Qué dijo el profe que entra en el parcial?</p>
-    <p class="v-demo-ia"><b data-reserva-clave>Minuto 47:</b> <span data-reserva-respuesta>«las semanas 3 y 4, con un ejercicio como el de hoy».</span></p>
-    <small>Ejemplo</small>
-  </div>
+  <figure class="v-demo v-minuto-ejemplo">
+    <figcaption>Ejemplo de una respuesta de tu IA</figcaption>
+    <p><strong>47:12</strong><span>El profe explica qué temas entran en el parcial.</span></p>
+  </figure>
 </section>
 <script>
-  import { experimentVariant, track } from '../scripts/analytics.ts';
   import { formatSoles, type PlusPricing } from '../scripts/plus-pricing.ts';
 
-  type Oferta = PlusPricing & { enabled?: boolean; founderSlots?: { limit: number; remaining: number } };
+  type Oferta = PlusPricing & { enabled?: boolean };
 
   async function cargarOferta(reserva: HTMLElement) {
     const monto = reserva.querySelector<HTMLElement>('[data-reserva-monto]');
     const precio = reserva.querySelector<HTMLElement>('[data-reserva-precio-vigente]');
     const pendiente = reserva.querySelector<HTMLElement>('[data-reserva-precio-pendiente]');
-    const cuenta = reserva.querySelector<HTMLElement>('[data-reserva-cuenta]');
-    if (!monto || !precio || !pendiente || !cuenta) return;
+    if (!monto || !precio || !pendiente) return;
 
     try {
       const response = await fetch('/api/app/plus/config/', { signal: AbortSignal.timeout(5000) });
@@ -48,7 +42,6 @@ const href = `/app/plus/?utm_source=${origen}&utm_medium=web&utm_campaign=mes-gu
       monto.textContent = formatSoles(firstMonthCents);
       precio.hidden = false;
       pendiente.hidden = true;
-      cuenta.hidden = true;
     } catch {
       // El checkout puede comprobar el importe si la consulta pública falla.
     }
@@ -56,33 +49,4 @@ const href = `/app/plus/?utm_source=${origen}&utm_medium=web&utm_campaign=mes-gu
 
   const reserva = document.querySelector<HTMLElement>('[data-reserva]');
   if (reserva) void cargarOferta(reserva);
-
-  // Pedir el flag antes de que el texto sea visible para minimizar el cambio en pantalla.
-  const boton = reserva?.querySelector<HTMLAnchorElement>('[data-reserva-boton]');
-  const demo = reserva?.querySelector<HTMLButtonElement>('[data-verano-demo]');
-  const ejemplo = reserva?.querySelector<HTMLElement>('[data-verano-ejemplo]');
-  if (boton && demo && ejemplo && matchMedia('(max-width: 760px)').matches) {
-    const cerca = new IntersectionObserver((entradas) => {
-      if (!entradas.some((entrada) => entrada.isIntersecting)) return;
-      cerca.disconnect();
-      void experimentVariant('verano-demo-ia').then((variante) => {
-        if (variante === 'test') {
-          ejemplo.hidden = true;
-          demo.hidden = false;
-          boton.classList.add('v-compra-secundaria');
-          demo.addEventListener('click', () => {
-            ejemplo.hidden = !ejemplo.hidden;
-            demo.setAttribute('aria-expanded', String(!ejemplo.hidden));
-            demo.textContent = ejemplo.hidden ? 'Ver cómo repaso con IA' : 'Ocultar ejemplo';
-            if (!ejemplo.hidden) {
-              track('campus_verano_demo_clicked', {
-                location: 'verano_banner', verano_program: boton.dataset.veranoPrograma,
-              });
-            }
-          });
-        }
-      });
-    }, { rootMargin: '300px' });
-    cerca.observe(boton);
-  }
 </script>

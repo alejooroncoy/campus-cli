@@ -572,6 +572,16 @@ html:not(.v-con-sesion) .v-matricula-cabecera{display:none}
   .v-demo p{padding:7px 10px;font-size:13px}
 }
 
-.v-campito .v-boton-demo[hidden],.v-campito .v-demo[hidden]{display:none}
-.v-campito .v-boton-demo{border:0;cursor:pointer;font-family:inherit}
-.v-campito .v-compra-secundaria,.v-campito .v-compra-secundaria:hover{grid-column:2;min-height:44px;background:transparent;box-shadow:none;text-decoration:underline;transform:none}
+.v-campito-minuto{grid-template-areas:"gancho reserva" "cuerpo reserva" "ejemplo reserva";row-gap:10px;background:linear-gradient(125deg,#102735,#1a4054)}
+.v-campito-minuto h2{text-wrap:initial;max-width:26ch}
+.v-campito-minuto .v-campito-cuerpo{margin:0}
+.v-campito-minuto .v-minuto-ejemplo{max-width:none;margin:0;padding:10px 12px;border:1px solid #467083;border-radius:12px;background:#102a38}
+.v-minuto-ejemplo figcaption{color:#c0dae5;font-size:12px}
+.v-minuto-ejemplo p{display:flex;align-items:baseline;gap:10px;padding:0;color:#fff;font-size:14px}
+.v-minuto-ejemplo strong{color:#81e0fa;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (max-width:860px){
+  .v-campito-minuto{grid-template-areas:"gancho" "cuerpo" "reserva" "ejemplo";gap:10px;padding:16px}
+  .v-campito-minuto h2{font-size:21px}
+  .v-campito-minuto .v-campito-cuerpo{font-size:14px}
+  .v-minuto-ejemplo p{font-size:13px}
+}
