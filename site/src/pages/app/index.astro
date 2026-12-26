@@ -347,19 +347,24 @@ const line = {
 
     const reveal = () => document.documentElement.removeAttribute("data-campus-wait");
 
-    /** Sin alta terminada (cuenta y universidad conectada, lo mismo que mira /empezar/) se vuelve allí. */
+    /** Sin cuenta, o sin haber conectado nunca la universidad, se va al alta. Quien ya entró a su portada no sale de
+     * ella porque la universidad falle o haya caducado: eso se avisa aquí mismo. */
     async function gate() {
       const session = await get("/api/app/session/");
       const connection = session.authenticated ? await get("/api/app/blackboard/connection/") : null;
-      if (connection?.status !== "connected") {
+      let passed = false;
+      try { passed = localStorage.getItem("campus_home_ok") === "1"; } catch { /* Sin almacenamiento cuenta como nuevo. */ }
+      if (!session.authenticated || (!passed && connection?.status === "connection_required")) {
         try { localStorage.removeItem("campus_home_ok"); } catch { /* Se vuelve a comprobar la próxima vez. */ }
-        // Sin universidad conectada se está en el alta: sin «alta», /empezar/ devolvería aquí en círculo.
+        // Sin «alta», /empezar/ devolvería aquí en círculo a quien tiene cuenta.
         const query = new URLSearchParams(location.search);
         query.set("alta", "1");
         location.replace(`/empezar/?${query}`);
         return null;
       }
-      try { localStorage.setItem("campus_home_ok", "1"); } catch { /* Se vuelve a comprobar la próxima vez. */ }
+      if (connection?.status === "connected") {
+        try { localStorage.setItem("campus_home_ok", "1"); } catch { /* Se vuelve a comprobar la próxima vez. */ }
+      }
       return session;
     }
 
@@ -380,7 +385,8 @@ const line = {
       greet(session);
       reveal();
       await load(session).catch((error: Error) => {
-        if (error.message === "LOGIN_REQUIRED" || error.message === "CONNECTION_REQUIRED") return location.replace("/empezar/");
+        if (error.message === "LOGIN_REQUIRED") return location.replace("/empezar/");
+        if (error.message === "CONNECTION_REQUIRED") return say("Reconecta tu universidad", "Se cerró la conexión con tu aula.", { text: "Reconectar", href: "/empezar/?alta=1" });
         retry();
       });
     }).catch(() => {

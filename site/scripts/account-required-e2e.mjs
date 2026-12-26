@@ -35,6 +35,7 @@ try {
       const json = data => route.fulfill({contentType:'application/json', body:JSON.stringify(data)});
       if (path === '/api/app/session' && hold) await new Promise(resolve => { const previous = release; release = () => { previous(); resolve(); }; });
       if (path === '/api/app/session') return json({authenticated, email:authenticated?'fixture@example.test':undefined, plan:authenticated?'free':'anon', aiReady:true, universityConfirmed:true, university:{id:1,name:'UPC',shortName:'UPC'}, profesAvailable:true, usage:{remaining:authenticated?25:5, limit:authenticated?25:5, period:'trial'}});
+      if (path === '/api/app/blackboard/connection') return json({status:'unavailable'});
       if (path === '/api/app/profes/conversations') return json({conversations:[]});
       if (path === '/api/app/profes/conversation') return json({messages:[], hasMore:false});
       if (path === '/api/app/profes/message') {
@@ -69,6 +70,9 @@ try {
     await page.goto(base + '/app/perfil/', {waitUntil:'domcontentloaded'});
     assert.equal(await page.evaluate(() => getComputedStyle(document.body).visibility), 'visible');
     hold = false; release();
+    // Un fallo de la universidad no saca de la portada a quien tiene cuenta.
+    await page.goto(base + '/app/', {waitUntil:'networkidle'});
+    assert.equal(new URL(page.url()).pathname, '/app/');
     await page.goto(base + '/app/asistente/');
     await page.getByRole('textbox', {name:'Escribe tu pregunta a Campito'}).fill('Hola');
     await page.getByRole('button', {name:'Enviar pregunta',exact:true}).click();
