@@ -113,6 +113,8 @@ export default function ClassRecorder() {
   const nativeParts = useRef<{ id: string; offset: number; until: number; lines: LiveLine[] }[]>([]);
   // La clase que se acaba de terminar: mientras haya una, se muestra la pantalla de «quedó guardada».
   const [doneId, setDoneId] = useState('');
+  // Los adjuntos de una clase por partes van siempre con la primera, que es la que se abre después.
+  const firstPartId = useRef('');
   const [resume, setResume] = useState<Continuation | null>(null), [full, setFull] = useState<FullClass | null>(null), [playingPart, setPlayingPart] = useState('');
   const microphoneRef = useRef<(test: boolean, continuation?: Continuation) => Promise<void>>(async () => {});
   const [question, setQuestion] = useState(''), [asking, setAsking] = useState(false), [thread, setThread] = useState<{ question: string; text: string; untilSeconds: number }[]>([]);
@@ -421,7 +423,7 @@ export default function ClassRecorder() {
       const part = continuation?.part ?? 1, recordCourse = continuation?.course ?? course.trim(), recordCourseRef = continuation?.courseRef ?? courseRef;
       const baseTitle = continuation?.baseTitle ?? (title.trim() || automaticClassTitle(course, recordedAt));
       let record: ClassRecording = { id: crypto.randomUUID(), owner: expectedOwner, title: part > 1 ? `${baseTitle} · parte ${part}`.slice(0, 160) : baseTitle, course: recordCourse, ...recordCourseRef, ...(continuation ? { continuesId: continuation.firstId } : {}), recordedAt, mime: capture.mimeType.split(';')[0] || 'audio/webm', bytes: 0, durationSeconds: 0, parts: 0, state: 'recording' };
-      if (!test) { setDoneId(''); await saveClass(record); }
+      if (!test) { firstPartId.current = continuation?.firstId ?? record.id; setDoneId(''); await saveClass(record); }
       if (continuation) setResume(null);
       // systemStop: el sistema cortó el micrófono. No es un error ni una decisión del estudiante: se guarda y se continúa.
       const chunks: Blob[] = []; let pending = Promise.resolve(), seconds = 0, lastTick = performance.now(), failed = false, systemStop = false;
@@ -840,7 +842,7 @@ export default function ClassRecorder() {
           {liveNote && <p className="cq-hint">{liveNote}</p>}
           {liveLines.length > 0 && <details className="cq-text"><summary>Ver texto{liveUntil ? ` · hasta ${clockLabel(liveUntil)}` : ''}</summary><ol className="classes-livetext-lines">{liveLines.slice(-6).map(line => <li key={line.startSeconds}><span>{clockLabel(line.startSeconds)}</span><p>{line.text}</p></li>)}</ol></details>}
         </section></>}
-          {(saved || ((locked || picked) && liveId)) && !nativeActive && config.owner && <section className="cq-card cq-card--files"><ClassFiles owner={config.owner} classId={saved ? saved.id : liveId} /></section>}
+          {(saved || ((locked || picked) && liveId)) && !nativeActive && config.owner && <section className="cq-card cq-card--files"><ClassFiles owner={config.owner} classId={saved ? saved.id : firstPartId.current || liveId} /></section>}
       <section ref={library} className="classes-library" hidden={locked || choosing || Boolean(saved)} aria-labelledby="my-classes-title-inside">
         <div className="classes-library-heading">
           {current && <button type="button" className="cq-back" onClick={() => { setFolder(''); setSelected(null); setFull(null); setAudioUrl(''); }}>Ocultar clases pasadas</button>}

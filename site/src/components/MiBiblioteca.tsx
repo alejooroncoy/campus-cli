@@ -21,6 +21,12 @@ const KINDS = [['apuntes', 'Apuntes'], ['resumen', 'Resumen'], ['practica', 'Pr�
 const MAX_FILE = 5 * 1024 * 1024, MAX_TOTAL = 12 * 1024 * 1024;
 
 class RequestError extends Error { constructor(message: string, readonly status: number) { super(message); } }
+/** Banner escribe «APELLIDOS, NOMBRES»; el nombre público sugerido es solo el primero. */
+const firstName = (full: string) => {
+  const first = (full.includes(',') ? full.split(',')[1] : full).trim().split(/\s+/)[0] ?? '';
+  return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
+};
+
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(path, {
     method: body === undefined ? 'GET' : 'POST', credentials: 'same-origin', cache: 'no-store',
@@ -76,8 +82,8 @@ export default function MiBiblioteca() {
   useEffect(() => {
     void loadWorks();
     void loadPoints();
-    void request<{ sessions?: ClassSession[] }>('/api/app/live-classes/web/context/', {}).then(data => setClasses((data.sessions ?? []).slice(0, 5)), () => {});
-    void request<{ name?: string }>('/api/app/session/').then(data => setName(data.name?.split(' ')[0] ?? ''), () => {});
+    void request<{ sessions?: ClassSession[] }>('/api/app/live-classes/web/context/', { operation: 'list' }).then(data => setClasses((data.sessions ?? []).slice(0, 5)), () => {});
+    void request<{ banner?: { fullName?: string | null } }>('/api/app/session/').then(data => setName(firstName(data.banner?.fullName ?? '')), () => {});
   }, []);
 
   function show(next: Tab) { setParty(false); setTab(next); setNotice(''); setError(''); }

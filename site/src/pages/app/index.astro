@@ -171,7 +171,9 @@ const line = {
     const day = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(date);
     const AI_KEY = "campus_ia";
     const LINKS: Record<string, string> = { chatgpt: "https://chatgpt.com/?q=", claude: "https://claude.ai/new?q=" };
+    // `current` es lo que se pide a la IA; `featured` es lo que muestra la tarjeta grande.
     let current: Item | null = null;
+    let featured: Item | null = null;
 
     function when(item: Item) {
       if (!item.dueAt && !item.from) return "Sin fecha";
@@ -214,7 +216,7 @@ const line = {
       else el<HTMLDialogElement>("pick").showModal();
     }
 
-    el("go").onclick = () => { if (current) run(current); };
+    el("go").onclick = () => { if (featured) run(featured); };
     el("change").onclick = () => el<HTMLDialogElement>("pick").showModal();
     many("[data-ai]").forEach((button) => (button.onclick = () => {
       try { localStorage.setItem(AI_KEY, button.dataset.ai!); } catch { /* Sin almacenamiento se vuelve a preguntar. */ }
@@ -225,7 +227,7 @@ const line = {
     /** Los textos del aula entran con textContent. */
     function draw(items: Item[]) {
       const [first, ...rest] = items;
-      current = first;
+      current = featured = first;
       say(first.title, `${first.course} · ${when(first)}`);
       el("go").hidden = false;
       el("change").hidden = !savedAi();
