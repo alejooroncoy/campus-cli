@@ -33,9 +33,16 @@ try {
    await route.fulfill({contentType:'application/json',body:JSON.stringify(body)});
   });
   await page.goto(base+'/app/turnitin/');
+  // Toda la app es con cuenta: sin sesión lleva al alta y no hay historial ni pedidos.
+  if(!authenticated){
+   await page.waitForURL(url=>url.pathname==='/empezar/');
+   assert.equal(await page.locator('[data-ti-status]').count(),0);
+   console.log(`Mobile (backend=${backendEnabled}, signedIn=false): redirected to signup.`);
+   await context.close();continue;
+  }
   await page.waitForFunction(()=>!document.querySelector('[data-ti-status]').textContent.includes('Comprobando disponibilidad'));
   assert.equal(await page.locator('[data-ti-new-order]').isVisible(),turnitinServiceEnabled && backendEnabled);
-  if(authenticated){
+  {
    await page.getByText('Fixture preserved.pdf',{exact:true}).waitFor({state:'visible'});
    assert.ok(await page.locator('a[href*="/files/ai"]').count());
    if(turnitinServiceEnabled&&backendEnabled){
@@ -76,9 +83,9 @@ try {
     assert.equal(submission.report,'ai');assert.equal(submission.amountCents,600);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile page does not overflow');
    }
-  }else await page.getByRole('link',{name:'Continuar con Google'}).waitFor({state:'visible'});
+  }
   assert.deepEqual(errors,[]);
-  console.log(`Mobile history (build=${turnitinServiceEnabled}, backend=${backendEnabled}, signedIn=${authenticated}): login/history visible, intake follows both flags, no browser errors.`);
+  console.log(`Mobile history (build=${turnitinServiceEnabled}, backend=${backendEnabled}, signedIn=true): history visible, intake follows both flags, no browser errors.`);
   await context.close();
  }
 }finally {await browser.close();await new Promise(r=>server.close(r));}
