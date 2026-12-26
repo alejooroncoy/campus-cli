@@ -3,15 +3,17 @@
 // funciona sin entrar. Un fallo del servidor no saca a nadie. Los datos los protege la API; esto solo lleva al alta.
 // Quien ya entró en este navegador ve la pantalla al instante y la sesión se comprueba por detrás; el resto espera,
 // para no enseñarle una app de la que va a salir.
+import LoadingScreen from "./LoadingScreen.astro";
 ---
+<LoadingScreen />
 <script is:inline>
   (function () {
     if (window.__campusGate || new URLSearchParams(location.search).has("baja")) return;
     window.__campusGate = true;
     var root = document.documentElement, key = "campus_signed_in", known = false;
     try { known = localStorage.getItem(key) === "1"; } catch (e) { /* Sin almacenamiento se espera la respuesta. */ }
-    function show() { root.style.visibility = ""; }
-    if (!known) { root.style.visibility = "hidden"; setTimeout(show, 10000); }
+    function show() { root.removeAttribute("data-campus-wait"); }
+    if (!known) { root.setAttribute("data-campus-wait", ""); setTimeout(show, 10000); }
     // La misma petición que usan el arranque y la app: no se pregunta dos veces por la sesión.
     var bootstrap = window.__campusSessionBootstrap;
     if (!bootstrap) {

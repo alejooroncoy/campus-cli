@@ -53,13 +53,21 @@ try {
       await page.waitForURL(url => url.pathname === '/empezar/');
     }
     assert.equal(questions, 0);
+    // La primera vez, mientras el servidor contesta, se ve a Campito cargando y no una pantalla vacía.
+    await page.evaluate(() => localStorage.removeItem('campus_signed_in'));
+    hold = true;
+    await page.goto(base + '/app/', {waitUntil:'domcontentloaded'});
+    assert.match(await page.evaluate(() => getComputedStyle(document.documentElement, '::after').content), /Abriendo tu Campus/);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).visibility), 'hidden');
+    hold = false; release();
+    await page.waitForURL(url => url.pathname === '/empezar/');
     // Con cuenta el chat abre y responde.
     authenticated = true;
     await page.goto(base + '/app/perfil/', {waitUntil:'networkidle'});
     // Quien ya entró no ve la pantalla en blanco mientras el servidor contesta.
     hold = true;
     await page.goto(base + '/app/perfil/', {waitUntil:'domcontentloaded'});
-    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).visibility), 'visible');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).visibility), 'visible');
     hold = false; release();
     await page.goto(base + '/app/asistente/');
     await page.getByRole('textbox', {name:'Escribe tu pregunta a Campito'}).fill('Hola');

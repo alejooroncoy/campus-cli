@@ -1,0 +1,19 @@
+---
+// Lo que se ve mientras se comprueba la cuenta por primera vez: Campito cargando, nunca una pantalla vacía.
+// Se activa poniendo data-campus-wait en <html>.
+---
+<style is:global>
+  html[data-campus-wait] body { visibility: hidden; }
+  html[data-campus-wait]::before, html[data-campus-wait]::after { position: fixed; left: 50%; z-index: 99; translate: -50% 0; }
+  html[data-campus-wait]::before {
+    content: ""; top: calc(50% - 96px); width: 120px; height: 120px;
+    background: url("/assets/campu/campu-wave-v2-192.webp") center / contain no-repeat;
+    animation: campus-wait 1.4s ease-in-out infinite alternate;
+  }
+  html[data-campus-wait]::after {
+    content: "Abriendo tu Campus…"; top: calc(50% + 40px); white-space: nowrap;
+    color: #fff; font: 700 18px/1.4 system-ui, sans-serif; text-shadow: 0 1px 6px rgb(6 20 45 / .65);
+  }
+  @keyframes campus-wait { to { transform: translateY(-10px); } }
+  @media (prefers-reduced-motion: reduce) { html[data-campus-wait]::before { animation: none; } }
+</style>

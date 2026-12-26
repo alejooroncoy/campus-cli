@@ -842,12 +842,14 @@ function Home({
   // Tras la campana se empieza por los últimos cinco; el resto se va pidiendo.
   const [all, setAll] = useState(false);
   const shown = view === "avisos" && all ? notices : notices.slice(0, 5);
+  // Sin nada por entregar (fin de ciclo, vacaciones) se dice claro, en vez de dejar la pantalla vacía.
+  const rest = view === "entregas" && !!u && !pending.length && !changed.length;
   return (
     <section className="campu-home" data-view={view}>
       {view === "avisos" ? (
         <h1 className="campu-notice-title">Tus avisos</h1>
       ) : (
-      <div className={changed.length ? "campu-home-top campu-hero" : "app-sr-only"}>
+      <div className={changed.length || rest ? "campu-home-top campu-hero" : "app-sr-only"}>
         <img
           src="/assets/campu/campu-wave-v2-192.webp"
           width="64"
@@ -856,7 +858,8 @@ function Home({
           aria-hidden="true"
         />
         <div>
-          <h1>{changed.length ? changeSentence(changed) : u ? sentence(pending, u) : "Reviso tus cursos por ti."}</h1>
+          <h1>{rest ? "No encontré entregas pendientes" : changed.length ? changeSentence(changed) : u ? sentence(pending, u) : "Reviso tus cursos por ti."}</h1>
+          {rest && <p className="campu-next-line">Si ya terminaste exámenes y clases, es normal. Lo nuevo aparecerá aquí.</p>}
           {u && !!changed.length && <p className="campu-next-line">{sentence(pending, u)}</p>}
           <p>Última revisión: {timestamp(checkedAt)}</p>
         </div>
@@ -915,8 +918,9 @@ function Home({
       )}
       {incomplete && (
         <p className="campu-muted">
-          Me faltan fuentes por revisar: esto no confirma que no tengas nada
-          pendiente.
+          {rest
+            ? "No pude revisar todo. Si esperabas algo, míralo en tu aula."
+            : "Me faltan fuentes por revisar: esto no confirma que no tengas nada pendiente."}
         </p>
       )}
       {view !== "entregas" && (<>

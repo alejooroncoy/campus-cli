@@ -2,6 +2,7 @@
 // La raíz de la app: lo que toca hoy (lee /api/app/proactive y no guarda nada) y todos los servicios a la vista.
 // De 6 p. m. a 6 a. m. el cielo se pone de noche; ?hora=21 sirve para probarlo.
 import Analytics from "../../components/Analytics.astro";
+import LoadingScreen from "../../components/LoadingScreen.astro";
 import { HOME_ICONS } from "../../lib/home-icons.mjs";
 import { turnitinServiceEnabled, libraryServiceEnabled, classRecordingsEnabled } from "../../../feature-flags.mjs";
 
@@ -60,15 +61,17 @@ const line = {
       paint();
       setInterval(paint, 60000);
     })();
-    // /app/ es para quien terminó el alta. Mientras se comprueba no se pinta nada; si en 10 s no hay respuesta, se muestra.
+    // /app/ es para quien terminó el alta. Quien ya entró en este navegador la ve al instante y se comprueba por detrás;
+    // el resto ve a Campito cargando y, si en 10 s no hay respuesta, la página.
     (function () {
       var passed = false;
-      try { passed = sessionStorage.getItem("campus_home_ok") === "1"; } catch (e) {}
+      try { passed = localStorage.getItem("campus_home_ok") === "1"; } catch (e) {}
       if (passed) return;
-      document.documentElement.classList.add("checking");
-      setTimeout(function () { document.documentElement.classList.remove("checking"); }, 10000);
+      document.documentElement.setAttribute("data-campus-wait", "");
+      setTimeout(function () { document.documentElement.removeAttribute("data-campus-wait"); }, 10000);
     })();
   </script>
+  <LoadingScreen />
 </head>
 <body>
   <div class="wrap">
@@ -342,21 +345,21 @@ const line = {
     // Sin movimiento si el sistema lo pide: Campito se queda en su primera imagen.
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) document.querySelectorAll("video").forEach((video) => { video.autoplay = false; video.pause(); video.load(); });
 
-    const reveal = () => document.documentElement.classList.remove("checking");
+    const reveal = () => document.documentElement.removeAttribute("data-campus-wait");
 
     /** Sin alta terminada (cuenta y universidad conectada, lo mismo que mira /empezar/) se vuelve allí. */
     async function gate() {
       const session = await get("/api/app/session/");
       const connection = session.authenticated ? await get("/api/app/blackboard/connection/") : null;
       if (connection?.status !== "connected") {
-        try { sessionStorage.removeItem("campus_home_ok"); } catch { /* Se vuelve a comprobar la próxima vez. */ }
+        try { localStorage.removeItem("campus_home_ok"); } catch { /* Se vuelve a comprobar la próxima vez. */ }
         // Sin universidad conectada se está en el alta: sin «alta», /empezar/ devolvería aquí en círculo.
         const query = new URLSearchParams(location.search);
         query.set("alta", "1");
         location.replace(`/empezar/?${query}`);
         return null;
       }
-      try { sessionStorage.setItem("campus_home_ok", "1"); } catch { /* Se vuelve a comprobar la próxima vez. */ }
+      try { localStorage.setItem("campus_home_ok", "1"); } catch { /* Se vuelve a comprobar la próxima vez. */ }
       return session;
     }
 
@@ -411,7 +414,6 @@ const line = {
   .hero.busy #subtitle{min-height:1.4em;width:62%}
   @keyframes hero-wait{to{background-position:-200% 0}}
   @media(prefers-reduced-motion:reduce){.hero.busy #title,.hero.busy #subtitle{animation:none}}
-html.checking body{visibility:hidden}
 @font-face{font-family:Campus;src:url(/assets/fonts/GoogleSansFlex-Regular.woff2) format("woff2");font-weight:400}@font-face{font-family:Campus;src:url(/assets/fonts/GoogleSansFlex-SemiBold.woff2) format("woff2");font-weight:600 700}
 *{box-sizing:border-box;margin:0;padding:0}body{color:#06283a;font-family:Campus,system-ui,sans-serif;min-height:100vh}
 a{color:inherit;text-decoration:none}button,input{font-family:inherit;color:inherit;border:0}button{cursor:pointer;background:none}
