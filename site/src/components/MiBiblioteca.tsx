@@ -90,12 +90,15 @@ export default function MiBiblioteca() {
 
   async function change(work: Work, action: 'submit' | 'withdraw') {
     setBusy(true); setError('');
+    let failed = '';
     try {
       await library(`works/${work.id}/${action}`, action === 'submit' ? { revision: work.revision, publishConsent: true, rightsConsent: true } : { revision: work.revision });
       setSharing(null);
       if (action === 'submit') setParty(true); else setNotice('Ya solo lo ves tú.');
-    } catch (failure) { setError((failure as Error).message); }
+    } catch (failure) { failed = (failure as Error).message; }
     await loadWorks();
+    // Recargar la lista limpia el aviso: el fallo de la acción tiene que quedar a la vista.
+    if (failed) setError(failed);
     setBusy(false);
   }
 

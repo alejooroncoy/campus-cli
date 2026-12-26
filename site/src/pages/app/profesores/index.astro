@@ -62,7 +62,7 @@ import AppShell from '../../../layouts/AppShell.astro';
     const list = $('[data-pf-lista]'), rows = $('[data-pf-filas]'), card = $('[data-pf-ficha]'), status = $('[data-pf-estado]');
     const more = $<HTMLButtonElement>('[data-pf-mas]'), retry = $<HTMLButtonElement>('[data-pf-reintentar]');
     const uni = $<HTMLInputElement>('[data-pf-uni]'), unis = $('[data-pf-unis]'), search = $<HTMLInputElement>('[data-pf-buscar]'), write = $<HTMLAnchorElement>('[data-pf-escribir]');
-    let page = 1, pages = 1, turn = 0, again = () => {};
+    let page = 1, pages = 1, turn = 0, timer = 0, again = () => {};
     // Cualquier universidad vale. Solo las del catálogo público tienen lista de profes.
     let chosen: ReviewUniversityChoice = PROFESSOR_UNIVERSITIES[0];
     let catalog: ReviewUniversityChoice[] | null = null;
@@ -147,6 +147,8 @@ import AppShell from '../../../layouts/AppShell.astro';
     }
 
     async function open(professor: string) {
+      // Una búsqueda que aún esperaba no debe dejar a medias la ficha.
+      window.clearTimeout(timer);
       const current = ++turn;
       list.hidden = rows.hidden = more.hidden = retry.hidden = true;
       card.replaceChildren(...waiting(3));
@@ -239,7 +241,6 @@ import AppShell from '../../../layouts/AppShell.astro';
       unis.hidden = true;
       uni.value = label();
     });
-    let timer = 0;
     search.addEventListener('input', () => { window.clearTimeout(timer); timer = window.setTimeout(() => void load(1), 300); });
     more.addEventListener('click', () => void load(page + 1));
     retry.addEventListener('click', () => again());
