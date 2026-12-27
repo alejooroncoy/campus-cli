@@ -939,6 +939,39 @@ function Home({
   );
 }
 const DETECTIVE = "/assets/campu/campito-detective-loop.v1";
+const LOADING = "/assets/campu/campito-espera-loop.v1";
+/** Campito 3D jugando con sus cuadernos: es el cargador. Quien pide menos movimiento ve la foto. */
+function Jumping() {
+  const ref = useRef<HTMLVideoElement>(null);
+  // El HTML del servidor no lleva `muted`, y sin él el navegador no lo reproduce solo.
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    const play = () => void video.play()?.catch(() => {});
+    video.muted = true;
+    video.addEventListener("canplay", play);
+    play();
+    return () => video.removeEventListener("canplay", play);
+  }, []);
+  return (
+    <div className="campu-buddy campu-jumping" aria-hidden="true">
+      <video
+        ref={ref}
+        autoPlay
+        muted
+        loop
+        playsInline
+        poster={LOADING + ".webp"}
+        width="200"
+        height="200"
+      >
+        <source src={LOADING + ".mov"} type='video/quicktime; codecs="hvc1"' />
+        <source src={LOADING + ".webm"} type="video/webm" />
+      </video>
+      <img src={LOADING + ".webp"} alt="" width="200" height="200" />
+    </div>
+  );
+}
 /** Lo que se ve cuando no se puede revisar. No es lo mismo no haber conectado (se
  * invita a hacerlo) que un aula que hoy no responde (no hay nada que pedirle). */
 function Paused({
@@ -1007,7 +1040,7 @@ function Paused({
     };
   }, [live, still]);
   const copy = {
-    "": ["Revisando tu conexión…", "Dame un momento."],
+    "": ["Revisando tus cursos…", "Dame un momento."],
     connect: [
       "Conéctame tu Aula Virtual",
       "Así reviso tus cursos por ti y te aviso de entregas, notas y materiales nuevos.",
@@ -1027,7 +1060,9 @@ function Paused({
     <section className="campu-home" data-view={view}>
       <h1 className="campu-notice-title">{view === "avisos" ? "Tus avisos" : "Tus entregas"}</h1>
       <div className="campu-card campu-signed-out" aria-live="polite" data-kind={kind || "checking"}>
-        {calm ? (
+        {!kind ? (
+          <Jumping key="loading" />
+        ) : calm ? (
           <div key="3d" className="campu-buddy" ref={buddy} data-mood={kind} aria-hidden="true">
             <img src="/assets/campu/campu-wave-v2-192.webp" alt="" width="96" height="96" />
           </div>
@@ -1228,7 +1263,8 @@ export default function CampuUpdates() {
         setOpened(false);
         setNotices([]);
       }
-      setError("");
+      // Al reintentar con la misma cuenta se deja lo que se ve hasta tener respuesta.
+      if (!keepSaved) setError("");
       if (!identity) return;
       loading.current = identity;
       try {
@@ -1256,6 +1292,7 @@ export default function CampuUpdates() {
               id ? api("/notices/" + id).catch(failed) : null,
             ]);
         if (!mounted || version !== generation.current) return;
+        setError("");
         setStatus(s);
         setPrefs(s.preferences);
         if (!s.available) {
@@ -1463,6 +1500,25 @@ export default function CampuUpdates() {
       (!status.available ||
         (prefs.enabled && ["paused", "connection_required", "access_required"].includes(status.status))),
   );
+  // El estado no llegó (el aula no responde): la misma vista limpia, no el aviso genérico.
+  const down = Boolean(
+    session?.authenticated &&
+      !status &&
+      view !== "aviso" &&
+      error &&
+      ![
+        "PROACTIVE_DISABLED",
+        "PILOT_NOT_ENABLED",
+        "UNIVERSITY_UNSUPPORTED",
+        "DELETION_PENDING",
+        "LOGIN_REQUIRED",
+      ].some((code) => error === message(code)),
+  );
+  // El título sale de la dirección, que el servidor no conoce al dibujar la carga.
+  const [heading, setHeading] = useState("\u00a0");
+  useEffect(() => {
+    if (view !== "aviso") setHeading(view === "avisos" ? "Tus avisos" : "Tus entregas");
+  }, [view]);
   const showDetail = !simple || more;
   // Tras la campana solo queda lo que un alumno usa; el resto sigue al abrir un aviso.
   const quiet = locked || (simple && view === "avisos");
@@ -1483,7 +1539,7 @@ export default function CampuUpdates() {
             ["active", "partial"].includes(status.status)))));
   return (
     <div className="campu-updates">
-      {!simple && !locked && !loadingReport && (
+      {!simple && !locked && !down && !loadingReport && (
       <header className="campu-heading">
         <img
           src="/assets/campu/campu-wave-v2-192.webp"
@@ -1501,7 +1557,7 @@ export default function CampuUpdates() {
         </div>
       </header>
       )}
-      {error && (
+      {error && !down && (
         <p role="alert" className="campu-alert">
           {error}
         </p>
@@ -1532,22 +1588,16 @@ export default function CampuUpdates() {
       ) : (
         <>
           {loadingReport && (
-            <section className="campu-loading" role="status" aria-busy="true">
-              <span className="app-sr-only">Abriendo tu reporte…</span>
-              <div className="campu-home-top" aria-hidden="true">
-                <img
-                  src="/assets/campu/campu-wave-v2-192.webp"
-                  width="64"
-                  height="64"
-                  alt=""
-                />
-                <div>
-                  <i className="campu-bone campu-bone-title" />
-                  <i className="campu-bone campu-bone-line" />
-                </div>
+            <section className="campu-loading campu-home" role="status" aria-busy="true">
+              <h1 className="campu-notice-title">{heading}</h1>
+              <div className="campu-card campu-loading-card">
+                <Jumping />
+                <h2>
+                  Revisando tus cursos
+                  <span className="campu-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
+                </h2>
+                <p>Dame un momento.</p>
               </div>
-              <i className="campu-bone campu-bone-card" aria-hidden="true" />
-              <i className="campu-bone campu-bone-card" aria-hidden="true" />
             </section>
           )}
           {session && !session.authenticated && (
@@ -1569,6 +1619,15 @@ export default function CampuUpdates() {
                 Continuar con Google
               </a>
             </section>
+          )}
+          {down && !loadingReport && (
+            <Paused
+              view={view}
+              hasPlus={session?.plan === "plus"}
+              state={null}
+              university={session?.university?.shortName ?? undefined}
+              notices={notices}
+            />
           )}
           {status && !loadingReport && (
             <>
