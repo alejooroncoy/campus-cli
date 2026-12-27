@@ -291,3 +291,19 @@
     flex: 1;
   }
 }
+
+/* En la tabla de reglas la segunda columna es texto, no cifras. */
+.tools-page .tools-rules th,
+.tools-page .tools-rules td {
+  text-align: left;
+}
+
+.tools-page .tools-rules th[scope="row"] {
+  width: 38%;
+}
+
+.tools-rules small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}

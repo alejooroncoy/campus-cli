@@ -43,7 +43,12 @@ if (calc) {
   const byWeight = () => mode() !== 'credits';
   const scaleSelect = calc.querySelector<HTMLSelectElement>('[data-grade-scale]');
   const scaleName = (): ScaleName => scaleSelect && scaleSelect.value in gradeScales ? scaleSelect.value as ScaleName : '0-20';
-  const scale = () => gradeScales[scaleName()];
+  // La página de una universidad trae su nota aprobatoria; solo vale en la escala peruana.
+  const { passing: universityPassing, hint: universityHint, university, roundsFrom } = calc.dataset;
+  const scale = () => {
+    const chosen = gradeScales[scaleName()];
+    return universityPassing && scaleName() === '0-20' ? { ...chosen, passing: Number(universityPassing), hint: universityHint ?? chosen.hint } : chosen;
+  };
   const resetShare = () => {
     shareButton.hidden = true;
     shareEditor.close();
@@ -78,7 +83,7 @@ if (calc) {
   };
   // La zona horaria se lee en el navegador y no se envía: solo deja puesta la escala más probable.
   const localScale = scaleByTimeZone[Intl.DateTimeFormat().resolvedOptions().timeZone];
-  if (scaleSelect && localScale) scaleSelect.value = localScale;
+  if (scaleSelect && localScale && !universityPassing) scaleSelect.value = localScale;
   applyScale();
   scaleSelect?.addEventListener('change', () => { applyScale(); resetResult(); });
   addRow(); addRow(); addRow();
@@ -134,7 +139,9 @@ if (calc) {
       }
       track('campus_tool_completed', { tool, calculation_mode: 'needed', calculation_scale });
       if (resultCta) resultCta.hidden = false;
-      const answer = gradeNeeded(sum, total, passing, { min, max });
+      // El redondeo es de la nota aprobatoria de la universidad: si el alumno cambia la nota o la escala, ya no aplica.
+      const confirmed = university && roundsFrom && scaleName() === '0-20' && passing === Number(universityPassing) ? { name: university, from: Number(roundsFrom) } : undefined;
+      const answer = gradeNeeded(sum, total, passing, { min, max }, confirmed);
       strong.textContent = answer.value; text.textContent = answer.text;
       return;
     }

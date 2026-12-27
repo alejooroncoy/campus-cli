@@ -255,6 +255,52 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
       if (expected === '1-7') await calculator.screenshot({ path: resolve(neededEvidence, 'escala-chile-390.png'), fullPage: true, clip: { x: 0, y: 0, width: 390, height: 1500 } });
       await abroad.close();
     }
+    // En la página de una universidad manda su reglamento, aunque el navegador esté en otro país.
+    for (const [slug, passing, answer, rounding] of [['utp', '12', '12.25', /llegar a 11\.5, que la UTP sube a 12\./], ['upn', '12', '12.25', /que la UPN sube a 12\./], ['cientifica', '13', '14.75', /llegar a 12\.5, que la Científica sube a 13\./], ['continental', '10.5', '9.75', null], ['usil', '11', '9.75', /llegar a 10\.5, que la USIL sube a 11\./], ['usmp', '11', '9.75', /que la USMP sube a 11\./]]) {
+      const local = await browser.newContext({ timezoneId: 'America/Santiago', viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+      await local.route('**/*', route => route.request().url().startsWith(origin) ? route.continue() : route.abort());
+      const tool = await local.newPage(); tool.on('pageerror', error => errors.push(error.message));
+      await tool.goto(`${origin}/herramientas/promedio-ponderado/${slug}/`);
+      const row = tool.locator('.calc-row'); await row.first().waitFor();
+      assert.equal(await tool.getByLabel('Escala de notas').inputValue(), '0-20');
+      await tool.getByRole('button', { name: 'Calcular cuánto necesito para aprobar' }).click();
+      assert.equal(await tool.getByLabel('Nota para aprobar').inputValue(), passing);
+      for (const [index, grade, weight] of [[0, '12', '40'], [1, '9', '20']]) {
+        await row.nth(index).locator('input').nth(1).fill(grade); await row.nth(index).locator('input').nth(2).fill(weight);
+      }
+      await tool.locator('[data-calculate]').click();
+      const output = tool.locator('[data-result]');
+      assert.equal(await output.locator('strong').innerText(), answer, slug);
+      if (rounding) assert.match(await output.innerText(), rounding); else assert.doesNotMatch(await output.innerText(), /redondea|sube/);
+      if (slug === 'utp') {
+        // Con otra nota para aprobar, el redondeo de la universidad deja de aplicarse.
+        await tool.getByLabel('Nota para aprobar').fill('14');
+        await tool.locator('[data-calculate]').click();
+        assert.equal(await output.locator('strong').innerText(), '18.50');
+        assert.doesNotMatch(await output.innerText(), /UTP/);
+        await tool.getByLabel('Nota para aprobar').fill(passing);
+        await row.nth(1).locator('input').nth(1).fill(''); await row.nth(1).locator('input').nth(2).fill('');
+        await row.first().locator('input').nth(1).fill('10'); await row.first().locator('input').nth(2).fill('85');
+        await tool.locator('[data-calculate]').click();
+        assert.equal(await output.locator('strong').innerText(), '20.00', 'Rounding makes 20 enough');
+        await tool.locator('[data-calculator]').screenshot({ path: resolve(neededEvidence, 'utp-redondeo-390.png') });
+      }
+      await tool.getByLabel('Escala de notas').selectOption('0-5');
+      assert.equal(await tool.getByLabel('Nota para aprobar').inputValue(), '3');
+      await tool.getByLabel('Escala de notas').selectOption('0-20');
+      assert.equal(await tool.getByLabel('Nota para aprobar').inputValue(), passing, 'The university grade returns with its scale');
+      const sent = await tool.evaluate(() => JSON.parse(sessionStorage.getItem('campus-analytics-debug') ?? '[]').filter(item => item.event.startsWith('campus_tool_')));
+      assert.ok(sent.some(item => item.event === 'campus_tool_completed'));
+      for (const item of sent) { assert.equal(item.properties.page, 'tool_average'); assert.equal('grade' in item.properties || 'credits' in item.properties, false); }
+      for (const width of [320, 390, 768, 1280]) {
+        await tool.setViewportSize({ width, height: 900 });
+        assert.equal(await tool.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${slug} fits ${width}px`);
+        assert.equal(await tool.getByRole('link', { name: 'Promedio ponderado UPC' }).isVisible(), true, `${slug} links to the other calculators at ${width}px`);
+        if (width === 390 || width === 1280) await tool.evaluate(() => scrollTo(0, 0));
+        if (width === 390 || width === 1280) await tool.screenshot({ path: resolve(neededEvidence, `${slug}-${width}.png`), fullPage: true });
+      }
+      await local.close();
+    }
     const events = await page.evaluate(() => JSON.parse(sessionStorage.getItem('campus-analytics-debug') ?? '[]'));
     assert.ok(events.some(item => item.event === 'campus_tool_completed' && item.properties.calculation_scale === '1-7'));
     assert.ok(events.some(item => item.event === 'campus_tool_completed' && item.properties.calculation_mode === 'needed'));
