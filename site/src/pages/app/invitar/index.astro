@@ -8,10 +8,10 @@ import AppShell from '../../../layouts/AppShell.astro';
     <h1 id="inv-titulo">Gana 7 días gratis</h1>
     <p>Por cada amigo que invites.</p>
     <a class="app-button" href="/api/app/invite/share/" target="_blank" rel="noopener">Invitar por WhatsApp</a>
-    <div class="inv-codigo" data-inv-codigo hidden>
+    <div class="inv-codigo" data-inv-codigo aria-busy="true">
       <span>Tu código</span>
-      <output data-inv-valor></output>
-      <button type="button" data-inv-copiar>Copiar</button>
+      <output data-inv-valor><i class="app-skeleton app-skeleton--title" aria-hidden="true"></i></output>
+      <button type="button" data-inv-copiar disabled>Copiar</button>
     </div>
     <ol>
       <li><span aria-hidden="true">1</span><div>Mándale tu enlace<small>Por WhatsApp, con un toque.</small></div></li>
@@ -29,9 +29,11 @@ import AppShell from '../../../layouts/AppShell.astro';
     fetch('/api/app/invite/code/', { credentials: 'same-origin', cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (typeof data?.code !== 'string') return;
+        // Sin código no se deja una tarjeta vacía.
+        if (typeof data?.code !== 'string') return void (box.hidden = true);
         box.querySelector('[data-inv-valor]')!.textContent = data.code;
-        box.hidden = false;
+        box.removeAttribute('aria-busy');
+        copy.disabled = false;
         copy.addEventListener('click', () => {
           // Sin permiso de portapapeles queda el código a la vista para copiarlo a mano.
           navigator.clipboard?.writeText(data.code).then(() => {
@@ -40,7 +42,7 @@ import AppShell from '../../../layouts/AppShell.astro';
           }, () => {});
         });
       })
-      .catch(() => {});
+      .catch(() => { box.hidden = true; });
   });
 </script>
 <style is:global>
@@ -50,6 +52,8 @@ import AppShell from '../../../layouts/AppShell.astro';
   .inv>p{margin:0;color:var(--app-muted);font-size:17px}
   .inv-codigo{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;width:100%;text-align:left;background:var(--app-paper);color:var(--app-ink);border-radius:20px;padding:14px 16px;box-shadow:var(--app-card-shadow)}
   .inv-codigo[hidden]{display:none}
+  .inv-codigo .app-skeleton{display:block;width:150px;height:26px}
+  .inv-codigo button:disabled{opacity:.5;cursor:default}
   .inv-codigo span{grid-column:1;font-size:14px;color:var(--app-muted)}
   .inv-codigo output{grid-column:1;font:700 22px/1.2 ui-monospace,monospace;letter-spacing:.04em;user-select:all;overflow-wrap:anywhere}
   .inv-codigo button{grid-column:2;grid-row:1/span 2;min-height:48px;padding:0 18px;border:0;border-radius:14px;background:#ffcc33;color:#06283a;font:inherit;font-weight:700;cursor:pointer}
