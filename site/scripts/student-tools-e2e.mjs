@@ -272,6 +272,10 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
       const output = tool.locator('[data-result]');
       assert.equal(await output.locator('strong').innerText(), answer, slug);
       if (rounding) assert.match(await output.innerText(), rounding); else assert.doesNotMatch(await output.innerText(), /redondea|sube/);
+      if (slug === 'usil') {
+        assert.match(await output.innerText(), /necesitas al menos 9\.5, que cuenta como 10\./);
+        await tool.locator('[data-calculator]').screenshot({ path: resolve(neededEvidence, 'usil-redondeo-390.png') });
+      } else assert.doesNotMatch(await output.innerText(), /cada evaluación/, slug);
       if (slug === 'utp') {
         // Con otra nota para aprobar, el redondeo de la universidad deja de aplicarse.
         await tool.getByLabel('Nota para aprobar').fill('14');
