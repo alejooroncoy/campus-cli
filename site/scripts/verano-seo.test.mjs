@@ -77,3 +77,22 @@ test('El aviso de modalidad precede a los filtros en Pregrado, EPE y todas las c
       $(el).is('.v-franja-modalidad') ? 'aviso' : 'filtros').get(), ['aviso', 'filtros'], route);
   }
 });
+
+test('Títulos, descripciones y H1 nombran la búsqueda y caben en el resultado de Google', async () => {
+  const vistos = new Set();
+  for (const route of noticeRoutes) {
+    const $ = load(await readFile(new URL(`../dist/${route}/index.html`, import.meta.url), 'utf8'));
+    const title = $('title').text(), h1 = $('h1').text(), description = $('meta[name=description]').attr('content');
+    const career = data.carreras.find(({slug}) => route.endsWith('/' + slug));
+    assert.match(title, /cursos de verano/i, route);
+    assert.match(h1, /Cursos de verano.*2027/, route);
+    assert.ok(description.length <= 160, `${route}: descripción de ${description.length}`);
+    assert.ok(!vistos.has(title), `${route}: título repetido`); vistos.add(title);
+    if (career) {
+      assert.ok(title.startsWith(career.nombre), route);
+      assert.ok(h1.includes(career.nombre), route);
+      // Un nombre largo puede pasar de 60 por sí solo; entonces no lleva nada más detrás.
+      assert.ok(title.length <= 60 || title === `${career.nombre} UPC: cursos de verano 2027`, `${route}: ${title}`);
+    } else assert.ok(title.length <= 60, `${route}: ${title}`);
+  }
+});
