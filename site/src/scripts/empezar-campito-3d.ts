@@ -1,7 +1,7 @@
 // El Campito 3D de /empezar: un solo lienzo que se muda al paso visible.
 import { DirectionalLight, Group, HemisphereLight, OrthographicCamera, Scene, SRGBColorSpace, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { crearCampito } from './campito-rig.mjs';
+import { crearCampito, type Pose } from './campito-rig.mjs';
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const ramp = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
@@ -57,7 +57,7 @@ export async function mount() {
       if (seen) jumpAt = t;
       seen = slot;
     }
-    const p = { ...base, squash: Math.sin(t * 2.4) * 1.2 };
+    const p: Pose = { ...base, squash: Math.sin(t * 2.4) * 1.2 };
     // Saluda al llegar y cada tanto.
     const beat = (t - jumpAt - 0.6) % 7;
     if (t - jumpAt > 0.6 && beat < 2) {

@@ -29,10 +29,13 @@
   let gone = false;
   // Si no arranca pronto, mejor mostrar la página que dejar la pantalla oscura.
   const slow = setTimeout(() => close(false), 2000);
+  // Tope total: un video que arranca y se traba no avisa con `ended` ni `error`.
+  const limit = setTimeout(() => close(false), 8000);
   function close(played) {
     if (gone) return;
     gone = true;
     clearTimeout(slow);
+    clearTimeout(limit);
     ready();
     stage.classList.add('off');
     setTimeout(() => stage.remove(), 460);
