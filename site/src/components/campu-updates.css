@@ -754,43 +754,15 @@
 .campu-loading-card {
   text-align: center;
 }
-/* Campito es el cargador: salta, se aplasta al caer y su sombra lo sigue. */
-.campu-hop img {
-  position: relative;
-  z-index: 1;
-  width: 112px;
-  height: 112px;
-  transform-origin: 50% 90%;
-  animation: campu-hop 0.9s infinite;
+/* Campito saltando es el cargador (video transparente). */
+.campu-updates .campu-jumping video,
+.campu-updates .campu-jumping img {
+  grid-area: 1 / 1;
+  width: 150px;
+  height: 150px;
 }
-.campu-hop::after {
-  content: "";
-  position: absolute;
-  bottom: 14px;
-  left: calc(50% - 36px);
-  width: 72px;
-  height: 12px;
-  border-radius: 50%;
-  background: rgb(16 42 58 / 0.16);
-  animation: campu-hop-shadow 0.9s infinite;
-}
-@keyframes campu-hop {
-  0%, 100% {
-    transform: translateY(8px) scale(1.12, 0.86);
-    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
-  }
-  18% {
-    transform: translateY(0) scale(0.94, 1.08);
-    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
-  }
-  55% {
-    transform: translateY(-24px) rotate(-5deg);
-    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3);
-  }
-}
-@keyframes campu-hop-shadow {
-  0%, 100% { transform: scale(1.1); opacity: 1; }
-  55% { transform: scale(0.6); opacity: 0.45; }
+.campu-updates .campu-jumping img {
+  display: none;
 }
 .campu-dots i {
   font-style: normal;
@@ -803,8 +775,12 @@
   30% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .campu-hop img,
-  .campu-hop::after,
+  .campu-updates .campu-jumping video {
+    display: none;
+  }
+  .campu-updates .campu-jumping img {
+    display: block;
+  }
   .campu-dots i {
     animation: none;
   }

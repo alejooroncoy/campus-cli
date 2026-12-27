@@ -939,6 +939,39 @@ function Home({
   );
 }
 const DETECTIVE = "/assets/campu/campito-detective-loop.v1";
+const LOADING = "/assets/campu/campito-loading-loop.v1";
+/** Campito 3D saltando: es el cargador. Quien pide menos movimiento ve la foto. */
+function Jumping() {
+  const ref = useRef<HTMLVideoElement>(null);
+  // El HTML del servidor no lleva `muted`, y sin él el navegador no lo reproduce solo.
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    const play = () => void video.play()?.catch(() => {});
+    video.muted = true;
+    video.addEventListener("canplay", play);
+    play();
+    return () => video.removeEventListener("canplay", play);
+  }, []);
+  return (
+    <div className="campu-buddy campu-jumping" aria-hidden="true">
+      <video
+        ref={ref}
+        autoPlay
+        muted
+        loop
+        playsInline
+        poster={LOADING + ".webp"}
+        width="150"
+        height="150"
+      >
+        <source src={LOADING + ".mov"} type='video/quicktime; codecs="hvc1"' />
+        <source src={LOADING + ".webm"} type="video/webm" />
+      </video>
+      <img src={LOADING + ".webp"} alt="" width="150" height="150" />
+    </div>
+  );
+}
 /** Lo que se ve cuando no se puede revisar. No es lo mismo no haber conectado (se
  * invita a hacerlo) que un aula que hoy no responde (no hay nada que pedirle). */
 function Paused({
@@ -1027,7 +1060,9 @@ function Paused({
     <section className="campu-home" data-view={view}>
       <h1 className="campu-notice-title">{view === "avisos" ? "Tus avisos" : "Tus entregas"}</h1>
       <div className="campu-card campu-signed-out" aria-live="polite" data-kind={kind || "checking"}>
-        {calm ? (
+        {!kind ? (
+          <Jumping key="loading" />
+        ) : calm ? (
           <div key="3d" className="campu-buddy" ref={buddy} data-mood={kind} aria-hidden="true">
             <img src="/assets/campu/campu-wave-v2-192.webp" alt="" width="96" height="96" />
           </div>
@@ -1556,9 +1591,7 @@ export default function CampuUpdates() {
             <section className="campu-loading campu-home" role="status" aria-busy="true">
               <h1 className="campu-notice-title">{heading}</h1>
               <div className="campu-card campu-loading-card">
-                <div className="campu-buddy campu-hop" aria-hidden="true">
-                  <img src="/assets/campu/campu-wave-v2-192.webp" alt="" width="112" height="112" />
-                </div>
+                <Jumping />
                 <h2>
                   Revisando tus cursos
                   <span className="campu-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
