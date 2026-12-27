@@ -33,7 +33,7 @@ try {
       assert.match(await page.locator('[data-reserva-precio]').innerText(), /1 mes\s+gratis/);
       const boton = page.locator('[data-reserva-boton]');
       assert.equal(await boton.innerText(), 'Empezar gratis');
-      assert.match(await page.locator('[data-reserva-gancho]').innerText(), /minuto exacto.*parcial/);
+      assert.match(await page.locator('[data-reserva-gancho]').innerText(), /aprobar tu próximo ciclo[\s\S]*junto a Campito/);
       assert.equal(await page.locator('.v-demo strong').innerText(), '47:12');
       assert.equal(await page.locator('[data-reserva] a, [data-reserva] button').count(), 1);
       assert.match(await page.locator('[data-reserva-boton]').getAttribute('href'), /^\/empezar\/\?utm_source=/);
