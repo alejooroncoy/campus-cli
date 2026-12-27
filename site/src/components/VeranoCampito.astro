@@ -4,19 +4,17 @@ interface Props { origen: string; programa?: 'pregrado' | 'epe' }
 const { origen, programa = 'pregrado' } = Astro.props;
 const href = `/empezar/?utm_source=${origen}&utm_medium=web&utm_campaign=campito-mes-gratis`;
 ---
-<section class="v-campito v-campito-minuto" aria-labelledby={`v-campito-${origen}`} data-reserva>
-  <img class="v-campito-foto" src="/assets/campu/campito-cuaderno-v1-256.webp" width="256" height="256" alt="" decoding="async" />
+<section class="v-campito v-campito-chat" aria-labelledby={`v-campito-${origen}`} data-reserva>
+  <img class="v-campito-foto" src="/assets/campu/campito-tarea-v1-256.webp" width="256" height="256" alt="" decoding="async" />
   <h2 id={`v-campito-${origen}`} data-reserva-gancho>¿Quieres aprobar tu próximo ciclo? <span>Lo hacemos posible junto a Campito</span></h2>
-  <p class="v-campito-cuerpo" data-reserva-cuerpo>Campito toma apuntes de tus clases en vivo. Antes del parcial, le preguntas a tu IA qué entra y vuelves al minuto en que tu profe lo explicó.</p>
+  <p class="v-campito-cuerpo" data-reserva-cuerpo>Campito conecta tus tareas, notas y clases con tu IA.</p>
   <div class="v-reserva">
-    <div class="v-reserva-accion">
-      <p class="v-reserva-precio" data-reserva-precio><span><strong>1 mes gratis</strong></span></p>
-      <a class="v-boton" href={href} data-reserva-boton data-verano-programa={programa} data-analytics-section="verano_banner">Empezar gratis</a>
-    </div>
+    <a class="v-boton" href={href} data-reserva-boton data-verano-programa={programa} data-analytics-section="verano_banner">Probar un mes gratis</a>
     <p class="v-reserva-nota" data-reserva-nota>Tu mes gratis empieza cuando conectas tu universidad.</p>
   </div>
-  <figure class="v-demo v-minuto-ejemplo">
-    <figcaption>Ejemplo de una respuesta de tu IA</figcaption>
-    <p><strong>47:12</strong><span>El profe explica qué temas entran en el parcial.</span></p>
+  <figure class="v-demo">
+    <figcaption>Ejemplo de un pedido a tu IA</figcaption>
+    <p class="v-demo-yo">Ayúdame con mi proyecto final</p>
+    <p class="v-demo-ia">¡A la orden! Voy a buscar todo: la rúbrica, tus materiales y lo que dijo el profe.</p>
   </figure>
 </section>
