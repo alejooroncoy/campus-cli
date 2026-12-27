@@ -100,20 +100,21 @@ try{
   for(const trial of [true,false]){
    const s=await scenario(width,{saved:true,trial});const card=s.page.locator('[data-plus-saved]:visible');await card.waitFor();
    assert.match(await card.innerText(),trial?/semana gratis termina/:/no vence/);
+   assert.match(await card.innerText(),/Mes guardado/);assert.equal(await s.page.locator('.app-page-heading [data-plus-price]:visible').count(),0);assert.match(await card.innerText(),/Campus Plus/);assert.doesNotMatch(await card.innerText(),/S\/|US\$/);
    assert.equal(await s.page.locator('[data-plus-view=ready]:visible').count(),0);
    assert.equal(await s.page.locator('[data-plus-renew]:visible').count(),0);
    assert.equal(await s.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    if(trial)await s.page.screenshot({path:`test-results/plus-saved-month/saved-${width}.png`,fullPage:true});
-   await card.getByRole('button',{name:'Empezar mi mes',exact:true}).click();
+   await card.getByRole('button',{name:'Activar mi mes',exact:true}).click();
    await s.page.waitForFunction(()=>document.querySelector('[data-plus-saved]').hidden);
    assert.equal(s.starts(),1);assert.equal(s.sent.length,0);assert.deepEqual(s.errors,[]);
    assert.match(await s.page.locator('[data-plus-subscription]:visible').innerText(),/Activo/);
    await s.context.close();
   }
   const failure=await scenario(width,{saved:true,failStart:true});
-  await failure.page.locator('[data-plus-saved]:visible').waitFor();await failure.page.getByRole('button',{name:'Empezar mi mes',exact:true}).click();
+  await failure.page.locator('[data-plus-saved]:visible').waitFor();await failure.page.getByRole('button',{name:'Activar mi mes',exact:true}).click();
   await failure.page.getByText('No pudimos activar tu mes. Inténtalo de nuevo.',{exact:true}).waitFor();
-  assert.equal(await failure.page.getByRole('button',{name:'Empezar mi mes',exact:true}).isEnabled(),true);assert.equal(failure.starts(),1);await failure.context.close();
+  assert.equal(await failure.page.getByRole('button',{name:'Activar mi mes',exact:true}).isEnabled(),true);assert.equal(failure.starts(),1);await failure.context.close();
   console.log(`${width}px: S/10 y S/15, revisión de pago, semana vigente/vencida, activación y reintento.`);
  }
  const page=await browser.newPage();await page.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());

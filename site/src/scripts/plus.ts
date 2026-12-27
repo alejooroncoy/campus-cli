@@ -179,7 +179,7 @@ function mount(){
     find('change-free').hidden=!paid;
     // Con los planes a la vista, el precio ya está en su tarjeta.
     const heading=root.querySelector<HTMLElement>('.app-page-heading [data-plus-price]');
-    if(heading&&(paid||planCards))heading.hidden=true;
+    if(heading&&(paid||planCards||savedCredit))heading.hidden=true;
     find('card-free-current').hidden=!free;
     const currency=subscription?.currency??state.currency??'PEN';
     text('card-zero',money(0,currency));
@@ -246,9 +246,8 @@ function mount(){
       find('saved').hidden=!savedCredit;
       if(savedCredit){
         const trial=state.reservation?.trialActive&&state.reservation.trialEndsAt;
-        text('saved-copy',trial?`Tu semana gratis termina el ${date(trial)}. Después puedes activar tu mes cuando quieras; seguirá guardado sin vencer.`:'Tu mes está guardado y no vence. Pulsa «Empezar mi mes» cuando quieras usarlo.');
-        find('use-trial').hidden=!trial;find('start-month').classList.toggle('app-button--secondary',Boolean(trial));
-        text('saved-start-note',trial?'Si lo activas ahora, conservas los días gratis que te quedan y después cuentas con tus 30 días pagados.':'Al activarlo tienes 30 días de Plus.');
+        find('use-trial').hidden=!trial;find('saved-trial').hidden=!trial;
+        if(trial)text('saved-trial',`Tu semana gratis termina el ${date(trial)}. Si activas el mes ahora, conservas esos días.`);
       }
       if(state.blocked||state.unavailable){show('unavailable');message(state.blocked?'Tu cuenta requiere revisión. Contacta a soporte.':'No pudimos verificar tu plan. Vuelve a comprobarlo.',true);return;}
       text('account',`Cuenta: ${session.email??'tu cuenta Campus'}`);
@@ -357,6 +356,8 @@ function mount(){
       // The test notice describes the panel on screen, never a past test the student is not looking at.
       find('qa').hidden=!(lastView==='pending'&&pending?.isTest||lastView==='active'&&state.subscription?.isTest&&phaseFromDate(state.subscription.activeUntil)!=='expired'&&!state.orders.some(order=>order.status==='active'&&order.paymentMethod==='flow'));
       renderSubscription(state,session.email);
+      // Con un mes corriendo a la vista, el guardado es el siguiente: no repite el título.
+      text('saved-name',find('subscription').hidden?'Campus Plus':'Un mes más');
       find('sub-connect').classList.toggle('app-button--secondary',!find('renew').hidden);
     }catch(error){if(!disposed){show('unavailable');failure(error);}}
   }
