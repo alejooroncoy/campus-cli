@@ -20,15 +20,23 @@ function initMyReviews(){
  function render(review:OwnReview){
   const article=make('article','my-review');article.dataset.reviewId=String(review.id);
   const heading=make('div','my-review__heading'),title=make('h2','',review.professor.name),badge=make('span',`my-review__state my-review__state--${review.status}`,labels[review.status]);
-  heading.append(title,badge);article.append(heading,make('p','my-review__university',review.university));
-  const context=[review.course,review.term?`Ciclo ${review.term}`:null,review.rating===null?null:`Nota ${review.rating}/10`].filter(Boolean).join(' · ');
-  if(context)article.append(make('p','my-review__context',context));
-  const details=make('details','my-review__details'),summary=make('summary',''),preview=make('span','my-review__preview',review.text),prompt=make('span','my-review__prompt','Leer reseña');
-  summary.append(preview,prompt);details.append(summary,make('p','my-review__text',review.text),make('p','my-review__explanation',review.statusMessage));
-  details.addEventListener('toggle',()=>{prompt.textContent=details.open?'Cerrar reseña':'Leer reseña';});
-  if(review.professorUrl&&/^\/profes\/[a-z]+\/[A-Za-z0-9%_-]+\/$/.test(review.professorUrl)){const link=make('a','my-review__profile','Ver ficha del profesor');link.href=review.professorUrl;details.append(link);}
-  const date=new Date(review.createdAt);if(Number.isFinite(date.getTime())){const time=make('time','my-review__date',date.toLocaleDateString('es-PE',{day:'numeric',month:'short',year:'numeric',timeZone:'America/Lima'}));time.dateTime=date.toISOString();details.append(time);}
-  article.append(details);list.append(article);
+  heading.append(title,badge);
+  const context=[review.course,review.term?`Ciclo ${review.term}`:null,review.rating===null?null:`Nota ${review.rating}/10`,review.university].filter(Boolean).join(' · ');
+  article.append(heading,make('p','my-review__context',context));
+  // Las reseñas cortas se leen sin tocar nada; solo las largas se pliegan.
+  if(review.text.length<=220)article.append(make('p','my-review__text',review.text));
+  else{
+   const details=make('details','my-review__details'),summary=make('summary',''),preview=make('span','my-review__preview',review.text),prompt=make('span','my-review__prompt','Leer reseña');
+   summary.append(preview,prompt);details.append(summary,make('p','my-review__text',review.text));
+   details.addEventListener('toggle',()=>{prompt.textContent=details.open?'Cerrar reseña':'Leer reseña';});
+   article.append(details);
+  }
+  // Publicada ya lo dice la etiqueta; el motivo importa cuando todavía no se ve.
+  if(review.status!=='published'&&review.statusMessage)article.append(make('p','my-review__explanation',review.statusMessage));
+  const footer=make('div','my-review__footer'),date=new Date(review.createdAt);
+  if(Number.isFinite(date.getTime())){const time=make('time','my-review__date',date.toLocaleDateString('es-PE',{day:'numeric',month:'short',year:'numeric',timeZone:'America/Lima'}));time.dateTime=date.toISOString();footer.append(time);}
+  if(review.professorUrl&&/^\/profes\/[a-z]+\/[A-Za-z0-9%_-]+\/$/.test(review.professorUrl)){const link=make('a','my-review__profile','Ver ficha del profesor');link.href=review.professorUrl;footer.append(link);}
+  article.append(footer);list.append(article);
  }
  async function load(append=false){
   if(busy)return;busy=true;failedMore=append;more.disabled=true;retry.hidden=true;status.textContent=append?'Cargando más reseñas…':'';loading.hidden=append||seen.size>0;auth.hidden=true;empty.hidden=true;

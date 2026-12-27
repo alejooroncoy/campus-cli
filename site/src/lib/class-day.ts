@@ -3,5 +3,9 @@ const format = (iso: string, options: Intl.DateTimeFormatOptions) => new Intl.Da
 
 export const classDay = (iso: string) => ({ week: format(iso, { weekday: 'short' }), number: format(iso, { day: 'numeric' }), name: format(iso, { weekday: 'long' }), month: format(iso, { month: 'short' }) });
 
-/** El mismo curso escrito con o sin tildes y mayúsculas es una sola carpeta. */
-export const courseKey = (name?: string | null) => (name || 'Otra clase').normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase();
+// La universidad añade la modalidad al nombre del mismo curso («Calidad - Virtual»).
+const MODALITY = /\s*-\s*(virtual|presencial|semipresencial)\s*$/i;
+export const courseName = (name: string) => name.replace(MODALITY, '');
+
+/** El mismo curso escrito con o sin tildes, mayúsculas o modalidad es una sola carpeta. */
+export const courseKey = (name?: string | null) => courseName(name || 'Otra clase').normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase();
