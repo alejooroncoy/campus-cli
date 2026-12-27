@@ -3,8 +3,8 @@ const show = (value: number) => value.toLocaleString('es-PE', { maximumFractionD
 // Hacia arriba: con la nota mostrada siempre se llega. El margen evita subir un centésimo por el error de coma flotante.
 const roundUp = (value: number) => Math.ceil(value * 100 - 1e-6) / 100;
 
-/** Redondeo que confirma el reglamento de una universidad: `name` va con artículo y `from` es la nota final desde la que sube a la aprobatoria. */
-export type ConfirmedRounding = { name: string; from: number };
+/** Redondeo que confirma el reglamento de una universidad: `name` va con artículo y `from` es la nota final desde la que sube a la aprobatoria. Con `eachGrade`, también lleva cada evaluación a un entero. */
+export type ConfirmedRounding = { name: string; from: number; eachGrade?: boolean };
 
 /** Nota que hace falta en lo pendiente. `points` es la suma de nota × peso y `weight`, el peso ya calificado (menos de 100). Con `confirmed`, el resultado principal ya cuenta el redondeo. */
 export function gradeNeeded(points: number, weight: number, passing: number, { min, max }: GradeScale = { min: 0, max: 20 }, confirmed?: ConfirmedRounding): { value: string; text: string } {
@@ -24,5 +24,8 @@ export function gradeNeeded(points: number, weight: number, passing: number, { m
   const rounding = !confirmed && max === 20 && Number.isInteger(passing) && rounded <= max
     ? ` Si tu universidad redondea desde ${show(passing - 0.5)}, te basta ${rounded.toFixed(2)}.` : '';
   if (needed > max) return { value: `> ${max}`, text: `Con ${max} en ${left} llegarías a ${show(Math.floor(best * 100 + 1e-6) / 100)}, sin alcanzar ${show(goal)}${confirmed ? `, la nota desde la que ${confirmed.name} sube a ${show(passing)}` : ''}.${rounding}` };
-  return { value: needed.toFixed(2), text: `Es lo que necesitas en ${left} para llegar a ${show(goal)}${confirmed ? `, que ${confirmed.name} sube a ${show(passing)}` : ''}.${rounding}` };
+  // Una evaluación redondeada solo suma enteros: 8.80 se alcanza con 8.5 (cuenta como 9), pero con 8.30 un 8.3 baja a 8.
+  const whole = Math.ceil(needed);
+  const eachGrade = confirmed?.eachGrade ? ` Como ${confirmed.name} también redondea cada evaluación, si te falta solo una necesitas al menos ${show(whole - 0.5)}, que cuenta como ${whole}.` : '';
+  return { value: needed.toFixed(2), text: `Es lo que necesitas en ${left} para llegar a ${show(goal)}${confirmed ? `, que ${confirmed.name} sube a ${show(passing)}` : ''}.${rounding}${eachGrade}` };
 }

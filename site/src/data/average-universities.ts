@@ -11,6 +11,8 @@ export type AverageUniversity = {
   passing: number;
   /** Desde qué nota del curso se aprueba al redondear. */
   roundsFrom: number;
+  /** El reglamento también redondea cada evaluación a un entero. */
+  roundsEachGrade?: boolean;
   hint: string;
   description: string;
   /** Campus puede leer sus notas en Blackboard. */
@@ -163,7 +165,7 @@ export const averageUniversities: AverageUniversity[] = [
   },
   {
     slug: 'usil', shortName: 'USIL', name: 'Universidad San Ignacio de Loyola', label: 'la USIL',
-    passing: 11, roundsFrom: 10.5, blackboard: false,
+    passing: 11, roundsFrom: 10.5, roundsEachGrade: true, blackboard: false,
     hint: 'En la USIL es 11. El 10,5 ya sube a 11.',
     description: 'Calcula tu promedio ponderado del periodo (PPP) o acumulado (PPA) de la USIL con tus notas y créditos. Se aprueba con 11 y los desaprobados cuentan. Gratis y sin registrarte.',
     sources: [{

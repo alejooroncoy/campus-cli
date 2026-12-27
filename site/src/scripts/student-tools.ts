@@ -44,7 +44,7 @@ if (calc) {
   const scaleSelect = calc.querySelector<HTMLSelectElement>('[data-grade-scale]');
   const scaleName = (): ScaleName => scaleSelect && scaleSelect.value in gradeScales ? scaleSelect.value as ScaleName : '0-20';
   // La página de una universidad trae su nota aprobatoria; solo vale en la escala peruana.
-  const { passing: universityPassing, hint: universityHint, university, roundsFrom } = calc.dataset;
+  const { passing: universityPassing, hint: universityHint, university, roundsFrom, roundsEachGrade } = calc.dataset;
   const scale = () => {
     const chosen = gradeScales[scaleName()];
     return universityPassing && scaleName() === '0-20' ? { ...chosen, passing: Number(universityPassing), hint: universityHint ?? chosen.hint } : chosen;
@@ -140,7 +140,7 @@ if (calc) {
       track('campus_tool_completed', { tool, calculation_mode: 'needed', calculation_scale });
       if (resultCta) resultCta.hidden = false;
       // El redondeo es de la nota aprobatoria de la universidad: si el alumno cambia la nota o la escala, ya no aplica.
-      const confirmed = university && roundsFrom && scaleName() === '0-20' && passing === Number(universityPassing) ? { name: university, from: Number(roundsFrom) } : undefined;
+      const confirmed = university && roundsFrom && scaleName() === '0-20' && passing === Number(universityPassing) ? { name: university, from: Number(roundsFrom), eachGrade: roundsEachGrade !== undefined } : undefined;
       const answer = gradeNeeded(sum, total, passing, { min, max }, confirmed);
       strong.textContent = answer.value; text.textContent = answer.text;
       return;
