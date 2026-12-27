@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { gradeNeeded } from '../src/scripts/grade-needed.ts';
+
+test('says the grade needed in what is left, and the lower one when the university rounds', () => {
+  const { value, text } = gradeNeeded(14 * 20 + 11 * 30, 50, 13);
+  assert.equal(value, '13.80');
+  assert.match(text, /el 50 % que te falta para llegar a 13\. Si tu universidad redondea desde 12\.5, te basta 12\.80\./);
+});
+test('never shows a grade that falls short', () => {
+  for (let grade = 0; grade <= 20; grade++) for (let weight = 5; weight < 100; weight += 5) {
+    const { value } = gradeNeeded(grade * weight, weight, 13);
+    if (value === '> 20') { assert.ok((grade * weight + 20 * (100 - weight)) / 100 < 13); continue; }
+    const final = (grade * weight + Number(value) * (100 - weight)) / 100;
+    assert.ok(final >= 13 - 1e-6, `${grade} con ${weight} %: ${final}`);
+  }
+});
+test('floating point does not add a hundredth', () => {
+  assert.equal(gradeNeeded(13 * 70, 70, 13).value, '13.00');
+  assert.equal(gradeNeeded(13 * 33.3, 33.3, 13).value, '13.00');
+});
+test('already passing and out of reach', () => {
+  assert.deepEqual(gradeNeeded(20 * 70, 70, 13), { value: '0.00', text: 'Ya llegas a 13, incluso con 0 en el 30 % que te falta.' });
+  const lost = gradeNeeded(5 * 80, 80, 13);
+  assert.equal(lost.value, '> 20');
+  assert.match(lost.text, /llegarías a 8, sin alcanzar 13\.$/);
+  // Con 20 se llega a 12,50: solo alcanza si se redondea.
+  assert.match(gradeNeeded(5 * 50, 50, 13).text, /llegarías a 12\.5, sin alcanzar 13\. Si tu universidad redondea desde 12\.5, te basta 20\.00\./);
+});
+test('other passing grades', () => {
+  assert.equal(gradeNeeded(10 * 50, 50, 11).value, '12.00');
+  assert.doesNotMatch(gradeNeeded(10 * 50, 50, 10.5).text, /redondea/);
+});

@@ -1,6 +1,7 @@
 import { track } from './analytics';
 import { formatThesisAuthors } from './thesis-authors';
 import { setupShareAverageEditor } from './share-average-result';
+import { gradeNeeded } from './grade-needed';
 
 function setupStudentTools() {
 const page = document.querySelector<HTMLElement>('[data-tool]');
@@ -22,7 +23,11 @@ if (calc) {
   const resetCampitoTip = () => {
     if (campitoTip) campitoTip.hidden = true;
   };
-  const mode = () => modeSelect?.value === 'percentages' ? 'percentages' : 'credits';
+  const target = calc.querySelector<HTMLElement>('[data-target]');
+  const targetInput = target?.querySelector<HTMLInputElement>('input');
+  const neededPrompt = calc.querySelector<HTMLElement>('[data-needed-prompt]');
+  const mode = () => modeSelect?.value === 'needed' ? 'needed' : modeSelect?.value === 'percentages' ? 'percentages' : 'credits';
+  const byWeight = () => mode() !== 'credits';
   const resetShare = () => {
     shareButton.hidden = true;
     shareEditor.close();
@@ -36,36 +41,48 @@ if (calc) {
   };
   shareButton.addEventListener('click', () => {
     const grade = result.querySelector('strong')!.textContent;
-    if (!shareButton.hidden && grade) shareEditor.open(grade, mode());
+    const current = mode();
+    if (!shareButton.hidden && grade && current !== 'needed') shareEditor.open(grade, current);
   });
   let nextRow = 0;
   function addRow() {
     const row = document.createElement('div'); row.className = 'calc-row';
     const index = ++nextRow;
-    const name = document.createElement('input'); name.placeholder = `${mode() === 'percentages' ? 'Evaluación' : 'Curso'} ${index}`; name.setAttribute('aria-label', `${mode() === 'percentages' ? 'Evaluación' : 'Curso'} ${index}`);
-    const grade = document.createElement('input'); grade.type = 'number'; grade.min = '0'; grade.max = '20'; grade.step = 'any'; grade.placeholder = '—'; grade.setAttribute('aria-label', `${mode() === 'percentages' ? 'Nota de la evaluación' : 'Nota del curso'} ${index}`);
-    const credits = document.createElement('input'); credits.type = 'number'; credits.min = '0'; credits.step = 'any'; credits.placeholder = '—'; credits.setAttribute('aria-label', mode() === 'percentages' ? `Porcentaje de la evaluación ${index}` : `Créditos del curso ${index}`); if (mode() === 'percentages') credits.max = '100';
-    const remove = document.createElement('button'); remove.type = 'button'; const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); icon.setAttribute('viewBox', '0 0 24 24'); icon.setAttribute('aria-hidden', 'true'); icon.classList.add('tools-icon'); const use = document.createElementNS('http://www.w3.org/2000/svg', 'use'); use.setAttribute('href', '/assets/lucide.svg#x'); icon.append(use); remove.append(icon); remove.className = 'remove-row'; remove.setAttribute('aria-label', `Quitar ${mode() === 'percentages' ? 'evaluación' : 'curso'} ${index}`); remove.addEventListener('click', () => { if (rows.children.length > 1) { row.remove(); resetResult(); } });
+    const name = document.createElement('input'); name.placeholder = `${byWeight() ? 'Evaluación' : 'Curso'} ${index}`; name.setAttribute('aria-label', `${byWeight() ? 'Evaluación' : 'Curso'} ${index}`);
+    const grade = document.createElement('input'); grade.type = 'number'; grade.min = '0'; grade.max = '20'; grade.step = 'any'; grade.placeholder = '—'; grade.setAttribute('aria-label', `${byWeight() ? 'Nota de la evaluación' : 'Nota del curso'} ${index}`);
+    const credits = document.createElement('input'); credits.type = 'number'; credits.min = '0'; credits.step = 'any'; credits.placeholder = '—'; credits.setAttribute('aria-label', byWeight() ? `Porcentaje de la evaluación ${index}` : `Créditos del curso ${index}`); if (byWeight()) credits.max = '100';
+    const remove = document.createElement('button'); remove.type = 'button'; const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); icon.setAttribute('viewBox', '0 0 24 24'); icon.setAttribute('aria-hidden', 'true'); icon.classList.add('tools-icon'); const use = document.createElementNS('http://www.w3.org/2000/svg', 'use'); use.setAttribute('href', '/assets/lucide.svg#x'); icon.append(use); remove.append(icon); remove.className = 'remove-row'; remove.setAttribute('aria-label', `Quitar ${byWeight() ? 'evaluación' : 'curso'} ${index}`); remove.addEventListener('click', () => { if (rows.children.length > 1) { row.remove(); resetResult(); } });
     row.append(name, grade, credits, remove); rows.append(row);
   }
   addRow(); addRow(); addRow();
   modeSelect?.addEventListener('change', () => {
     rows.replaceChildren(); nextRow = 0; addRow(); addRow(); addRow(); resetResult(); started = false;
-    calc.querySelector('[data-calculation-help]')!.textContent = mode() === 'percentages' ? 'Agrega la nota y el porcentaje de cada evaluación según tu sílabo. Los porcentajes deben sumar 100 %.' : 'Agrega la nota final y los créditos de cada curso.';
-    calc.querySelector('[data-row-label]')!.textContent = mode() === 'percentages' ? 'EVALUACIÓN' : 'CURSO';
-    calc.querySelector('[data-weight-label]')!.textContent = mode() === 'percentages' ? 'PESO (%)' : 'CRÉDITOS';
-    const add = calc.querySelector('[data-add]')!; Array.from(add.childNodes).find(node => node.nodeType === Node.TEXT_NODE)!.textContent = mode() === 'percentages' ? 'Añadir otra evaluación ' : 'Añadir otro curso ';
-    const calculate = calc.querySelector('[data-calculate]')!; calculate.firstChild!.textContent = mode() === 'percentages' ? 'Calcular nota ' : 'Calcular promedio ';
+    const needed = mode() === 'needed';
+    if (target) target.hidden = !needed;
+    if (neededPrompt) neededPrompt.hidden = needed;
+    calc.querySelector('[data-calculation-help]')!.textContent = needed ? 'Agrega solo las evaluaciones que ya tienen nota, con el peso de tu sílabo. Lo que falta para 100 % es lo que te queda por rendir.'
+      : byWeight() ? 'Agrega la nota y el porcentaje de cada evaluación según tu sílabo. Los porcentajes deben sumar 100 %.' : 'Agrega la nota final y los créditos de cada curso.';
+    calc.querySelector('[data-row-label]')!.textContent = byWeight() ? 'EVALUACIÓN' : 'CURSO';
+    calc.querySelector('[data-weight-label]')!.textContent = byWeight() ? 'PESO (%)' : 'CRÉDITOS';
+    const add = calc.querySelector('[data-add]')!; Array.from(add.childNodes).find(node => node.nodeType === Node.TEXT_NODE)!.textContent = byWeight() ? 'Añadir otra evaluación ' : 'Añadir otro curso ';
+    const calculate = calc.querySelector('[data-calculate]')!; calculate.firstChild!.textContent = needed ? 'Calcular cuánto necesito ' : byWeight() ? 'Calcular nota ' : 'Calcular promedio ';
   });
+  calc.querySelector('[data-needed-open]')?.addEventListener('click', () => {
+    if (!modeSelect) return;
+    modeSelect.value = 'needed'; modeSelect.dispatchEvent(new Event('change', { bubbles: true })); modeSelect.focus();
+  });
+  targetInput?.addEventListener('input', resetResult);
   calc.querySelector('[data-add]')?.addEventListener('click', addRow);
   rows.addEventListener('input', resetResult);
   calc.querySelector('[data-calculate]')?.addEventListener('click', () => {
     startTool();
-    let sum = 0; let total = 0; let count = 0; let invalidReason: 'empty_field' | 'grade_range' | 'credits_range' | 'percent_sum' | 'no_rows' | undefined;
+    let sum = 0; let total = 0; let count = 0; let pending = 0; let invalidReason: 'empty_field' | 'grade_range' | 'credits_range' | 'percent_sum' | 'no_rows' | undefined;
     for (const row of rows.querySelectorAll('.calc-row')) {
       const fields = row.querySelectorAll<HTMLInputElement>('input');
       if (!fields[1].value && !fields[2].value && !fields[0].value) continue;
       const grade = Number(fields[1].value), credits = Number(fields[2].value);
+      // Al buscar cuánto falta, una evaluación con peso y sin nota es justo la que está pendiente.
+      if (mode() === 'needed' && !fields[1].value && credits > 0) { pending += credits; continue; }
       if (!fields[1].value || !fields[2].value) { invalidReason = 'empty_field'; break; }
       if (!Number.isFinite(grade) || grade < 0 || grade > 20) { invalidReason = 'grade_range'; break; }
       if (!Number.isFinite(credits) || credits <= 0) { invalidReason = 'credits_range'; break; }
@@ -73,6 +90,25 @@ if (calc) {
     }
     const strong = result.querySelector('strong')!; const text = result.querySelector('span')!;
     if (!invalidReason && !count) invalidReason = 'no_rows';
+    if (mode() === 'needed') {
+      const passing = Number(targetInput?.value);
+      if (!invalidReason && (!targetInput?.value || !(passing > 0 && passing <= 20))) invalidReason = 'grade_range';
+      const declared = total + pending;
+      if (!invalidReason && (total >= 100 - 0.000001 || declared > 100.000001)) invalidReason = 'percent_sum';
+      resetResult();
+      if (invalidReason) {
+        track('campus_tool_result_invalid', { tool, calculation_mode: 'needed', invalid_reason: invalidReason });
+        text.textContent = invalidReason === 'percent_sum'
+          ? declared > 100.000001 ? `Los porcentajes suman ${declared.toLocaleString('es-PE', {maximumFractionDigits: 2})} % y no pueden pasar de 100 %.` : 'Ya ingresaste el 100 %, no queda nada por rendir. Elige «Nota de un curso» para ver tu nota final.'
+          : invalidReason === 'no_rows' ? 'Ingresa al menos una evaluación con su nota y su peso.' : 'Ingresa notas entre 0 y 20, porcentajes mayores a cero y una nota para aprobar de hasta 20.';
+        return;
+      }
+      track('campus_tool_completed', { tool, calculation_mode: 'needed' });
+      if (resultCta) resultCta.hidden = false;
+      const answer = gradeNeeded(sum, total, passing);
+      strong.textContent = answer.value; text.textContent = answer.text;
+      return;
+    }
     if (!invalidReason && mode() === 'percentages' && Math.abs(total - 100) > 0.000001) invalidReason = 'percent_sum';
     if (invalidReason || !Number.isFinite(sum) || !Number.isFinite(total)) {
       if (resultCta) resultCta.hidden = true;
