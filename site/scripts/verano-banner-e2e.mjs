@@ -25,7 +25,8 @@ const eventosBoton = () => JSON.parse(sessionStorage.getItem('campus-analytics-d
 try {
   for (const [ruta, programa] of [['/upc/verano-2027/', 'pregrado'], ['/upc/verano-2027/epe/', 'epe']]) {
     for (const width of [320,390,1280]) {
-      const context = await browser.newContext({viewport:{width,height:844}, serviceWorkers:'block'});
+      // En 390 la pantalla es baja para que el botón empiece fuera de ella y se pueda medir cuándo entra.
+      const context = await browser.newContext({viewport:{width,height:width === 390 ? 600 : 844}, serviceWorkers:'block'});
       const page = await context.newPage(), errores = [];
       page.on('pageerror', error => errores.push(error.message));
       await page.route(url => !url.href.startsWith(base), route => route.abort());

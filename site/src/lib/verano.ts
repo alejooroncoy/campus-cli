@@ -60,6 +60,12 @@ export function fechaActualizado() {
     .format(new Date(verano.actualizado));
 }
 
+/** Título de la página de una carrera. Google corta cerca de los 60 caracteres: si el nombre es largo, cede el final. */
+export function tituloCarrera(nombre: string) {
+  const base = `${nombre} UPC: cursos de verano 2027`;
+  return [`${base} y horarios | Campus`, `${base} | Campus`].find((t) => t.length <= 60) ?? base;
+}
+
 export function resumenCurso(curso: Curso) {
   const mods = [...new Set(curso.sections.map((s) => modalidad(s.modalidad)))];
   const sedes = [...new Set(curso.sections.flatMap((s) => s.sedes.map(sede)))];

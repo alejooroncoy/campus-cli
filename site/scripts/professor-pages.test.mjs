@@ -704,3 +704,22 @@ test('los programas del encabezado y de la descripción no cuentan participacion
   assert.ok(header.includes('Pregrado')&&!header.includes('Postgrado'));
  }
 });
+
+test('la ficha enlaza a verano solo si el profe de la UPC dicta en ese ciclo',()=>{
+ const con=(teachingCourses,extra={})=>profileBody({...data,...extra,teachingCourses});
+ const pregrado={source:'banner',term:'202701',code:'1ACC0265',name:'Contabilidad',role:'principal'};
+ const epe={source:'banner',term:'202705',code:'1FCE0101',name:'Matemática'};
+ assert.match(con([pregrado]),/href="\/upc\/verano-2027\/">Este profe dicta en verano: mira sus secciones/);
+ assert.doesNotMatch(con([pregrado]),/verano-2027\/epe/);
+ assert.match(con([epe]),/href="\/upc\/verano-2027\/epe\/">Este profe dicta en verano EPE/);
+ assert.doesNotMatch(con([{...pregrado,term:'202620'}]),/verano-2027/);
+ assert.doesNotMatch(con([{...pregrado,role:'secundario'}]),/verano-2027/);
+ assert.doesNotMatch(con([]),/verano-2027/);
+ assert.doesNotMatch(con([pregrado],{universitySlug:'ulima'}),/verano-2027/);
+});
+
+test('el directorio UPC enlaza a los cursos de verano; las otras universidades no',()=>{
+ const base={query:'',page:1,pages:1,total:1,professors:[{id:1,slug:'docente-de-prueba',name:'Docente de prueba',courses:[]}]};
+ assert.match(directoryBody(base),/href="\/upc\/verano-2027\/">Cursos de verano UPC 2027/);
+ assert.doesNotMatch(directoryBody({...base,universitySlug:'ulima'}),/verano-2027/);
+});
