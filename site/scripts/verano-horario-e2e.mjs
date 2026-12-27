@@ -66,6 +66,9 @@ try {
       ['campus_verano_schedule_save_clicked', programa, null, 'verano'],
     ], `${ruta}: medición`);
 
+    await page.reload();
+    assert.equal(await page.locator('[data-horario-barra-boton]').textContent(), 'Ver mi horario', 'Tras recargar sigue guardado');
+    await page.locator('[data-horario-barra-boton]').click();
     await page.locator('[data-horario-vaciar]').click();
     await page.locator('[data-horario-cerrar]').click();
     await barra.waitFor({state: 'hidden'});

@@ -109,7 +109,9 @@ const barra = document.querySelector<HTMLElement>('[data-horario-barra]');
 const barraTexto = document.querySelector<HTMLElement>('[data-horario-barra-texto]');
 const barraBoton = document.querySelector<HTMLElement>('[data-horario-barra-boton]');
 // NRC que ya quedaron en la cuenta: con la misma selección, la barra deja de pedir que la guarde.
+const GUARDADAS = `campus-verano-2027${SUFIJO}-guardadas`;
 let guardadas = '';
+try { guardadas = localStorage.getItem(GUARDADAS) ?? ''; } catch { /* nada */ }
 const huella = (lista: Elegida[]) => lista.map((e) => e.crn).sort().join(',');
 
 const texto = (tag: string, clase: string, contenido: string) => { const el = document.createElement(tag); el.className = clase; el.textContent = contenido; return el; };
@@ -337,6 +339,7 @@ async function guardarEnCuenta() {
     if (!r.ok) throw new Error(String(r.status));
     const data = await r.json().catch(() => ({}));
     guardadas = huella(seleccion);
+    try { localStorage.setItem(GUARDADAS, guardadas); } catch { /* nada */ }
     try { if (data?.token) localStorage.setItem(TOKEN, data.token); localStorage.removeItem(PENDIENTE); } catch { /* nada */ }
     estadosCuenta.forEach(estadoCuenta => {
       estadoCuenta.hidden = false;
