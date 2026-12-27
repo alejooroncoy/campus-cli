@@ -10,9 +10,12 @@ export function getStaticPaths() {
   return averageUniversities.map(university => ({ params: { universidad: university.slug }, props: { university } }));
 }
 const { university } = Astro.props as { university: AverageUniversity };
-const { slug, shortName, name, label, passing, roundsFrom, sources, caution, rules, credits, needed, faqs } = university;
+const { slug, shortName, name, label, passing, roundsFrom, sources, caution, scale, seoTitle, rules, credits, needed, faqs } = university;
 const canonical = `https://campuscli.com/herramientas/promedio-ponderado/${slug}/`;
-const headline = `Calculadora de promedio ponderado ${shortName}`;
+const headline = `Calculadora de notas y promedio ponderado ${shortName}`;
+const title = seoTitle ?? `Calculadora de notas ${shortName}: promedio ponderado y nota mínima | Campus`;
+const gradeScale = { min: 0, max: scale === '0-5' ? 5 : 20 };
+const decimal = (value: number) => String(Number(value.toFixed(2))).replace('.', ',');
 const fixed = (value: number) => value.toFixed(2).replace('.', ',');
 
 const sum = credits.courses.reduce((total, course) => total + course.grade * course.credits, 0);
@@ -21,7 +24,7 @@ const totalCredits = credits.courses.reduce((total, course) => total + course.cr
 const points = needed.parts.reduce((total, part) => total + part.grade * part.weight, 0);
 const weight = needed.parts.reduce((total, part) => total + part.weight, 0);
 const pending = 100 - weight;
-const need = (target: number) => gradeNeeded(points, weight, target).value.replace('.', ',');
+const need = (target: number) => gradeNeeded(points, weight, target, gradeScale).value.replace('.', ',');
 
 const schemas = [{
   '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
@@ -35,7 +38,7 @@ const schemas = [{
   mainEntity: faqs.map(({ question, answer }) => ({ '@type': 'Question', name: question, acceptedAnswer: { '@type': 'Answer', text: answer } })),
 }];
 ---
-<Base title={`${headline} | Campus`} description={university.description} canonical={canonical} schemas={schemas}>
+<Base title={title} description={university.description} canonical={canonical} schemas={schemas}>
 <main class="tools-page" data-tool="promedio-ponderado">
   <div class="tools-wrap">
     <div class="tools-top"><a href="/herramientas/"><svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-left"></use></svg> Todas las herramientas</a><span>HECHO PARA TU CICLO</span></div>
@@ -72,18 +75,18 @@ const schemas = [{
           <table>
             <caption>{credits.caption}</caption>
             <thead><tr><th scope="col">Curso</th><th scope="col">Nota</th><th scope="col">Créditos</th><th scope="col">Nota × créditos</th></tr></thead>
-            <tbody>{credits.courses.map(course => <tr><th scope="row">{course.name}</th><td>{course.grade}</td><td>{course.credits}</td><td>{course.grade * course.credits}</td></tr>)}</tbody>
-            <tfoot><tr><th scope="row">Total</th><td>—</td><td>{totalCredits}</td><td>{sum}</td></tr></tfoot>
+            <tbody>{credits.courses.map(course => <tr><th scope="row">{course.name}</th><td>{decimal(course.grade)}</td><td>{course.credits}</td><td>{decimal(course.grade * course.credits)}</td></tr>)}</tbody>
+            <tfoot><tr><th scope="row">Total</th><td>—</td><td>{totalCredits}</td><td>{decimal(sum)}</td></tr></tfoot>
           </table>
         </div>
-        <p class="tools-formula"><strong>Promedio ponderado = {sum} ÷ {totalCredits} = {fixed(sum / totalCredits)}.</strong></p>
+        <p class="tools-formula"><strong>Promedio ponderado = {decimal(sum)} ÷ {totalCredits} = {fixed(sum / totalCredits)}.</strong></p>
         <p>{credits.note}</p>
       </div>
     </section>
     <section class="tools-explain" aria-labelledby="nota-minima">
-      <div><h2 id="nota-minima">Cuánto necesitas para aprobar en {label}.</h2><p>Haz la cuenta antes del examen final con las notas que ya tienes.</p></div>
+      <div><h2 id="nota-minima">Nota mínima para aprobar en {label}.</h2><p>Es {decimal(passing)} sobre {gradeScale.max}. Haz la cuenta antes del examen final con las notas que ya tienes.</p></div>
       <div data-example-needed>
-        <ul>{needed.parts.map(part => <li>{part.name}: <strong>{part.grade}</strong>, con peso de {part.weight} %</li>)}</ul>
+        <ul>{needed.parts.map(part => <li>{part.name}: <strong>{decimal(part.grade)}</strong>, con peso de {part.weight} %</li>)}</ul>
         <p>Ya juntaste {fixed(points / 100)} puntos y te falta el {pending} % del curso.</p>
         <p class="tools-formula"><strong>Nota que necesitas = ({fixed(roundsFrom)} − {fixed(points / 100)}) ÷ {fixed(pending / 100)} = {need(roundsFrom)}.</strong></p>
         {roundsFrom < passing && <p>La cuenta usa {fixed(roundsFrom)} porque desde ahí la nota del curso sube a {passing}. Sin ese redondeo necesitarías {need(passing)}.</p>}
