@@ -938,6 +938,157 @@ function Home({
     </section>
   );
 }
+const DETECTIVE = "/assets/campu/campito-detective-loop.v1";
+/** Lo que se ve cuando no se puede revisar. No es lo mismo no haber conectado (se
+ * invita a hacerlo) que un aula que hoy no responde (no hay nada que pedirle). */
+function Paused({
+  view,
+  state,
+  university,
+  notices,
+  hasPlus,
+}: {
+  /** Con Plus nunca se le pide activarlo: si no se puede revisar, es otra cosa. */
+  hasPlus: boolean;
+  view: "entregas" | "avisos" | "aviso";
+  /** null: el servidor no puede revisar y no dice por qué. */
+  state: string | null;
+  university?: string;
+  notices: Notice[];
+}) {
+  const uni = university ?? "tu universidad";
+  const [connection, setConnection] = useState("");
+  useEffect(() => {
+    let mounted = true;
+    fetch("/api/app/blackboard/connection/", {
+      credentials: "same-origin",
+      cache: "no-store",
+      signal: AbortSignal.timeout(20000),
+    })
+      .then(async (r) => (r.ok ? (await r.json()).status : "unavailable"))
+      .catch(() => "unavailable")
+      .then((value) => mounted && setConnection(value));
+    return () => {
+      mounted = false;
+    };
+  }, []);
+  const kind =
+    state === "connection_required"
+      ? "renew"
+      : connection === "connection_required"
+        ? "connect"
+        : connection === "connected"
+          ? state === "access_required" || (!state && !hasPlus)
+            ? "plus"
+            : "later"
+          : connection
+            ? "later"
+            : "";
+  // "later" es el video del detective. El 3D solo se descarga cuando ya se sabe que no.
+  const calm = kind !== "later";
+  const live = kind !== "" && calm;
+  const [still] = useState(
+    () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  // La foto queda hasta que carga el 3D, y para quien pide menos movimiento.
+  const buddy = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const slot = buddy.current;
+    if (!slot || !live || still) return;
+    let stop: (() => void) | undefined;
+    let gone = false;
+    void import("../scripts/campito-watching")
+      .then(({ watch }) => watch(slot))
+      .then((cleanup) => (gone ? cleanup() : (stop = cleanup)))
+      .catch(() => {});
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }, [live, still]);
+  const copy = {
+    "": ["Revisando tu conexión…", "Dame un momento."],
+    connect: [
+      "Conéctame tu Aula Virtual",
+      "Así reviso tus cursos por ti y te aviso de entregas, notas y materiales nuevos.",
+    ],
+    renew: [
+      "Vuelve a conectar tu Aula Virtual",
+      `Tu sesión de ${uni} venció. Renuévala y sigo revisando tus cursos.`,
+    ],
+    plus: ["Tu aula ya está conectada", "Para que revise tus cursos por ti necesitas Campus Plus."],
+    later: [
+      "Ahora no puedo revisar tus cursos",
+      `Puede ser algo temporal de ${uni}. No tienes que hacer nada: inténtalo más tarde.`,
+    ],
+  }[kind] as string[];
+  const wide = { width: "100%", justifyContent: "center" } as const;
+  return (
+    <section className="campu-home" data-view={view}>
+      <h1 className="campu-notice-title">{view === "avisos" ? "Tus avisos" : "Tus entregas"}</h1>
+      <div className="campu-card campu-signed-out" aria-live="polite" data-kind={kind || "checking"}>
+        {calm ? (
+          <div key="3d" className="campu-buddy" ref={buddy} data-mood={kind} aria-hidden="true">
+            <img src="/assets/campu/campu-wave-v2-192.webp" alt="" width="96" height="96" />
+          </div>
+        ) : (
+          <div key="video" className="campu-buddy" aria-hidden="true">
+            {still ? (
+              <img src={DETECTIVE + ".webp"} alt="" width="260" height="150" />
+            ) : (
+              <video autoPlay muted loop playsInline poster={DETECTIVE + ".webp"} width="260" height="150">
+                <source src={DETECTIVE + ".mov"} type='video/quicktime; codecs="hvc1"' />
+                <source src={DETECTIVE + ".webm"} type="video/webm" />
+              </video>
+            )}
+          </div>
+        )}
+        <h2>{copy[0]}</h2>
+        <p>{copy[1]}</p>
+        {(kind === "connect" || kind === "renew") && (
+          <>
+            <a className="app-button" style={wide} href="/app/copilot/">
+              {kind === "connect" ? "Conectar mi Aula Virtual" : "Renovar la conexión"}
+            </a>
+            <p className="campu-muted">
+              Si la página de {uni} no abre, es algo temporal: vuelve a intentarlo más tarde.
+            </p>
+          </>
+        )}
+        {kind === "plus" && (
+          <a className="app-button" style={wide} href="/app/plus/">Ver Campus Plus</a>
+        )}
+        {kind === "later" && (
+          <a className="campu-second" href="/app/copilot/">Ver mi conexión</a>
+        )}
+      </div>
+      {!!notices.length && (
+        <ul className="campu-notice-list">
+          {notices.slice(0, 5).map((n) => (
+            <li key={n.id}>
+              <a href={"/app/novedades/" + n.id + "/"}>
+                <i className={n.read ? "campu-dot off" : "campu-dot"} />
+                <span>{plain(n.title)}</span>
+                <small>{shortDay(limaDay(n.createdAt))}</small>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      {view === "avisos" && (
+        <AlertChannels
+          emailLocked={
+            kind === "connect" || kind === "renew"
+              ? { note: "Se activa al conectar tu aula", href: "/app/copilot/" }
+              : kind === "plus"
+                ? { note: "Se activa con Campus Plus", href: "/app/plus/" }
+                : { note: "Vuelve cuando pueda revisar tus cursos" }
+          }
+        />
+      )}
+    </section>
+  );
+}
 export default function CampuUpdates() {
   const [session, setSession] = useState<CampusSession | null>(null),
     [status, setStatus] = useState<any>(null),
@@ -1305,9 +1456,16 @@ export default function CampuUpdates() {
     : typeof location !== "undefined" && new URLSearchParams(location.search).get("ver") === "avisos"
       ? "avisos"
       : "entregas";
+  // Sin Plus, sin conexión o en pausa: la misma vista limpia, diciendo qué falta.
+  const locked = Boolean(
+    status &&
+      view !== "aviso" &&
+      (!status.available ||
+        (prefs.enabled && ["paused", "connection_required", "access_required"].includes(status.status))),
+  );
   const showDetail = !simple || more;
   // Tras la campana solo queda lo que un alumno usa; el resto sigue al abrir un aviso.
-  const quiet = simple && view === "avisos";
+  const quiet = locked || (simple && view === "avisos");
   // Mientras no se sabe qué toca mostrar, se ve el hueco del reporte: ni el
   // encabezado de bienvenida ni los ajustes, que aparecían un momento antes del
   // reporte. Con el aviso abierto por su enlace, se espera hasta tenerlo entero.
@@ -1325,7 +1483,7 @@ export default function CampuUpdates() {
             ["active", "partial"].includes(status.status)))));
   return (
     <div className="campu-updates">
-      {!simple && !loadingReport && (
+      {!simple && !locked && !loadingReport && (
       <header className="campu-heading">
         <img
           src="/assets/campu/campu-wave-v2-192.webp"
@@ -1424,7 +1582,7 @@ export default function CampuUpdates() {
                     onStatus={(next) => setStatus((st: any) => ({ ...st, outlook: next }))}
                     local={outlookLocal}
                     onLocal={setOutlookLocal}
-                    university={session?.university?.shortName}
+                    university={session?.university?.shortName ?? undefined}
                   />
                 )}
               />
@@ -1469,19 +1627,22 @@ export default function CampuUpdates() {
                   calendarConnected={Boolean(status.calendarUrl)}
                 />
               )}
+              {locked && (
+                <Paused
+                  view={view}
+                  hasPlus={session?.plan === "plus"}
+                  state={status.available ? status.status : null}
+                  university={session?.university?.shortName ?? undefined}
+                  notices={notices}
+                />
+              )}
               {showDetail && (
               <>
-              {!status.available && (
-                <p className="campu-alert">
-                  Tu calendario necesita Campus Plus y tu conexión UPC
-                  activa.
-                </p>
-              )}
-              {!simple && context?.upcoming && (
+              {!simple && context?.upcoming && (!locked || view === "entregas") && (
                 <WeekView key={weekKey(context.upcoming)} upcoming={context.upcoming} today={limaDay(Date.now())} evidence={context.evidence ?? []} />
               )}
-              {!simple && context?.upcoming && calendarSync}
-              {!simple && <ChangesCard events={events} />}
+              {!simple && !locked && context?.upcoming && calendarSync}
+              {!simple && !locked && <ChangesCard events={events} />}
                 {!(quiet) && (
                 <section className="campu-card">
                   {/* Arriba ya están los últimos: aquí va el historial completo. */}

@@ -110,6 +110,12 @@ import WhatsAppStrip from '../../../components/WhatsAppStrip.astro';
     margin: 12px auto 0;
     box-sizing: content-box;
   }
+  /* Mientras carga se ven solo los huecos: WhatsApp no se asoma antes de saber qué toca. */
+  .novedades-layout:has(.campu-loading) .novedades-strip,
+  .novedades-layout:has(.campu-loading) .novedades-cal,
+  .novedades-layout:has(.campu-loading) .novedades-extra {
+    display: none;
+  }
   /* En la portada solo van las entregas: los canales de aviso están tras la campana. */
   .novedades-layout:has(.campu-home[data-view="entregas"]) .novedades-strip,
   .novedades-layout:has(.campu-home[data-view="entregas"]) .novedades-main > .novedades-cal,

@@ -550,6 +550,56 @@
 .campu-home + * {
   margin-top: 28px;
 }
+/* Sin poder revisar, todo va en la misma columna que el mensaje. */
+.campu-updates:has([data-kind]) > * {
+  max-width: 640px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.campu-buddy {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 260px;
+  max-width: 100%;
+  height: 150px;
+  margin: -8px auto 0;
+  touch-action: pan-y;
+}
+.campu-buddy canvas,
+.campu-buddy video,
+.campu-buddy img[width="260"] {
+  width: 260px;
+  height: 150px;
+}
+[data-kind] {
+  text-align: center;
+}
+.campu-updates [data-kind] .campu-second {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 8px;
+  border-radius: 16px;
+  background: #fff;
+  color: #0b4f82;
+  box-shadow: inset 0 0 0 2px #bfe3f4, 0 5px 0 #a9d3e8;
+  font-weight: 700;
+  text-decoration: none;
+}
+.campu-updates [data-kind] .campu-second:active {
+  transform: translateY(3px);
+  box-shadow: inset 0 0 0 2px #bfe3f4, 0 2px 0 #a9d3e8;
+}
+.campu-updates [data-kind] .campu-second:focus-visible {
+  outline: 3px solid #087082;
+  outline-offset: 3px;
+}
+[data-kind] .app-button + .campu-muted {
+  margin-top: 12px;
+}
 
 .campu-week-list {
   list-style: none;
@@ -1293,6 +1343,20 @@
 }
 .campu-updates .campu-channel:focus-visible {
   outline: 3px solid var(--app-link, #087082);
+}
+.campu-updates .campu-channels > .campu-channel:last-child {
+  border-bottom: 0;
+}
+.campu-updates .campu-channel {
+  padding: 10px 0;
+}
+.campu-updates a.campu-channel strong {
+  color: var(--app-ink, #102a3a);
+}
+.campu-channel-go {
+  flex: none;
+  font-size: 24px;
+  color: var(--app-muted, #5b7787);
 }
 .campu-channel-icon {
   display: grid;

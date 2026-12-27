@@ -10,7 +10,10 @@ import AppShell from '../../../layouts/AppShell.astro';
         <input class="pf-buscar" type="text" data-pf-uni maxlength="160" placeholder="Tu universidad" aria-label="Universidad" autocomplete="off">
         <ul class="pf-unis" data-pf-unis hidden></ul>
       </div>
-      <input class="pf-buscar" type="search" data-pf-buscar maxlength="100" placeholder="Nombre del profe o curso" aria-label="Buscar profe o curso" autocomplete="off">
+      <div class="pf-busqueda">
+        <input class="pf-buscar" type="search" data-pf-buscar maxlength="100" placeholder="Nombre del profe o curso" aria-label="Buscar profe o curso" autocomplete="off">
+        <ul class="pf-unis" data-pf-sugerencias hidden></ul>
+      </div>
       <a class="app-button" href="/app/profesores/resena/" data-pf-escribir>Escribir una reseña</a>
     </div>
     <p class="pf-estado" data-pf-estado role="status">Buscando profes…</p>
@@ -26,8 +29,10 @@ import AppShell from '../../../layouts/AppShell.astro';
   .pf [hidden]{display:none!important}
   .pf h1,.pf h2{margin:0;font-size:32px;line-height:1.15;overflow-wrap:anywhere}
   .pf-lista{display:grid;gap:14px}
-  .pf-unis{display:grid;gap:2px;margin:8px 0 0;padding:6px;list-style:none;background:var(--app-paper);border-radius:18px;box-shadow:var(--app-card-shadow)}
+  .pf-uni,.pf-busqueda{position:relative}
+  .pf-unis{position:absolute;z-index:6;left:0;right:0;top:100%;max-height:min(360px,50vh);overflow-y:auto;display:grid;gap:2px;margin:8px 0 0;padding:6px;list-style:none;background:var(--app-paper);border-radius:18px;box-shadow:var(--app-card-shadow)}
   .pf-unis button{width:100%;min-height:48px;padding:10px 12px;border:0;border-radius:12px;background:none;color:var(--app-ink);font:inherit;text-align:left;cursor:pointer}
+  .pf-unis small{display:block;color:var(--app-muted);font-size:13px}
   .pf-unis button:hover,.pf-unis button:focus-visible{background:var(--app-sky-pale)}
   .pf-buscar{min-height:54px;border:0;border-radius:18px;background:var(--app-paper);color:var(--app-ink);box-shadow:var(--app-card-shadow);padding:0 16px;font:inherit;font-size:17px}
   .pf-buscar{width:100%;box-sizing:border-box}
@@ -70,6 +75,9 @@ import AppShell from '../../../layouts/AppShell.astro';
     const label = () => chosen.shortName || chosen.name;
     const universities = async () => catalog ??= ((await (await fetch('/api/app/universities/', { credentials: 'same-origin', signal: AbortSignal.timeout(10000) })).json()).universities as unknown[]).filter(validReviewUniversityChoice);
 
+    const suggestions = $('[data-pf-sugerencias]');
+    const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
     const el = (tag: string, text = '', className = '') => {
       const node = document.createElement(tag);
       node.textContent = text;
@@ -100,6 +108,47 @@ import AppShell from '../../../layouts/AppShell.astro';
       return box;
     });
 
+    const option = (text: string, pick: () => void, hint = '') => {
+      const button = el('button', text) as HTMLButtonElement;
+      button.type = 'button';
+      if (hint) button.append(el('small', hint));
+      button.addEventListener('click', pick);
+      const item = el('li');
+      item.append(button);
+      return item;
+    };
+    // Flechas para moverse, Escape para cerrar. El clic no le quita el foco al campo antes de elegir.
+    const autocomplete = (input: HTMLInputElement, list: HTMLElement) => {
+      list.addEventListener('mousedown', (event) => event.preventDefault());
+      input.parentElement!.addEventListener('keydown', (event) => {
+        if (list.hidden) return;
+        const options = [...list.querySelectorAll('button')];
+        const at = options.indexOf(document.activeElement as HTMLButtonElement);
+        if (event.key === 'Escape') { event.preventDefault(); input.focus(); list.hidden = true; }
+        else if (event.key === 'ArrowDown') { event.preventDefault(); options[Math.min(at + 1, options.length - 1)]?.focus(); }
+        else if (event.key === 'ArrowUp' && at >= 0) { event.preventDefault(); (at ? options[at - 1] : input).focus(); }
+        else if (event.key === 'Enter' && at < 0) { event.preventDefault(); options[0]?.click(); }
+      });
+    };
+    const visit = (professor: string) => {
+      suggestions.hidden = true;
+      history.pushState({ pf: true }, '', `?${new URLSearchParams({ u: slug()!, p: professor })}`);
+      void open(professor);
+    };
+    // Cursos y profes que calzan con lo escrito, sacados de la misma búsqueda.
+    const suggestSearch = (professors: Row[]) => {
+      const typed = plain(search.value);
+      if (typed.length < 2 || !search.parentElement!.contains(document.activeElement)) return void (suggestions.hidden = true);
+      const words = typed.split(/\s+/);
+      const matches = (text: string) => words.every(word => plain(text).includes(word));
+      const courses = [...new Set(professors.flatMap(p => p.courses ?? []))].filter(name => matches(name) && plain(name) !== typed).slice(0, 3);
+      suggestions.replaceChildren(
+        ...courses.map(name => option(name, () => { search.value = name; suggestions.hidden = true; search.focus(); void load(1); }, 'Curso')),
+        ...professors.slice(0, 5).map(p => option(p.name, () => visit(p.slug), (p.courses ?? []).slice(0, 2).join(' · ') || 'Profe')),
+      );
+      suggestions.hidden = !suggestions.children.length;
+    };
+
     async function load(next: number) {
       const current = ++turn;
       status.textContent = 'Buscando profes…';
@@ -124,14 +173,12 @@ import AppShell from '../../../layouts/AppShell.astro';
           const rating = professor.publicAverageRating;
           button.append(el('b', professor.name), el('span', (professor.courses ?? []).slice(0, 2).join(' · ')),
             el('span', count ? `${count} ${count === 1 ? 'reseña' : 'reseñas'}${rating == null ? '' : ` · ${rating} de 10`}` : 'Sin reseñas todavía'));
-          button.addEventListener('click', () => {
-            history.pushState({ pf: true }, '', `?${new URLSearchParams({ u: slug()!, p: professor.slug })}`);
-            void open(professor.slug);
-          });
+          button.addEventListener('click', () => visit(professor.slug));
           const item = el('li');
           item.append(button);
           rows.append(item);
         }
+        if (next === 1) suggestSearch(data.professors);
         status.className = 'pf-estado';
         status.textContent = rows.children.length ? '' : 'No encontramos a nadie con esa búsqueda. Puedes agregarlo al dejar tu reseña.';
         write.href = reviewLink(rows.children.length ? undefined : search.value.trim());
@@ -213,40 +260,49 @@ import AppShell from '../../../layouts/AppShell.astro';
       chosen = choice;
       uni.value = label();
       unis.hidden = true;
+      suggestions.hidden = true;
       write.href = reviewLink();
       void load(1);
     };
-    const suggest = async () => {
-      const typed = uni.value.replace(/\s+/g, ' ').trim();
-      if (typed.length < 2) return void (unis.hidden = true);
-      const found = (await universities().catch(() => [])).filter((u) => reviewUniversitySearchMatches(u, typed)).slice(0, 6);
-      if (typed !== uni.value.replace(/\s+/g, ' ').trim()) return;
-      const options = found.map((u) => ({ text: u.shortName && u.shortName !== u.name ? `${u.name} (${u.shortName})` : u.name, choice: u }));
-      if (validReviewUniversityChoice({ name: typed }) && !found.some((u) => reviewUniversitySearchMatches(u, typed, true))) options.push({ text: `Usar «${typed}»`, choice: { name: typed } });
-      unis.replaceChildren(...options.map(({ text, choice }) => {
-        const button = el('button', text) as HTMLButtonElement;
-        button.type = 'button';
-        button.addEventListener('click', () => choose(choice));
-        const item = el('li');
-        item.append(button);
-        return item;
-      }));
+    const suggest = async (typed: string) => {
+      // Sin escribir nada ya se ofrecen las que tienen lista de profes.
+      const found = typed.length < 2 ? ([...PROFESSOR_UNIVERSITIES] as ReviewUniversityChoice[])
+        : (await universities().catch(() => [])).filter((u) => reviewUniversitySearchMatches(u, typed)).slice(0, 6);
+      if (document.activeElement !== uni || (typed && typed !== uni.value.replace(/\s+/g, ' ').trim())) return;
+      const options = found.map((u) => option(u.shortName && u.shortName !== u.name ? `${u.name} (${u.shortName})` : u.name, () => choose(u)));
+      if (typed.length >= 2 && validReviewUniversityChoice({ name: typed }) && !found.some((u) => reviewUniversitySearchMatches(u, typed, true))) {
+        options.push(option(`Usar «${typed}»`, () => choose({ name: typed })));
+      }
+      unis.replaceChildren(...options);
       unis.hidden = !options.length;
     };
-    uni.addEventListener('input', () => void suggest());
-    uni.addEventListener('focus', () => uni.select());
+    uni.addEventListener('input', () => void suggest(uni.value.replace(/\s+/g, ' ').trim()));
+    uni.addEventListener('focus', () => { uni.select(); void suggest(''); });
+    uni.addEventListener('click', () => { if (unis.hidden) void suggest(''); });
+    // Safari deshace la selección al soltar el clic; así lo que se escribe reemplaza a la universidad.
+    uni.addEventListener('mouseup', (event) => event.preventDefault());
     // Salir sin elegir deja la universidad que estaba.
     $('.pf-uni').addEventListener('focusout', (event) => {
       if ((event.currentTarget as HTMLElement).contains(event.relatedTarget as Node)) return;
       unis.hidden = true;
       uni.value = label();
     });
-    search.addEventListener('input', () => { window.clearTimeout(timer); timer = window.setTimeout(() => void load(1), 300); });
+    $('.pf-busqueda').addEventListener('focusout', (event) => {
+      if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node)) suggestions.hidden = true;
+    });
+    autocomplete(uni, unis);
+    autocomplete(search, suggestions);
+    search.addEventListener('input', () => {
+      window.clearTimeout(timer);
+      suggestions.hidden = true;
+      timer = window.setTimeout(() => void load(1), 300);
+    });
     more.addEventListener('click', () => void load(page + 1));
     retry.addEventListener('click', () => again());
     window.addEventListener('popstate', route);
 
     // La lista empieza en la universidad de la cuenta, si está en el catálogo.
+    if (!new URLSearchParams(location.search).get('p')) { rows.replaceChildren(...waiting(4)); status.className = 'app-sr-only'; }
     void (async () => {
       try {
         const session = await (await fetch('/api/app/session/', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(6000) })).json();

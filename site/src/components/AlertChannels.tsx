@@ -82,19 +82,25 @@ export default function AlertChannels({
   push,
   onPush,
   children,
+  emailLocked,
 }: {
-  email: boolean;
-  onEmail: () => void;
-  push: boolean;
+  /** Correo que aún no se puede activar: la fila se ve, dice qué falta y lleva a resolverlo. */
+  emailLocked?: { note: string; href?: string };
+  email?: boolean;
+  /** Sin acceso no se ofrecen correo ni notificaciones: el servidor no los guardaría. */
+  onEmail?: () => void;
+  push?: boolean;
   /** Sin avisos en el equipo disponibles, la fila no se muestra. */
   onPush?: () => void;
   children?: ReactNode;
 }) {
   const whatsapp = useWhatsApp();
   const on = whatsapp === "on";
+  if (!onEmail && !emailLocked && !onPush && !whatsapp && !children) return null;
   return (
     <section className="campu-channels" aria-label="Dónde te aviso">
       <h2>¿Dónde te aviso?</h2>
+      {onEmail && (
       <button type="button" className="campu-channel" role="switch" aria-checked={email} onClick={onEmail}>
         <span className="campu-channel-icon" aria-hidden="true">
           <svg viewBox="0 0 48 48">
@@ -109,6 +115,27 @@ export default function AlertChannels({
         </span>
         <span className="campu-switch" aria-hidden="true" />
       </button>
+      )}
+      {emailLocked &&
+        (() => {
+          const Row = emailLocked.href ? "a" : "div";
+          return (
+            <Row className="campu-channel" href={emailLocked.href}>
+              <span className="campu-channel-icon" aria-hidden="true">
+                <svg viewBox="0 0 48 48">
+                  <rect x="4" y="9" width="40" height="30" rx="8" fill="#0b2e4f" />
+                  <path d="M10 17l14 11 14-11" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+                  <circle cx="39" cy="12" r="7" fill="#ffcc33" />
+                </svg>
+              </span>
+              <span className="campu-channel-text">
+                <strong>Correo</strong>
+                <small>{emailLocked.note}</small>
+              </span>
+              {emailLocked.href && <span className="campu-channel-go" aria-hidden="true">›</span>}
+            </Row>
+          );
+        })()}
       {onPush && (
         <button type="button" className="campu-channel" role="switch" aria-checked={push} onClick={onPush}>
           <span className="campu-channel-icon" aria-hidden="true">
