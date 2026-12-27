@@ -148,28 +148,34 @@ function mount(){
     const phase=subscription?(state.subscriptionState??phaseFromDate(subscription.activeUntil)):'none';
     // Plus por rol (cortesía o admin): el mes pagado no es lo que da el acceso, así que nunca «vence pronto» ni se renueva.
     const byRole=state.planByRole===true&&state.currentPlan==='plus';
+    // Sin un mes vigente que mostrar, el plan de la cuenta usa la misma tarjeta y los mismos planes.
+    const roleOnly=byRole&&(phase==='none'||phase==='expired')&&!savedCredit;
     const badge=find('sub-badge');
-    badge.textContent=phase==='reserved'?(savedCredit?'Mes guardado':'Reservado'):phase==='expired'?'Plus vencido':phase==='expiring'&&!byRole?'Vence pronto':phase==='active'||phase==='expiring'?'Activo':'';badge.hidden=phase==='none';
-    badge.dataset.tone=phase==='expiring'&&!byRole?'soon':phase==='expired'||phase==='none'?'ended':'ok';
-    text('sub-name',phase==='expired'||phase==='none'?'Campus Free':'Campus Plus');
+    badge.textContent=roleOnly?'Activo':phase==='reserved'?(savedCredit?'Mes guardado':'Reservado'):phase==='expired'?'Plus vencido':phase==='expiring'&&!byRole?'Vence pronto':phase==='active'||phase==='expiring'?'Activo':'';badge.hidden=phase==='none'&&!roleOnly;
+    badge.dataset.tone=roleOnly?'ok':phase==='expiring'&&!byRole?'soon':phase==='expired'||phase==='none'?'ended':'ok';
+    text('sub-name',!roleOnly&&(phase==='expired'||phase==='none')?'Campus Free':'Campus Plus');
     text('sub-until-label',phase==='reserved'?'Tu mes guardado':byRole?'Mes pagado hasta':'Vigente hasta');
     text('sub-until',phase==='reserved'&&savedCredit?'Sin fecha de vencimiento':subscription?date(subscription.activeUntil):'Sin mes activo');
     text('sub-renewal',byRole?'No la necesitas':subscription&&Number.isFinite(subscription.renewalCents)?`${money(subscription.renewalCents,subscription.currency)} por 30 días`:'');
     const notice=`Te avisaremos${email?` a ${email}`:''} antes de que venza.`;
     facts.hidden=phase==='none'||phase==='expired';
-    text('sub-rule',phase==='reserved'?(savedCredit?'Tú eliges cuándo empiezan tus 30 días. No necesitas pagar otra vez.':state.reservation?.startsAt?reservedCopy(state.reservation):'Tu mes de verano todavía no empieza. No se renueva solo.'):byRole&&(phase==='active'||phase==='expiring')?'Tu acceso a Campus Plus viene de tu tipo de cuenta y no vence con este mes. No necesitas renovar y no te enviaremos avisos de vencimiento.'
+    text('sub-rule',roleOnly?'Lo tienes por tu tipo de cuenta. No tienes que pagar nada.':phase==='reserved'?(savedCredit?'Tú eliges cuándo empiezan tus 30 días. No necesitas pagar otra vez.':state.reservation?.startsAt?reservedCopy(state.reservation):'Tu mes de verano todavía no empieza. No se renueva solo.'):byRole&&(phase==='active'||phase==='expiring')?'Tu acceso a Campus Plus viene de tu tipo de cuenta y no vence con este mes. No necesitas renovar y no te enviaremos avisos de vencimiento.'
       :phase==='active'?`No se renueva solo. ${state.renewableFrom?`Podrás renovar desde el ${date(state.renewableFrom)} y los días se suman a los que te quedan. `:''}${notice}`
       :phase==='expiring'&&manualActivation?(lastView==='pending'?'Tu renovación está en revisión.':`Ya puedes renovar. Al confirmar el pago tendrás una semana gratis y podrás activar tus 30 días cuando quieras. ${notice}`)
       :phase==='expiring'&&lastView==='pending'?`Tu renovación está en revisión; los 30 días se suman cuando la confirmemos. ${notice}`
       :phase==='expiring'?`Ya puedes renovar: los 30 días nuevos se suman a los que te quedan. Si no renuevas, vuelves a Campus Free. ${notice}`
       :phase==='expired'?`Tu Plus venció el ${date(subscription!.activeUntil)} y tu cuenta volvió a Campus Free.`:'Todavía no tienes un mes de Plus pagado.');
-    find('sub-actions').hidden=state.currentPlan!=='plus'||!subscription;
+    find('sub-actions').hidden=state.currentPlan!=='plus'||(!subscription&&!roleOnly);
     // Planes a la vista. Nada se renueva solo: bajar es dejar que termine el mes.
     const paid=!byRole&&lastView!=='pending'&&(phase==='active'||phase==='expiring');
     const free=lastView==='ready'&&state.currentPlan!=='plus';
-    find('cards').hidden=!paid&&!free;
-    find('card-plus').hidden=!paid;
+    const roleCards=byRole&&lastView==='active'&&!savedCredit;
+    find('cards').hidden=!paid&&!free&&!roleCards;
+    find('card-plus').hidden=!paid&&!roleCards;
     find('change-free').hidden=!paid;
+    // Con los planes a la vista, el precio ya está en su tarjeta.
+    const heading=root.querySelector<HTMLElement>('.app-page-heading [data-plus-price]');
+    if(heading&&(paid||roleCards))heading.hidden=true;
     find('card-free-current').hidden=!free;
     const currency=subscription?.currency??state.currency??'PEN';
     text('card-zero',money(0,currency));
@@ -198,7 +204,7 @@ function mount(){
     find('history-panel').hidden=history.length===0;
     // Without a paid month the action panel already says what to do: no empty plan card.
     // Con Plus por rol, un mes vencido no se muestra: diría «volvió a Campus Free» a quien sigue en Plus.
-    panel.hidden=!subscription||(phase==='expired'&&state.currentPlan==='plus')||Boolean(savedCredit)&&phase==='reserved';
+    panel.hidden=!(roleOnly&&lastView==='active')&&(!subscription||(phase==='expired'&&state.currentPlan==='plus')||Boolean(savedCredit)&&phase==='reserved');
   }
   // Reintentar una lectura si se cortó la red. Nunca repetir una orden ni la activación de un mes.
   async function readWithRetry<T>(read:()=>Promise<T>):Promise<T>{
