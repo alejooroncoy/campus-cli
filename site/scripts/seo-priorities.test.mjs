@@ -89,7 +89,11 @@ const universities={
   continental:{passing:'10.5',host:'ucontinental.edu.pe',average:'14,00',needed:'10,75'},
   usil:{passing:'11',host:'files.usil.edu.pe',average:'10,30',needed:'9,50',unrounded:'10,50'},
   usmp:{passing:'11',host:'usmp.edu.pe',average:'13,00',needed:'11,00',unrounded:'12,67',sources:2},
+  unicesar:{passing:'3',host:'www.unicesar.edu.co',average:'3,30',needed:'3,25',unrounded:'3,38',from:'2.95',title:'Calculadora de notas Universidad Popular del Cesar (UPC) | Campus'},
 };
+test('home links to the calculator',async()=>{
+  assert.equal(load(await built('index.html'))('footer a[href="/herramientas/promedio-ponderado/"]').length,1);
+});
 test('university calculators cite their regulation, solve their own example and link to each other',async()=>{
   const base='/herramientas/promedio-ponderado/',sitemap=await built('sitemap-0.xml'),seen=new Set();
   const main=load(await built(`${base.slice(1)}index.html`));
@@ -99,23 +103,26 @@ test('university calculators cite their regulation, solve their own example and 
     assert.equal($('link[rel=canonical]').attr('href'),url);
     assert.ok(sitemap.includes(`<loc>${url}</loc>`),`${slug} in sitemap`);
     assert.equal($('h1').length,1);
+    if(expected.title)assert.equal($('title').text(),expected.title);
+    else assert.match($('title').text(),/^Calculadora de notas .+: promedio ponderado y nota mínima \| Campus$/);
+    assert.equal($('[data-grade-scale] option[selected]').attr('value'),slug==='unicesar'?'0-5':'0-20');
     assert.equal($('[data-calculator]').attr('data-passing'),expected.passing);
     assert.equal($('[data-target] input').attr('value'),expected.passing);
     const links=$('[data-official-source] a').toArray().map(link=>new URL($(link).attr('href')).host);
     assert.deepEqual(links,Array(expected.sources??1).fill(expected.host));
-    const rows=$('[data-example-credits] tbody tr').toArray().map(row=>$(row).find('td').toArray().map(cell=>Number($(cell).text())));
-    for(const [grade,credits,product] of rows)assert.equal(grade*credits,product);
+    const rows=$('[data-example-credits] tbody tr').toArray().map(row=>$(row).find('td').toArray().map(cell=>Number($(cell).text().replace(',','.'))));
+    for(const [grade,credits,product] of rows)assert.ok(Math.abs(grade*credits-product)<1e-9);
     const average=rows.reduce((sum,row)=>sum+row[2],0)/rows.reduce((sum,row)=>sum+row[1],0);
     assert.equal(average.toFixed(2).replace('.',','),expected.average);
     const example=$('[data-example-needed]').text();
     assert.ok(example.includes(`= ${expected.needed}.`),example);
     if(expected.unrounded)assert.ok(example.includes(`Sin ese redondeo necesitarías ${expected.unrounded}.`),example);
     else assert.doesNotMatch(example,/redondeo necesitarías/);
-    assert.equal($('[data-calculator]').attr('data-rounds-from'),expected.unrounded?String(Number(expected.passing)-0.5):undefined);
+    assert.equal($('[data-calculator]').attr('data-rounds-from'),expected.from??(expected.unrounded?String(Number(expected.passing)-0.5):undefined));
     for(const text of [$('title').text(),$('meta[name=description]').attr('content'),$('[data-example-needed]').text()]){assert.ok(!seen.has(text),text);seen.add(text);}
     assert.ok($(`main a[href="${base}"]`).length,'links to the main calculator');
     assert.ok(main(`main a[href="${base}${slug}/"]`).length,'linked from the main calculator');
-    assert.equal($('[data-caution]').length,slug==='usmp'?1:0,'only an old source carries a warning');
+    assert.equal($('[data-caution]').length,['usmp','unicesar'].includes(slug)?1:0,'only an old or incomplete source carries a warning');
     for(const other of Object.keys(universities))assert.equal($(`main a[href="${base}${other}/"]`).length,other===slug?0:1);
   }
 });

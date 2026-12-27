@@ -66,7 +66,7 @@ test('the grade shown with a confirmed rounding never falls short and is never a
 });
 
 test('where each grade is rounded too, says from which grade the last evaluation is enough', () => {
-  const eachGrade = { ...usil, eachGrade: true };
+  const eachGrade = { ...usil, eachGrade: 1 };
   const lower = gradeNeeded(14 * 20 + 11 * 30, 50, 11, undefined, eachGrade);
   assert.equal(lower.value, '8.80');
   assert.match(lower.text, /si te falta solo una necesitas al menos 8\.5, que cuenta como 9\.$/);
@@ -80,5 +80,19 @@ test('where each grade is rounded too, says from which grade the last evaluation
     const final = whole => (grade * weight + whole * (100 - weight)) / 100;
     assert.ok(final(enough + 0.5) >= 10.5 - 1e-9, `${grade} en ${weight} %`);
     assert.ok(final(enough - 0.5) < 10.5, `${grade} en ${weight} %`);
+  }
+});
+
+test('rounding to tenths on the 0 to 5 scale', () => {
+  const unicesar = { name: 'la Unicesar', from: 2.95, eachGrade: 0.1 }, scale = { min: 0, max: 5 };
+  const { value, text } = gradeNeeded(2.5 * 30 + 3 * 30, 60, 3, scale, unicesar);
+  assert.equal(value, '3.25');
+  assert.match(text, /llegar a 2\.95, que la Unicesar sube a 3\. .*al menos 3\.25, que cuenta como 3\.3\.$/);
+  for (let tenths = 15; tenths <= 40; tenths++) for (const weight of [30, 60, 70]) {
+    const grade = tenths / 10, counted = Number(gradeNeeded(grade * weight, weight, 3, scale, unicesar).text.match(/que cuenta como ([\d.]+)\.$/)?.[1]);
+    if (!counted) continue;
+    const final = last => (grade * weight + last * (100 - weight)) / 100;
+    assert.ok(final(counted) >= 2.95 - 1e-9, `${grade} en ${weight} %`);
+    assert.ok(final(counted - 0.1) < 2.95, `${grade} en ${weight} %`);
   }
 });
