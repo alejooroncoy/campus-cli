@@ -61,7 +61,7 @@ function mount(){
     text('flow-kicker',resuming?'PAGO SIN TERMINAR':order.flowCard?'PAGO ÚNICO':'PAGO CON QR');
     text('flow-title',resuming?'Termina tu pago.':order.flowCard?'Paga con tarjeta.':'Paga con Yape o Plin.');
     text('flow-link',order.flowCard?'Ir a pagar con tarjeta':'Ir a pagar por QR');
-    find('flow-fallback').hidden=(!order.startsAt&&!order.manualActivation)||order.flowCard===true;
+    find('flow-fallback').hidden=order.flowCard===true;
     const instructions=order.flowCard
       ? 'Ingresa tu tarjeta en Flow. Es un pago único, sin renovación automática.'
       : 'En Flow verás el QR para pagar con Yape o Plin.';
@@ -96,7 +96,7 @@ function mount(){
   const checkoutButtons=root.querySelectorAll<HTMLButtonElement>('[data-plus-checkout],[data-plus-checkout-card],[data-plus-checkout-qr],[data-plus-renew],[data-plus-renew-qr],[data-plus-renew-card],[data-plus-retry],[data-plus-flow-resume]');
   /** Las reservas y el pago con tarjeta muestran el monto antes de abrir Flow. */
   async function checkout(origin:'offer'|'other'|'resume'='other',payment?:'card'|'qr'|'transfer'){
-    const resume=origin==='resume',direct=origin==='offer'&&lastView==='ready'&&readyQr&&!reserve&&!payment&&!manualActivation;
+    const resume=origin==='resume',direct=origin==='offer'&&lastView==='ready'&&readyQr&&!reserve&&!payment;
     if(busy)return;busy=true;checkoutButtons.forEach(b=>b.disabled=true);message(resume?'Abriendo tu pago…':'Comprobando tu precio…',false,true);
     surveyFor('payment');
     track('campus_plus_checkout_started',{plus_step:lastView});
@@ -253,7 +253,7 @@ function mount(){
       if(quoted)reserve=asProgram(quoted.program);
       // Renewing is offered only from the active branch below; any other state starts without it.
       const transferAllowed = state.transferAvailable !== false && state.currency !== 'USD';
-      const offerQr=!quoted&&transferAllowed&&(manualActivation ? state.savedMonthQrAvailable===true : Boolean(reserve)&&state.reservationQrAvailable===true);
+      const offerQr=!quoted&&transferAllowed&&state.savedMonthQrAvailable===true;
       find('renew').hidden=true;find('renew-qr').hidden=true;find('renew-card').hidden=true;
       if(!pendingFlow){flowLink.removeAttribute('href');flowLink.hidden=true;}
       if(pending){text('pending-copy',hasSavedMonth(pending)?'Recibimos tu comprobante. Al confirmar el abono tendrás la semana gratis y tu mes guardado; no hace falta pagar ni enviarlo otra vez.':pending.startsAt?'Recibimos tu comprobante. Al confirmar el abono tu reserva queda pagada y tu mes empieza en la fecha de inicio; no hace falta pagar ni enviarlo otra vez.':'Recibimos tu comprobante. Al confirmar el abono se activa tu Plus; no hace falta pagar ni enviarlo otra vez.');show('pending');message();track('campus_plus_status_viewed',{plus_status:'payment_review',is_test:pending.isTest===true});}

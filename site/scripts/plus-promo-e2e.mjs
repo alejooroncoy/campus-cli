@@ -10,7 +10,7 @@ import {chromium} from 'playwright';
 // Solo para cuentas Free a las que el servidor les cobraría el precio de la oferta, mientras dure.
 // Usa el sitio compilado (dist); la API de Campus se simula.
 const NOW = Date.parse('2026-12-09T15:00:00Z');
-const promoConfig = {enabled:true,ordersAvailable:true,monthlyPriceCents:1500,firstMonthCents:1000,manualActivation:true,trialDays:7};
+const promoConfig = {enabled:true,ordersAvailable:true,monthlyPriceCents:1500,firstMonthCents:1000,manualActivation:false,trialDays:0};
 const freeSession = {authenticated:true, email:'fixture@example.test', analyticsId:'fixture-analytics', plan:'free', aiReady:true, universityConfirmed:true,
   university:{id:1, name:'Universidad Peruana de Ciencias Aplicadas', shortName:'UPC'}, profesAvailable:true, usage:{remaining:10, limit:10, period:'trial'}};
 const freeState = {orders:[], currentPlan:'free', subscription:null, firstMonthCents:1000, blocked:false, unavailable:false, eligible:true, admin:false, enabled:true, flowAvailable:true};
@@ -18,17 +18,17 @@ const freeState = {orders:[], currentPlan:'free', subscription:null, firstMonthC
 // Reglas sin navegador.
 const bundled = await build({entryPoints:[fileURLToPath(new URL('../src/scripts/plus-promo-rules.ts', import.meta.url))], bundle:true, format:'esm', platform:'node', write:false});
 const {promoOffer, promoDismissed, dismissValue, PROMO_DISMISS_KEY} = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
-const offer = 'Paga S/10, recibe una semana gratis y activa tu mes cuando quieras';
+const offer = 'Un mes de Plus por S/10';
 const copyOf = (session, config, state, now = NOW) => promoOffer(session, config, state, now)?.copy ?? null;
 assert.deepEqual(promoOffer(freeSession, promoConfig, freeState, NOW), {copy:offer,price:'S/10',amountCents:1000});
 assert.equal(copyOf({...freeSession, plan:'plus'}, promoConfig, freeState), null, 'Quien ya tiene Plus no ve la oferta');
 assert.equal(copyOf(freeSession, promoConfig, {...freeState, currentPlan:'plus'}), null);
 assert.equal(copyOf({authenticated:false}, promoConfig, freeState), null, 'Sin cuenta, la oferta vive en la home y en /app/plus/');
-assert.match(copyOf(freeSession,promoConfig,{...freeState,firstMonthCents:1500}),/Paga S\/15/);
+assert.match(copyOf(freeSession,promoConfig,{...freeState,firstMonthCents:1500}),/por S\/15/);
 assert.equal(copyOf(freeSession,promoConfig,{...freeState,savedMonths:[{id:'saved'}]}),null,'Un mes guardado no necesita otro pago');
 assert.equal(copyOf(freeSession, promoConfig, {...freeState, firstMonthCents:undefined}), null, 'Sin el precio del servidor no se anuncia la oferta');
 const charged = promoOffer(freeSession, promoConfig, {...freeState, firstMonthCents:750}, NOW);
-assert.deepEqual([charged.copy, charged.price], ['Paga S/7.50, recibe una semana gratis y activa tu mes cuando quieras', 'S/7.50'], 'Se anuncia lo que cobraría el checkout, no el precio general');
+assert.deepEqual([charged.copy, charged.price], ['Un mes de Plus por S/7.50', 'S/7.50'], 'Se anuncia lo que cobraría el checkout, no el precio general');
 assert.equal(copyOf(freeSession, {...promoConfig, ordersAvailable:false}, freeState), null, 'Con los pagos caídos no se invita a pagar');
 assert.equal(copyOf(freeSession, promoConfig, {...freeState, blocked:true}), null);
 assert.equal(copyOf({...freeSession, accessBlocked:true}, promoConfig, freeState), null);
@@ -38,8 +38,10 @@ assert.equal(copyOf(freeSession, promoConfig, {...freeState, enabled:false}), nu
 assert.equal(copyOf(freeSession, promoConfig, {...freeState, eligible:false}), null, 'Sin universidad confirmada /app/plus/ no cobra: no se le ofrece');
 assert.equal(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'payment_review'}]}), null, 'Un pago en revisión no recibe otra invitación a pagar');
 assert.equal(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'quoted', paymentMethod:'flow'}]}), null, 'Un QR abierto se retoma en /app/plus/, no con otra oferta');
-assert.equal(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'quoted'}]}), null, 'Una cotización anterior por transferencia no recibe la promesa de la semana gratis');
-assert.equal(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'quoted', manualActivation:true}]}), offer, 'Una cotización con mes guardado sí puede ver la oferta');
+assert.equal(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'quoted'}]}), offer, 'Una cotización por transferencia se retoma en /app/plus/');
+assert.match(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'quoted', amountCents:1500, expiresAt:new Date(NOW + 60000).toISOString()}]}), /por S\/15/, 'Se anuncia el precio de la cotización abierta, que es el que se cobra');
+assert.equal(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'quoted', amountCents:1500, expiresAt:new Date(NOW - 60000).toISOString()}]}), offer, 'Una cotización vencida no fija el precio');
+assert.equal(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'quoted', manualActivation:true}]}), offer, 'Una cotización anterior con mes guardado sigue viendo la oferta');
 assert.equal(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'expired', paymentMethod:'flow'}]}), offer, 'Un QR vencido no impide volver a ofrecerla');
 const saved = owner => ({getItem:() => dismissValue(owner, NOW - 1000)});
 assert.equal(promoDismissed(saved('a'), 'a', NOW), true);
@@ -93,7 +95,7 @@ try {
     for (const path of ['/app/novedades/', '/app/perfil/']) {
       const {context, page, errors} = await open(width, path);
       await banner(page).waitFor({state:'visible', timeout:15000});
-      assert.match(await banner(page).innerText(), /Paga S\/10, recibe una semana gratis y activa tu mes cuando quieras\./, `${path} ${width}px: oferta con el precio del servidor`);
+      assert.match(await banner(page).innerText(), /Un mes de Plus por S\/10\./, `${path} ${width}px: oferta con el precio del servidor`);
       assert.equal(/Pagas con Yape o Plin y no se renueva solo\./.test(await banner(page).innerText()), width > 700, 'En el celular el banner queda en el precio');
       const cta = page.getByRole('link', {name:'Comprar mi mes por S/10'});
       assert.equal(await cta.getAttribute('href'), '/app/plus/');
