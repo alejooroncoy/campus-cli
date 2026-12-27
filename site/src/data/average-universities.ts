@@ -198,7 +198,7 @@ export const averageUniversities: AverageUniversity[] = [
   {
     slug: 'usmp', shortName: 'USMP', name: 'Universidad de San Martín de Porres', label: 'la USMP',
     passing: 11, roundsFrom: 10.5, blackboard: false,
-    hint: 'En la USMP es 11. Confirma la regla de tu facultad.',
+    hint: 'En la USMP es 11 y el 10,5 ya sube. Confirma la regla de tu facultad.',
     description: 'Calcula tu promedio ponderado semestral de la USMP con tus notas y créditos. La nota mínima general es 11 y los cursos desaprobados también cuentan. Gratis y sin registrarte.',
     sources: [{
       url: 'https://usmp.edu.pe/pdf/reglamentos/REGLAMENTO%20DE%20EVALUACION%20APRENDIZAJE.pdf',

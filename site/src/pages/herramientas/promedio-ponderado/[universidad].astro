@@ -13,7 +13,6 @@ const { university } = Astro.props as { university: AverageUniversity };
 const { slug, shortName, name, label, passing, roundsFrom, sources, caution, rules, credits, needed, faqs } = university;
 const canonical = `https://campuscli.com/herramientas/promedio-ponderado/${slug}/`;
 const headline = `Calculadora de promedio ponderado ${shortName}`;
-const show = (value: number, decimals = 2) => value.toLocaleString('es-PE', { maximumFractionDigits: decimals }).replace('.', ',');
 const fixed = (value: number) => value.toFixed(2).replace('.', ',');
 
 const sum = credits.courses.reduce((total, course) => total + course.grade * course.credits, 0);
@@ -23,7 +22,6 @@ const points = needed.parts.reduce((total, part) => total + part.grade * part.we
 const weight = needed.parts.reduce((total, part) => total + part.weight, 0);
 const pending = 100 - weight;
 const need = (target: number) => gradeNeeded(points, weight, target).value.replace('.', ',');
-const passingText = passing % 1 ? fixed(passing) : String(passing);
 
 const schemas = [{
   '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
@@ -87,8 +85,8 @@ const schemas = [{
       <div data-example-needed>
         <ul>{needed.parts.map(part => <li>{part.name}: <strong>{part.grade}</strong>, con peso de {part.weight} %</li>)}</ul>
         <p>Ya juntaste {fixed(points / 100)} puntos y te falta el {pending} % del curso.</p>
-        <p class="tools-formula"><strong>Nota que necesitas = ({passingText} − {fixed(points / 100)}) ÷ {fixed(pending / 100)} = {need(passing)}.</strong></p>
-        {roundsFrom < passing && <p>Como la nota del curso sube a {passing} desde {show(roundsFrom)}, en este ejemplo te basta {need(roundsFrom)}.</p>}
+        <p class="tools-formula"><strong>Nota que necesitas = ({fixed(roundsFrom)} − {fixed(points / 100)}) ÷ {fixed(pending / 100)} = {need(roundsFrom)}.</strong></p>
+        {roundsFrom < passing && <p>La cuenta usa {fixed(roundsFrom)} porque desde ahí la nota del curso sube a {passing}. Sin ese redondeo necesitarías {need(passing)}.</p>}
         <p>{needed.note} En la calculadora, elige «Nota mínima que necesito para aprobar».</p>
       </div>
     </section>

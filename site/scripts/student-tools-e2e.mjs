@@ -256,7 +256,7 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
       await abroad.close();
     }
     // En la página de una universidad manda su reglamento, aunque el navegador esté en otro país.
-    for (const [slug, passing, answer, rounding] of [['utp', '12', '13.50', /Como la UTP redondea desde 11\.5, te basta 12\.25/], ['upn', '12', '13.50', /Como la UPN redondea/], ['cientifica', '13', '16.00', /Como la Científica redondea/], ['continental', '10.5', '9.75', null], ['usil', '11', '11.00', /Como la USIL redondea desde 10\.5, te basta 9\.75/], ['usmp', '11', '11.00', /Como la USMP redondea/]]) {
+    for (const [slug, passing, answer, rounding] of [['utp', '12', '12.25', /llegar a 11\.5, que la UTP sube a 12\./], ['upn', '12', '12.25', /que la UPN sube a 12\./], ['cientifica', '13', '14.75', /llegar a 12\.5, que la Científica sube a 13\./], ['continental', '10.5', '9.75', null], ['usil', '11', '9.75', /llegar a 10\.5, que la USIL sube a 11\./], ['usmp', '11', '9.75', /que la USMP sube a 11\./]]) {
       const local = await browser.newContext({ timezoneId: 'America/Santiago', viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
       await local.route('**/*', route => route.request().url().startsWith(origin) ? route.continue() : route.abort());
       const tool = await local.newPage(); tool.on('pageerror', error => errors.push(error.message));
@@ -271,7 +271,20 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
       await tool.locator('[data-calculate]').click();
       const output = tool.locator('[data-result]');
       assert.equal(await output.locator('strong').innerText(), answer, slug);
-      if (rounding) assert.match(await output.innerText(), rounding); else assert.doesNotMatch(await output.innerText(), /redondea/);
+      if (rounding) assert.match(await output.innerText(), rounding); else assert.doesNotMatch(await output.innerText(), /redondea|sube/);
+      if (slug === 'utp') {
+        // Con otra nota para aprobar, el redondeo de la universidad deja de aplicarse.
+        await tool.getByLabel('Nota para aprobar').fill('14');
+        await tool.locator('[data-calculate]').click();
+        assert.equal(await output.locator('strong').innerText(), '18.50');
+        assert.doesNotMatch(await output.innerText(), /UTP/);
+        await tool.getByLabel('Nota para aprobar').fill(passing);
+        await row.nth(1).locator('input').nth(1).fill(''); await row.nth(1).locator('input').nth(2).fill('');
+        await row.first().locator('input').nth(1).fill('10'); await row.first().locator('input').nth(2).fill('85');
+        await tool.locator('[data-calculate]').click();
+        assert.equal(await output.locator('strong').innerText(), '20.00', 'Rounding makes 20 enough');
+        await tool.locator('[data-calculator]').screenshot({ path: resolve(neededEvidence, 'utp-redondeo-390.png') });
+      }
       await tool.getByLabel('Escala de notas').selectOption('0-5');
       assert.equal(await tool.getByLabel('Nota para aprobar').inputValue(), '3');
       await tool.getByLabel('Escala de notas').selectOption('0-20');
