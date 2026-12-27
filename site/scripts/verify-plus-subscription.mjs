@@ -71,7 +71,10 @@ try{
         if(sc.name)assert.equal((await page.locator('[data-plus-sub-name]').textContent()).trim(),sc.name,name);
         if(sc.cards){
           assert.equal(await page.locator('[data-plus-card-plus]').isVisible(),true,name+' plan cards');
-          assert.equal(await page.locator('[data-plus-change-free]').isVisible(),false,name+' cannot downgrade');
+          await page.locator('[data-plus-change-free]').click();
+          assert.match(await page.locator('[data-plus-change-dialog]').innerText(),/No hay ningún pago ni renovación que cancelar/,name+' downgrade');
+          assert.equal(await page.locator('[data-plus-change-paid]').isVisible(),false,name+' no end date');
+          await page.locator('[data-plus-change-dialog] [data-plus-change-close]').click();
         }
         assert.match(await page.locator('[data-plus-history-panel]').textContent(),/Historial de pagos/);
         assert.doesNotMatch(text,/[—–]/,'no dash separators');

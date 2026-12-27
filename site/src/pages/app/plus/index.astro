@@ -17,8 +17,11 @@ import { WHATSAPP_LOGO } from '../../../lib/whatsapp-logo.mjs';
     <dialog class="plus-change" data-plus-change-dialog aria-labelledby="plus-change-title">
       <div>
         <h2 id="plus-change-title" tabindex="-1">No tienes que hacer nada</h2>
-        <p>Sigues con Plus hasta el <strong data-plus-change-until></strong>.</p>
-        <p>Después pasas a Gratis solo y no te cobramos nada.</p>
+        <div data-plus-change-paid>
+          <p>Sigues con Plus hasta el <strong data-plus-change-until></strong>.</p>
+          <p>Después pasas a Gratis solo y no te cobramos nada.</p>
+        </div>
+        <p data-plus-change-account hidden>No hay ningún pago ni renovación que cancelar. Tu cuenta tiene Plus sin cobro.</p>
         <button class="app-button" type="button" data-plus-change-close>Entendido</button>
       </div>
     </dialog>
