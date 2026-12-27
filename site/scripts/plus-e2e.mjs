@@ -12,8 +12,8 @@ try{
     page.on('pageerror',error=>errors.push(error.stack??error.message));
     await context.request.post(base+'/__fixture/reset');
     await page.goto(base+'/');
-    assert.equal(await page.getByRole('link',{name:'Comprar mi mes de Plus'}).getAttribute('href'),'/app/plus/');
-    await page.getByRole('link',{name:'Comprar mi mes de Plus'}).click();
+    assert.equal(await page.getByRole('link',{name:'Comprar un mes de Plus'}).getAttribute('href'),'/app/plus/');
+    await page.getByRole('link',{name:'Comprar un mes de Plus'}).click();
     await page.locator('[data-plus-view=guest]:visible').waitFor();
     await page.getByRole('link',{name:'Crear cuenta o entrar',exact:true}).click();
     await page.waitForURL('**/app/perfil/**');
