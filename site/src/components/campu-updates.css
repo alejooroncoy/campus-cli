@@ -751,41 +751,17 @@
   max-width: 640px;
   margin: 0 auto;
 }
-.campu-loading .campu-home-top > div {
-  flex: 1;
+.campu-loading-card {
+  text-align: center;
 }
-.campu-bone {
-  display: block;
-  border-radius: 10px;
-  background: #e3ecf0;
-  animation: campu-bone 1.2s ease-in-out infinite alternate;
-}
-.campu-bone-title {
-  height: 28px;
-  width: min(100%, 380px);
-}
-.campu-bone-line {
-  height: 14px;
-  width: 180px;
-  margin-top: 10px;
-}
-.campu-bone-card {
-  height: 76px;
-  margin-top: 12px;
-  border-radius: 14px;
-}
-@keyframes campu-bone {
-  to {
-    opacity: 0.55;
-  }
+.campu-loading-rows {
+  display: grid;
+  gap: 12px;
 }
 @media (prefers-reduced-motion: reduce) {
   .campu-item,
   .campu-chev {
     transition: none;
-  }
-  .campu-bone {
-    animation: none;
   }
 }
 .campu-tag {
