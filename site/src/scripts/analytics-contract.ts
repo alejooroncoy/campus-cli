@@ -92,6 +92,8 @@ const routePages = new Map<string, string>(Object.entries({
   '/herramientas/promedio-ponderado/upn/': 'tool_average',
   '/herramientas/promedio-ponderado/cientifica/': 'tool_average',
   '/herramientas/promedio-ponderado/continental/': 'tool_average',
+  '/herramientas/promedio-ponderado/usil/': 'tool_average',
+  '/herramientas/promedio-ponderado/usmp/': 'tool_average',
   '/herramientas/citar-tesis-apa-7/': 'tool_thesis',
   '/herramientas/citar-figura-apa-7/': 'tool_figure',
   '/herramientas/estudiar-pdf/': 'tool_study',

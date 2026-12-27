@@ -87,6 +87,8 @@ const universities={
   upn:{passing:'12',host:'www.upn.edu.pe',average:'14,10',needed:'12,75',rounded:'11,50'},
   cientifica:{passing:'13',host:'www.cientifica.edu.pe',average:'14,50',needed:'13,40',rounded:'12,40'},
   continental:{passing:'10.5',host:'ucontinental.edu.pe',average:'14,00',needed:'10,75'},
+  usil:{passing:'11',host:'files.usil.edu.pe',average:'10,30',needed:'10,50',rounded:'9,50'},
+  usmp:{passing:'11',host:'usmp.edu.pe',average:'13,00',needed:'12,67',rounded:'11,00',sources:2},
 };
 test('university calculators cite their regulation, solve their own example and link to each other',async()=>{
   const base='/herramientas/promedio-ponderado/',sitemap=await built('sitemap-0.xml'),seen=new Set();
@@ -99,7 +101,8 @@ test('university calculators cite their regulation, solve their own example and 
     assert.equal($('h1').length,1);
     assert.equal($('[data-calculator]').attr('data-passing'),expected.passing);
     assert.equal($('[data-target] input').attr('value'),expected.passing);
-    assert.equal(new URL($('[data-official-source] a').attr('href')).host,expected.host);
+    const links=$('[data-official-source] a').toArray().map(link=>new URL($(link).attr('href')).host);
+    assert.deepEqual(links,Array(expected.sources??1).fill(expected.host));
     const rows=$('[data-example-credits] tbody tr').toArray().map(row=>$(row).find('td').toArray().map(cell=>Number($(cell).text())));
     for(const [grade,credits,product] of rows)assert.equal(grade*credits,product);
     const average=rows.reduce((sum,row)=>sum+row[2],0)/rows.reduce((sum,row)=>sum+row[1],0);
@@ -111,6 +114,7 @@ test('university calculators cite their regulation, solve their own example and 
     for(const text of [$('title').text(),$('meta[name=description]').attr('content'),$('[data-example-needed]').text()]){assert.ok(!seen.has(text),text);seen.add(text);}
     assert.ok($(`main a[href="${base}"]`).length,'links to the main calculator');
     assert.ok(main(`main a[href="${base}${slug}/"]`).length,'linked from the main calculator');
+    assert.equal($('[data-caution]').length,slug==='usmp'?1:0,'only an old source carries a warning');
     for(const other of Object.keys(universities))assert.equal($(`main a[href="${base}${other}/"]`).length,other===slug?0:1);
   }
 });

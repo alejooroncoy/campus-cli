@@ -1,4 +1,4 @@
-// Reglas de notas por universidad. Cada dato sale del reglamento oficial enlazado en `source`:
+// Reglas de notas por universidad. Cada dato sale del reglamento oficial enlazado en `sources`:
 // si un reglamento no confirma la nota mínima, el redondeo y la ponderación por créditos, la universidad no entra aquí.
 export type CreditCourse = { name: string; grade: number; credits: number };
 export type WeightedPart = { name: string; grade: number; weight: number };
@@ -15,7 +15,9 @@ export type AverageUniversity = {
   description: string;
   /** Campus puede leer sus notas en Blackboard. */
   blackboard: boolean;
-  source: { url: string; title: string; version: string };
+  sources: { url: string; title: string; version: string }[];
+  /** Aviso cuando la fuente es antigua o cada facultad puede tener otra regla. */
+  caution?: string;
   rules: { label: string; value: string; article: string }[];
   credits: { title: string; intro: string; caption: string; courses: CreditCourse[]; note: string };
   needed: { parts: WeightedPart[]; note: string };
@@ -28,10 +30,10 @@ export const averageUniversities: AverageUniversity[] = [
     passing: 12, roundsFrom: 11.5, blackboard: false,
     hint: 'En la UTP es 12. El 11,5 ya sube a 12.',
     description: 'Calcula tu promedio ponderado de la UTP con tus notas y créditos. Se aprueba con 12, el medio punto sube y un curso con cero también cuenta. Gratis y sin registrarte.',
-    source: {
+    sources: [{
       url: 'https://www.utp.edu.pe/web/sites/default/files/2026-09/REC-RG005_Reglamento_de_Estudios_de_Pregrado_v17-PT.pdf',
       title: 'Reglamento de Estudios de Pregrado de la UTP', version: 'versión 17, aprobada el 24 de setiembre de 2026',
-    },
+    }],
     rules: [
       { label: 'Nota mínima para aprobar', value: '12 sobre 20', article: 'Artículo 50' },
       { label: 'Redondeo', value: 'Las notas son enteras: el medio punto o más sube al entero siguiente', article: 'Artículo 50' },
@@ -62,10 +64,10 @@ export const averageUniversities: AverageUniversity[] = [
     passing: 12, roundsFrom: 11.5, blackboard: true,
     hint: 'En la UPN es 12. El 11,5 ya sube a 12.',
     description: 'Calcula tu promedio ponderado semestral (PPS) o histórico (PPH) de la UPN con tus notas y créditos. Se aprueba con 12 y la nota del curso va sin decimales. Gratis y sin registrarte.',
-    source: {
+    sources: [{
       url: 'https://www.upn.edu.pe/hubfs/institucionales/transparencia/documentos/reglamento-de-estudios-de-pregrado.pdf',
       title: 'Reglamento de Estudios de Pregrado de la UPN', version: 'versión 30, publicada el 18 de agosto de 2026',
-    },
+    }],
     rules: [
       { label: 'Nota mínima para aprobar', value: '12 sobre 20', article: 'Artículo 28 a' },
       { label: 'Redondeo', value: 'Las notas se registran sin decimales: desde 0,5 suben', article: 'Artículos 28 b y 29 d' },
@@ -96,10 +98,10 @@ export const averageUniversities: AverageUniversity[] = [
     passing: 13, roundsFrom: 12.5, blackboard: false,
     hint: 'En la Científica es 13. El 12,5 ya sube a 13.',
     description: 'Calcula tu promedio ponderado de la Universidad Científica del Sur con tus notas y créditos. Se aprueba con 13 y el promedio lleva dos decimales. Gratis y sin registrarte.',
-    source: {
+    sources: [{
       url: 'https://www.cientifica.edu.pe/wp-content/uploads/2026/04/REGLAMENTO-DE-ESTUDIOS-DE-PREGRADO-02.06.2025-acta.pdf',
       title: 'Reglamento de Estudios de Pregrado de la Universidad Científica del Sur', version: 'actualizado en junio de 2025',
-    },
+    }],
     rules: [
       { label: 'Nota mínima para aprobar', value: '13 sobre 20', article: 'Artículo 56' },
       { label: 'Redondeo de la nota del curso', value: 'Siempre es un entero: desde 0,50 sube', article: 'Artículo 57' },
@@ -130,10 +132,10 @@ export const averageUniversities: AverageUniversity[] = [
     passing: 10.5, roundsFrom: 10.5, blackboard: false,
     hint: 'En la Continental es 10,50, que se redondea a 11.',
     description: 'Calcula tu promedio ponderado de la Universidad Continental con tus notas y créditos. Se aprueba con 10,50 y en el acumulado vale la última nota de cada curso. Gratis y sin registrarte.',
-    source: {
+    sources: [{
       url: 'https://ucontinental.edu.pe/documentos/informacion_institucional/reglamento-academico.pdf',
       title: 'Reglamento Académico 2026 de la Universidad Continental', version: 'con modificaciones hasta el 30 de octubre de 2026',
-    },
+    }],
     rules: [
       { label: 'Nota mínima para aprobar', value: '10,50 sobre 20', article: 'Artículo 81' },
       { label: 'Redondeo del promedio final', value: 'Desde 0,50 sube al entero siguiente: 10,50 queda en 11', article: 'Artículo 81' },
@@ -157,6 +159,78 @@ export const averageUniversities: AverageUniversity[] = [
       { question: '¿Qué nota cuenta si repetí un curso en la Continental?', answer: 'La última que obtuviste, aprobada o desaprobada. Es la regla del artículo 92 para el promedio ponderado acumulado.' },
       { question: '¿Qué es el riesgo académico en la Continental?', answer: 'El artículo 52 considera en riesgo a quien desaprueba una o más asignaturas en un periodo y también menciona un promedio ponderado menor a 10,50. En ese caso participas en los programas de la Oficina de Acompañamiento Integral.' },
       { question: '¿Cuentan las notas de convalidación y movilidad?', answer: 'Sí. Los artículos 91 y 92 las consideran en el promedio ponderado, después de convertirlas a la escala de 0 a 20 cuando haga falta.' },
+    ],
+  },
+  {
+    slug: 'usil', shortName: 'USIL', name: 'Universidad San Ignacio de Loyola', label: 'la USIL',
+    passing: 11, roundsFrom: 10.5, blackboard: false,
+    hint: 'En la USIL es 11. El 10,5 ya sube a 11.',
+    description: 'Calcula tu promedio ponderado del periodo (PPP) o acumulado (PPA) de la USIL con tus notas y créditos. Se aprueba con 11 y los desaprobados cuentan. Gratis y sin registrarte.',
+    sources: [{
+      url: 'https://files.usil.edu.pe/wp-content/uploads/2025/08/Reglamento-de-Estudios-Pregrado-Regular-Agosto-2025.pdf',
+      title: 'Reglamento de Estudios de Pregrado Regular de la USIL', version: 'actualizado el 30 de julio de 2025',
+    }],
+    rules: [
+      { label: 'Nota mínima para aprobar', value: '11 sobre 20', article: 'Artículo 15' },
+      { label: 'Redondeo', value: 'Cada evaluación, cada rubro y la nota final son enteros: desde 0,5 suben', article: 'Artículo 15' },
+      { label: 'Promedio del periodo (PPP)', value: 'Nota final × créditos, entre los créditos cursados, con dos decimales', article: 'Artículo 17' },
+      { label: 'Promedio acumulado (PPA)', value: 'La misma cuenta con todos tus cursos, incluidos los desaprobados y los de verano', article: 'Artículo 16' },
+      { label: 'Cursos con retiro', value: 'No generan créditos cursados', article: 'Artículo 18' },
+    ],
+    credits: {
+      title: 'El periodo también se puede desaprobar.',
+      intro: 'La USIL considera desaprobado un periodo con promedio menor a 10,50, aunque hayas aprobado varios de sus cursos.',
+      caption: 'Ejemplo ilustrativo: dos cursos aprobados y uno desaprobado',
+      courses: [{ name: 'Matemática', grade: 7, credits: 4 }, { name: 'Lenguaje', grade: 12, credits: 3 }, { name: 'Marketing', grade: 13, credits: 3 }],
+      note: 'Con 10,30 el periodo queda desaprobado. Si Matemática hubiera cerrado en 8, el promedio sería 107 ÷ 10 = 10,70.',
+    },
+    needed: {
+      parts: [{ name: 'Evaluación permanente', grade: 12, weight: 25 }, { name: 'Examen parcial', grade: 11, weight: 25 }],
+      note: 'El examen final también se redondea, así que un 9,50 cuenta como 10. Ingresa cada rubro ya redondeado y usa los pesos de tu sílabo (artículo 20).',
+    },
+    faqs: [
+      { question: '¿Con cuánto se aprueba un curso en la USIL?', answer: 'Con 11 sobre 20 en pregrado regular, según el artículo 15. La nota final se redondea a entero, así que un 10,5 queda en 11.' },
+      { question: '¿La USIL redondea cada evaluación o solo la nota final?', answer: 'Las dos. El artículo 15 aplica el redondeo a cada evaluación, a cada rubro y a la nota final del curso. Para que la cuenta se parezca a la oficial, ingresa las notas ya redondeadas.' },
+      { question: '¿Qué diferencia hay entre el PPP y el PPA en la USIL?', answer: 'El PPP es el promedio de un solo periodo (artículo 17). El PPA reúne todos los cursos que llevaste, también los desaprobados y los de verano (artículo 16). Ambos se expresan con dos decimales.' },
+      { question: '¿Un curso retirado afecta mi promedio en la USIL?', answer: 'No. El retiro de un curso o de todo el periodo no genera créditos cursados (artículo 18), por eso no entra en la división. No lo agregues a la calculadora.' },
+    ],
+  },
+  {
+    slug: 'usmp', shortName: 'USMP', name: 'Universidad de San Martín de Porres', label: 'la USMP',
+    passing: 11, roundsFrom: 10.5, blackboard: false,
+    hint: 'En la USMP es 11. Confirma la regla de tu facultad.',
+    description: 'Calcula tu promedio ponderado semestral de la USMP con tus notas y créditos. La nota mínima general es 11 y los cursos desaprobados también cuentan. Gratis y sin registrarte.',
+    sources: [{
+      url: 'https://usmp.edu.pe/pdf/reglamentos/REGLAMENTO%20DE%20EVALUACION%20APRENDIZAJE.pdf',
+      title: 'Reglamento de Evaluación del Aprendizaje de la USMP', version: 'actualizado al 7 de septiembre de 2015',
+    }, {
+      url: 'https://usmp.edu.pe/wp-content/uploads/2025/01/RESOLUCION-No-464-2024-CD-P-USMP-REGLAMENTO-DE-REGISTROS-ACADEMICOS-DE-LA-USMP.pdf',
+      title: 'Reglamento de Registros Académicos de la USMP', version: 'aprobado el 4 de diciembre de 2024',
+    }],
+    caution: 'La nota mínima de 11 y el medio punto a favor vienen de un documento de 2015, y cada facultad puede tener reglas propias. Confírmalas en tu facultad antes de contar con ellas.',
+    rules: [
+      { label: 'Nota mínima para aprobar', value: '11 sobre 20', article: 'Artículos 2 y 31, Evaluación del Aprendizaje' },
+      { label: 'Redondeo de la nota final', value: 'El medio punto cuenta a tu favor: 10,5 llega a 11', article: 'Artículo 2, Evaluación del Aprendizaje' },
+      { label: 'Promedio ponderado semestral', value: 'Promedio final × créditos, entre los créditos del semestre', article: 'Artículo 9, Registros Académicos' },
+      { label: 'Qué cursos cuentan', value: 'Los aprobados y los desaprobados', article: 'Artículo 9, Registros Académicos' },
+      { label: 'Qué queda fuera del semestral', value: 'Retiros, abandonos, convalidaciones, nivelación, aplazados y subsanaciones', article: 'Artículo 9, Registros Académicos' },
+    ],
+    credits: {
+      title: 'Un curso desaprobado también suma créditos.',
+      intro: 'El promedio semestral de la USMP incluye todos los cursos que terminaste, los hayas aprobado o no.',
+      caption: 'Ejemplo ilustrativo de un semestre con un curso desaprobado',
+      courses: [{ name: 'Anatomía', grade: 10, credits: 4 }, { name: 'Metodología', grade: 14, credits: 3 }, { name: 'Ética', grade: 16, credits: 3 }],
+      note: 'Si después rindes un examen de aplazados, esa nota no entra en el promedio semestral. No la agregues a la calculadora.',
+    },
+    needed: {
+      parts: [{ name: 'Prácticas', grade: 12, weight: 40 }, { name: 'Examen parcial', grade: 8, weight: 30 }],
+      note: 'Tu facultad puede pedir otros requisitos además de la nota. Revisa los pesos y las condiciones en tu sílabo.',
+    },
+    faqs: [
+      { question: '¿Cuál es la nota mínima aprobatoria en la USMP?', answer: 'El Reglamento de Evaluación del Aprendizaje la fija en 11 sobre 20 (artículo 2). Ese documento es de 2015 y cada unidad académica lo aplica con reglas específicas (artículo 1), así que confirma la de tu facultad.' },
+      { question: '¿Un 10,5 aprueba en la USMP?', answer: 'Según la regla general de 2015, sí: el medio punto cuenta a favor del alumno al promediar la nota final, y 10,5 llega a 11. Tu facultad puede aplicarlo con otras condiciones, por eso conviene confirmarlo antes.' },
+      { question: '¿Qué cursos entran en el promedio ponderado semestral de la USMP?', answer: 'Los que aprobaste y los que desaprobaste en el semestre. El artículo 9 del Reglamento de Registros Académicos deja fuera los retiros, abandonos, convalidaciones, cursos de nivelación, aplazados y subsanaciones.' },
+      { question: '¿Con cuántos decimales se expresa el promedio en la USMP?', answer: 'El artículo 9 no lo indica. La calculadora muestra dos decimales, así que compara el resultado con el que figura en tu récord académico.' },
     ],
   },
 ];

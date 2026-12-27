@@ -10,7 +10,7 @@ export function getStaticPaths() {
   return averageUniversities.map(university => ({ params: { universidad: university.slug }, props: { university } }));
 }
 const { university } = Astro.props as { university: AverageUniversity };
-const { slug, shortName, name, label, passing, roundsFrom, source, rules, credits, needed, faqs } = university;
+const { slug, shortName, name, label, passing, roundsFrom, sources, caution, rules, credits, needed, faqs } = university;
 const canonical = `https://campuscli.com/herramientas/promedio-ponderado/${slug}/`;
 const headline = `Calculadora de promedio ponderado ${shortName}`;
 const show = (value: number, decimals = 2) => value.toLocaleString('es-PE', { maximumFractionDigits: decimals }).replace('.', ',');
@@ -63,7 +63,8 @@ const schemas = [{
             <tbody>{rules.map(rule => <tr><th scope="row">{rule.label}</th><td>{rule.value}<small>{rule.article}</small></td></tr>)}</tbody>
           </table>
         </div>
-        <p data-official-source>Fuente: <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>, {source.version}. Lo consultamos el 27 de diciembre de 2026. Si tu sílabo o tu facultad indican otra cosa, confírmalo con tu universidad.</p>
+        <p data-official-source>{sources.length > 1 ? 'Fuentes' : 'Fuente'}: {sources.map((source, index) => <>{index > 0 && '; '}<a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>, {source.version}</>)}. Consulta hecha el 27 de diciembre de 2026. Si tu sílabo o tu facultad indican otra cosa, confírmalo con tu universidad.</p>
+        {caution && <p data-caution><strong>{caution}</strong></p>}
       </div>
     </section>
     <section class="tools-explain" aria-labelledby="ejemplo-creditos">

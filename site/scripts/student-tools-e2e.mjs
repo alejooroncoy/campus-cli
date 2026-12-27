@@ -256,7 +256,7 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
       await abroad.close();
     }
     // En la página de una universidad manda su reglamento, aunque el navegador esté en otro país.
-    for (const [slug, passing, answer, rounding] of [['utp', '12', '13.50', /Como la UTP redondea desde 11\.5, te basta 12\.25/], ['upn', '12', '13.50', /Como la UPN redondea/], ['cientifica', '13', '16.00', /Como la Científica redondea/], ['continental', '10.5', '9.75', null]]) {
+    for (const [slug, passing, answer, rounding] of [['utp', '12', '13.50', /Como la UTP redondea desde 11\.5, te basta 12\.25/], ['upn', '12', '13.50', /Como la UPN redondea/], ['cientifica', '13', '16.00', /Como la Científica redondea/], ['continental', '10.5', '9.75', null], ['usil', '11', '11.00', /Como la USIL redondea desde 10\.5, te basta 9\.75/], ['usmp', '11', '11.00', /Como la USMP redondea/]]) {
       const local = await browser.newContext({ timezoneId: 'America/Santiago', viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
       await local.route('**/*', route => route.request().url().startsWith(origin) ? route.continue() : route.abort());
       const tool = await local.newPage(); tool.on('pageerror', error => errors.push(error.message));
