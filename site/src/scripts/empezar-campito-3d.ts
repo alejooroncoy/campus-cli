@@ -1,6 +1,7 @@
 // El Campito 3D de /empezar: un solo lienzo que se muda al paso visible.
 import { DirectionalLight, Group, HemisphereLight, OrthographicCamera, Scene, SRGBColorSpace, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createHearts, createPetting, enjoy } from './campito-petting';
 import { crearCampito, type Pose } from './campito-rig.mjs';
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -48,8 +49,24 @@ export async function mount() {
     side = clamp((event.clientX / innerWidth - 0.5) * 2.6, -1, 1);
   }, true);
 
+  // Sobarlo con el dedo (solo en pantallas táctiles).
+  const petting = createPetting();
+  const hearts = slots.map(createHearts);
+  for (const slot of slots) {
+    slot.addEventListener('pointermove', (event) => {
+      if (event.pointerType !== 'touch') return;
+      const area = slot.getBoundingClientRect();
+      petting.stroke(event.clientX - area.left - area.width / 2, event.clientY - area.top - area.height / 2, area.width * 0.4);
+    });
+    slot.addEventListener('pointerleave', () => petting.leave());
+  }
+  let before = 0;
+
   renderer.setAnimationLoop(() => {
     const t = now();
+    const dt = Math.min(0.05, t - before);
+    before = t;
+    const { feel, side: hand } = petting.update(dt);
     const slot = current();
     if (slot !== seen) {
       slot.replaceChildren(renderer.domElement);
@@ -60,7 +77,7 @@ export async function mount() {
     const p: Pose = { ...base, squash: Math.sin(t * 2.4) * 1.2 };
     // Saluda al llegar y cada tanto.
     const beat = (t - jumpAt - 0.6) % 7;
-    if (t - jumpAt > 0.6 && beat < 2) {
+    if (t - jumpAt > 0.6 && beat < 2 && feel < 0.3) {
       const raise = back(ramp(beat, 0, 0.4)) * (1 - soft(ramp(beat, 1.7, 2)));
       const force = ramp(beat, 0.25, 0.45) * (1 - ramp(beat, 1.5, 1.75));
       p.armL += 92 * raise + Math.sin(beat * 9) * 5 * force;
@@ -78,6 +95,7 @@ export async function mount() {
     if (k > 0 && k < 1) { jump = Math.sin(k * Math.PI) * 90; p.squash += 9 * Math.sin(k * Math.PI); }
     if (t > jumpAt + 0.45 && t < jumpAt + 0.8) p.squash -= 14 * (1 - ramp(t, jumpAt + 0.45, jumpAt + 0.8));
     p.eyeL = p.eyeR = Math.max(0, 100 * (1 - Math.abs((t % 3.3) - 1.2) / 0.09));
+    enjoy(p, feel, hand, t);
     rig.posar(p, true);
     for (const eye of [rig.huesos.OjoL, rig.huesos.OjoR]) {
       eye.position.x += gaze * 0.035;
@@ -85,6 +103,7 @@ export async function mount() {
     }
     group.position.set(300, 90 + jump, 0);
     group.scale.setScalar(188);
+    hearts[slots.indexOf(slot)](dt, feel, slot.clientWidth / 2, slot.clientHeight * 0.2, slot.clientWidth * 0.6);
     renderer.render(scene, camera);
   });
 }
