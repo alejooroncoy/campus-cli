@@ -22,6 +22,8 @@ export const events = new Set([
   'campus_agent_response_received','campus_agent_activity','campus_agent_interrupted',
   'campus_memory_viewed', 'campus_plus_checkout_viewed', 'campus_plus_receipt_selected', 'campus_plus_submit_started', 'campus_plus_status_viewed', 'campus_plus_payment_copied',
   'campus_page_viewed', 'campus_section_viewed', 'campus_cta_viewed', 'campus_cta_clicked', 'campus_verano_demo_clicked',
+  // Horario de verano: agregar una sección, abrir el horario y tocar guardar (nunca el curso ni el NRC).
+  'campus_verano_section_added', 'campus_verano_schedule_opened', 'campus_verano_schedule_save_clicked',
   'campus_tool_started', 'campus_tool_completed', 'campus_tool_result_invalid', 'campus_tool_copied',
   'campus_review_form_started', 'campus_review_previewed', 'campus_review_received', 'campus_review_failed',
   'campus_details_opened', 'campus_university_step_viewed', 'campus_university_selected',
@@ -124,7 +126,8 @@ const categories: Record<string, readonly string[]> = {
   example:['professor_reviews','course_professors','grade_workbook','study_plan','academic_work'],
   guest_sample_arm:['sample','gate'],
   guest_wall_variant:['control','preview','example'],
-  calculation_mode: ['credits', 'percentages'],
+  calculation_mode: ['credits', 'percentages', 'needed'],
+  calculation_scale: ['0-20', '0-5', '1-7', '0-10', '0-100'],
   // Por qué el cálculo no dio resultado: solo la categoría, nunca los valores escritos.
   invalid_reason: ['empty_field', 'grade_range', 'credits_range', 'percent_sum', 'no_rows'],
   tool: ['average', 'thesis', 'figure', 'study', 'courses', 'apa_format', 'apa_rules'],
@@ -146,6 +149,7 @@ const categories: Record<string, readonly string[]> = {
   connector_guide: ['direct'],
   location: ['connector_guide', 'header', 'hero', 'trial', 'free', 'plus', 'features', 'research', 'onboarding', 'faq', 'closing', 'footer', 'app', 'professor_profile', 'professor_profile_cta', 'tool_result', 'tool_footer', 'review_invite', 'review_gate', 'plus_promo', 'sidebar_plan', 'verano_banner', 'welcome', 'other'],
   verano_program: ['pregrado', 'epe'],
+  schedule_source: ['button', 'bar'],
   section: ['plans', 'features', 'assignments', 'in_class', 'exam_review', 'research', 'onboarding', 'faq', 'closing'],
   intent: ['trial', 'free', 'plus', 'connect', 'turnitin', 'signup', 'support', 'navigate', 'ask', 'install'],
   selected_plan: ['trial', 'free', 'plus'], current_plan: ['guest', 'free', 'plus', 'unavailable'],

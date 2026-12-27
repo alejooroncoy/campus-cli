@@ -54,7 +54,11 @@ try {
   check(await epe.page.locator('[data-seccion]').evaluateAll(l => l.every(li => li.dataset.codigo?.startsWith('1F'))), 'Todos los cursos EPE deben ser códigos 1F.');
   check(await epe.page.locator('input[name="carrera"]').count() === 0, 'EPE no tiene mallas: no debe haber filtro por carrera.');
   check(await epe.page.locator('a[href="/upc/verano-2027/"]').count() > 0, 'La página EPE debe enlazar a la de Pregrado.');
+  const avisos = epe.page.locator('.v-avisos');
+  check(/clases remotas/.test(await avisos.locator('summary').innerText()), 'El título de los avisos debe decir que las clases son remotas, aunque estén plegados.');
   const aviso = epe.page.locator('.v-franja-modalidad');
+  check(!(await aviso.isVisible()), 'Los avisos empiezan plegados.');
+  await avisos.locator('summary').click();
   check(await aviso.isVisible(), 'EPE debe mostrar el aviso público de modalidad.');
   check(/Verano 2027: clases remotas/.test(await aviso.innerText()), 'El aviso debe indicar el dictado remoto.');
 

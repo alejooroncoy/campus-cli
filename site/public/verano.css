@@ -572,16 +572,45 @@ html:not(.v-con-sesion) .v-matricula-cabecera{display:none}
   .v-demo p{padding:7px 10px;font-size:13px}
 }
 
-.v-campito-minuto{grid-template-areas:"gancho reserva" "cuerpo reserva" "ejemplo reserva";row-gap:10px;background:linear-gradient(125deg,#102735,#1a4054)}
-.v-campito-minuto h2{text-wrap:initial;max-width:26ch}
-.v-campito-minuto .v-campito-cuerpo{margin:0}
-.v-campito-minuto .v-minuto-ejemplo{max-width:none;margin:0;padding:10px 12px;border:1px solid #467083;border-radius:12px;background:#102a38}
-.v-minuto-ejemplo figcaption{color:#c0dae5;font-size:12px}
-.v-minuto-ejemplo p{display:flex;align-items:baseline;gap:10px;padding:0;color:#fff;font-size:14px}
-.v-minuto-ejemplo strong{color:#81e0fa;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Dos zonas: la promesa con un solo botón, y Campito junto al chat de ejemplo. */
+.v-campito-chat{grid-template-columns:minmax(0,1.6fr) auto minmax(0,1fr);grid-template-areas:"gancho foto ejemplo" "cuerpo foto ejemplo" "reserva foto ejemplo";gap:12px 0;background:linear-gradient(125deg,#102735,#1a4054)}
+.v-campito-chat h2 span{display:block;color:#81e0fa}
+.v-campito-chat .v-campito-cuerpo{margin:0;text-wrap:pretty}
+.v-campito-foto{grid-area:foto;align-self:center;width:clamp(104px,12vw,148px);height:auto;margin:0 8px 0 20px}
+.v-campito-chat .v-reserva{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin-top:8px;padding:0;background:none;box-shadow:none}
+.v-campito-chat .v-boton{flex:none;min-height:54px;margin:0;padding:0 26px}
+.v-campito-chat .v-reserva-nota{flex:1 1 24ch;max-width:26ch;margin:0;color:#c0dae5;text-align:left}
+.v-campito-chat .v-demo{align-self:center;max-width:none;margin:0}
+.v-campito-chat figcaption{color:#c0dae5;font-size:12px;text-align:right}
+.v-campito-chat .v-demo-yo{background:#2b5870;color:#fff}
 @media (max-width:860px){
-  .v-campito-minuto{grid-template-areas:"gancho" "cuerpo" "reserva" "ejemplo";gap:10px;padding:16px}
-  .v-campito-minuto h2{font-size:21px}
-  .v-campito-minuto .v-campito-cuerpo{font-size:14px}
-  .v-minuto-ejemplo p{font-size:13px}
+  /* En el celular queda lo esencial: promesa, una línea y el botón. */
+  .v-campito-chat{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"foto gancho" "cuerpo cuerpo" "reserva reserva";gap:12px;padding:18px}
+  .v-campito-chat .v-demo{display:none}
+  .v-campito-foto{align-self:center;width:76px;margin:0}
+  .v-campito-chat h2{font-size:21px}
+  .v-campito-chat .v-campito-cuerpo{font-size:15px;text-wrap:balance}
+  .v-campito-chat .v-reserva{display:block;margin:0}
+  .v-campito-chat .v-boton{min-height:52px;font-size:16px}
+  .v-campito-chat .v-reserva-nota{max-width:none;margin-top:10px;text-align:center}
 }
+@media (max-width:350px){.v-campito-foto{width:56px}.v-campito-chat h2{font-size:19px}}
+
+/* Avisos juntos: un solo título, los textos completos al abrirlo. */
+.v-avisos{margin-top:18px;border:1px solid #f3dfb8;border-radius:16px;background:#fffaf1}
+.v-avisos>summary{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 16px;font-size:14.5px;line-height:1.4;color:#3d5563;cursor:pointer;list-style:none}
+.v-avisos>summary::-webkit-details-marker{display:none}
+.v-avisos>summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0 auto;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg)}
+.v-avisos[open]>summary::after{margin-top:4px;transform:rotate(225deg)}
+.v-avisos>summary:focus-visible{outline:3px solid var(--sky);outline-offset:2px;border-radius:16px}
+.v-avisos>summary strong{color:var(--ink)}
+.v-avisos-lista{display:grid;gap:10px;padding:0 12px 12px}
+.v-avisos .v-franja-aviso{margin-top:0}
+
+/* Barra del horario: fija abajo mientras haya secciones elegidas. */
+.vh-barra{position:fixed;z-index:14;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;gap:12px 20px;width:min(520px,calc(100% - 24px));padding:8px 8px 8px 18px;border-radius:16px;background:var(--night);color:#fff;box-shadow:0 18px 40px -12px rgba(0,0,0,.6);transform:translateX(-50%)}
+.vh-barra[hidden]{display:none}
+.vh-barra p{margin:0;font-size:14px;line-height:1.3;font-weight:600}
+.vh-barra button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:11px;background:var(--sky);color:var(--night);font:inherit;font-size:15px;font-weight:800;cursor:pointer}
+.vh-barra button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (max-width:860px){html.v-con-barra .whatsapp-support{bottom:calc(88px + env(safe-area-inset-bottom))}html.v-con-barra body{padding-bottom:76px}html.v-hoja-abierta .vh-barra{display:none}}
