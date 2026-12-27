@@ -572,25 +572,29 @@ html:not(.v-con-sesion) .v-matricula-cabecera{display:none}
   .v-demo p{padding:7px 10px;font-size:13px}
 }
 
-.v-campito-minuto{grid-template-columns:auto minmax(0,1.6fr) minmax(0,1fr);grid-template-areas:"foto gancho reserva" "foto cuerpo reserva" "ejemplo ejemplo reserva";gap:10px 24px;background:linear-gradient(125deg,#102735,#1a4054)}
-.v-campito-foto{grid-area:foto;width:clamp(112px,12vw,148px);height:auto}
-.v-campito-minuto h2{align-self:end}
-.v-campito-minuto h2 span{display:block;color:#81e0fa}
-.v-campito-minuto .v-campito-cuerpo{align-self:start}
-.v-campito-minuto .v-reserva-precio{padding:0}
-.v-campito-minuto .v-campito-cuerpo{margin:0}
-.v-campito-minuto .v-minuto-ejemplo{max-width:none;margin:0;padding:10px 12px;border:1px solid #467083;border-radius:12px;background:#102a38}
-.v-minuto-ejemplo figcaption{color:#c0dae5;font-size:12px}
-.v-minuto-ejemplo p{display:flex;align-items:baseline;gap:10px;padding:0;color:#fff;font-size:14px}
-.v-minuto-ejemplo strong{color:#81e0fa;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Dos zonas: la promesa con un solo botón, y Campito junto al chat de ejemplo. */
+.v-campito-chat{grid-template-columns:minmax(0,1.6fr) auto minmax(0,1fr);grid-template-areas:"gancho foto ejemplo" "cuerpo foto ejemplo" "reserva foto ejemplo";gap:12px 0;background:linear-gradient(125deg,#102735,#1a4054)}
+.v-campito-chat h2 span{display:block;color:#81e0fa}
+.v-campito-chat .v-campito-cuerpo{margin:0;text-wrap:pretty}
+.v-campito-foto{grid-area:foto;align-self:center;width:clamp(104px,12vw,148px);height:auto;margin:0 8px 0 20px}
+.v-campito-chat .v-reserva{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin-top:8px;padding:0;background:none;box-shadow:none}
+.v-campito-chat .v-boton{flex:none;min-height:54px;margin:0;padding:0 26px}
+.v-campito-chat .v-reserva-nota{flex:1 1 24ch;max-width:26ch;margin:0;color:#c0dae5;text-align:left}
+.v-campito-chat .v-demo{align-self:center;max-width:none;margin:0}
+.v-campito-chat figcaption{color:#c0dae5;font-size:12px;text-align:right}
+.v-campito-chat .v-demo-yo{background:#2b5870;color:#fff}
 @media (max-width:860px){
-  .v-campito-minuto{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"foto gancho" "cuerpo cuerpo" "reserva reserva" "ejemplo ejemplo";gap:10px 12px;padding:16px}
-  .v-campito-foto{width:76px}
-  .v-campito-minuto h2{align-self:center}
-  .v-campito-minuto h2{font-size:21px}
-  .v-campito-minuto .v-campito-cuerpo{font-size:14px}
-  .v-minuto-ejemplo p{font-size:13px}
+  /* En el celular queda lo esencial: promesa, una línea y el botón. */
+  .v-campito-chat{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"foto gancho" "cuerpo cuerpo" "reserva reserva";gap:12px;padding:18px}
+  .v-campito-chat .v-demo{display:none}
+  .v-campito-foto{align-self:center;width:76px;margin:0}
+  .v-campito-chat h2{font-size:21px}
+  .v-campito-chat .v-campito-cuerpo{font-size:15px;text-wrap:balance}
+  .v-campito-chat .v-reserva{display:block;margin:0}
+  .v-campito-chat .v-boton{min-height:52px;font-size:16px}
+  .v-campito-chat .v-reserva-nota{max-width:none;margin-top:10px;text-align:center}
 }
+@media (max-width:350px){.v-campito-foto{width:56px}.v-campito-chat h2{font-size:19px}}
 
 /* Avisos juntos: un solo título, los textos completos al abrirlo. */
 .v-avisos{margin-top:18px;border:1px solid #f3dfb8;border-radius:16px;background:#fffaf1}
