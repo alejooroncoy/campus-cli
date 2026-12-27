@@ -1,0 +1,14 @@
+---
+import { averageUniversities } from '../data/average-universities';
+
+interface Props { current?: string }
+const { current } = Astro.props;
+---
+{/* Es una sección porque los estilos del sitio ocultan los <nav> en celular. */}
+<section class="tools-related" aria-labelledby="promedio-por-universidad">
+  <h2 id="promedio-por-universidad">{current ? 'Calculadoras de otras universidades' : 'Calculadora por universidad'}</h2>
+  <p>
+    {current && <><a href="/herramientas/promedio-ponderado/">Promedio ponderado UPC</a> · </>}
+    {averageUniversities.filter(({ slug }) => slug !== current).map(({ slug, shortName }, index) => <>{index > 0 && ' · '}<a href={`/herramientas/promedio-ponderado/${slug}/`}>Promedio ponderado {shortName}</a></>)}
+  </p>
+</section>

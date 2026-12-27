@@ -38,3 +38,8 @@ test('other scales keep their own limits and never assume rounding', () => {
   assert.equal(gradeNeeded(2.5 * 70, 70, 3, colombia).value, '4.17');
   assert.deepEqual(gradeNeeded(1 * 80, 80, 3, colombia), { value: '> 5', text: 'Con 5 en el 20 % que te falta llegarías a 1.8, sin alcanzar 3.' });
 });
+test('names the university when its regulation confirms the rounding', () => {
+  assert.match(gradeNeeded(12 * 40 + 9 * 20, 60, 12, undefined, 'la UTP').text, /Como la UTP redondea desde 11\.5, te basta 12\.25\./);
+  // En la Continental el 10,50 ya incluye el redondeo: no se ofrece medio punto más.
+  assert.doesNotMatch(gradeNeeded(10 * 50, 50, 10.5, undefined, 'la Continental').text, /redondea/);
+});

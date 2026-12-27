@@ -82,6 +82,39 @@ test('calculator keeps its canonical and visible FAQs match its structured data'
   assert.equal(percentages.reduce((sum,row)=>sum+row[2],0).toFixed(2),'16.60');
 });
 
+const universities={
+  utp:{passing:'12',host:'www.utp.edu.pe',average:'10,10',needed:'13,50',rounded:'12,25'},
+  upn:{passing:'12',host:'www.upn.edu.pe',average:'14,10',needed:'12,75',rounded:'11,50'},
+  cientifica:{passing:'13',host:'www.cientifica.edu.pe',average:'14,50',needed:'13,40',rounded:'12,40'},
+  continental:{passing:'10.5',host:'ucontinental.edu.pe',average:'14,00',needed:'10,75'},
+};
+test('university calculators cite their regulation, solve their own example and link to each other',async()=>{
+  const base='/herramientas/promedio-ponderado/',sitemap=await built('sitemap-0.xml'),seen=new Set();
+  const main=load(await built(`${base.slice(1)}index.html`));
+  assert.equal(main('title').text(),'Calcular promedio ponderado UPC con créditos | Campus');
+  for(const [slug,expected] of Object.entries(universities)){
+    const $=checkFaqs(await built(`${base.slice(1)}${slug}/index.html`)),url=`https://campuscli.com${base}${slug}/`;
+    assert.equal($('link[rel=canonical]').attr('href'),url);
+    assert.ok(sitemap.includes(`<loc>${url}</loc>`),`${slug} in sitemap`);
+    assert.equal($('h1').length,1);
+    assert.equal($('[data-calculator]').attr('data-passing'),expected.passing);
+    assert.equal($('[data-target] input').attr('value'),expected.passing);
+    assert.equal(new URL($('[data-official-source] a').attr('href')).host,expected.host);
+    const rows=$('[data-example-credits] tbody tr').toArray().map(row=>$(row).find('td').toArray().map(cell=>Number($(cell).text())));
+    for(const [grade,credits,product] of rows)assert.equal(grade*credits,product);
+    const average=rows.reduce((sum,row)=>sum+row[2],0)/rows.reduce((sum,row)=>sum+row[1],0);
+    assert.equal(average.toFixed(2).replace('.',','),expected.average);
+    const example=$('[data-example-needed]').text();
+    assert.ok(example.includes(`= ${expected.needed}.`),example);
+    if(expected.rounded)assert.ok(example.includes(`te basta ${expected.rounded}.`),example);
+    else assert.doesNotMatch(example,/te basta/);
+    for(const text of [$('title').text(),$('meta[name=description]').attr('content'),$('[data-example-needed]').text()]){assert.ok(!seen.has(text),text);seen.add(text);}
+    assert.ok($(`main a[href="${base}"]`).length,'links to the main calculator');
+    assert.ok(main(`main a[href="${base}${slug}/"]`).length,'linked from the main calculator');
+    for(const other of Object.keys(universities))assert.equal($(`main a[href="${base}${other}/"]`).length,other===slug?0:1);
+  }
+});
+
 test('substantive UPC profiles outside the editorial list link to real course comparisons',()=>{
   const data={...fixture('docente-fuera-de-la-seleccion'),courses:[{name:'Cálculo <avanzado>',code:'1MA1234'},{name:'Código inválido',code:'x\" onclick=alert(1)'}]};
   const $=load(profileBody(data));

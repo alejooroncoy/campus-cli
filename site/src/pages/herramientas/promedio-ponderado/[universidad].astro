@@ -1,0 +1,104 @@
+---
+import Base from '../../../layouts/Base.astro';
+import AverageCalculator from '../../../components/AverageCalculator.astro';
+import AverageUniversities from '../../../components/AverageUniversities.astro';
+import { averageUniversities, type AverageUniversity } from '../../../data/average-universities';
+import { gradeNeeded } from '../../../scripts/grade-needed';
+import '../../../styles/student-tools.css';
+
+export function getStaticPaths() {
+  return averageUniversities.map(university => ({ params: { universidad: university.slug }, props: { university } }));
+}
+const { university } = Astro.props as { university: AverageUniversity };
+const { slug, shortName, name, label, passing, roundsFrom, source, rules, credits, needed, faqs } = university;
+const canonical = `https://campuscli.com/herramientas/promedio-ponderado/${slug}/`;
+const headline = `Calculadora de promedio ponderado ${shortName}`;
+const show = (value: number, decimals = 2) => value.toLocaleString('es-PE', { maximumFractionDigits: decimals }).replace('.', ',');
+const fixed = (value: number) => value.toFixed(2).replace('.', ',');
+
+const sum = credits.courses.reduce((total, course) => total + course.grade * course.credits, 0);
+const totalCredits = credits.courses.reduce((total, course) => total + course.credits, 0);
+
+const points = needed.parts.reduce((total, part) => total + part.grade * part.weight, 0);
+const weight = needed.parts.reduce((total, part) => total + part.weight, 0);
+const pending = 100 - weight;
+const need = (target: number) => gradeNeeded(points, weight, target).value.replace('.', ',');
+const passingText = passing % 1 ? fixed(passing) : String(passing);
+
+const schemas = [{
+  '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Inicio', item: 'https://campuscli.com/' },
+    { '@type': 'ListItem', position: 2, name: 'Herramientas', item: 'https://campuscli.com/herramientas/' },
+    { '@type': 'ListItem', position: 3, name: 'Promedio ponderado', item: 'https://campuscli.com/herramientas/promedio-ponderado/' },
+    { '@type': 'ListItem', position: 4, name: shortName, item: canonical },
+  ],
+}, {
+  '@context': 'https://schema.org', '@type': 'FAQPage',
+  mainEntity: faqs.map(({ question, answer }) => ({ '@type': 'Question', name: question, acceptedAnswer: { '@type': 'Answer', text: answer } })),
+}];
+---
+<Base title={`${headline} | Campus`} description={university.description} canonical={canonical} schemas={schemas}>
+<main class="tools-page" data-tool="promedio-ponderado">
+  <div class="tools-wrap">
+    <div class="tools-top"><a href="/herramientas/"><svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-left"></use></svg> Todas las herramientas</a><span>HECHO PARA TU CICLO</span></div>
+    <section class="tools-hero">
+      <div class="tools-intro">
+        <p class="tools-eyebrow"><span></span>CALCULADORA · NOTAS</p>
+        <h1>{headline}<em>.</em></h1>
+        <p class="tools-lead">{university.description}</p>
+        <a class="tools-jump" href="#herramienta">Ir a la calculadora <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-down"></use></svg></a>
+      </div>
+      <div class="tools-card" id="herramienta">
+        <div class="tools-card-head"><span>PROMEDIO PONDERADO</span><span class="tools-card-num">{shortName}</span></div>
+        <AverageCalculator university={university} />
+      </div>
+    </section>
+    <section class="tools-explain" aria-labelledby="reglas-notas">
+      <div><h2 id="reglas-notas">Las reglas de notas de {label}.</h2><p>{name}, pregrado.</p></div>
+      <div>
+        <div class="tools-example-table tools-rules">
+          <table>
+            <caption>Lo que dice el reglamento</caption>
+            <thead><tr><th scope="col">Regla</th><th scope="col">Cómo funciona</th></tr></thead>
+            <tbody>{rules.map(rule => <tr><th scope="row">{rule.label}</th><td>{rule.value}<small>{rule.article}</small></td></tr>)}</tbody>
+          </table>
+        </div>
+        <p data-official-source>Fuente: <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>, {source.version}. Lo consultamos el 27 de diciembre de 2026. Si tu sílabo o tu facultad indican otra cosa, confírmalo con tu universidad.</p>
+      </div>
+    </section>
+    <section class="tools-explain" aria-labelledby="ejemplo-creditos">
+      <div><h2 id="ejemplo-creditos">{credits.title}</h2><p>{credits.intro}</p></div>
+      <div>
+        <div class="tools-example-table" data-example-credits>
+          <table>
+            <caption>{credits.caption}</caption>
+            <thead><tr><th scope="col">Curso</th><th scope="col">Nota</th><th scope="col">Créditos</th><th scope="col">Nota × créditos</th></tr></thead>
+            <tbody>{credits.courses.map(course => <tr><th scope="row">{course.name}</th><td>{course.grade}</td><td>{course.credits}</td><td>{course.grade * course.credits}</td></tr>)}</tbody>
+            <tfoot><tr><th scope="row">Total</th><td>—</td><td>{totalCredits}</td><td>{sum}</td></tr></tfoot>
+          </table>
+        </div>
+        <p class="tools-formula"><strong>Promedio ponderado = {sum} ÷ {totalCredits} = {fixed(sum / totalCredits)}.</strong></p>
+        <p>{credits.note}</p>
+      </div>
+    </section>
+    <section class="tools-explain" aria-labelledby="nota-minima">
+      <div><h2 id="nota-minima">Cuánto necesitas para aprobar en {label}.</h2><p>Haz la cuenta antes del examen final con las notas que ya tienes.</p></div>
+      <div data-example-needed>
+        <ul>{needed.parts.map(part => <li>{part.name}: <strong>{part.grade}</strong>, con peso de {part.weight} %</li>)}</ul>
+        <p>Ya juntaste {fixed(points / 100)} puntos y te falta el {pending} % del curso.</p>
+        <p class="tools-formula"><strong>Nota que necesitas = ({passingText} − {fixed(points / 100)}) ÷ {fixed(pending / 100)} = {need(passing)}.</strong></p>
+        {roundsFrom < passing && <p>Como la nota del curso sube a {passing} desde {show(roundsFrom)}, en este ejemplo te basta {need(roundsFrom)}.</p>}
+        <p>{needed.note} En la calculadora, elige «Nota mínima que necesito para aprobar».</p>
+      </div>
+    </section>
+    <section class="tools-explain tools-calculator-faq" aria-labelledby="preguntas-promedio">
+      <div><h2 id="preguntas-promedio">Preguntas sobre tu promedio en {label}.</h2></div>
+      <div>{faqs.map(({ question, answer }) => <section><h3>{question}</h3><p>{answer}</p></section>)}</div>
+    </section>
+    <AverageUniversities current={slug} />
+    <p class="tools-related">El resultado es una simulación con los datos que ingresas. Tu promedio oficial es el que publica tu universidad. Campus es independiente y <a href="/no-afiliacion/">no está afiliado a {label}</a>.</p>
+    <section class="tools-bottom"><span>CON TUS MATERIALES DEL CURSO</span><h2>{university.blackboard ? 'Consulta tus notas y tus próximas entregas.' : 'Lleva tus cursos a tu IA.'}</h2><p class="tools-bottom-note">{university.blackboard ? 'Conecta tu universidad a Campus para consultar la información publicada de tus cursos.' : 'Campus conecta tu universidad con la IA que ya usas. Entra y comprueba si la tuya ya está disponible.'}</p><a href="/app/">{university.blackboard ? 'Consultar mis notas' : 'Explorar Campus'} <svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-right"></use></svg></a></section>
+  </div>
+</main>
+<script src="../../../scripts/student-tools.ts"></script>
+</Base>
