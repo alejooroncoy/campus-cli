@@ -1,3 +1,5 @@
+import type { GradeScale } from './grade-needed';
+
 type Mode = 'credits' | 'percentages';
 
 const palettes = {
@@ -6,10 +8,11 @@ const palettes = {
   menta: { background: '#e1f5eb', circle: '#bce8d3', ink: '#21634f' },
 };
 
-function suggestMessage(grade: string) {
-  const score = Number(grade);
-  if (score < 14) return 'Voy a reforzar los temas que más me costaron.';
-  if (score < 17) return 'Un buen paso. Quiero seguir mejorando.';
+function suggestMessage(grade: string, { min, max }: GradeScale) {
+  // Mismo corte en cualquier escala: 14 y 17 sobre 20.
+  const score = (Number(grade) - min) / (max - min);
+  if (score < 0.7) return 'Voy a reforzar los temas que más me costaron.';
+  if (score < 0.85) return 'Un buen paso. Quiero seguir mejorando.';
   return '¡El esfuerzo valió la pena!';
 }
 
@@ -41,7 +44,7 @@ export function setupShareAverageEditor(calculator: HTMLElement, fallback: HTMLI
   const status = dialog.querySelector<HTMLElement>('[data-share-status]')!;
   const campito = new Image();
   campito.src = '/assets/campu/campito-compartir-resultado.webp';
-  let current: { grade: string; mode: Mode } | undefined;
+  let current: { grade: string; mode: Mode; scale: GradeScale } | undefined;
 
   function paint() {
     if (!current) return;
@@ -55,7 +58,7 @@ export function setupShareAverageEditor(calculator: HTMLElement, fallback: HTMLI
     const defaultTitle = current.mode === 'credits' ? 'Mi promedio ponderado' : 'Mi nota del curso';
     const cardTitle = title.value.trim() || defaultTitle;
     const grade = current.grade.replace('.', ',');
-    canvas.setAttribute('aria-label', `Vista previa con Campito. ${cardTitle}: ${grade} sobre 20.`);
+    canvas.setAttribute('aria-label', `Vista previa con Campito. ${cardTitle}: ${grade} sobre ${current.scale.max}.`);
 
     ctx.fillStyle = palette.background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -76,7 +79,7 @@ export function setupShareAverageEditor(calculator: HTMLElement, fallback: HTMLI
     const gradeWidth = ctx.measureText(grade).width;
     ctx.fillStyle = palette.ink;
     ctx.font = 'bold 46px system-ui, sans-serif';
-    ctx.fillText('/ 20', 111 + gradeWidth, 503 + top);
+    ctx.fillText(`/ ${current.scale.max}`, 111 + gradeWidth, 503 + top);
 
     ctx.fillStyle = '#102a3a';
     ctx.font = '36px system-ui, sans-serif';
@@ -162,10 +165,10 @@ export function setupShareAverageEditor(calculator: HTMLElement, fallback: HTMLI
   downloadButton.addEventListener('click', () => void exportImage(false));
 
   return {
-    open(grade: string, mode: Mode) {
+    open(grade: string, mode: Mode, scale: GradeScale) {
       if (current?.mode !== mode) title.value = mode === 'credits' ? 'Mi promedio ponderado' : 'Mi nota del curso';
-      if (current?.mode !== mode || current.grade !== grade) message.value = suggestMessage(grade);
-      current = { grade, mode };
+      if (current?.mode !== mode || current.grade !== grade || current.scale.max !== scale.max) message.value = suggestMessage(grade, scale);
+      current = { grade, mode, scale };
       status.textContent = '';
       paint();
       if (!dialog.open) dialog.showModal();
