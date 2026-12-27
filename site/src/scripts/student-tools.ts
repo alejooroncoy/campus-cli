@@ -3,6 +3,19 @@ import { formatThesisAuthors } from './thesis-authors';
 import { setupShareAverageEditor } from './share-average-result';
 import { gradeNeeded } from './grade-needed';
 
+// `passing` es solo el valor inicial: cada universidad fija la suya y el alumno puede cambiarla.
+const gradeScales = {
+  '0-20': { min: 0, max: 20, passing: 13, hint: 'En la UPC es 13. Cámbiala si tu universidad usa otra.' },
+  '0-5': { min: 0, max: 5, passing: 3, hint: 'En Colombia suele ser 3. Confírmala en tu reglamento.' },
+  '1-7': { min: 1, max: 7, passing: 4, hint: 'En Chile suele ser 4. Confírmala en tu reglamento.' },
+  '0-10': { min: 0, max: 10, passing: 6, hint: 'Es un valor de ejemplo. Escribe la de tu reglamento.' },
+  '0-100': { min: 0, max: 100, passing: 70, hint: 'Es un valor de ejemplo. Escribe la de tu reglamento.' },
+};
+type ScaleName = keyof typeof gradeScales;
+const scaleByTimeZone: Record<string, ScaleName> = {
+  'America/Bogota': '0-5', 'America/Santiago': '1-7', 'America/Punta_Arenas': '1-7', 'America/Coyhaique': '1-7', 'Pacific/Easter': '1-7',
+};
+
 function setupStudentTools() {
 const page = document.querySelector<HTMLElement>('[data-tool]');
 if (!page || page.dataset.toolsBound) return;
@@ -28,6 +41,9 @@ if (calc) {
   const neededPrompt = calc.querySelector<HTMLElement>('[data-needed-prompt]');
   const mode = () => modeSelect?.value === 'needed' ? 'needed' : modeSelect?.value === 'percentages' ? 'percentages' : 'credits';
   const byWeight = () => mode() !== 'credits';
+  const scaleSelect = calc.querySelector<HTMLSelectElement>('[data-grade-scale]');
+  const scaleName = (): ScaleName => scaleSelect && scaleSelect.value in gradeScales ? scaleSelect.value as ScaleName : '0-20';
+  const scale = () => gradeScales[scaleName()];
   const resetShare = () => {
     shareButton.hidden = true;
     shareEditor.close();
@@ -42,18 +58,29 @@ if (calc) {
   shareButton.addEventListener('click', () => {
     const grade = result.querySelector('strong')!.textContent;
     const current = mode();
-    if (!shareButton.hidden && grade && current !== 'needed') shareEditor.open(grade, current);
+    if (!shareButton.hidden && grade && current !== 'needed') shareEditor.open(grade, current, scale());
   });
   let nextRow = 0;
   function addRow() {
     const row = document.createElement('div'); row.className = 'calc-row';
     const index = ++nextRow;
     const name = document.createElement('input'); name.placeholder = `${byWeight() ? 'Evaluación' : 'Curso'} ${index}`; name.setAttribute('aria-label', `${byWeight() ? 'Evaluación' : 'Curso'} ${index}`);
-    const grade = document.createElement('input'); grade.type = 'number'; grade.min = '0'; grade.max = '20'; grade.step = 'any'; grade.placeholder = '—'; grade.setAttribute('aria-label', `${byWeight() ? 'Nota de la evaluación' : 'Nota del curso'} ${index}`);
+    const grade = document.createElement('input'); grade.type = 'number'; grade.min = String(scale().min); grade.max = String(scale().max); grade.step = 'any'; grade.placeholder = '—'; grade.setAttribute('aria-label', `${byWeight() ? 'Nota de la evaluación' : 'Nota del curso'} ${index}`);
     const credits = document.createElement('input'); credits.type = 'number'; credits.min = '0'; credits.step = 'any'; credits.placeholder = '—'; credits.setAttribute('aria-label', byWeight() ? `Porcentaje de la evaluación ${index}` : `Créditos del curso ${index}`); if (byWeight()) credits.max = '100';
     const remove = document.createElement('button'); remove.type = 'button'; const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); icon.setAttribute('viewBox', '0 0 24 24'); icon.setAttribute('aria-hidden', 'true'); icon.classList.add('tools-icon'); const use = document.createElementNS('http://www.w3.org/2000/svg', 'use'); use.setAttribute('href', '/assets/lucide.svg#x'); icon.append(use); remove.append(icon); remove.className = 'remove-row'; remove.setAttribute('aria-label', `Quitar ${byWeight() ? 'evaluación' : 'curso'} ${index}`); remove.addEventListener('click', () => { if (rows.children.length > 1) { row.remove(); resetResult(); } });
     row.append(name, grade, credits, remove); rows.append(row);
   }
+  const applyScale = () => {
+    const { min, max, passing, hint } = scale();
+    for (const row of rows.children) { const grade = row.querySelectorAll('input')[1]; grade.min = String(min); grade.max = String(max); }
+    if (targetInput) { targetInput.min = String(min); targetInput.max = String(max); targetInput.value = String(passing); }
+    if (target) target.querySelector('span')!.textContent = hint;
+  };
+  // La zona horaria se lee en el navegador y no se envía: solo deja puesta la escala más probable.
+  const localScale = scaleByTimeZone[Intl.DateTimeFormat().resolvedOptions().timeZone];
+  if (scaleSelect && localScale) scaleSelect.value = localScale;
+  applyScale();
+  scaleSelect?.addEventListener('change', () => { applyScale(); resetResult(); });
   addRow(); addRow(); addRow();
   modeSelect?.addEventListener('change', () => {
     rows.replaceChildren(); nextRow = 0; addRow(); addRow(); addRow(); resetResult(); started = false;
@@ -76,6 +103,8 @@ if (calc) {
   rows.addEventListener('input', resetResult);
   calc.querySelector('[data-calculate]')?.addEventListener('click', () => {
     startTool();
+    const { min, max } = scale(); const calculation_scale = scaleName();
+    const outOfRange = `Ingresa notas entre ${min} y ${max}`; const scaleTip = ' Si tu universidad califica distinto, cambia la escala de notas.';
     let sum = 0; let total = 0; let count = 0; let pending = 0; let invalidReason: 'empty_field' | 'grade_range' | 'credits_range' | 'percent_sum' | 'no_rows' | undefined;
     for (const row of rows.querySelectorAll('.calc-row')) {
       const fields = row.querySelectorAll<HTMLInputElement>('input');
@@ -84,7 +113,7 @@ if (calc) {
       // Al buscar cuánto falta, una evaluación con peso y sin nota es justo la que está pendiente.
       if (mode() === 'needed' && !fields[1].value && credits > 0) { pending += credits; continue; }
       if (!fields[1].value || !fields[2].value) { invalidReason = 'empty_field'; break; }
-      if (!Number.isFinite(grade) || grade < 0 || grade > 20) { invalidReason = 'grade_range'; break; }
+      if (!Number.isFinite(grade) || grade < min || grade > max) { invalidReason = 'grade_range'; break; }
       if (!Number.isFinite(credits) || credits <= 0) { invalidReason = 'credits_range'; break; }
       sum += grade * credits; total += credits; count++;
     }
@@ -92,20 +121,20 @@ if (calc) {
     if (!invalidReason && !count) invalidReason = 'no_rows';
     if (mode() === 'needed') {
       const passing = Number(targetInput?.value);
-      if (!invalidReason && (!targetInput?.value || !(passing > 0 && passing <= 20))) invalidReason = 'grade_range';
+      if (!invalidReason && (!targetInput?.value || !(passing > min && passing <= max))) invalidReason = 'grade_range';
       const declared = total + pending;
       if (!invalidReason && (total >= 100 - 0.000001 || declared > 100.000001)) invalidReason = 'percent_sum';
       resetResult();
       if (invalidReason) {
-        track('campus_tool_result_invalid', { tool, calculation_mode: 'needed', invalid_reason: invalidReason });
+        track('campus_tool_result_invalid', { tool, calculation_mode: 'needed', calculation_scale, invalid_reason: invalidReason });
         text.textContent = invalidReason === 'percent_sum'
           ? declared > 100.000001 ? `Los porcentajes suman ${declared.toLocaleString('es-PE', {maximumFractionDigits: 2})} % y no pueden pasar de 100 %.` : 'Ya ingresaste el 100 %, no queda nada por rendir. Elige «Nota de un curso» para ver tu nota final.'
-          : invalidReason === 'no_rows' ? 'Ingresa al menos una evaluación con su nota y su peso.' : 'Ingresa notas entre 0 y 20, porcentajes mayores a cero y una nota para aprobar de hasta 20.';
+          : invalidReason === 'no_rows' ? 'Ingresa al menos una evaluación con su nota y su peso.' : `${outOfRange}, porcentajes mayores a cero y una nota para aprobar de hasta ${max}.${invalidReason === 'grade_range' ? scaleTip : ''}`;
         return;
       }
-      track('campus_tool_completed', { tool, calculation_mode: 'needed' });
+      track('campus_tool_completed', { tool, calculation_mode: 'needed', calculation_scale });
       if (resultCta) resultCta.hidden = false;
-      const answer = gradeNeeded(sum, total, passing);
+      const answer = gradeNeeded(sum, total, passing, { min, max });
       strong.textContent = answer.value; text.textContent = answer.text;
       return;
     }
@@ -114,21 +143,21 @@ if (calc) {
       if (resultCta) resultCta.hidden = true;
       resetCampitoTip();
       resetShare();
-      track('campus_tool_result_invalid', { tool, calculation_mode: mode(), invalid_reason: invalidReason ?? 'no_rows' });
+      track('campus_tool_result_invalid', { tool, calculation_mode: mode(), calculation_scale, invalid_reason: invalidReason ?? 'no_rows' });
       strong.textContent = '—';
       // Con porcentajes que no suman 100 se dice cuánto suman: es lo que más se falla y sin el dato no se sabe qué corregir.
       text.textContent = invalidReason === 'percent_sum' ? `Los porcentajes suman ${total.toLocaleString('es-PE', {maximumFractionDigits: 2})} % y deben sumar 100 %.`
-        : mode() === 'percentages' ? 'Ingresa notas entre 0 y 20 y porcentajes mayores a cero que sumen 100 %.' : 'Ingresa notas entre 0 y 20 y créditos mayores a cero para cada curso.';
+        : `${outOfRange} y ${mode() === 'percentages' ? 'porcentajes mayores a cero que sumen 100 %' : 'créditos mayores a cero para cada curso'}.${invalidReason === 'grade_range' ? scaleTip : ''}`;
       return;
     }
-    track('campus_tool_completed', { tool, calculation_mode: mode() });
+    track('campus_tool_completed', { tool, calculation_mode: mode(), calculation_scale });
     if (resultCta) resultCta.hidden = false;
     const displayedGrade = (sum / total).toFixed(2);
     strong.textContent = displayedGrade;
     shareButton.hidden = false;
     text.textContent = mode() === 'percentages' ? `${count} evaluaciones · 100 % · Resultado antes del redondeo institucional` : `${count} ${count === 1 ? 'curso' : 'cursos'} · ${total} créditos · ${sum.toLocaleString('es-PE', {maximumFractionDigits: 2})} ÷ ${total}`;
     if (campitoTip) {
-      campitoTip.textContent = Number(displayedGrade) < 14
+      campitoTip.textContent = (Number(displayedGrade) - min) / (max - min) < 0.7
         ? '¿Quieres reforzar un tema? Vuelve al minuto en que lo explicó el profe.'
         : '¿Quieres seguir repasando a tu ritmo? Usa los apuntes para encontrar rápido los temas que quieres repasar.';
       campitoTip.hidden = false;

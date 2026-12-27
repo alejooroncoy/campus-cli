@@ -31,3 +31,10 @@ test('other passing grades', () => {
   assert.equal(gradeNeeded(10 * 50, 50, 11).value, '12.00');
   assert.doesNotMatch(gradeNeeded(10 * 50, 50, 10.5).text, /redondea/);
 });
+test('other scales keep their own limits and never assume rounding', () => {
+  const chile = { min: 1, max: 7 }, colombia = { min: 0, max: 5 };
+  assert.deepEqual(gradeNeeded(3.5 * 60, 60, 4, chile), { value: '4.75', text: 'Es lo que necesitas en el 40 % que te falta para llegar a 4.' });
+  assert.deepEqual(gradeNeeded(7 * 70, 70, 4, chile), { value: '1.00', text: 'Ya llegas a 4, incluso con 1 en el 30 % que te falta.' });
+  assert.equal(gradeNeeded(2.5 * 70, 70, 3, colombia).value, '4.17');
+  assert.deepEqual(gradeNeeded(1 * 80, 80, 3, colombia), { value: '> 5', text: 'Con 5 en el 20 % que te falta llegarías a 1.8, sin alcanzar 3.' });
+});
