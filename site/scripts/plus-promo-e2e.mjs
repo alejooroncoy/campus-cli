@@ -39,6 +39,8 @@ assert.equal(copyOf(freeSession, promoConfig, {...freeState, eligible:false}), n
 assert.equal(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'payment_review'}]}), null, 'Un pago en revisión no recibe otra invitación a pagar');
 assert.equal(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'quoted', paymentMethod:'flow'}]}), null, 'Un QR abierto se retoma en /app/plus/, no con otra oferta');
 assert.equal(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'quoted'}]}), offer, 'Una cotización por transferencia se retoma en /app/plus/');
+assert.match(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'quoted', amountCents:1500, expiresAt:new Date(NOW + 60000).toISOString()}]}), /por S\/15/, 'Se anuncia el precio de la cotización abierta, que es el que se cobra');
+assert.equal(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'quoted', amountCents:1500, expiresAt:new Date(NOW - 60000).toISOString()}]}), offer, 'Una cotización vencida no fija el precio');
 assert.equal(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'quoted', manualActivation:true}]}), offer, 'Una cotización anterior con mes guardado sigue viendo la oferta');
 assert.equal(copyOf(freeSession, promoConfig, {...freeState, orders:[{status:'expired', paymentMethod:'flow'}]}), offer, 'Un QR vencido no impide volver a ofrecerla');
 const saved = owner => ({getItem:() => dismissValue(owner, NOW - 1000)});
