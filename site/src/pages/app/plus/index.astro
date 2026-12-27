@@ -24,12 +24,11 @@ import { WHATSAPP_LOGO } from '../../../lib/whatsapp-logo.mjs';
     </dialog>
     <div class="plus-layout">
     <div class="plus-layout__main">
-    <section class="app-panel" data-plus-saved hidden aria-labelledby="plus-saved-title">
-      <p class="app-kicker">TU MES GUARDADO</p><h2 id="plus-saved-title">Empieza cuando lo necesites.</h2>
-      <p data-plus-saved-copy></p>
-      <div class="plus-actions"><a class="app-button" data-plus-use-trial href="/app/copilot/" hidden>Usar mi semana gratis</a><button class="app-button" type="button" data-plus-start-month>Empezar mi mes</button></div>
-      <p class="plus-muted" data-plus-saved-start-note></p>
-      <p class="plus-muted">No realiza ningún cobro. <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
+    <section class="app-panel plus-subscription" data-plus-saved hidden aria-labelledby="plus-saved-title">
+      <div class="plus-subscription__head"><h2 id="plus-saved-title" data-plus-saved-name>Campus Plus</h2><span class="plus-badge" data-tone="ok">Mes guardado</span></div>
+      <p class="plus-muted">Ya está pagado y no vence. Actívalo cuando quieras.</p>
+      <p class="plus-muted" data-plus-saved-trial hidden></p>
+      <div class="plus-actions"><button class="app-button" type="button" data-plus-start-month>Activar mi mes</button><a class="app-text-link" data-plus-use-trial href="/app/copilot/" hidden>Usar mi semana gratis</a></div>
     </section>
     <section class="app-panel plus-subscription" data-plus-subscription hidden aria-labelledby="plus-sub-title">
       <div class="plus-subscription__head"><h2 id="plus-sub-title" data-plus-sub-name>Campus Plus</h2><span class="plus-badge" data-plus-sub-badge></span></div>

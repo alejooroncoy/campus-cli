@@ -56,7 +56,7 @@ try{
     if(!isTest){
       await page.locator('[data-plus-saved]:visible').waitFor();
       assert.equal((await (await context.request.get(base+'/api/app/session')).json()).plan,'plus','La semana gratis da Plus desde el abono');
-      await page.getByRole('button',{name:'Empezar mi mes',exact:true}).click();
+      await page.getByRole('button',{name:'Activar mi mes',exact:true}).click();
     }
     await page.locator('[data-plus-subscription]:visible').first().waitFor();
     const session=await (await context.request.get(base+'/api/app/session')).json();assert.equal(session.plan,'plus');assert.equal(session.plusTest,isTest);assert.equal(session.usage.limit,100);assert.equal(session.mcpUnlimited,true);
