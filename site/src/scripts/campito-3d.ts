@@ -4,6 +4,7 @@ import {
   OrthographicCamera, PlaneGeometry, Scene, SphereGeometry, SRGBColorSpace, WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createHearts, createPetting, enjoy } from './campito-petting';
 import { crearCampito, type Pose } from './campito-rig.mjs';
 
 const smooth = (from: number, to: number, t: number) => {
@@ -22,6 +23,8 @@ const PHRASES = [
   '¡Holi! Tu IA ya quiere conocer tus cursos.',
   '¡Psst! Entra, que no se te pase ninguna entrega.',
 ];
+/** Lo que dice cuando lo soban, una frase por tanda de caricias. */
+const PETTED = ['Jiji, qué rico.', 'Mmm, ahí, ahí…', '¡Me haces cosquillas!'];
 /** En el celular saluda cada tantos segundos; en la compu, un saludo dura esto. */
 const PHONE_TURN = 6;
 const HELLO = 4.2;
@@ -153,6 +156,11 @@ export async function mountCampito(panel: HTMLElement) {
   let chaseSteer = 0;
   let lit = 0;
   let hovering = false;
+  const petting = createPetting();
+  const hearts = createHearts(panel);
+  let petted = { feel: 0, side: 0 };
+  let caress = -1;
+  let wasPetted = false;
 
   const layout = (first = false) => {
     const area = panel.getBoundingClientRect();
@@ -209,6 +217,14 @@ export async function mountCampito(panel: HTMLElement) {
     target.vx = 0;
     target.vy = 0;
   });
+  // Sobarlo es solo en el celular: ahí el lienzo no recibe toques y el dedo cae sobre su sitio.
+  box.addEventListener('pointermove', (event) => {
+    if (!phone.matches || event.pointerType !== 'touch') return;
+    const at = point(event);
+    const b = body();
+    petting.stroke(at.x - b.x, at.y - b.y, b.r);
+  });
+  box.addEventListener('pointerleave', () => petting.leave());
   let drag = { x: 0, y: 0 };
   canvas.addEventListener('pointermove', (event) => {
     const at = point(event);
@@ -315,7 +331,7 @@ export async function mountCampito(panel: HTMLElement) {
   /** Cuando nadie lo mueve y ya terminó de hablar, juega con las IA. Nunca las atrapa. */
   const hunt = (dt: number) => {
     chaseSteer = 0;
-    if (phone.matches || still || keys.size || walkTo !== null || held || hovering) {
+    if (phone.matches || still || keys.size || walkTo !== null || held || hovering || petted.feel > 0) {
       chase = null;
       pause = 2;
       plays = 2;
@@ -479,7 +495,7 @@ export async function mountCampito(panel: HTMLElement) {
   const act = (seconds: number, happy: boolean) => {
     const next = { ...pose };
     const since = phone.matches ? seconds % PHONE_TURN : hello > 0 ? HELLO - hello : -1;
-    if (!still && since >= 0) hi(next, since);
+    if (!still && since >= 0 && petted.feel < 0.3) hi(next, since);
     const cheer = happy ? 1 : 0;
     next.armR += cheer * (55 + Math.sin(seconds * 11) * 14);
     // Al intentar agarrar, los dos brazos suben y las manitos se abren y cierran.
@@ -505,12 +521,13 @@ export async function mountCampito(panel: HTMLElement) {
     next.lean += 5 * puzzled;
     // Mueve la boca, sílaba por sílaba, mientras dura la frase (no tiene sonido).
     const said = since - (phone.matches ? 0.4 : 0.15);
-    const talks = !still && said > 0 && said < phrase().length * 0.065;
+    const talks = !still && !petted.feel && said > 0 && said < phrase().length * 0.065;
     const beat = said / 0.19;
     const open = talks ? Math.sin((beat % 1) * Math.PI) : 0;
     const round = Math.floor(beat) % 2 === 0;
     next.round = Math.max(round ? open * 100 : 0, puzzled * 70);
     next.smile = Math.max(next.smile, cheer * 80, excite * 100, round ? 0 : open * 90);
+    enjoy(next, petted.feel, petted.side, seconds);
     rig.posar(next, true);
     for (const eye of [rig.huesos.OjoL, rig.huesos.OjoR]) {
       eye.position.x += lookX * 0.035;
@@ -522,6 +539,10 @@ export async function mountCampito(panel: HTMLElement) {
   let lookY = 0;
   let greeted = false;
   const draw = (seconds: number, dt: number) => {
+    petted = petting.update(dt);
+    const touched = petted.feel > 0.4;
+    if (touched && !wasPetted) { caress += 1; hello = 0; walkTo = null; }
+    wasPetted = touched;
     move(dt);
     const happy = hovering || buddy.happy > 0;
     // El primer saludo (sin sonido) antes de ponerse a perseguirlas.
@@ -566,11 +587,13 @@ export async function mountCampito(panel: HTMLElement) {
     shadow.style.translate = `${buddy.x}px 0`;
     // El globito va sobre su cabeza y lo acompaña.
     const wave = seconds % PHONE_TURN;
-    if (say.textContent !== phrase(seconds)) say.textContent = phrase(seconds);
+    const words = touched ? PETTED[caress % PETTED.length] : phrase(seconds);
+    if (say.textContent !== words) say.textContent = words;
     const half = say.offsetWidth / 2 + 8;
     say.style.left = `${clamp(middle + buddy.x, half, width - half)}px`;
     say.style.bottom = `${Math.min(ground + buddy.y + size * 0.84, height - say.offsetHeight - 8)}px`;
-    say.classList.toggle('on', phone.matches && !still ? wave > 0.3 && wave < 4.8 : hello > 0);
+    say.classList.toggle('on', touched || (phone.matches && !still ? wave > 0.3 && wave < 4.8 : hello > 0));
+    hearts(dt, still ? 0 : petted.feel, middle + buddy.x, height - ground - buddy.y - size * 0.7, size * 0.7);
     shadow.style.scale = String(Math.max(0.4, 1 - buddy.y / size));
     renderer.render(scene, camera);
   };

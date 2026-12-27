@@ -115,7 +115,7 @@ import Base from '../../layouts/Base.astro';
   .lg-ais span { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 8px #ffffff12; transition: box-shadow .35s; }
   .lg-ais li.seen span { box-shadow: 0 0 0 10px #17b6e74d, 0 0 34px #17b6e7; }
   /* Campito 3D, al pie del panel. */
-  .lg-buddy { position: absolute; left: 50%; bottom: 4%; width: min(220px, 27vh); aspect-ratio: 1; translate: -50% 0; }
+  .lg-buddy { position: absolute; left: 50%; bottom: 4%; width: min(220px, 27vh); aspect-ratio: 1; translate: -50% 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
   .lg-buddy img { position: absolute; inset: 0; width: 100%; height: 100%; }
   /* La escena 3D ocupa todo el panel. Los elementos de abajo quedan solo para marcar el sitio. */
   .lg-scene { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; touch-action: pan-y; }

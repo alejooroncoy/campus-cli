@@ -54,7 +54,7 @@ body.site-compact .site-header__actions { grid-column: -2; justify-self: end; ma
 .st-codigo button{min-height:48px;padding:0 18px;border:0;border-radius:14px;background:#ffcc33;color:#06283a;font:inherit;font-weight:700;cursor:pointer}
 
 /* Campito acompaña los tres pasos: el dibujo fijo ocupa el mismo sitio que el 3D. */
-.st-buddy { width: 150px; height: 150px; margin: -14px auto 4px; }
+.st-buddy { position: relative; width: 150px; height: 150px; margin: -14px auto 4px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .st-buddy .st-campito { box-sizing: border-box; width: 150px; height: 150px; margin: 0; padding: 19px; }
 .st-buddy canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
 /* La entrada en video: tapa la página desde el primer dibujo y se desvanece al terminar. */
