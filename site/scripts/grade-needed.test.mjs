@@ -38,3 +38,29 @@ test('other scales keep their own limits and never assume rounding', () => {
   assert.equal(gradeNeeded(2.5 * 70, 70, 3, colombia).value, '4.17');
   assert.deepEqual(gradeNeeded(1 * 80, 80, 3, colombia), { value: '> 5', text: 'Con 5 en el 20 % que te falta llegarías a 1.8, sin alcanzar 3.' });
 });
+const utp = { name: 'la UTP', from: 11.5 }, usil = { name: 'la USIL', from: 10.5 };
+test('a confirmed rounding sets the main result', () => {
+  assert.deepEqual(gradeNeeded(10 * 85, 85, 12, undefined, utp), { value: '20.00', text: 'Es lo que necesitas en el 15 % que te falta para llegar a 11.5, que la UTP sube a 12.' });
+  assert.equal(gradeNeeded(14 * 20 + 11 * 30, 50, 11, undefined, usil).value, '8.80');
+  assert.equal(gradeNeeded(10 * 85, 85, 12).value, '> 20', 'The general calculator only mentions the rounding');
+  // En la Continental el 10,50 ya incluye el redondeo: no se ofrece medio punto más.
+  assert.deepEqual(gradeNeeded(10 * 50, 50, 10.5), { value: '11.00', text: 'Es lo que necesitas en el 50 % que te falta para llegar a 10.5.' });
+});
+test('a confirmed rounding also counts when the course is already passed', () => {
+  // 14,5 × 80 % = 11,60: aprueba por redondeo aunque no llegue a 12.
+  assert.deepEqual(gradeNeeded(14.5 * 80, 80, 12, undefined, utp), { value: '0.00', text: 'Ya apruebas, incluso con 0 en el 20 % que te falta: llegas al menos a 11.5 y la UTP lo sube a 12.' });
+  assert.equal(gradeNeeded(16 * 80, 80, 12, undefined, utp).text, 'Ya llegas a 12, incluso con 0 en el 20 % que te falta.');
+});
+test('out of reach only when the maximum misses the rounding threshold', () => {
+  const lost = gradeNeeded(9.9 * 85, 85, 12, undefined, utp);
+  assert.deepEqual(lost, { value: '> 20', text: 'Con 20 en el 15 % que te falta llegarías a 11.41, sin alcanzar 11.5, la nota desde la que la UTP sube a 12.' });
+});
+test('the grade shown with a confirmed rounding never falls short and is never a hundredth too high', () => {
+  for (const [passing, from] of [[12, 11.5], [13, 12.5], [11, 10.5]]) for (let grade = 0; grade <= 20; grade += 0.5) for (let weight = 5; weight < 100; weight += 5) {
+    const { value } = gradeNeeded(grade * weight, weight, passing, undefined, { name: 'la universidad', from });
+    const final = needed => (grade * weight + needed * (100 - weight)) / 100;
+    if (value === '> 20') { assert.ok(final(20) < from); continue; }
+    assert.ok(final(Number(value)) >= from - 1e-6, `${grade} con ${weight} %: ${value}`);
+    if (Number(value) > 0) assert.ok(final(Number(value) - 0.01) < from, `${grade} con ${weight} %: ${value}`);
+  }
+});
