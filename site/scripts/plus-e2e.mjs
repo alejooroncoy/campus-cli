@@ -58,14 +58,14 @@ try{
       assert.equal((await (await context.request.get(base+'/api/app/session')).json()).plan,'plus','La semana gratis da Plus desde el abono');
       await page.getByRole('button',{name:'Empezar mi mes',exact:true}).click();
     }
-    await page.locator('[data-plus-view=active]:visible, [data-plus-subscription]:visible').first().waitFor();
+    await page.locator('[data-plus-subscription]:visible').first().waitFor();
     const session=await (await context.request.get(base+'/api/app/session')).json();assert.equal(session.plan,'plus');assert.equal(session.plusTest,isTest);assert.equal(session.usage.limit,100);assert.equal(session.mcpUnlimited,true);
     await page.screenshot({path:output+`${viewport.width<600?'mobile':'desktop'}-active.png`,fullPage:true});
     await page.locator('a[href="/app/perfil/"]:visible').first().click();await page.locator('[data-profile-label]').filter({hasText:isTest?'Campus Plus · prueba':'Campus Plus'}).waitFor();
     assert.match(await page.locator('[data-profile-usage]').textContent(),/100 de 100/);
     assert.equal(await page.locator('[data-profile-manage]').getAttribute('href'),'/app/plus/');
     await page.locator('[data-profile-manage]').click();
-    await page.locator('[data-plus-view=active]:visible, [data-plus-subscription]:visible').first().waitFor();
+    await page.locator('[data-plus-subscription]:visible').first().waitFor();
     const metrics=await (await context.request.get(base+'/__fixture/metrics')).json();
     for(const operation of ['plus_checkout','plus_receipt','plus_payment_review'])assert.ok(metrics.some(event=>event.properties.operation===operation&&event.properties.outcome==='success'&&event.properties.purchase_kind==='activation'));
     const activation=metrics.find(event=>event.properties.plus_status==='active'&&event.distinctId==='campus:plus-fixture-owner-1');
