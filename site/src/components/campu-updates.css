@@ -751,41 +751,45 @@
   max-width: 640px;
   margin: 0 auto;
 }
-.campu-loading .campu-home-top > div {
-  flex: 1;
+.campu-loading-card {
+  text-align: center;
 }
-.campu-bone {
-  display: block;
-  border-radius: 10px;
-  background: #e3ecf0;
-  animation: campu-bone 1.2s ease-in-out infinite alternate;
+/* Campito con sus cuadernos es el cargador (video transparente). */
+.campu-updates .campu-jumping {
+  height: 200px;
 }
-.campu-bone-title {
-  height: 28px;
-  width: min(100%, 380px);
+.campu-updates .campu-jumping video,
+.campu-updates .campu-jumping img {
+  grid-area: 1 / 1;
+  width: 200px;
+  height: 200px;
 }
-.campu-bone-line {
-  height: 14px;
-  width: 180px;
-  margin-top: 10px;
+.campu-updates .campu-jumping img {
+  display: none;
 }
-.campu-bone-card {
-  height: 76px;
-  margin-top: 12px;
-  border-radius: 14px;
+.campu-dots i {
+  font-style: normal;
+  animation: campu-dot 1.2s infinite;
 }
-@keyframes campu-bone {
-  to {
-    opacity: 0.55;
-  }
+.campu-dots i:nth-child(2) { animation-delay: 0.2s; }
+.campu-dots i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes campu-dot {
+  0%, 60%, 100% { opacity: 0.2; }
+  30% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .campu-updates .campu-jumping video {
+    display: none;
+  }
+  .campu-updates .campu-jumping img {
+    display: block;
+  }
+  .campu-dots i {
+    animation: none;
+  }
   .campu-item,
   .campu-chev {
     transition: none;
-  }
-  .campu-bone {
-    animation: none;
   }
 }
 .campu-tag {
