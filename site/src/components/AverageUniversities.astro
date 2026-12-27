@@ -9,6 +9,6 @@ const { current } = Astro.props;
   <h2 id="promedio-por-universidad">{current ? 'Calculadoras de otras universidades' : 'Calculadora por universidad'}</h2>
   <p>
     {current && <><a href="/herramientas/promedio-ponderado/">Promedio ponderado UPC</a> · </>}
-    {averageUniversities.filter(({ slug }) => slug !== current).map(({ slug, shortName }, index) => <>{index > 0 && ' · '}<a href={`/herramientas/promedio-ponderado/${slug}/`}>Promedio ponderado {shortName}</a></>)}
+    {averageUniversities.filter(({ slug }) => slug !== current).map(({ slug, shortName, country }, index) => <>{index > 0 && ' · '}<a href={`/herramientas/promedio-ponderado/${slug}/`}>Calculadora de notas {shortName}{country && ` (${country})`}</a></>)}
   </p>
 </section>

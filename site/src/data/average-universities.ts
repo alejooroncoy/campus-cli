@@ -1,5 +1,6 @@
 // Reglas de notas por universidad. Cada dato sale del reglamento oficial enlazado en `sources`:
-// si un reglamento no confirma la nota mínima, el redondeo y la ponderación por créditos, la universidad no entra aquí.
+// si un reglamento no confirma la nota mínima y el redondeo, la universidad no entra aquí. Si no publica la fórmula
+// de la ponderación por créditos, la página lo dice en `caution`.
 export type CreditCourse = { name: string; grade: number; credits: number };
 export type WeightedPart = { name: string; grade: number; weight: number };
 export type AverageUniversity = {
@@ -8,11 +9,16 @@ export type AverageUniversity = {
   name: string;
   /** Con artículo, para usarlo dentro de una frase. */
   label: string;
+  /** Reemplaza el título de la página cuando el nombre corto no es el que se busca. */
+  seoTitle?: string;
+  /** Escala de notas; sin este dato es la peruana, de 0 a 20. */
+  scale?: '0-5';
+  country?: string;
   passing: number;
   /** Desde qué nota del curso se aprueba al redondear. */
   roundsFrom: number;
-  /** El reglamento también redondea cada evaluación a un entero. */
-  roundsEachGrade?: boolean;
+  /** A qué paso redondea el reglamento cada evaluación: 1 es a enteros y 0.1, a décimas. */
+  roundsEachGrade?: number;
   hint: string;
   description: string;
   /** Campus puede leer sus notas en Blackboard. */
@@ -165,7 +171,7 @@ export const averageUniversities: AverageUniversity[] = [
   },
   {
     slug: 'usil', shortName: 'USIL', name: 'Universidad San Ignacio de Loyola', label: 'la USIL',
-    passing: 11, roundsFrom: 10.5, roundsEachGrade: true, blackboard: false,
+    passing: 11, roundsFrom: 10.5, roundsEachGrade: 1, blackboard: false,
     hint: 'En la USIL es 11. El 10,5 ya sube a 11.',
     description: 'Calcula tu promedio ponderado del periodo (PPP) o acumulado (PPA) de la USIL con tus notas y créditos. Se aprueba con 11 y los desaprobados cuentan. Gratis y sin registrarte.',
     sources: [{
@@ -233,6 +239,42 @@ export const averageUniversities: AverageUniversity[] = [
       { question: '¿Un 10,5 aprueba en la USMP?', answer: 'Según la regla general de 2015, sí: el medio punto cuenta a favor del alumno al promediar la nota final, y 10,5 llega a 11. Tu facultad puede aplicarlo con otras condiciones, por eso conviene confirmarlo antes.' },
       { question: '¿Qué cursos entran en el promedio ponderado semestral de la USMP?', answer: 'Los que aprobaste y los que desaprobaste en el semestre. El artículo 9 del Reglamento de Registros Académicos deja fuera los retiros, abandonos, convalidaciones, cursos de nivelación, aplazados y subsanaciones.' },
       { question: '¿Con cuántos decimales se expresa el promedio en la USMP?', answer: 'El artículo 9 no lo indica. La calculadora muestra dos decimales, así que compara el resultado con el que figura en tu récord académico.' },
+    ],
+  },
+  {
+    slug: 'unicesar', shortName: 'Unicesar', name: 'Universidad Popular del Cesar', label: 'la Unicesar',
+    seoTitle: 'Calculadora de notas Universidad Popular del Cesar (UPC) | Campus',
+    scale: '0-5', country: 'Colombia', passing: 3, roundsFrom: 2.95, roundsEachGrade: 0.1, blackboard: false,
+    hint: 'En la Unicesar es 3. El 2,95 ya sube a 3.',
+    description: 'Calcula tus notas de la Universidad Popular del Cesar, de 0 a 5: tu promedio por créditos y cuánto necesitas en el último corte para pasar con 3. Gratis y sin registrarte.',
+    sources: [{
+      url: 'https://www.unicesar.edu.co/transparencia/reglamento-estudiantil/',
+      title: 'Reglamento Estudiantil de la Universidad Popular del Cesar', version: 'Acuerdo 009 de 1994 con las modificaciones que publica la universidad',
+    }],
+    caution: 'El reglamento habla del promedio ponderado y de los créditos, pero no publica la fórmula. Aquí multiplicamos cada nota por sus créditos, que es la forma habitual. Compara el resultado con el de tu sistema académico.',
+    rules: [
+      { label: 'Nota mínima para aprobar', value: '3 sobre 5', article: 'Artículo 48' },
+      { label: 'Redondeo', value: 'Las notas parciales y definitivas llevan una décima: desde cinco centésimas suben', article: 'Artículo 48' },
+      { label: 'Habilitación', value: 'Para asignaturas teóricas perdidas con 2,0 o más. La nota de ese examen pasa a ser la final', article: 'Artículo 38' },
+      { label: 'Perder por inasistencia', value: 'La nota definitiva queda en 0,0', article: 'Artículo 31' },
+      { label: 'Créditos adicionales', value: 'Hasta cuatro más por semestre con un promedio ponderado acumulado de 4,0 o más', article: 'Artículo 16' },
+    ],
+    credits: {
+      title: 'Las asignaturas con más créditos pesan más.',
+      intro: 'Usa la nota definitiva de cada asignatura, con una décima, y sus créditos.',
+      caption: 'Ejemplo ilustrativo de un semestre con una asignatura perdida',
+      courses: [{ name: 'Cálculo', grade: 2.8, credits: 4 }, { name: 'Química', grade: 3.5, credits: 3 }, { name: 'Inglés', grade: 4, credits: 2 }],
+      note: 'Si habilitas Cálculo y sacas 3,4, esa pasa a ser su nota final (artículo 38). Cambia el 2,8 por 3,4 para ver cómo quedaría.',
+    },
+    needed: {
+      parts: [{ name: 'Primer corte', grade: 2.5, weight: 30 }, { name: 'Segundo corte', grade: 3, weight: 30 }],
+      note: 'Los porcentajes son un ejemplo: el reglamento deja que los fije el Consejo Académico (artículo 50). Usa los que te dio tu docente.',
+    },
+    faqs: [
+      { question: '¿Con cuánto se pasa una asignatura en la Universidad Popular del Cesar?', answer: 'Con 3 sobre 5, según el artículo 48 del Reglamento Estudiantil. Como las centésimas suben a la décima siguiente desde cinco, un 2,95 queda en 3,0 y un 2,94 queda en 2,9.' },
+      { question: '¿Puedo habilitar si perdí una asignatura en la Unicesar?', answer: 'Si es teórica y tu nota no baja de 2,0, sí. También debes haber aprobado al menos el 60 % de los créditos que matriculaste ese semestre. Lo indican los artículos 38 y 39.' },
+      { question: '¿Cuántas fallas hacen perder una asignatura en la Unicesar?', answer: 'Más del 10 % de las horas con docente en los cursos teórico-prácticos o más del 20 % en los teóricos. En ese caso la nota definitiva es 0,0 (artículo 31).' },
+      { question: '¿Esta calculadora es para la UPC de Colombia o la del Perú?', answer: 'Es para la Universidad Popular del Cesar, en Colombia, con notas de 0 a 5. La Universidad Peruana de Ciencias Aplicadas también se llama UPC, pero califica de 0 a 20 y tiene su propia calculadora.' },
     ],
   },
 ];
