@@ -31,24 +31,25 @@ try {
       page.on('pageerror', error => errores.push(error.message));
       await page.route(url => !url.href.startsWith(base), route => route.abort());
       await page.goto(`${base}${ruta}`);
-      assert.match(await page.locator('[data-reserva-precio]').innerText(), /1 mes\s+gratis/);
       const boton = page.locator('[data-reserva-boton]');
-      assert.equal(await boton.innerText(), 'Empezar gratis');
+      assert.equal(await boton.innerText(), 'Probar un mes gratis');
       assert.match(await page.locator('[data-reserva-gancho]').innerText(), /aprobar tu próximo ciclo[\s\S]*junto a Campito/);
-      assert.equal(await page.locator('.v-demo strong').innerText(), '47:12');
+      assert.equal(await page.locator('.v-demo-yo').innerText(), 'Ayúdame con mi proyecto final');
       assert.equal(await page.locator('[data-reserva] a, [data-reserva] button').count(), 1);
       assert.match(await page.locator('[data-reserva-boton]').getAttribute('href'), /^\/empezar\/\?utm_source=/);
       const layout = await boton.evaluate(element => {
         const bounds = element.getBoundingClientRect();
-        const priceElement = document.querySelector('[data-reserva-precio]');
-        const price = priceElement.getBoundingClientRect();
         const example = document.querySelector('.v-demo').getBoundingClientRect();
         return { height:bounds.height, fits:bounds.right <= innerWidth,
-          priceFits:priceElement.scrollWidth <= priceElement.clientWidth + 1,
-          nextToPrice:bounds.left >= price.right && bounds.top < price.bottom, beforeExample:bounds.bottom <= example.top };
+          exampleHidden:example.height === 0, exampleBeside:example.left >= bounds.right && example.right <= innerWidth };
       });
-      assert.ok(layout.height >= 48 && layout.fits && layout.priceFits, JSON.stringify(layout));
-      if (width < 861) assert.ok(layout.nextToPrice && layout.beforeExample, JSON.stringify(layout));
+      assert.ok(layout.height >= 48 && layout.fits, JSON.stringify(layout));
+      if (width < 861) {
+        // En el celular solo quedan la promesa, una línea, el botón y la nota del mes gratis.
+        assert.ok(layout.exampleHidden, JSON.stringify(layout));
+        assert.equal(await page.locator('[data-reserva-cuerpo]').innerText(), 'Campito conecta tus tareas, notas y clases con tu IA.');
+        assert.ok(await page.locator('[data-reserva-nota]').isVisible());
+      } else assert.ok(layout.exampleBeside, JSON.stringify(layout));
 
       if (width === 390) {
         // Diez píxeles del botón no cuentan como una vista, aunque se deje ahí.

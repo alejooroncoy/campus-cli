@@ -129,7 +129,6 @@
 .cf-seats__row i.is-taken { background: var(--green); }
 .cf-seats__label { margin: 0; color: var(--ink); font-size: 13.5px; }
 .cf-seats__label strong { color: var(--green); }
-.cf-plan__trial { margin: 0 0 12px; color: var(--green); font-size: 0.875rem; font-weight: 600; }
 .cf-plan__fine { margin: 12px 0 0; color: var(--muted); font-size: 0.78125rem; line-height: 1.5; text-align: center; }
 
 /* Privacidad */
