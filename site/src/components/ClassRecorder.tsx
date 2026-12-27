@@ -1,7 +1,7 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import UClassNotes, { type UClassSummary } from './UClassNotes';
 import ClassFiles, { removeClassFiles } from './ClassFiles';
-import { classDay, courseKey } from '../lib/class-day';
+import { classDay, courseKey, courseName } from '../lib/class-day';
 import { firstSource, groupByDay, limaTime, scrollBehavior } from '../lib/campu-live-notes';
 import ClassesSurvey from './ClassesSurvey';
 import ClassFeedback from './ClassFeedback';
@@ -704,13 +704,14 @@ export default function ClassRecorder() {
     ...rows.map(r => ({ id: r.id, name: r.course || 'Otra clase', at: r.recordedAt as string | undefined, campito: false })),
     ...(uclass.classes ?? []).map(c => ({ id: c.id, name: c.course, at: c.at, campito: true })),
   ].sort((x, y) => (y.at ?? '').localeCompare(x.at ?? ''));
-  const courseFolders = [...new Set(entries.map(e => courseKey(e.name)))].map(key => { const mine = entries.filter(e => courseKey(e.name) === key); return { key, name: key === courseKey('') ? 'Sin curso' : mine[0].name, count: mine.length, last: mine[0].at }; });
+  const courseFolders = [...new Set(entries.map(e => courseKey(e.name)))].map(key => { const mine = entries.filter(e => courseKey(e.name) === key); return { key, name: key === courseKey('') ? 'Sin curso' : courseName(mine[0].name ?? ''), count: mine.length, last: mine[0].at }; });
   const current = locked ? undefined : courseFolders.find(f => f.key === folder);
   const inFolder = current ? rows.filter(r => courseKey(r.course) === current.key) : rows;
   const campitoCount = current ? entries.filter(e => e.campito && courseKey(e.name) === current.key).length : uclass.count;
   const choosing = !locked && !current;
   const courseList = [
-    ...courses.map(c => ({ key: courseKey(c.name), id: c.id as string, name: c.name })),
+    // Una entrada por curso aunque la matrícula lo traiga en dos modalidades.
+    ...courses.filter((c, i) => courses.findIndex(o => courseKey(o.name) === courseKey(c.name)) === i).map(c => ({ key: courseKey(c.name), id: c.id as string, name: c.name })),
     ...courseFolders.filter(f => !courses.some(c => courseKey(c.name) === f.key)).map(f => ({ key: f.key, id: '', name: f.name })),
   ];
   const closePast = () => { setFolder(''); setSelected(null); setFull(null); setAudioUrl(''); };

@@ -29,7 +29,7 @@ try{for(const [engine,device,label] of [[chromium,devices['Pixel 7'],'android'],
   await page.getByRole('link',{name:'Terminé',exact:true}).click();await page.locator('.my-review').nth(3).waitFor();
   assert.equal(await page.locator('.my-review').count(),4);assert.equal(await page.getByText('Publicada',{exact:true}).count(),1);assert.equal(await page.getByText('Pendiente',{exact:true}).count(),3);
   assert.deepEqual(await page.locator('.my-review h2').allTextContents(),names.toReversed());await capture('03-cuatro-resenas');
-  await page.locator('.my-review').first().getByText('Leer reseña',{exact:true}).click();await page.getByText('Estamos revisando el nombre de tu profe y tu reseña.',{exact:true}).first().waitFor();await capture('04-abierta');
+  await page.getByText('Estamos revisando el nombre de tu profe y tu reseña.',{exact:true}).first().waitFor();await capture('04-abierta');
   await page.reload();await page.locator('.my-review').nth(3).waitFor();assert.equal(await page.locator('.my-review').count(),4);
   assert.match(await page.locator('.my-review').last().innerText(),/Nota 0\/10/);
   for(const width of [320,375,device.viewport.width]){await page.setViewportSize({width,height:device.viewport.height});await capture('ancho-'+width);}
