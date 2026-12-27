@@ -939,8 +939,8 @@ function Home({
   );
 }
 const DETECTIVE = "/assets/campu/campito-detective-loop.v1";
-const LOADING = "/assets/campu/campito-loading-loop.v1";
-/** Campito 3D saltando: es el cargador. Quien pide menos movimiento ve la foto. */
+const LOADING = "/assets/campu/campito-espera-loop.v1";
+/** Campito 3D jugando con sus cuadernos: es el cargador. Quien pide menos movimiento ve la foto. */
 function Jumping() {
   const ref = useRef<HTMLVideoElement>(null);
   // El HTML del servidor no lleva `muted`, y sin él el navegador no lo reproduce solo.
@@ -962,13 +962,13 @@ function Jumping() {
         loop
         playsInline
         poster={LOADING + ".webp"}
-        width="150"
-        height="150"
+        width="200"
+        height="200"
       >
         <source src={LOADING + ".mov"} type='video/quicktime; codecs="hvc1"' />
         <source src={LOADING + ".webm"} type="video/webm" />
       </video>
-      <img src={LOADING + ".webp"} alt="" width="150" height="150" />
+      <img src={LOADING + ".webp"} alt="" width="200" height="200" />
     </div>
   );
 }
