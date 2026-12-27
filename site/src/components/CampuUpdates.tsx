@@ -1556,16 +1556,14 @@ export default function CampuUpdates() {
             <section className="campu-loading campu-home" role="status" aria-busy="true">
               <h1 className="campu-notice-title">{heading}</h1>
               <div className="campu-card campu-loading-card">
-                <div className="campu-buddy" aria-hidden="true">
-                  <img src="/assets/campu/campu-wave-v2-192.webp" alt="" width="96" height="96" />
+                <div className="campu-buddy campu-hop" aria-hidden="true">
+                  <img src="/assets/campu/campu-wave-v2-192.webp" alt="" width="112" height="112" />
                 </div>
-                <h2>Revisando tus cursos…</h2>
+                <h2>
+                  Revisando tus cursos
+                  <span className="campu-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
+                </h2>
                 <p>Dame un momento.</p>
-              </div>
-              <div className="campu-card campu-loading-rows" aria-hidden="true">
-                <span className="app-skeleton app-skeleton--title" />
-                <span className="app-skeleton app-skeleton--block" />
-                <span className="app-skeleton app-skeleton--block" />
               </div>
             </section>
           )}
