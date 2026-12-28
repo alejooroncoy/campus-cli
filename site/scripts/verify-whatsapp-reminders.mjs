@@ -56,8 +56,7 @@ try{
   await page.waitForFunction(()=>!document.querySelector('[data-wa-enabled]').disabled);
   assert.equal(await summary.textContent(),'','el interruptor ya dice que está activo');
   await pack.locator('summary').click();assert.match(await pack.textContent(),/por S\/5[\s\S]*hasta 20 avisos en el mes, máximo uno al día/);
-  await page.locator('[data-wa-pack] button').click();assert.equal(writes.length,1,'purchase requires explicit consent');
-  await page.locator('[data-wa-pack] [name=consent]').check();await page.locator('[data-wa-pack] button').click();
+  await page.locator('[data-wa-pack] button').click();
   await summary.filter({hasText:'Pago de prueba sin cobro'}).waitFor();assert.deepEqual(writes[1],{consent:true});assert.equal(await summary.getAttribute('data-error'),'true');
   if(process.argv[2])await page.screenshot({path:process.argv[2]+'/whatsapp-'+width+'.png',fullPage:true});
   state={...initial,enabled:true,pack:true,quota:20,used:20,remaining:0};await load('on');
@@ -80,6 +79,6 @@ try{
   const upsell=page.locator('[data-wa-sheet] [data-wa-upsell]');await upsell.waitFor();
   assert.equal(await upsell.locator('a').getAttribute('href'),'/app/plus/');assert.equal(await page.locator('[data-wa-unavailable]').isVisible(),false);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);
-  console.log('ok whatsapp quota, opt-in, purchase consent, unavailable, linked identity',width);await context.close();
+  console.log('ok whatsapp quota, opt-in, one-click purchase, unavailable, linked identity',width);await context.close();
  }
 }finally{await browser.close();server.close();}
