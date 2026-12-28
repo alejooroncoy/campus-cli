@@ -131,23 +131,23 @@ function directoryDiscovery(data){
 /** Sedes por periodo que manda el backend (solo UPC): [{period,sedes,virtual}], del más reciente al más antiguo. */
 function sedePeriodsOf(data,list){
  if(!hasUPCSources(data)||!Array.isArray(list))return [];
- return list.filter(item=>item&&typeof item.period==='string'&&Array.isArray(item.sedes)).map(item=>({period:item.period,sedes:item.sedes.filter(name=>typeof name==='string'&&name),virtual:item.virtual===true})).filter(item=>item.sedes.length||item.virtual);
+ return list.filter(item=>item&&typeof item.period==='string'&&Array.isArray(item.sedes)).map(item=>({period:item.period,sedes:item.sedes.filter(name=>typeof name==='string'&&name),virtual:item.virtual===true,usual:item.usual===true})).filter(item=>item.sedes.length||item.virtual);
 }
-function sedeText({sedes,virtual}){
- if(!sedes.length)return 'Solo clases virtuales';
+function sedeText({sedes,virtual,usual}){
+ if(!sedes.length)return usual?'Normalmente solo clases virtuales':'Solo clases virtuales';
  const names=sedes.length>1?`${sedes.slice(0,-1).join(', ')} y ${sedes.at(-1)}`:sedes[0];
- return `${names}${virtual?' · también virtual':''}`;
+ return `${usual?'Normalmente en ':''}${names}${virtual?' · también virtual':''}`;
 }
 /** Dónde enseña, en la cabecera de la ficha. */
 export function sedesBlock(data){
  const periods=sedePeriodsOf(data,data.sedes);
  if(!periods.length)return '';
- return `<ul class="prof-public__sedes" aria-label="Sedes donde enseña">${periods.map(item=>`<li>${icon('map-pin')}<span><strong>${e(sedeText(item))}</strong> <small>${e(item.period)}, según horarios de Banner</small></span></li>`).join('')}</ul>`;
+ return `<ul class="prof-public__sedes" aria-label="Sedes donde enseña">${periods.map(item=>`<li>${icon('map-pin')}<span><strong>${e(sedeText(item))}</strong> <small>${item.usual?`según horarios de Banner hasta ${e(item.period)}`:`${e(item.period)}, según horarios de Banner`}</small></span></li>`).join('')}</ul>`;
 }
 /** Una línea para la tarjeta del directorio: el periodo más reciente. */
 export function sedesLine(data,list){
  const [item]=sedePeriodsOf(data,list);
- return item?`<p class="prof-public__sede-line">${icon('map-pin')}<span>${e(sedeText(item))} (${e(item.period)})</span></p>`:'';
+ return item?`<p class="prof-public__sede-line">${icon('map-pin')}<span>${e(sedeText(item))} (${item.usual?'hasta ':''}${e(item.period)})</span></p>`:'';
 }
 export function directoryBody(data){
  const university=universityOf(data),base=directoryPath(university.slug);

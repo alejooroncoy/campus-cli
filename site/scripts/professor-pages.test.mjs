@@ -737,4 +737,7 @@ test('el directorio UPC enlaza a los cursos de verano; las otras universidades n
  assert.equal(sedesBlock({universitySlug:'ulima',sedes}),'');
  assert.equal(sedesBlock({universitySlug:'upc'}),'');
  assert.doesNotMatch(sedesBlock({universitySlug:'upc',sedes:[{period:'2026-2',sedes:['<b>'],virtual:false}]}),/<b>/);
+ const usual=[{period:'2025-2',sedes:['Villa'],virtual:false,usual:true}];
+ assert.match(sedesBlock({universitySlug:'upc',sedes:usual}),/Normalmente en Villa.*según horarios de Banner hasta 2025-2/s);
+ assert.match(sedesLine(upc,usual),/Normalmente en Villa \(hasta 2025-2\)/);
 }
