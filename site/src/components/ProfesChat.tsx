@@ -1588,7 +1588,6 @@ export default function ProfesChat() {
           </div>
           {messages.map(message => (
             <article className={`app-profes-ai__message app-profes-ai__message--${message.role}`} key={message.id}>
-              {!busy && message.role === "assistant" && message.id === messages.at(-1)?.id && activitySteps.length > 0 ? <ChatActivity steps={activitySteps} busy={false} expanded={activityExpanded} onExpandedChange={setActivityExpanded} /> : null}
               {message.role === "assistant" ? <span className="app-profes-ai__speaker">{CHARACTER_NAME}</span> : null}
               {message.role === "assistant" ? (
                 <AssistantMessageContent
@@ -1599,11 +1598,11 @@ export default function ProfesChat() {
               ) : (
                 <p>{messageText(message)}</p>
               )}
+              {!busy && message.role === "assistant" && message.id === messages.at(-1)?.id && activitySteps.length > 0 ? <ChatActivity steps={activitySteps} busy={false} expanded={activityExpanded} onExpandedChange={setActivityExpanded} /> : null}
             </article>
           ))}
           {authenticated && miupcReconnectRequired && miupcReconnectConversationId===currentConversationId ? <MiupcReconnect key={currentConversationId} freshNotice={freshMiupcNotice.current===currentConversationId} onNoticeSeen={()=>{freshMiupcNotice.current=null;}} conversationId={currentConversationId} noticeRevision={miupcReconnectRevision} upcRequired={upcReconnectRequired} disabled={busy} onConnected={clearMiupcReconnectNotices} onUpcAccessRestored={()=>{clearMiupcReconnectNotices("upc");setUpcReconnectRequired(false);}} onDismiss={()=>setMiupcReconnectRequired(false)} /> : null}
           {busy || (activitySteps.length > 0 && messages.at(-1)?.role === "user") ? <ChatActivity steps={activitySteps} busy={busy} interrupted={!busy} expanded={activityExpanded} onExpandedChange={setActivityExpanded} /> : null}
-          {busy && messages.at(-1)?.role === "user" ? <div className="app-chat-response-skeleton" aria-hidden="true"><span className="app-skeleton app-skeleton--line" /><span className="app-skeleton app-skeleton--line" /><span className="app-skeleton app-skeleton--short" /></div> : null}
           {showUpcHint ? (
             <aside className="app-profes-upc-hint" aria-label="Sugerencia para estudiantes de la UPC">
               <button type="button" className="app-profes-upc-hint__close" aria-label="Cerrar sugerencia" onClick={dismissUpcHint}>×</button>
