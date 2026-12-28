@@ -249,6 +249,9 @@ function mount(){
       find('saved').hidden=!savedCredit;
       if(savedCredit){
         const trial=state.reservation?.trialActive&&state.reservation.trialEndsAt;
+        // Una reserva con fecha también se puede adelantar; si no, empieza sola ese día.
+        const startsAt=state.reservation?.startsAt;
+        text('saved-line',startsAt?`Ya está pagado. Actívalo cuando quieras; si no, empieza solo el ${date(startsAt)}. Al activarlo ya no se puede devolver.`:'Ya está pagado y no vence. Actívalo cuando quieras.');
         find('use-trial').hidden=!trial;find('saved-trial').hidden=!trial;
         if(trial)text('saved-trial',`Tu semana gratis termina el ${date(trial)}. Si activas el mes ahora, conservas esos días.`);
       }
