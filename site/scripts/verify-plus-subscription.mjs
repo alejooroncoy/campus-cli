@@ -79,6 +79,13 @@ try{
         assert.match(await page.locator('[data-plus-history-panel]').textContent(),/Historial de pagos/);
         assert.doesNotMatch(text,/[—–]/,'no dash separators');
       }
+      if(sc.view==='ready'){
+        // Gratis y vencido: las mismas dos tarjetas, con el pago dentro de la de Plus.
+        const plus=page.locator('[data-plus-card-plus]');
+        assert.equal(await page.locator('[data-plus-card="free"]').isVisible(),true,name+' free card');
+        assert.equal(await plus.locator('[data-plus-view=ready]').isVisible(),true,name+' payment inside Plus');
+        assert.equal(await plus.locator('[data-plus-card-plus-current]').isVisible(),false,name+' no current plan in Plus');
+      }
       if(sc.history)assert.match(await page.locator('[data-plus-history-panel]').textContent(),sc.history,name+' history');
       if(sc.qa===false)assert.equal(await page.locator('[data-plus-qa]').isVisible(),false,name+' must not show the test notice');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,name+' '+viewport.width+' overflows');
