@@ -180,7 +180,15 @@ function initCourseFilter(){
 function initCareerSelect(){
  for(const select of document.querySelectorAll<HTMLSelectElement>('select[data-career-select]')){
   if(select.dataset.bound)continue;select.dataset.bound='true';
-  select.addEventListener('change',()=>select.form?.requestSubmit());
+  select.addEventListener('change',()=>{
+   const form=select.form;if(!form)return;
+   // Los cursos marcados viven en otro formulario: al cambiar de sede se copian para no perderlos.
+   form.querySelectorAll('input[data-kept-course]').forEach(input=>input.remove());
+   if(select.name==='sede')for(const course of document.querySelectorAll<HTMLInputElement>('form[data-course-filter] input[name="course"]:checked')){
+    const input=document.createElement('input');input.type='hidden';input.name='course';input.value=course.value;input.dataset.keptCourse='';form.append(input);
+   }
+   form.requestSubmit();
+  });
  }
 }
 initReviewForm();void initProfileMore();initCatalogScroll();initCourseFilter();initCareerSelect();document.addEventListener('astro:page-load',()=>{initReviewForm();void initProfileMore();initCatalogScroll();initCourseFilter();initCareerSelect();});
