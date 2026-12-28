@@ -127,13 +127,10 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     assert.equal(await editor.getByLabel('Mensaje').inputValue(), 'Un ciclo de mucho aprendizaje.');
     await editor.getByRole('button', { name: 'Cerrar' }).click();
     assert.equal(await page.locator('[data-tool-result-cta]').isVisible(), true);
-    const gradesLink = page.getByRole('link', { name: 'Consultar mis notas con Campus' });
-    const gradesDestination = new URL(await gradesLink.getAttribute('href'), origin);
-    assert.equal(gradesDestination.pathname, '/app/asistente/');
-    assert.deepEqual([...gradesDestination.searchParams], [
-      ['pregunta', '¿Qué notas tengo publicadas en mis cursos de Blackboard?'],
-    ]);
-    assert.equal(await gradesLink.getAttribute('rel'), 'nofollow');
+    const summerLink = page.getByRole('link', { name: 'Ver profesores y cursos de verano 2027' });
+    assert.equal(await summerLink.isVisible(), true);
+    assert.equal(await summerLink.getAttribute('href'), '/upc/verano-2027/');
+    assert.equal(await page.getByRole('link', { name: 'Consultar mis notas con Campus' }).count(), 0, 'The main calculator does not depend on Blackboard after the result');
     await inputs.nth(0).locator('input').nth(1).fill('0');
     assert.equal(await campitoTip.isVisible(), false);
     assert.equal(await share.isVisible(), false);
@@ -300,6 +297,8 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
       await tool.locator('[data-calculate]').click();
       const output = tool.locator('[data-result]');
       assert.equal(await output.locator('strong').innerText(), answer, slug);
+      assert.equal(await tool.getByRole('link', { name: 'Ver profesores y cursos de verano 2027' }).count(), 0, `${slug} does not point to UPC courses`);
+      assert.equal(await tool.getByRole('link', { name: 'Consultar mis notas con Campus' }).count(), slug === 'upn' ? 1 : 0, slug);
       if (rounding) assert.match(await output.innerText(), rounding); else assert.doesNotMatch(await output.innerText(), /redondea|sube/);
       if (slug === 'usil') {
         assert.match(await output.innerText(), /necesitas al menos 9\.5, que cuenta como 10\./);
