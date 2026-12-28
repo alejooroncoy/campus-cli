@@ -54,8 +54,8 @@ try{
   await page.locator('[data-wa-enabled]').check();await saved;assert.deepEqual(writes[0],{enabled:true,consent:true});
   await page.locator('[data-whatsapp-reminders][data-state="on"]').waitFor({state:'attached'});
   await page.waitForFunction(()=>!document.querySelector('[data-wa-enabled]').disabled);
-  assert.equal(await summary.textContent(),'Activo · 1 resumen este mes');
-  await pack.locator('summary').click();assert.match(await pack.textContent(),/20 por S\/5 al mes/);
+  assert.equal(await summary.textContent(),'','el interruptor ya dice que está activo');
+  await pack.locator('summary').click();assert.match(await pack.textContent(),/por S\/5[\s\S]*hasta 20 avisos en el mes, máximo uno al día/);
   await page.locator('[data-wa-pack] button').click();assert.equal(writes.length,1,'purchase requires explicit consent');
   await page.locator('[data-wa-pack] [name=consent]').check();await page.locator('[data-wa-pack] button').click();
   await summary.filter({hasText:'Pago de prueba sin cobro'}).waitFor();assert.deepEqual(writes[1],{consent:true});assert.equal(await summary.getAttribute('data-error'),'true');
