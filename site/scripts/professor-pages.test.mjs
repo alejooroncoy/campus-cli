@@ -723,3 +723,18 @@ test('el directorio UPC enlaza a los cursos de verano; las otras universidades n
  assert.match(directoryBody(base),/href="\/upc\/verano-2027\/">Cursos de verano UPC 2027/);
  assert.doesNotMatch(directoryBody({...base,universitySlug:'ulima'}),/verano-2027/);
 });
+
+{
+ // Sedes: la ficha lista cada periodo, la tarjeta solo el más reciente, y fuera de la UPC no se muestran.
+ const {sedesBlock,sedesLine}=await import('../src/lib/professor-pages.mjs');
+ const sedes=[{period:'2026-2',sedes:['Monterrico','San Miguel','Villa'],virtual:true},{period:'2026-1',sedes:[],virtual:true}];
+ const upc={universitySlug:'upc',sedes};
+ const block=sedesBlock(upc);
+ assert.match(block,/Monterrico, San Miguel y Villa · también virtual/);
+ assert.match(block,/Solo clases virtuales/);
+ assert.match(sedesLine(upc,sedes),/\(2026-2\)/);
+ assert.doesNotMatch(sedesLine(upc,sedes),/2026-1/);
+ assert.equal(sedesBlock({universitySlug:'ulima',sedes}),'');
+ assert.equal(sedesBlock({universitySlug:'upc'}),'');
+ assert.doesNotMatch(sedesBlock({universitySlug:'upc',sedes:[{period:'2026-2',sedes:['<b>'],virtual:false}]}),/<b>/);
+}
