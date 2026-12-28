@@ -176,7 +176,10 @@ function mount(){
     const planCards=lastView==='active'&&!savedCredit&&state.currentPlan==='plus';
     find('cards').hidden=!paid&&!free&&!planCards;
     find('card-plus').hidden=!paid&&!planCards;
-    find('change-free').hidden=!paid;
+    find('change-free').hidden=!paid&&!planCards;
+    // Sin un mes pagado no hay fecha en la que pase a Gratis: el aviso no la promete.
+    find('change-paid').hidden=!paid;
+    find('change-account').hidden=paid;
     // Con los planes a la vista, el precio ya está en su tarjeta.
     const heading=root.querySelector<HTMLElement>('.app-page-heading [data-plus-price]');
     if(heading&&(paid||planCards||savedCredit))heading.hidden=true;
