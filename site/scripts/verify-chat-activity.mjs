@@ -23,7 +23,9 @@ try {
   assert.match(pending,/Mi UPC mediante el MCP de Campus/);
   assert.equal((pending.match(/aria-current="step"/g)??[]).length,1);
   const complete=render({steps,busy:false});
-  assert.match(complete,/Consulta finalizada/);
+  assert.match(complete,/Ver lo que revisé/);
+  assert.equal(render({steps:['connecting','answer'],busy:false}),'');
+  assert.match(render({steps:['connecting'],busy:false,interrupted:true}),/Consulta interrumpida/);
   assert.doesNotMatch(complete,/En curso|aria-current/);
   assert.match(render({steps,busy:false,interrupted:true}),/Consulta interrumpida/);
   assert.match(render({steps,busy:true,expanded:true}),/<details[^>]*open=""/);
