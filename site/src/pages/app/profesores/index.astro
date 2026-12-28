@@ -174,7 +174,8 @@ import AppShell from '../../../layouts/AppShell.astro';
       if (typed.length < 2 || !search.parentElement!.contains(document.activeElement)) return void (suggestions.hidden = true);
       const words = typed.split(/\s+/);
       const matches = (text: string) => words.every(word => plain(text).includes(word));
-      const courses = courseNames(professors.flatMap(p => p.courses ?? [])).filter(name => matches(name) && plain(name) !== typed).slice(0, 3);
+      // Se filtra con el texto completo: así escribir un código sigue sugiriendo su curso.
+      const courses = courseNames(professors.flatMap(p => p.courses ?? []).filter(matches)).filter(name => plain(name) !== typed).slice(0, 3);
       // Primero quienes se llaman así, luego quienes lo llevan en otro nombre o apellido.
       const rank = ({ name }: Row) => plain(name).startsWith(typed) ? 0 : ` ${plain(name)}`.includes(` ${typed}`) ? 1 : 2;
       suggestions.replaceChildren(
