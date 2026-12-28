@@ -741,3 +741,12 @@ test('el directorio UPC enlaza a los cursos de verano; las otras universidades n
  assert.match(sedesBlock({universitySlug:'upc',sedes:usual}),/Normalmente en Villa.*según horarios de Banner hasta 2025-2/s);
  assert.match(sedesLine(upc,usual),/Normalmente en Villa \(hasta 2025-2\)/);
 }
+
+test('el directorio UPC filtra por sede y conserva la elección',()=>{
+ const data={universitySlug:'upc',query:'',page:1,pages:2,total:25,professors:[],sede:{slug:'villa',name:'Villa'},sedeOptions:[{slug:'villa',name:'Villa'},{slug:'monterrico',name:'Monterrico'}]};
+ const html=directoryBody(data);
+ assert.match(html,/<option value="villa" selected>Villa/);
+ assert.match(html,/sede=villa&amp;page=2/);
+ assert.match(html,/· sede Villa/);
+ assert.doesNotMatch(directoryBody({...data,universitySlug:'ulima'}),/name="sede"/);
+});
