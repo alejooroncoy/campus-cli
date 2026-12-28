@@ -41,8 +41,8 @@
       <form data-wa-pack>
         <p>Te escribimos apenas sale una nota o se adelanta una fecha, y antes de que venza una entrega. Son hasta 20 avisos en el mes, máximo uno al día.</p>
         <p class="wa-card__fine" data-wa-reset></p>
-        <label class="wa-card__consent"><input type="checkbox" required name="consent" /><span>Acepto pagar S/5 por este mes. Sin renovación automática. <a class="app-text-link" href="/cancelaciones-y-devoluciones/#precios-y-entrega">Condiciones</a></span></label>
         <button class="app-button" type="submit">Activar por S/5</button>
+        <p class="wa-card__fine">Pago único por este mes, sin renovación automática. <a class="app-text-link" href="/cancelaciones-y-devoluciones/#precios-y-entrega">Condiciones</a></p>
       </form>
     </details>
   </div>
@@ -214,7 +214,6 @@
     cursor: wait;
   }
   .wa-card__switch input:focus-visible,
-  .wa-card__consent input:focus-visible,
   .wa-card__extra summary:focus-visible {
     outline: 3px solid var(--app-accent);
     outline-offset: 3px;
@@ -239,20 +238,6 @@
     padding-top: 8px;
     font-size: 14px;
     line-height: 1.55;
-  }
-  .wa-card__consent {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    font-size: 13px;
-    line-height: 1.5;
-  }
-  .wa-card__consent input {
-    accent-color: var(--app-link);
-    width: 18px;
-    height: 18px;
-    flex: none;
-    margin: 1px 0 0;
   }
   .wa-card__preview {
     margin: 0;
