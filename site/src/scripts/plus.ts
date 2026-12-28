@@ -134,6 +134,8 @@ function mount(){
   }
   flowLink.onclick=()=>{if(!flowLink.href||navigating)return;track('campus_plus_flow_opened',{flow_source:'link',...(flowOrder?{offer:flowOrder.cohort,amount_cents:flowOrder.amountCents}:{})});};
   let planPrice:number|undefined;
+  /** Lo que cobraría el pago que ofrece la tarjeta Plus a quien está en Gratis. */
+  let offerPrice:{cents:number;currency:PlusCurrency}|undefined;
   const changeDialog=find<HTMLDialogElement>('change-dialog');
   find<HTMLButtonElement>('change-free').onclick=()=>{changeDialog.showModal();};
   changeDialog.querySelectorAll<HTMLButtonElement>('[data-plus-change-close]').forEach(button=>{button.onclick=()=>changeDialog.close();});
@@ -173,13 +175,18 @@ function mount(){
     // Planes a la vista. Nada se renueva solo: bajar es dejar que termine el mes.
     const paid=!byRole&&lastView!=='pending'&&(phase==='active'||phase==='expiring');
     const free=lastView==='ready'&&state.currentPlan!=='plus';
-    const planCards=lastView==='active'&&!savedCredit&&state.currentPlan==='plus';
+    // Quien ya pagó un mes (guardado o reservado) ve el mismo diseño que los demás.
+    const planCards=Boolean(savedCredit)||lastView==='active'&&state.currentPlan==='plus';
     find('cards').hidden=!paid&&!free&&!planCards;
-    find('card-plus').hidden=!paid&&!planCards;
+    find('card-plus').hidden=!paid&&!free&&!planCards;
     find('change-free').hidden=!paid&&!planCards;
     // Sin un mes pagado no hay fecha en la que pase a Gratis: el aviso no la promete.
     find('change-paid').hidden=!paid;
-    find('change-account').hidden=paid;
+    find('change-account').hidden=paid||Boolean(savedCredit);
+    find('change-saved').hidden=paid||!savedCredit;
+    text('card-plus-current',state.currentPlan==='plus'?'✓ Plan actual':'✓ Ya pagado');
+    // En Gratis, ese lugar lo ocupa el pago.
+    find('card-plus-current').hidden=free;
     // Con los planes a la vista, el precio ya está en su tarjeta.
     const heading=root.querySelector<HTMLElement>('.app-page-heading [data-plus-price]');
     if(heading&&(paid||planCards||savedCredit))heading.hidden=true;
@@ -188,7 +195,8 @@ function mount(){
     text('card-zero',money(0,currency));
     const monthly=subscription?.renewalCents??state.monthlyPriceCents??planPrice;
     find('card-price').hidden=!Number.isFinite(monthly);
-    if(Number.isFinite(monthly))text('card-amount',money(monthly!,currency));
+    if(free&&offerPrice){find('card-price').hidden=false;text('card-amount',money(offerPrice.cents,offerPrice.currency));}
+    else if(Number.isFinite(monthly))text('card-amount',money(monthly!,currency));
     if(subscription)text('change-until',date(subscription.activeUntil));
     const usage=surveySession?.usage,showUsage=state.currentPlan==='plus'&&usage?.period==='day'&&Number.isFinite(usage.remaining)&&usage.limit>0;
     find('usage').hidden=!showUsage;
@@ -249,6 +257,9 @@ function mount(){
       find('saved').hidden=!savedCredit;
       if(savedCredit){
         const trial=state.reservation?.trialActive&&state.reservation.trialEndsAt;
+        // Una reserva con fecha también se puede adelantar; si no, empieza sola ese día.
+        const startsAt=state.reservation?.startsAt;
+        text('saved-line',startsAt?`Ya está pagado. Actívalo cuando quieras; si no, empieza solo el ${date(startsAt)}. Al activarlo ya no se puede devolver.`:'Ya está pagado y no vence. Actívalo cuando quieras.');
         find('use-trial').hidden=!trial;find('saved-trial').hidden=!trial;
         if(trial)text('saved-trial',`Tu semana gratis termina el ${date(trial)}. Si activas el mes ahora, conservas esos días.`);
       }
@@ -299,7 +310,7 @@ function mount(){
         const effectiveCurrency = openPrice?.currency ?? state.currency ?? 'PEN';
         const effectiveCents = openPrice?.amountCents ?? state.firstMonthCents ?? config.firstMonthCents ?? (effectiveCurrency==='USD'?500:1500);
         const priceText = money(effectiveCents, effectiveCurrency);
-        text('ready-amount', priceText);
+        offerPrice={cents:effectiveCents,currency:effectiveCurrency};
         const headingPrice = root.querySelector<HTMLElement>('.app-page-heading [data-plus-price]');
         if (headingPrice) headingPrice.hidden = true;
         find('ready-copy').hidden = manualActivation || !qr || Boolean(reserve);
@@ -308,7 +319,6 @@ function mount(){
         text('ready-trial',showTrial?'7 días gratis':'');
         find('manual-offer').hidden=!showTrial;
         find('ready-reservation').hidden = !reserve;
-        text('ready-title',manualActivation?'Actívalo cuando quieras.':reserve?'Reserva tu Campito.':state.subscription&&!state.subscription.isTest?'Renueva tu mes.':'Así activas tu mes.');
         if(reserve)text('reservation-copy',offerCopy(reserve,config));
         // The three steps are for a first payment; someone renewing already knows them.
         const offerCard=state.cardAvailable===true&&!quoted;
@@ -338,7 +348,8 @@ function mount(){
         const manualIsPrimary = showManual && !offerQr && !cardIsPrimary;
         manualButton.hidden = !showManual;
         manualButton.classList.toggle('plus-alt-link', !manualIsPrimary);
-        manualButton.classList.toggle('plus-alt-link--primary', manualIsPrimary);
+        manualButton.classList.toggle('app-button', manualIsPrimary);
+        manualButton.classList.toggle('plus-cta-primary', manualIsPrimary);
         manualButton.textContent = quoted ? 'Retomar instrucciones de pago'
           : manualIsPrimary ? `Pagar ${priceText} con Yape o Plin`
           : 'Subir comprobante';
