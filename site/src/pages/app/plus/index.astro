@@ -9,7 +9,7 @@ import PlusBenefits from '../../../components/PlusBenefits.astro';
 import { WHATSAPP_LOGO } from '../../../lib/whatsapp-logo.mjs';
 ---
 <AppShell title="Mi suscripción" active="suscripcion">
-  <link rel="stylesheet" href="/campus-plus.css?v=19" />
+  <link rel="stylesheet" href="/campus-plus.css?v=20" />
   <div class="plus-page" data-plus-root>
     <section class="app-page-heading app-page-heading--compact"><p class="app-kicker">CAMPUS PLUS</p><h1>Mi suscripción</h1><p data-plus-price data-regular="S/15 al mes en Perú · US$5 fuera" hidden></p></section>
     <p class="plus-message" role="status" aria-live="polite" aria-atomic="true" aria-busy="true" data-plus-message data-loading="true"><span class="app-sr-only">Comprobando tu cuenta…</span><span class="app-skeleton plus-message__skeleton" aria-hidden="true"></span></p>
@@ -62,28 +62,6 @@ import { WHATSAPP_LOGO } from '../../../lib/whatsapp-logo.mjs';
       <a class="app-button" data-astro-reload data-plus-login href="/api/app/auth/start?return=%2Fapp%2Fplus%2F">Crear cuenta o entrar</a>
       <p class="plus-muted">Entras con Google y vuelves directo a tu pago. Sin cobro automático.</p>
     </section>
-    <section class="app-panel plus-ready-card" data-plus-view="ready" hidden>
-      <div class="plus-ready-head">
-        <div class="plus-ready-price"><strong data-plus-ready-amount>S/15</strong><span>/ mes</span></div>
-        <span class="plus-pill" data-plus-ready-trial hidden></span>
-      </div>
-      <h2 data-plus-ready-title class="plus-ready-title">Actívalo cuando quieras.</h2>
-      <p data-plus-manual-offer class="plus-muted" hidden>La semana gratis empieza al confirmar el pago. Activa tus 30 días cuando quieras.</p>
-      <p data-plus-ready-copy hidden>Te llevamos a Flow para pagar con QR de Yape o Plin. <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
-      <p data-plus-ready-reservation hidden><span data-plus-reservation-copy></span> <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
-      <PlusBenefits />
-      <ol class="plus-overview" data-plus-manual-overview><li><span>1</span><div><strong>Consulta tu precio</strong><p>Verás el monto y a quién pagar.</p></div></li><li><span>2</span><div><strong>Paga con Yape o Plin</strong><p>Haz el pago desde tu aplicación.</p></div></li><li><span>3</span><div><strong>Envía aquí tu comprobante</strong><p>Revisaremos el abono para activar Plus.</p></div></li></ol>
-      <div class="plus-cta-stack">
-        <button class="app-button plus-cta-primary" type="button" data-plus-checkout-qr hidden>Pagar con Yape o Plin</button>
-        <button class="app-button plus-cta-primary" type="button" data-plus-checkout-card hidden>Pagar con tarjeta</button>
-        <div class="plus-alt-actions" data-plus-alt-actions>
-          <span class="plus-alt-label" data-plus-alt-label>O paga con:</span>
-          <button class="plus-alt-link" type="button" data-plus-checkout>Subir comprobante</button>
-        </div>
-      </div>
-      <p class="plus-muted plus-ready-fine">Cada pago es por 30 días, sin renovación automática.</p>
-      <p class="plus-account" data-plus-account></p>
-    </section>
     <section class="app-panel" data-plus-view="university" hidden><h2>Confirma tu universidad.</h2><p>Elige tu universidad en tu perfil antes de pagar para confirmar la moneda y tu acceso.</p><a class="app-button" data-plus-university-link href="/app/perfil/?universidad=pendiente&amp;return=%2Fapp%2Fplus%2F">Elegir mi universidad</a></section>
     <section class="app-panel" data-plus-view="payment" hidden aria-labelledby="plus-pay-title">
       <div class="plus-order-summary"><div><p class="app-kicker" data-plus-offer></p><h2 id="plus-pay-title" data-plus-payment-title tabindex="-1">Tu pago de este mes</h2><p class="plus-price"><strong data-plus-amount></strong><span>por un mes de Plus</span></p></div><p class="plus-muted" data-plus-renewal></p></div>
@@ -131,6 +109,23 @@ import { WHATSAPP_LOGO } from '../../../lib/whatsapp-logo.mjs';
         <h2 id="plus-card-plus">Plus</h2>
         <p class="plus-card__price" data-plus-card-price><strong data-plus-card-amount></strong><span>/mes</span></p>
         <p class="plus-card__current" data-plus-card-plus-current>✓ Plan actual</p>
+        <div class="plus-offer" data-plus-view="ready" hidden>
+          <span class="plus-pill" data-plus-ready-trial hidden></span>
+          <p class="plus-muted" data-plus-manual-offer hidden>La semana gratis empieza al confirmar el pago. Activa tus 30 días cuando quieras.</p>
+          <ol class="plus-overview" data-plus-manual-overview><li><span>1</span><div><strong>Consulta tu precio</strong><p>Verás el monto y a quién pagar.</p></div></li><li><span>2</span><div><strong>Paga con Yape o Plin</strong><p>Haz el pago desde tu aplicación.</p></div></li><li><span>3</span><div><strong>Envía aquí tu comprobante</strong><p>Revisaremos el abono para activar Plus.</p></div></li></ol>
+          <div class="plus-cta-stack">
+            <button class="app-button plus-cta-primary" type="button" data-plus-checkout-qr hidden>Pagar con Yape o Plin</button>
+            <button class="app-button plus-cta-primary" type="button" data-plus-checkout-card hidden>Pagar con tarjeta</button>
+            <div class="plus-alt-actions" data-plus-alt-actions>
+              <span class="plus-alt-label" data-plus-alt-label>O paga con:</span>
+              <button class="plus-alt-link" type="button" data-plus-checkout>Subir comprobante</button>
+            </div>
+          </div>
+          <p class="plus-muted plus-ready-fine">Cada pago es por 30 días, sin renovación automática.</p>
+          <p class="plus-muted plus-ready-fine" data-plus-ready-copy hidden>Te llevamos a Flow para pagar con QR de Yape o Plin. <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
+          <p class="plus-muted plus-ready-fine" data-plus-ready-reservation hidden><span data-plus-reservation-copy></span> <a class="app-text-link" href="/cancelaciones-y-devoluciones/">Cancelaciones y devoluciones</a>.</p>
+          <p class="plus-muted plus-ready-fine plus-account" data-plus-account></p>
+        </div>
         <ul><li>Sin límite desde tu IA</li><li>100 al día a {CHARACTER_NAME}</li><li>Tus clases resumidas</li><li>Tu semana por WhatsApp</li><li>Tus fuentes en Mendeley</li></ul>
         <p class="plus-muted">Tu IA, si cobra, se paga aparte.{turnitinServiceEnabled && ' Turnitin se cobra por documento.'}</p>
       </section>
