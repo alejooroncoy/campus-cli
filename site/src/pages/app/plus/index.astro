@@ -22,6 +22,7 @@ import { WHATSAPP_LOGO } from '../../../lib/whatsapp-logo.mjs';
           <p>Después pasas a Gratis solo y no te cobramos nada.</p>
         </div>
         <p data-plus-change-account hidden>No hay ningún pago ni renovación que cancelar. Tu cuenta tiene Plus sin cobro.</p>
+        <p data-plus-change-saved hidden>No hay renovación que cancelar: tu mes ya está pagado. Si quieres la devolución antes de activarlo, escríbenos a soporte.</p>
         <button class="app-button" type="button" data-plus-change-close>Entendido</button>
       </div>
     </dialog>
@@ -29,7 +30,7 @@ import { WHATSAPP_LOGO } from '../../../lib/whatsapp-logo.mjs';
     <div class="plus-layout__main">
     <section class="app-panel plus-subscription" data-plus-saved hidden aria-labelledby="plus-saved-title">
       <div class="plus-subscription__head"><h2 id="plus-saved-title" data-plus-saved-name>Campus Plus</h2><span class="plus-badge" data-tone="ok">Mes guardado</span></div>
-      <p class="plus-muted">Ya está pagado y no vence. Actívalo cuando quieras.</p>
+      <p class="plus-muted" data-plus-saved-line>Ya está pagado y no vence. Actívalo cuando quieras.</p>
       <p class="plus-muted" data-plus-saved-trial hidden></p>
       <div class="plus-actions"><button class="app-button" type="button" data-plus-start-month>Activar mi mes</button><a class="app-text-link" data-plus-use-trial href="/app/copilot/" hidden>Usar mi semana gratis</a></div>
     </section>
@@ -129,7 +130,7 @@ import { WHATSAPP_LOGO } from '../../../lib/whatsapp-logo.mjs';
       <section class="plus-card plus-card--plus" data-plus-card="plus" data-plus-card-plus aria-labelledby="plus-card-plus" hidden>
         <h2 id="plus-card-plus">Plus</h2>
         <p class="plus-card__price" data-plus-card-price><strong data-plus-card-amount></strong><span>/mes</span></p>
-        <p class="plus-card__current">✓ Plan actual</p>
+        <p class="plus-card__current" data-plus-card-plus-current>✓ Plan actual</p>
         <ul><li>Sin límite desde tu IA</li><li>100 al día a {CHARACTER_NAME}</li><li>Tus clases resumidas</li><li>Tu semana por WhatsApp</li><li>Tus fuentes en Mendeley</li></ul>
         <p class="plus-muted">Tu IA, si cobra, se paga aparte.{turnitinServiceEnabled && ' Turnitin se cobra por documento.'}</p>
       </section>

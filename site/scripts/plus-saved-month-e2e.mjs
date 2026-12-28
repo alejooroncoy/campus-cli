@@ -100,7 +100,8 @@ try{
   for(const trial of [true,false]){
    const s=await scenario(width,{saved:true,trial});const card=s.page.locator('[data-plus-saved]:visible');await card.waitFor();
    assert.match(await card.innerText(),trial?/semana gratis termina/:/no vence/);
-   assert.match(await card.innerText(),/Mes guardado/);assert.equal(await s.page.locator('.app-page-heading [data-plus-price]:visible').count(),0);assert.match(await card.innerText(),/Campus Plus/);assert.doesNotMatch(await card.innerText(),/S\/|US\$/);
+   assert.match(await card.innerText(),/Mes guardado/);
+   assert.equal(await s.page.locator('[data-plus-card-plus]:visible').count(),1,'mismo diseño que los demás');assert.equal(await s.page.locator('[data-plus-change-free]:visible').count(),1);assert.equal(await s.page.locator('.app-page-heading [data-plus-price]:visible').count(),0);assert.match(await card.innerText(),/Campus Plus/);assert.doesNotMatch(await card.innerText(),/S\/|US\$/);
    assert.equal(await s.page.locator('[data-plus-view=ready]:visible').count(),0);
    assert.equal(await s.page.locator('[data-plus-renew]:visible').count(),0);
    assert.equal(await s.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

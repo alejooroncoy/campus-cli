@@ -173,13 +173,16 @@ function mount(){
     // Planes a la vista. Nada se renueva solo: bajar es dejar que termine el mes.
     const paid=!byRole&&lastView!=='pending'&&(phase==='active'||phase==='expiring');
     const free=lastView==='ready'&&state.currentPlan!=='plus';
-    const planCards=lastView==='active'&&!savedCredit&&state.currentPlan==='plus';
+    // Quien ya pagó un mes (guardado o reservado) ve el mismo diseño que los demás.
+    const planCards=Boolean(savedCredit)||lastView==='active'&&state.currentPlan==='plus';
     find('cards').hidden=!paid&&!free&&!planCards;
     find('card-plus').hidden=!paid&&!planCards;
     find('change-free').hidden=!paid&&!planCards;
     // Sin un mes pagado no hay fecha en la que pase a Gratis: el aviso no la promete.
     find('change-paid').hidden=!paid;
-    find('change-account').hidden=paid;
+    find('change-account').hidden=paid||Boolean(savedCredit);
+    find('change-saved').hidden=paid||!savedCredit;
+    text('card-plus-current',state.currentPlan==='plus'?'✓ Plan actual':'✓ Ya pagado');
     // Con los planes a la vista, el precio ya está en su tarjeta.
     const heading=root.querySelector<HTMLElement>('.app-page-heading [data-plus-price]');
     if(heading&&(paid||planCards||savedCredit))heading.hidden=true;
@@ -249,6 +252,9 @@ function mount(){
       find('saved').hidden=!savedCredit;
       if(savedCredit){
         const trial=state.reservation?.trialActive&&state.reservation.trialEndsAt;
+        // Una reserva con fecha también se puede adelantar; si no, empieza sola ese día.
+        const startsAt=state.reservation?.startsAt;
+        text('saved-line',startsAt?`Ya está pagado. Actívalo cuando quieras; si no, empieza solo el ${date(startsAt)}. Al activarlo ya no se puede devolver.`:'Ya está pagado y no vence. Actívalo cuando quieras.');
         find('use-trial').hidden=!trial;find('saved-trial').hidden=!trial;
         if(trial)text('saved-trial',`Tu semana gratis termina el ${date(trial)}. Si activas el mes ahora, conservas esos días.`);
       }
