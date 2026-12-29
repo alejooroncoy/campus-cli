@@ -95,7 +95,7 @@
 <section class="faq wrap" aria-labelledby="faq-t">
   <h2 id="faq-t">Preguntas frecuentes</h2>
   <div class="qs">
-    <details open><summary>¿Funciona en mi universidad?</summary><p>Si usa Blackboard, la conectas tú al crear tu cuenta. Si usa Moodle, escríbenos por WhatsApp y te ayudamos a conectarla. <button type="button" class="link" data-see="preguntas" aria-haspopup="dialog">Ver universidades disponibles</button></p></details>
+    <details open><summary>¿Funciona en mi universidad?</summary><p>Si usa Blackboard, la conectas tú al crear tu cuenta. Si usa Moodle u otra plataforma, puedes pedir que la agreguemos desde la lista. <button type="button" class="link" data-see="preguntas" aria-haspopup="dialog">Ver universidades disponibles</button></p></details>
     <details><summary>¿Tengo que pagar ChatGPT, Claude o Gemini?</summary><p>No hace falta: puedes usarlo con Claude gratis, que permite agregar un conector propio. En ChatGPT y Gemini depende de tu cuenta y de tu país.</p></details>
     <details><summary>¿Mi IA ve mi contraseña de la universidad?</summary><p>No. Entras con el acceso oficial de tu universidad en una ventana segura. {{CHARACTER_NAME}} guarda tu sesión cifrada y puedes desconectarla cuando quieras.</p></details>
     <details><summary>¿{{CHARACTER_NAME}} puede entregar tareas por mí?</summary><p>No. Conectado a tu IA, solo consulta tus cursos. Las entregas las haces tú.</p></details>
@@ -116,18 +116,68 @@
 <!-- demo:start -->
 <dialog class="unis" data-unis aria-labelledby="unis-t">
   <div class="unis-in">
-    <div class="unis-top"><h2 id="unis-t">Universidades disponibles</h2><button type="button" data-close aria-label="Cerrar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-    <ul>
-      <li><img src="/assets/universidades/upc.webp" width="44" height="44" alt="" loading="lazy"><div><b>UPC</b><span>Blackboard, clases en vivo y grabadas en UClass</span></div></li>
-      <li><img src="/assets/universidades/ulima.svg" width="44" height="44" alt="" loading="lazy"><div><b>Universidad de Lima</b><span>Blackboard y clases grabadas en Zoom</span></div></li>
-      <li><img src="/assets/universidades/upn.svg" width="44" height="44" alt="" loading="lazy"><div><b>UPN</b><span>Blackboard</span></div></li>
-      <li><img src="/assets/universidades/palermo.webp" width="44" height="44" alt="" loading="lazy"><div><b>Universidad de Palermo, Argentina</b><span>Blackboard y clases grabadas en Zoom</span></div></li>
-    </ul>
-    <h3>¿No está la tuya?</h3>
-    <p><b>Si usa Blackboard,</b> la agregas tú al conectar tu cuenta, con la dirección de tu aula virtual.</p>
-    <p><b>Si usa Moodle,</b> escríbenos y te ayudamos a conectarla.</p>
-    <p><b>Si usa Classroom u otra plataforma,</b> dinos cuál.</p>
-    <a class="btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/51946189585?text=Hola%2C%20quiero%20usar%20Campito%20en%20mi%20universidad">Pedir mi universidad</a>
+    <div class="unis-top">
+      <button type="button" data-unis-back aria-label="Volver a universidades disponibles" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+      <h2 id="unis-t" tabindex="-1">Universidades disponibles</h2>
+      <button type="button" data-close aria-label="Cerrar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div data-unis-list>
+      <ul>
+        <li><img src="/assets/universidades/upc.webp" width="44" height="44" alt="" loading="lazy"><div><b>UPC</b><span>Blackboard, clases en vivo y grabadas en UClass</span></div></li>
+        <li><img src="/assets/universidades/ulima.svg" width="44" height="44" alt="" loading="lazy"><div><b>Universidad de Lima</b><span>Blackboard y clases grabadas en Zoom</span></div></li>
+        <li><img src="/assets/universidades/upn.svg" width="44" height="44" alt="" loading="lazy"><div><b>UPN</b><span>Blackboard</span></div></li>
+        <li><img src="/assets/universidades/palermo.webp" width="44" height="44" alt="" loading="lazy"><div><b>Universidad de Palermo, Argentina</b><span>Blackboard y clases grabadas en Zoom</span></div></li>
+      </ul>
+      <h3>¿No está la tuya?</h3>
+      <p><b>Si usa Blackboard,</b> la agregas tú al conectar tu cuenta, con la dirección de tu aula virtual.</p>
+      <p><b>Si usa Moodle, Classroom u otra plataforma,</b> pide tu universidad y coordinamos una prueba por WhatsApp.</p>
+      <button class="btn" type="button" data-unis-request>Pedir mi universidad</button>
+    </div>
+    <form class="uni-request ph-no-capture" method="post" action="/api/university-request/" data-unis-form hidden>
+      <p>Te escribiremos por WhatsApp para coordinar una prueba de Campus.</p>
+      <input type="text" name="website" tabindex="-1" autocomplete="off" hidden>
+      <fieldset class="uni-fields">
+        <label>Universidad
+          <input name="university" placeholder="Ej. Universidad Nacional de Trujillo" required maxlength="140" autocomplete="organization">
+        </label>
+        <div class="uni-pair">
+          <label>País
+            <input name="country" placeholder="Ej. Perú" required maxlength="60" autocomplete="country-name">
+          </label>
+          <label>Plataforma
+            <select name="platform">
+              <option value="">Elegir</option>
+              <option>Blackboard</option><option>Moodle</option><option>Classroom</option>
+              <option>Canvas</option><option>Brightspace</option><option>Otra</option><option>No sé</option>
+            </select>
+          </label>
+        </div>
+        <label hidden data-unis-other>¿Qué plataforma usas?
+          <input name="otherPlatform" disabled maxlength="80" placeholder="Nombre de la plataforma">
+        </label>
+        <label><span>Enlace del aula virtual <small data-unis-optional hidden>(opcional)</small></span>
+          <input name="portal" aria-describedby="uni-portal-hint" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="aula.tuuniversidad.edu.pe">
+          <small id="uni-portal-hint">¿No sabes la plataforma? Con el enlace basta.</small>
+        </label>
+        <div class="uni-pair uni-contact">
+          <label>Tu nombre
+            <input name="student" autocomplete="given-name" required maxlength="80" placeholder="Ej. Andrea">
+          </label>
+          <label>Celular con WhatsApp
+            <input name="phone" type="tel" autocomplete="tel" required maxlength="26" placeholder="+51 987 654 321">
+          </label>
+        </div>
+        <label class="uni-consent"><input name="consent" type="checkbox" required>
+          <span>Acepto coordinar la prueba por WhatsApp con Campus. <a href="/privacidad/#pedir-universidad" target="_blank" rel="noopener noreferrer">Privacidad</a></span>
+        </label>
+      </fieldset>
+      <p id="uni-error" data-unis-error role="alert" hidden></p>
+      <button class="btn" type="submit">Enviar solicitud</button>
+    </form>
+    <div class="uni-sent" data-unis-sent hidden>
+      <img src="/assets/campu/campito-cuaderno-v1-256.webp" width="104" height="104" alt="" loading="lazy">
+      <p>Te escribiremos por WhatsApp para elegir un horario y probar juntos la conexión con tu aula virtual.</p>
+      <button type="button" class="btn" data-close>Listo</button>
+    </div>
   </div>
 </dialog>
 <!-- demo:end -->
