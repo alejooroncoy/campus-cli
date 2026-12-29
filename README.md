@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/campus-cli.svg)](https://www.npmjs.com/package/campus-cli)
 
-Conecta tu universidad con tu terminal o asistente de IA. **Campus local vuelve a ser gratuito y de código abierto.** Puedes ejecutarlo en tu PC con tu propia sesión universitaria, con cuenta Campus obligatoria y sesión sincronizada al vault, sin suscripción ni cupos de consultas locales de Campus.
+Conecta tu universidad con tu terminal o asistente de IA. **Campus local vuelve a ser gratuito y con el código disponible.** Puedes ejecutarlo en tu PC con tu propia sesión universitaria, con cuenta Campus obligatoria y sesión sincronizada al vault, sin suscripción ni cupos de consultas locales de Campus.
 
 Campus es una integración no oficial. Blackboard, UPC y UPN no patrocinan este proyecto. Canvas y Moodle siguen en el roadmap.
 
@@ -140,4 +140,4 @@ npm pack --dry-run
 
 La distribución incluye los proveedores locales y el cliente opcional del relay. El backend hospedado mantiene sus dependencias de núcleo versionadas y sus controles de acceso independientes.
 
-Licencia ISC. Los términos del servicio hospedado son independientes de la licencia del código.
+Licencia [PolyForm Shield 1.0.0](LICENSE): puedes usar, modificar y compartir el código para cualquier fin que no sea ofrecer un producto que compita con Campus. Los nombres, logotipos y el personaje Campito tienen [todos los derechos reservados](TRADEMARKS.md). Las versiones hasta la 3.6.3 conservan la licencia ISC ([NOTICE.md](NOTICE.md)). Los términos del servicio hospedado son independientes de la licencia del código.
