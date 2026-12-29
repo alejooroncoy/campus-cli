@@ -58,7 +58,7 @@ export function mountBlackboardOnboarding(): void {
         origin = canonical + path + 'login/index.php';
         if (blackboardEntryOrigin(origin) !== origin) throw new OnboardingError('Dirección de Moodle no válida.');
         domain.textContent = new URL(origin).host + path;
-        note.textContent = 'En «¿No está tu institución?» confirma la dirección de Moodle y el país. Inicia sesión en la ventana de tu universidad.';
+        note.textContent = 'Confirma el enlace de Moodle y busca el país de tu institución. Inicia sesión en la ventana de tu universidad.';
       } else {
         origin = canonical;
       }
