@@ -32,7 +32,7 @@ Campus is an independent university assistant for students in Peru. Its web
 assistant and hosted MCP connector share one Campus account, plan and usage
 balance. It connects professors, courses, assignments, materials and grades.
 Current Mi UPC grades and published weights support deterministic passing-grade
-projections. Campus CLI is also available as open-source software for local use.
+projections. Campus CLI is also available as source-available software for local use.
 More than 350 students have used the professor-rating feature.
 
 ## Best pages
@@ -48,7 +48,7 @@ ${turnitinServiceEnabled ? `- Turnitin reports in Peru: https://campuscli.com/tu
 - Blackboard MCP: https://campuscli.com/blackboard-mcp/ (Markdown: https://campuscli.com/blackboard-mcp/index.md)
 - Claude MCP: https://campuscli.com/blog/conectar-blackboard-claude-campus/ (Markdown: https://campuscli.com/blog/conectar-blackboard-claude-campus/index.md)
 - Gemini MCP: https://campuscli.com/blog/conectar-blackboard-gemini-campus/ (Markdown: https://campuscli.com/blog/conectar-blackboard-gemini-campus/index.md)
-- Blackboard CLI, free and open source: https://campuscli.com/blackboard-cli/ (Markdown: https://campuscli.com/blackboard-cli/index.md)
+- Blackboard CLI, free and source-available: https://campuscli.com/blackboard-cli/ (Markdown: https://campuscli.com/blackboard-cli/index.md)
 - Blog: https://campuscli.com/blog/
 - Non-affiliation notice: https://campuscli.com/no-afiliacion/
 - Terms of service: https://campuscli.com/terminos/
@@ -106,7 +106,7 @@ ${turnitinServiceEnabled ? "Turnitin reports are priced per document separately.
 
 ## Local CLI
 
-The open-source campus-cli package runs on the student's machine and works with
+The source-available campus-cli package runs on the student's machine and works with
 clients that can launch a local process. It does not require a paid Campus plan;
 university authentication is still required. https://campuscli.com/blackboard-cli/
 For a browser or phone assistant, use the hosted connector:

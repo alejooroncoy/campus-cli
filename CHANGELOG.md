@@ -1,5 +1,13 @@
 # Changelog
 
+## [Sin publicar]
+
+### Changed
+- La licencia pasa de ISC a PolyForm Shield 1.0.0. Las versiones hasta la 3.6.3 conservan ISC.
+- Los nombres, logotipos y el personaje Campito quedan fuera de la licencia del código, con todos los derechos reservados (`TRADEMARKS.md`).
+
+---
+
 ## [3.6.3] — 2026-12-13
 
 ### Fixed

@@ -19,7 +19,9 @@
     "docs/mi-mundo-upn.md",
     "docs/academic-research.md",
     "CHANGELOG.md",
-    "SECURITY.md"
+    "SECURITY.md",
+    "NOTICE.md",
+    "TRADEMARKS.md"
   ],
   "bin": {
     "campus": "run.js",
@@ -58,7 +60,7 @@
     "type": "git",
     "url": "git+https://github.com/alejooroncoy/campus-cli.git"
   },
-  "license": "ISC",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "commonjs",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
