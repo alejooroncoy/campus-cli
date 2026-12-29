@@ -1,6 +1,6 @@
 # Changelog
 
-## [Sin publicar]
+## [3.6.4] — 2026-12-28
 
 ### Changed
 - La licencia pasa de ISC a PolyForm Shield 1.0.0. Las versiones hasta la 3.6.3 conservan ISC.
