@@ -60,7 +60,7 @@ Las sesiones locales anteriores se pueden reutilizar mientras sean válidas. Si 
 
 Al conectar [Campus](https://campuscli.com/app/copilot/) desde ChatGPT, inicia sesión en Campus. Elige «¿No está tu institución?», pega el enlace público de entrada a Moodle (termina en `/login/index.php`) y selecciona tu país. Verifica el dominio y la ruta antes de iniciar sesión en el navegador temporal. Al terminar, vuelve a ChatGPT y pide tus cursos.
 
-Si ya usas Campus, pide agregar tu universidad con el enlace y el país. Para renovar el acceso, pide «Reconectar Moodle» y abre el enlace privado de Campus. Nunca escribas tu contraseña en el chat. Las sesiones de Moodle duran como máximo dos horas.
+Si ya usas Campus, pide agregar tu universidad con el enlace y el país. Para renovar el acceso, pide «Reconectar Moodle» y abre el enlace privado de Campus. Nunca escribas tu contraseña en el chat. El acceso desde ChatGPT dura hasta ocho horas. Tu universidad puede pedirte volver a entrar antes. Si ya hay otra universidad vinculada a tu cuenta, Campus conserva esa conexión.
 
 ### Desde la terminal
 
@@ -89,7 +89,7 @@ Después de autenticar tu cuenta Campus, el relay busca el sitio en el catálogo
 
 Moodle usa una ventana temporal. Con tu consentimiento, Campus transfiere solo la cookie de sesión de Moodle al vault y conserva una copia local ligada a tu cuenta y al relay. La sesión dura como máximo dos horas. Si Moodle la cierra antes, repite `campus login --university <código>`. Campus no guarda tu contraseña.
 
-La detección comprueba el formulario estándar y la ruta de instalación. Las universidades con acceso exclusivo por SSO, cookies personalizadas o informes de otra versión de Moodle pueden necesitar ajustes. Encontrar la página de acceso no demuestra que todas las consultas estén disponibles.
+Campus comprueba el sitio y la ruta de instalación. En ChatGPT también admite accesos institucionales compatibles mediante Microsoft, Google y proveedores configurados por Campus. Algunas universidades restringen el navegador remoto o personalizan sus informes y pueden requerir ajustes. Encontrar la página de acceso no demuestra que todas las consultas estén disponibles.
 
 La integración es de solo lectura. Permite identificar materiales por su enlace. La descarga de archivos, los intentos de cuestionarios y los envíos quedan fuera de esta versión. Las actividades de Turnitin y los cuestionarios pueden aparecer en los contenidos sin figurar en la tabla de tareas.
 

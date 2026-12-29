@@ -38,15 +38,39 @@ function bootstrap(doc: Node) {
   return config;
 }
 
-/** Validate the public sign-in page without submitting the form or evaluating scripts. */
+/** Resolve only local actions. A page may not nominate a new login origin. */
+function actionPath(value: string | undefined, site: string) {
+  if (!value) return '';
+  try {
+    const url = new URL(value, site + 'login/index.php');
+    return !url.username && !url.password && url.href.startsWith(site)
+      ? url.pathname.slice(new URL(site).pathname.length) : '';
+  } catch { return ''; }
+}
+
+export function isMoodleSsoPath(path: string) {
+  return /^auth\/(?:oauth2|oidc|saml2|cas|shibboleth)\/(?:login(?:\.php|\/)?|index\.php|auth\.php)?$/.test(path);
+}
+
+/** An independent public page can identify a site with a forced SSO redirect. */
+export function isMoodleRoot(html: string, site: string) {
+  try { return bootstrap(parse(html))?.wwwroot === site.slice(0, -1); }
+  catch { return false; }
+}
+
 export function isMoodleLogin(html: string, site: string): boolean {
   try {
     const doc = parse(html);
-    if (bootstrap(doc)?.wwwroot !== site.slice(0, -1)) return false;
-    const form = first(doc, e => e.tagName === 'form' && attr(e, 'method')?.toLowerCase() === 'post'
-      && attr(e, 'action') === site + 'login/index.php');
-    return !!form && ['username', 'password', 'logintoken'].every(name =>
-      !!first(form, e => e.tagName === 'input' && attr(e, 'name') === name));
+    const cfg = bootstrap(doc);
+    if (cfg?.wwwroot !== site.slice(0, -1) || Number(cfg.userId ?? 0) !== 0
+      || first(doc, e => e.tagName === 'a' && actionPath(attr(e, 'href'), site) === 'login/logout.php')) return false;
+    const native = !!first(doc, e => e.tagName === 'form' && attr(e, 'method')?.toLowerCase() === 'post'
+      && actionPath(attr(e, 'action'), site) === 'login/index.php'
+      && ['username', 'password', 'logintoken'].every(name =>
+        !!first(e, field => field.tagName === 'input' && attr(field, 'name') === name)));
+    const sso = !!first(doc, e => (e.tagName === 'a' || e.tagName === 'form')
+      && isMoodleSsoPath(actionPath(attr(e, e.tagName === 'a' ? 'href' : 'action'), site)));
+    return native || sso;
   } catch { return false; }
 }
 
@@ -65,10 +89,12 @@ export function page(connection: MoodleConnection, html: string, userId?: string
 }
 
 export function contents(body: Element, site: string) {
-  const section = (e: Element) => attr(e, 'data-for') === 'section';
+  const section = (e: Element) => attr(e, 'data-for') === 'section'
+    || (has('section')(e) && /^section-\d+$/.test(attr(e, 'id') ?? ''));
   const sections = Array.from(elements(body, section), block => {
-    const activities = Array.from(elements(block, e => attr(e, 'data-for') === 'cmitem', section), item => {
-      const id = attr(item, 'data-id');
+    const activities = Array.from(elements(block, e => attr(e, 'data-for') === 'cmitem'
+      || (has('activity')(e) && /^module-\d+$/.test(attr(e, 'id') ?? '')), section), item => {
+      const id = attr(item, 'data-id') ?? attr(item, 'id')?.match(/^module-(\d+)$/)?.[1];
       const type = attr(item, 'class')?.match(/\bmodtype_(\w+)/)?.[1];
       if (!id || !/^\d+$/.test(id) || !type) throw new Error('Actividad de Moodle no reconocida.');
       const named = first(item, e => attr(e, 'data-activityname') !== undefined);
@@ -78,7 +104,7 @@ export function contents(body: Element, site: string) {
       const link = first(item, e => e.tagName === 'a' && attr(e, 'href')?.split(/[&#]/)[0] === url);
       return { id, type, name, url: link ? url : null };
     });
-    return { id: attr(block, 'data-id'), name: attr(block, 'data-sectionname') || text(first(block, has('sectionname'))), activities };
+    return { id: attr(block, 'data-id') ?? attr(block, 'id')?.slice(8), name: attr(block, 'data-sectionname') || text(first(block, has('sectionname'))), activities };
   });
   if (!sections.length) throw new Error('Moodle no mostró secciones reconocibles del curso.');
   return sections;
@@ -116,4 +142,30 @@ export function grades(body: Element, site: string) {
   }
   if (!results.length) throw new Error('No se reconocieron calificaciones visibles en el informe.');
   return results;
+}
+
+/** Older Moodle /mod/assign/index.php uses a localized, four or five column
+ * table. Preserve its printed date without guessing the locale or time zone. */
+export function legacyAssignments(body: Element, site: string) {
+  const result = [];
+  for (const table of elements(body, e => e.tagName === 'table' && has('generaltable')(e))) {
+    for (const row of elements(table, e => e.tagName === 'tr')) {
+      const cells = row.childNodes.filter((e): e is Element => 'tagName' in e && e.tagName === 'td');
+      if (!cells.length || (cells.length === 1 && first(row, e => e.tagName === 'hr'))) continue;
+      const nameCell = cells.at(-4);
+      const link = nameCell && first(nameCell, e => e.tagName === 'a');
+      const href = link && attr(link, 'href');
+      if (!href || !href.startsWith(site + 'mod/assign/view.php?') || ![4, 5].includes(cells.length)) {
+        throw new Error('Fila de la tabla de tareas de Moodle no reconocida.');
+      }
+      const id = new URL(href).searchParams.get('id');
+      const name = text(link);
+      if (!id || !/^\d+$/.test(id) || !name) throw new Error('Fila de tareas de Moodle no reconocida.');
+      const displayed = text(cells.at(-3));
+      result.push({ id, name, dueDate: null, dueDateText: displayed && displayed !== '-' ? displayed : null,
+        submissionStatus: text(cells.at(-2)) || null, url: site + 'mod/assign/view.php?id=' + id });
+    }
+  }
+  if (!result.length) throw new Error('Moodle no mostró la tabla de tareas del curso.');
+  return result;
 }
