@@ -200,6 +200,24 @@ try {
     await page.locator('[data-blackboard-onboarding][data-state="conflict"]').waitFor();
     check(await page.locator('[data-onboarding-account]').getAttribute('href')==='/app/perfil/',`[${label}] Otra conexión se revisa sin sustituirla.`);
     check(!await page.locator('[data-onboarding-choose]').isVisible(),`[${label}] Una universidad distinta nunca aparece como conectada.`);
+    const moodle='https://aula.example.edu/virtual/login/index.php';
+    await context.addCookies([{name:'campus_blackboard_link',value:encodeURIComponent(moodle),url:base}]);
+    await page.route(url=>url.pathname==='/v1/university-preview',route=>{
+      check(route.request().postDataJSON().url===moodle,'La detección conserva la ruta de Moodle.');
+      return route.fulfill({json:{status:'found',provider:'moodle',origin:'https://aula.example.edu',sitePath:'/virtual/',loginMethod:'browser'}});
+    });
+    await page.route('**/api/app/blackboard/connection/',route=>route.fulfill({json:connectionOrigin?{status:'connected',origin:connectionOrigin}:{status:'connection_required'}}));
+    connectionOrigin=null;
+    await page.goto(base+'/app/copilot/');
+    await page.locator('[data-blackboard-onboarding][data-state="found"]').waitFor();
+    check(await page.locator('[data-onboarding-title]').innerText()==='Encontramos tu Moodle.',label+' detecta Moodle.');
+    check((await page.locator('[data-onboarding-account]').getAttribute('href')).startsWith('/api/app/auth/start/?connect=blackboard'),label+' reutiliza el acceso web de Campus.');
+    check(!(await page.locator('[data-blackboard-onboarding]').innerText()).includes('campus login'),label+' no exige la terminal.');
+    connectionOrigin='https://aula.example.edu';
+    await page.goto(base+'/app/copilot/');
+    await page.locator('[data-blackboard-onboarding][data-state="connected"]').waitFor();
+    await page.getByRole('button',{name:'Elegir mi IA'}).click();
+    check(await page.getByRole('link',{name:'Copiar URL y abrir ChatGPT'}).isVisible(),label+' permite elegir ChatGPT tras conectar Moodle.');
     await context.close();
   }
   console.log(`Portada y alta de universidad: ${checks} comprobaciones pasaron. Capturas en .test-results/home-header/`);
