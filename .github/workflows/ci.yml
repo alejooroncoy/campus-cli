@@ -44,6 +44,8 @@ jobs:
             package-lock.json
             site/package-lock.json
 
+      - name: Check MCP Registry version
+        run: npm run check:mcp-version
       - run: npm ci
       - run: npm audit --audit-level=high
       - run: npm run build
