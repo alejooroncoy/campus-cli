@@ -90,6 +90,7 @@ const sourceNames: Record<string, string> = {
   "miupc:procedureRequests": "Trámites de Mi UPC",
   "miupc:legacyRequests": "Mis Trámites (Mi UPC)",
   "outlook:important": "Correos importantes de la UPC",
+  courses: "Tu lista de cursos",
 };
 type Coverage = { complete: boolean; failedSources?: string[] } | null | undefined;
 /** Lo que falló de verdad en la última revisión. Entre ciclos los materiales se dejan para
@@ -107,10 +108,23 @@ const missingNames = (c: Coverage) => [
             ? "miupc:grades"
             : key,
       )
-      .map((key) => sourceNames[key])
-      .filter(Boolean),
+      // Una fuente sin nombre conocido también cuenta: la lista no se da por completa.
+      .map((key) => sourceNames[key] ?? "otras fuentes"),
   ),
 ];
+/** Dónde se renueva lo que venció: cada fuente tiene su propio lugar. */
+const reconnectHref = (sources?: Source[]) => {
+  const expired = (sources ?? [])
+    .filter((s) => !s.complete && s.errors?.includes("reconnect_required"))
+    .map((s) => s.source);
+  return expired.some((s) => s.startsWith("blackboard:"))
+    ? "/app/copilot/"
+    : expired.some((s) => s.startsWith("miupc:"))
+      ? "/app/perfil/"
+      : expired.includes("outlook:important")
+        ? "/app/novedades/?ver=avisos"
+        : null;
+};
 const gradeStatus: Record<string, string> = {
   not_published: "Sin nota publicada",
   final_not_published: "Promedio final aún no publicado",
@@ -280,10 +294,16 @@ async function requestApi(path: string, method = "GET", body?: unknown) {
   if (!ok) throw Object.assign(Error(message(data.error)), { code: data.error });
   return data;
 }
+/** Lo que no se arregla esperando (conexión o plan) no se cuenta como un fallo pasajero. */
 const weekFailure = (e: unknown): WeekState =>
-  ["CONTEXT_NOT_READY", "CONTEXT_CONNECTION_CHANGED"].includes((e as { code?: string })?.code ?? "")
-    ? "not_ready"
-    : "failed";
+  (
+    ({
+      CONTEXT_NOT_READY: "not_ready",
+      CONTEXT_CONNECTION_CHANGED: "not_ready",
+      CONNECTION_REQUIRED: "connection_required",
+      PLAN_REQUIRED: "access_required",
+    }) as Record<string, WeekState>
+  )[(e as { code?: string })?.code ?? ""] ?? "failed";
 const shortDay = (v: string) =>
   new Intl.DateTimeFormat("es-PE", {
     day: "numeric",
@@ -819,17 +839,17 @@ function changeSentence(events: any[]) {
 }
 
 /** Qué se sabe de la semana mientras no hay una que mostrar. */
-type WeekState = "loading" | "not_ready" | "failed";
+type WeekState = "loading" | "not_ready" | "failed" | "connection_required" | "access_required";
 /** Qué quedó sin revisar. Revisar es trabajo de Campito: nunca se manda a la persona a
  * mirar su aula. Solo se le pide algo cuando depende de ella, como renovar la conexión. */
-function MissingNote({ missing, reconnect }: { missing: string[]; reconnect: boolean }) {
+function MissingNote({ missing, reconnect }: { missing: string[]; reconnect: string | null }) {
   return (
     <p className="campu-partial">
       <b>{missing.length ? "Todavía me falta revisar:" : "Todavía me falta revisar una parte."}</b>
       {missing.length ? ` ${missing.join(", ")}.` : ""}{" "}
       {reconnect ? (
         <>
-          Para terminar necesito que <a href="/app/copilot/">renueves tu conexión</a>.
+          Para terminar necesito que <a href={reconnect}>renueves tu conexión</a>.
         </>
       ) : (
         "Lo intento de nuevo en mi próxima revisión y lo que encuentre aparecerá aquí."
@@ -849,14 +869,15 @@ function NoWeek({
   busy,
   onRetry,
 }: {
-  /** "between": hay revisión, pero el próximo ciclo todavía no empieza. */
-  state: WeekState | "between";
+  /** "empty": hay revisión, pero sin semana que armar. Pasa antes de que empiece el ciclo y
+   * también si nadie publicó fechas: el servidor no dice cuál, así que no se afirma. */
+  state: "loading" | "not_ready" | "failed" | "empty";
   facts: Fact[];
   checkedAt?: string;
-  nextAt?: string | null;
+  nextAt?: number | null;
   incomplete: boolean;
   missing: string[];
-  reconnect: boolean;
+  reconnect: string | null;
   busy: boolean;
   onRetry: () => void;
 }) {
@@ -864,15 +885,15 @@ function NoWeek({
   const open = facts.filter(
     (f) => f.kind === "assignment" && !f.submitted && f.dueAt && Date.parse(f.dueAt) > Date.now(),
   );
-  const later = nextAt && Date.parse(nextAt) > Date.now() ? timestamp(nextAt) : null;
+  const later = nextAt && nextAt > Date.now() ? timestamp(new Date(nextAt).toISOString()) : null;
   const [title, text] = {
     loading: ["Revisando tus cursos…", "Dame un momento."],
-    between: [
-      "Tu próximo ciclo todavía no empieza",
-      open.length
-        ? "Aún no hay semanas de clase, pero esto ya tiene fecha."
-        : "Cuando arranquen las clases, aquí verás qué entregar cada semana.",
-    ],
+    empty: open.length
+      ? ["Esto es lo que ya tiene fecha", "Lo nuevo que publiquen aparecerá aquí."]
+      : [
+          "No encontré entregas próximas con fecha",
+          "Si no tienes clases en curso, es normal. Lo nuevo aparecerá aquí.",
+        ],
     not_ready: [
       "Todavía no tengo lista tu semana",
       later
@@ -889,7 +910,7 @@ function NoWeek({
         {state === "loading" ? <Jumping /> : <Detective />}
         <h2>{title}</h2>
         <p>{text}</p>
-        {state === "between" && !!open.length && (
+        {state === "empty" && !!open.length && (
           <div className="campu-open-facts">
             {open.map((f) => (
               <FactView key={f.id} fact={f} />
@@ -900,7 +921,7 @@ function NoWeek({
           <>
             {incomplete && <MissingNote missing={missing} reconnect={reconnect} />}
             {(state === "not_ready" || state === "failed") && (
-              <button type="button" className="app-button" style={wide} disabled={busy} onClick={onRetry}>
+              <button type="button" className="app-button" style={wide} aria-disabled={busy} onClick={() => !busy && onRetry()}>
                 {busy ? "Buscando tu semana…" : "Volver a intentar"}
               </button>
             )}
@@ -930,6 +951,7 @@ function Home({
   weekState,
   nextAt,
   onRetryWeek,
+  retrying,
   more,
   onMore,
   onNext,
@@ -955,8 +977,9 @@ function Home({
   incomplete: boolean;
   missing: string[];
   weekState: WeekState;
-  nextAt?: string | null;
+  nextAt?: number | null;
   onRetryWeek: () => void;
+  retrying: boolean;
   more: boolean;
   onMore: () => void;
   onNext?: () => void;
@@ -969,23 +992,22 @@ function Home({
   // Tras la campana se empieza por los últimos cinco; el resto se va pidiendo.
   const [all, setAll] = useState(false);
   const shown = view === "avisos" && all ? notices : notices.slice(0, 5);
+  const reconnect = reconnectHref(context?.coverage?.sources);
   // Sin nada por entregar (fin de ciclo, vacaciones) se dice claro, en vez de dejar la pantalla vacía.
-  const reconnect = Boolean(
-    context?.coverage?.sources?.some((s) => !s.complete && s.errors?.includes("reconnect_required")),
-  );
   const rest = view === "entregas" && !!u && !pending.length && !changed.length;
   if (view === "entregas" && !u && !events.length)
     return (
       <section className="campu-home" data-view={view}>
         <NoWeek
-          state={context ? "between" : weekState}
+          state={context ? "empty" : weekState === "not_ready" || weekState === "loading" ? weekState : "failed"}
           facts={context?.facts ?? []}
           checkedAt={checkedAt}
           nextAt={nextAt}
-          incomplete={incomplete}
+          // Si no se llegó a leer todo lo publicado, no se da por revisado.
+          incomplete={incomplete || Boolean(context?.nextCursor)}
           missing={missing}
           reconnect={reconnect}
-          busy={busy}
+          busy={retrying}
           onRetry={onRetryWeek}
         />
       </section>
@@ -1004,7 +1026,7 @@ function Home({
           aria-hidden="true"
         />
         <div>
-          <h1>{rest ? "No encontré entregas pendientes" : changed.length ? changeSentence(changed) : u ? sentence(pending, u) : "Reviso tus cursos por ti."}</h1>
+          <h1 tabIndex={-1}>{rest ? "No encontré entregas pendientes" : changed.length ? changeSentence(changed) : u ? sentence(pending, u) : "Reviso tus cursos por ti."}</h1>
           {rest && <p className="campu-next-line">Si ya terminaste exámenes y clases, es normal. Lo nuevo aparecerá aquí.</p>}
           {u && !!changed.length && <p className="campu-next-line">{sentence(pending, u)}</p>}
           <p>Última revisión: {timestamp(checkedAt)}</p>
@@ -1283,6 +1305,7 @@ export default function CampuUpdates() {
     [next, setNext] = useState<string | null>(null),
     [context, setContext] = useState<Context | null>(null),
     [weekState, setWeekState] = useState<WeekState>("loading"),
+    [retrying, setRetrying] = useState(false),
     [events, setEvents] = useState<any[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -1312,7 +1335,7 @@ export default function CampuUpdates() {
     weekPending = useRef(false),
     // Generación que tiene un /week en vuelo: una lectura de una generación
     // anterior se descarta, así que no debe impedir la de la actual.
-    weekLoading = useRef<number | null>(null);
+    weekLoading = useRef<{ version: number; work: Promise<Context | undefined> } | null>(null);
   const api = async (path: string, method = "GET", body?: unknown) => {
     const version = generation.current;
     const value = await requestApi(path, method, body);
@@ -1320,6 +1343,64 @@ export default function CampuUpdates() {
       throw Error("La cuenta cambió. Recarga para consultar sus novedades.");
     return value;
   };
+  // Única carga de la semana: el botón y el reintento de cada 15 s comparten la que esté en
+  // curso, así una respuesta vieja no pisa a la nueva. Al salir de la página o cambiar de
+  // cuenta sube la generación y lo que llegue tarde se descarta.
+  function loadWeek(version: number): Promise<Context | undefined> {
+    if (weekLoading.current?.version === version) return weekLoading.current.work;
+    const work = (async () => {
+      try {
+        const c: Context = await withAllFacts(await api("/week"));
+        if (version !== generation.current) return;
+        // La semana llegó después de una espera: lo que faltaba revisar pudo cambiar.
+        if (weekPending.current)
+          void api("/status")
+            .then(({ coverage, lastSuccessAt, review }) => {
+              if (version === generation.current)
+                setStatus((s: any) => s && { ...s, coverage, lastSuccessAt, review });
+            })
+            .catch(() => {});
+        setContext(c);
+        weekPending.current = false;
+        return c;
+      } catch (e) {
+        // Aún sin contexto preparado o fallo pasajero: se reintenta después.
+        if (version !== generation.current) return;
+        weekPending.current = true;
+        const failure = weekFailure(e);
+        setWeekState(failure);
+        // El servidor dice que la de esta semana no está: la guardada es de una anterior.
+        if (failure === "not_ready") {
+          setContext(null);
+          forgetReport();
+        }
+      } finally {
+        if (weekLoading.current?.version === version) weekLoading.current = null;
+      }
+    })();
+    weekLoading.current = { version, work };
+    return work;
+  }
+  /** Sin semana armada, la página muestra lo publicado con fecha: se lee entero, porque
+   * llega de 20 en 20 y una entrega puede venir después. */
+  async function withAllFacts(c: Context): Promise<Context> {
+    let full = c;
+    for (let i = 0; !full.upcoming && full.nextCursor && i < 10; i++) {
+      const more = await api("/contexts/" + c.id + "?cursor=" + full.nextCursor).catch(() => null);
+      if (!more) break;
+      full = { ...full, facts: [...full.facts, ...more.facts], nextCursor: more.nextCursor };
+    }
+    return full;
+  }
+  async function retryWeek() {
+    const version = generation.current;
+    setRetrying(true);
+    const c = await loadWeek(version);
+    if (version !== generation.current) return;
+    setRetrying(false);
+    // La tarjeta con el botón desaparece: el foco pasa al título de la semana.
+    if (c) requestAnimationFrame(() => document.querySelector<HTMLElement>(".campu-home h1")?.focus());
+  }
   useEffect(() => {
     latest.current = status?.preferences ?? null;
   }, [status?.preferences]);
@@ -1362,26 +1443,6 @@ export default function CampuUpdates() {
       setOpened(saved.opened);
       setFromCache(true);
     }
-    async function loadWeek(version: number) {
-      if (weekLoading.current === version) return;
-      weekLoading.current = version;
-      try {
-        const c = await api("/week");
-        if (mounted && version === generation.current) {
-          setContext(c);
-          weekPending.current = false;
-        }
-        return c;
-      } catch (e) {
-        // Aún sin contexto preparado o fallo pasajero: se reintenta después.
-        if (version === generation.current) {
-          weekPending.current = true;
-          if (mounted) setWeekState(weekFailure(e));
-        }
-      } finally {
-        if (weekLoading.current === version) weekLoading.current = null;
-      }
-    }
     async function refresh(value: CampusSession) {
       if (!mounted) return;
       const identity = value.authenticated
@@ -1407,6 +1468,7 @@ export default function CampuUpdates() {
       loaded.current = false;
       weekPending.current = false;
       const version = ++generation.current;
+      setRetrying(false);
       if (!keepSaved) {
         if (saved) forgetReport(identity);
         setFromCache(false);
@@ -1486,11 +1548,13 @@ export default function CampuUpdates() {
           keep(result.events ?? [], c, true);
           await api("/notices/" + id, "POST", {});
         } else if (s.preferences.enabled) {
-          if (whole?.context) {
-            setContext(whole.context);
+          const ready = whole?.context ? await withAllFacts(whole.context) : null;
+          if (!mounted || version !== generation.current) return;
+          if (ready) {
+            setContext(ready);
             weekPending.current = false;
           }
-          const c = whole?.context ?? (await loadWeek(version));
+          const c = ready ?? (await loadWeek(version));
           if (mounted && version === generation.current) {
             setFromCache(false);
             if (c) keep([], c, false);
@@ -1565,15 +1629,6 @@ export default function CampuUpdates() {
       }}
     />
   ) : null;
-  // El motivo se dice en la propia tarjeta, no en el aviso de error de la página.
-  async function retryWeek() {
-    try {
-      setContext(await api("/week"));
-      weekPending.current = false;
-    } catch (e) {
-      setWeekState(weekFailure(e));
-    }
-  }
   async function saveNickname(value: string) {
     const clean = value.trim();
     if (clean && !/^[\p{L}][\p{L}'’ -]{0,29}$/u.test(clean))
@@ -1663,6 +1718,12 @@ export default function CampuUpdates() {
       (!status.available ||
         (prefs.enabled && ["paused", "connection_required", "access_required"].includes(status.status))),
   );
+  // La semana no carga por la conexión o el plan: se pide eso, no que siga esperando.
+  const weekBlocked =
+    simple &&
+    view === "entregas" &&
+    !context &&
+    (weekState === "connection_required" || weekState === "access_required");
   // El estado no llegó (el aula no responde): la misma vista limpia, no el aviso genérico.
   const down = Boolean(
     session?.authenticated &&
@@ -1808,7 +1869,16 @@ export default function CampuUpdates() {
                   />
                 )}
               />
-              {simple && (
+              {weekBlocked && (
+                <Paused
+                  view={view}
+                  hasPlus={session?.plan === "plus"}
+                  state={weekState}
+                  university={session?.university?.shortName ?? undefined}
+                  notices={notices}
+                />
+              )}
+              {simple && !weekBlocked && (
                 <Home
                   view={view}
                   busy={busy}
@@ -1845,7 +1915,8 @@ export default function CampuUpdates() {
                   // Si la carga se cortó antes de pedir la semana, no se queda "revisando".
                   weekState={error && weekState === "loading" ? "failed" : weekState}
                   nextAt={status.review?.nextAt}
-                  onRetryWeek={() => void guarded(retryWeek)}
+                  onRetryWeek={() => void retryWeek()}
+                  retrying={retrying}
                   more={more}
                   onMore={() => setMore((v) => !v)}
                   calendarSync={calendarSync}
@@ -2175,7 +2246,7 @@ export default function CampuUpdates() {
                     Última revisión completa: {timestamp(status.lastSuccessAt)}
                   </p>
                   {status.lastError && <p>{status.lastError}</p>}
-                  {status.coverage && !status.coverage.complete && (
+                  {isIncomplete(status.coverage) && (
                     <p>
                       Hay fuentes pendientes. Esto no confirma que no tengas
                       novedades o entregas.

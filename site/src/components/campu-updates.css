@@ -618,8 +618,15 @@
   margin: 16px 0;
   background: var(--app-sky-pale, #eef7fb);
 }
-.campu-updates [data-kind] .campu-second {
+/* Mismo peso que el color general de enlaces; de noche ese azul no se lee. */
+.campu-updates .campu-partial a {
+  color: var(--app-link, #087082);
+}
+.campu-updates [data-kind] .app-button + .campu-second {
   margin-top: 16px;
+}
+.campu-home h1:focus {
+  outline: none;
 }
 .campu-updates [data-kind] .campu-second + .campu-muted {
   margin: 18px 0 0;
