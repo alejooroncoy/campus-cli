@@ -21,6 +21,7 @@ export const GET: APIRoute = () => {
     "> Conecta tu universidad con ChatGPT, Claude o Gemini. Un mes gratis desde que conectas tu universidad; después S/15 al mes en Perú o US$5 al mes en otros países, sin renovación automática.",
     "",
     "Fuente: https://campuscli.com/",
+    "Guía para conectar Moodle (beta pública) o Blackboard sin instalar nada en ChatGPT, Claude o Gemini https://campuscli.com/conectar/",
     "Blackboard UPC: https://campuscli.com/blackboard-upc/",
     "Campus CLI: https://campuscli.com/campus-cli/",
     "Opiniones de profesores: https://campuscli.com/profes/",
