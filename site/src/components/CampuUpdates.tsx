@@ -91,6 +91,26 @@ const sourceNames: Record<string, string> = {
   "miupc:legacyRequests": "Mis Trámites (Mi UPC)",
   "outlook:important": "Correos importantes de la UPC",
 };
+type Coverage = { complete: boolean; failedSources?: string[] } | null | undefined;
+/** Lo que falló de verdad en la última revisión. Entre ciclos los materiales se dejan para
+ * después a propósito (deferredSources): eso no es algo que falte revisar. */
+const isIncomplete = (c: Coverage) =>
+  Boolean(c && !c.complete && (!c.failedSources || c.failedSources.length));
+/** Las claves traen el curso delante ("_12_1:assignments"): se dicen una vez, con su nombre. */
+const missingNames = (c: Coverage) => [
+  ...new Set(
+    (c?.failedSources ?? [])
+      .map((key) =>
+        /^_\d+_\d+:/.test(key)
+          ? "blackboard:" + key.split(":")[1]
+          : key.startsWith("miupc:grades")
+            ? "miupc:grades"
+            : key,
+      )
+      .map((key) => sourceNames[key])
+      .filter(Boolean),
+  ),
+];
 const gradeStatus: Record<string, string> = {
   not_published: "Sin nota publicada",
   final_not_published: "Promedio final aún no publicado",
@@ -257,9 +277,13 @@ async function requestApi(path: string, method = "GET", body?: unknown) {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(25000),
       }).then(async (r) => ({ ok: r.ok, data: await r.json() }));
-  if (!ok) throw Error(message(data.error));
+  if (!ok) throw Object.assign(Error(message(data.error)), { code: data.error });
   return data;
 }
+const weekFailure = (e: unknown): WeekState =>
+  ["CONTEXT_NOT_READY", "CONTEXT_CONNECTION_CHANGED"].includes((e as { code?: string })?.code ?? "")
+    ? "not_ready"
+    : "failed";
 const shortDay = (v: string) =>
   new Intl.DateTimeFormat("es-PE", {
     day: "numeric",
@@ -794,6 +818,101 @@ function changeSentence(events: any[]) {
   return `${what} ${factTitle(f.title) || "algo"} en ${plain(f.course)}.`;
 }
 
+/** Qué se sabe de la semana mientras no hay una que mostrar. */
+type WeekState = "loading" | "not_ready" | "failed";
+/** Qué quedó sin revisar. Revisar es trabajo de Campito: nunca se manda a la persona a
+ * mirar su aula. Solo se le pide algo cuando depende de ella, como renovar la conexión. */
+function MissingNote({ missing, reconnect }: { missing: string[]; reconnect: boolean }) {
+  return (
+    <p className="campu-partial">
+      <b>{missing.length ? "Todavía me falta revisar:" : "Todavía me falta revisar una parte."}</b>
+      {missing.length ? ` ${missing.join(", ")}.` : ""}{" "}
+      {reconnect ? (
+        <>
+          Para terminar necesito que <a href="/app/copilot/">renueves tu conexión</a>.
+        </>
+      ) : (
+        "Lo intento de nuevo en mi próxima revisión y lo que encuentre aparecerá aquí."
+      )}
+    </p>
+  );
+}
+/** Sin semana que mostrar: se dice por qué y qué se puede hacer, en vez de dejar la página vacía. */
+function NoWeek({
+  state,
+  facts,
+  checkedAt,
+  nextAt,
+  incomplete,
+  missing,
+  reconnect,
+  busy,
+  onRetry,
+}: {
+  /** "between": hay revisión, pero el próximo ciclo todavía no empieza. */
+  state: WeekState | "between";
+  facts: Fact[];
+  checkedAt?: string;
+  nextAt?: string | null;
+  incomplete: boolean;
+  missing: string[];
+  reconnect: boolean;
+  busy: boolean;
+  onRetry: () => void;
+}) {
+  // Aunque no haya semana de ciclo, una tarea abierta con fecha no se calla.
+  const open = facts.filter(
+    (f) => f.kind === "assignment" && !f.submitted && f.dueAt && Date.parse(f.dueAt) > Date.now(),
+  );
+  const later = nextAt && Date.parse(nextAt) > Date.now() ? timestamp(nextAt) : null;
+  const [title, text] = {
+    loading: ["Revisando tus cursos…", "Dame un momento."],
+    between: [
+      "Tu próximo ciclo todavía no empieza",
+      open.length
+        ? "Aún no hay semanas de clase, pero esto ya tiene fecha."
+        : "Cuando arranquen las clases, aquí verás qué entregar cada semana.",
+    ],
+    not_ready: [
+      "Todavía no tengo lista tu semana",
+      later
+        ? `Mi próxima revisión: ${later}`
+        : "La verás aquí después de mi próxima revisión.",
+    ],
+    failed: ["No pude cargar tu semana", "Sigo intentándolo. Aparecerá aquí apenas responda."],
+  }[state];
+  const wide = { width: "100%", justifyContent: "center" } as const;
+  return (
+    <>
+      <h1 className="campu-notice-title">Tus entregas</h1>
+      <div className="campu-card campu-signed-out" aria-live="polite" data-kind={state}>
+        {state === "loading" ? <Jumping /> : <Detective />}
+        <h2>{title}</h2>
+        <p>{text}</p>
+        {state === "between" && !!open.length && (
+          <div className="campu-open-facts">
+            {open.map((f) => (
+              <FactView key={f.id} fact={f} />
+            ))}
+          </div>
+        )}
+        {state !== "loading" && (
+          <>
+            {incomplete && <MissingNote missing={missing} reconnect={reconnect} />}
+            {(state === "not_ready" || state === "failed") && (
+              <button type="button" className="app-button" style={wide} disabled={busy} onClick={onRetry}>
+                {busy ? "Buscando tu semana…" : "Volver a intentar"}
+              </button>
+            )}
+            <a className="campu-second" href="/app/novedades/?ver=avisos">Ver mis avisos</a>
+            {checkedAt && <p className="campu-muted">Última revisión completa: {timestamp(checkedAt)}</p>}
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
 /** Lo primero que se ve: una frase, lo próximo y lo nuevo. Todo lo demás está en
  * "Ajustes y detalle". Pocas palabras, una cosa por línea. */
 function Home({
@@ -807,6 +926,10 @@ function Home({
   emailOn,
   checkedAt,
   incomplete,
+  missing,
+  weekState,
+  nextAt,
+  onRetryWeek,
   more,
   onMore,
   onNext,
@@ -830,6 +953,10 @@ function Home({
   topics: ReactNode;
   checkedAt?: string;
   incomplete: boolean;
+  missing: string[];
+  weekState: WeekState;
+  nextAt?: string | null;
+  onRetryWeek: () => void;
   more: boolean;
   onMore: () => void;
   onNext?: () => void;
@@ -843,7 +970,26 @@ function Home({
   const [all, setAll] = useState(false);
   const shown = view === "avisos" && all ? notices : notices.slice(0, 5);
   // Sin nada por entregar (fin de ciclo, vacaciones) se dice claro, en vez de dejar la pantalla vacía.
+  const reconnect = Boolean(
+    context?.coverage?.sources?.some((s) => !s.complete && s.errors?.includes("reconnect_required")),
+  );
   const rest = view === "entregas" && !!u && !pending.length && !changed.length;
+  if (view === "entregas" && !u && !events.length)
+    return (
+      <section className="campu-home" data-view={view}>
+        <NoWeek
+          state={context ? "between" : weekState}
+          facts={context?.facts ?? []}
+          checkedAt={checkedAt}
+          nextAt={nextAt}
+          incomplete={incomplete}
+          missing={missing}
+          reconnect={reconnect}
+          busy={busy}
+          onRetry={onRetryWeek}
+        />
+      </section>
+    );
   return (
     <section className="campu-home" data-view={view}>
       {view === "avisos" ? (
@@ -916,13 +1062,7 @@ function Home({
           )}
         </>
       )}
-      {incomplete && (
-        <p className="campu-muted">
-          {rest
-            ? "No pude revisar todo. Si esperabas algo, míralo en tu aula."
-            : "Me faltan fuentes por revisar: esto no confirma que no tengas nada pendiente."}
-        </p>
-      )}
+      {incomplete && <MissingNote missing={missing} reconnect={reconnect} />}
       {view !== "entregas" && (<>
       <AlertChannels email={emailOn} onEmail={onEmail} push={push} onPush={onPush} />
       {topics}
@@ -969,6 +1109,24 @@ function Jumping() {
         <source src={LOADING + ".webm"} type="video/webm" />
       </video>
       <img src={LOADING + ".webp"} alt="" width="200" height="200" />
+    </div>
+  );
+}
+/** Campito buscando con su lupa. Quien pide menos movimiento ve la foto. */
+function Detective() {
+  const [still] = useState(
+    () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  return (
+    <div className="campu-buddy" aria-hidden="true">
+      {still ? (
+        <img src={DETECTIVE + ".webp"} alt="" width="260" height="150" />
+      ) : (
+        <video autoPlay muted loop playsInline poster={DETECTIVE + ".webp"} width="260" height="150">
+          <source src={DETECTIVE + ".mov"} type='video/quicktime; codecs="hvc1"' />
+          <source src={DETECTIVE + ".webm"} type="video/webm" />
+        </video>
+      )}
     </div>
   );
 }
@@ -1067,16 +1225,7 @@ function Paused({
             <img src="/assets/campu/campu-wave-v2-192.webp" alt="" width="96" height="96" />
           </div>
         ) : (
-          <div key="video" className="campu-buddy" aria-hidden="true">
-            {still ? (
-              <img src={DETECTIVE + ".webp"} alt="" width="260" height="150" />
-            ) : (
-              <video autoPlay muted loop playsInline poster={DETECTIVE + ".webp"} width="260" height="150">
-                <source src={DETECTIVE + ".mov"} type='video/quicktime; codecs="hvc1"' />
-                <source src={DETECTIVE + ".webm"} type="video/webm" />
-              </video>
-            )}
-          </div>
+          <Detective key="video" />
         )}
         <h2>{copy[0]}</h2>
         <p>{copy[1]}</p>
@@ -1133,6 +1282,7 @@ export default function CampuUpdates() {
     [notices, setNotices] = useState<Notice[]>([]),
     [next, setNext] = useState<string | null>(null),
     [context, setContext] = useState<Context | null>(null),
+    [weekState, setWeekState] = useState<WeekState>("loading"),
     [events, setEvents] = useState<any[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -1222,9 +1372,12 @@ export default function CampuUpdates() {
           weekPending.current = false;
         }
         return c;
-      } catch {
+      } catch (e) {
         // Aún sin contexto preparado o fallo pasajero: se reintenta después.
-        if (version === generation.current) weekPending.current = true;
+        if (version === generation.current) {
+          weekPending.current = true;
+          if (mounted) setWeekState(weekFailure(e));
+        }
       } finally {
         if (weekLoading.current === version) weekLoading.current = null;
       }
@@ -1259,6 +1412,7 @@ export default function CampuUpdates() {
         setFromCache(false);
         setStatus(null);
         setContext(null);
+        setWeekState("loading");
         setEvents([]);
         setOpened(false);
         setNotices([]);
@@ -1411,6 +1565,15 @@ export default function CampuUpdates() {
       }}
     />
   ) : null;
+  // El motivo se dice en la propia tarjeta, no en el aviso de error de la página.
+  async function retryWeek() {
+    try {
+      setContext(await api("/week"));
+      weekPending.current = false;
+    } catch (e) {
+      setWeekState(weekFailure(e));
+    }
+  }
   async function saveNickname(value: string) {
     const clean = value.trim();
     if (clean && !/^[\p{L}][\p{L}'’ -]{0,29}$/u.test(clean))
@@ -1677,9 +1840,12 @@ export default function CampuUpdates() {
                     void guarded(() => savePart({ email: !status.preferences.email }))
                   }
                   checkedAt={status.lastSuccessAt}
-                  incomplete={Boolean(
-                    status.coverage && !status.coverage.complete,
-                  )}
+                  incomplete={isIncomplete(status.coverage)}
+                  missing={missingNames(status.coverage)}
+                  // Si la carga se cortó antes de pedir la semana, no se queda "revisando".
+                  weekState={error && weekState === "loading" ? "failed" : weekState}
+                  nextAt={status.review?.nextAt}
+                  onRetryWeek={() => void guarded(retryWeek)}
                   more={more}
                   onMore={() => setMore((v) => !v)}
                   calendarSync={calendarSync}

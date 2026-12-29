@@ -352,6 +352,9 @@ try {
       failNotices = false,
       noticesFailed = 0,
       failWeek = false,
+      weekError = null,
+      noTerm = false,
+      coverage = { complete: false },
       weekAlt = false,
       weeklyNotice = false,
       weekFailed = 0,
@@ -378,7 +381,7 @@ try {
         nickname,
         suggestedNickname: "Alejo",
         lastSuccessAt: "2026-11-09T13:00:00Z",
-        coverage: { complete: false },
+        coverage,
         pushPublicKey: "fake-public-key",
         calendarUrl,
         // Los correos importantes llegan con el estado: Novedades no los pide aparte.
@@ -407,6 +410,9 @@ try {
         weekStarted++;
         if (weekDelay) await new Promise((r) => setTimeout(r, weekDelay));
       }
+      if (path === "/api/app/proactive/week" && weekError)
+        return route.fulfill({ status: weekError[0], contentType: "application/json", body: JSON.stringify({ error: weekError[1] }) });
+      if (path === "/api/app/proactive/week" && noTerm) return json({ ...prepared, facts: [], upcoming: null });
       if (path === "/api/app/proactive/week" && failWeek) {
         weekFailed++;
         return route.fulfill({
@@ -1163,6 +1169,31 @@ try {
         assert.equal(await page.locator(".novedades-extra").isVisible(), false, "sin columna lateral");
         await page.setViewportSize({ width, height: 844 });
       }
+      // Sin semana que mostrar, la portada dice por qué y deja reintentar: nunca queda vacía.
+      weekError = [404, "CONTEXT_NOT_READY"];
+      // Sin el reporte guardado, que mostraría la semana anterior.
+      await page.evaluate(() => (localStorage.clear(), sessionStorage.clear()));
+      coverage = { complete: false, failedSources: ["_1_1:assignments", "_2_1:assignments", "miupc:grades:202620"] };
+      await page.goto(base + "/app/novedades/");
+      await home.getByRole("heading", { name: "Todavía no tengo lista tu semana" }).waitFor();
+      await home.getByText("Tareas de Blackboard, Notas oficiales de Mi UPC. Lo intento de nuevo en mi próxima revisión").waitFor();
+      weekError = [503, "TEMPORAL"];
+      await home.getByRole("button", { name: "Volver a intentar" }).click();
+      await home.getByRole("heading", { name: "No pude cargar tu semana" }).waitFor();
+      weekError = null;
+      await home.getByRole("button", { name: "Volver a intentar" }).click();
+      await home.locator(".campu-upcoming").waitFor();
+      // Entre ciclos los materiales se aplazan a propósito: no es algo que falte revisar.
+      noTerm = true;
+      // Sin el reporte guardado, que mostraría la semana anterior.
+      await page.evaluate(() => (localStorage.clear(), sessionStorage.clear()));
+      coverage = { complete: false, failedSources: [], deferredSources: ["_1_1:materials"] };
+      await page.goto(base + "/app/novedades/");
+      await home.getByRole("heading", { name: "Tu próximo ciclo todavía no empieza" }).waitFor();
+      assert.equal(await home.locator(".campu-partial").count(), 0);
+      assert.equal(await home.getByRole("button", { name: "Volver a intentar" }).count(), 0);
+      noTerm = false;
+      coverage = { complete: false };
       // Entregas no lleva avisos ni ajustes: van tras la campana.
       await page.goto(base + "/app/novedades/");
       await home.locator(".campu-upcoming").waitFor();
@@ -1190,7 +1221,10 @@ try {
         String(antesCorreo),
       );
       // La cobertura incompleta no se esconde con el detalle.
-      assert.ok(await home.getByText("Me faltan fuentes por revisar", { exact: false }).count());
+      assert.ok(await home.getByText("Todavía me falta revisar una parte.").count());
+      // Lo que depende de la persona se pide con su enlace; nunca se la manda a mirar su aula.
+      await home.locator(".campu-partial").getByRole("link", { name: "renueves tu conexión" }).waitFor();
+      assert.equal(await home.getByText("míralo en tu aula").count(), 0);
       // Nada de ajustes ni de detalle hasta que se pidan.
       const ajustes = page.getByRole("heading", { name: "Ajustes de avisos" });
       assert.equal(await ajustes.count(), 0);
