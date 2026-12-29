@@ -95,7 +95,7 @@
 <section class="faq wrap" aria-labelledby="faq-t">
   <h2 id="faq-t">Preguntas frecuentes</h2>
   <div class="qs">
-    <details open><summary>¿Funciona en mi universidad?</summary><p>Si usa Blackboard, la conectas tú al crear tu cuenta. Si usa Moodle u otra plataforma, puedes pedir que la agreguemos desde la lista. <button type="button" class="link" data-see="preguntas" aria-haspopup="dialog">Ver universidades disponibles</button></p></details>
+    <details open><summary>¿Funciona en mi universidad?</summary><p>Si usa Blackboard o Moodle, elige «¿No está tu institución?» al conectar Campus, pega el enlace de tu aula y selecciona tu país. Campus detecta la plataforma. Moodle está en beta. <button type="button" class="link" data-see="preguntas" aria-haspopup="dialog">Ver universidades disponibles</button></p></details>
     <details><summary>¿Tengo que pagar ChatGPT, Claude o Gemini?</summary><p>No hace falta: puedes usarlo con Claude gratis, que permite agregar un conector propio. En ChatGPT y Gemini depende de tu cuenta y de tu país.</p></details>
     <details><summary>¿Mi IA ve mi contraseña de la universidad?</summary><p>No. Entras con el acceso oficial de tu universidad en una ventana segura. {{CHARACTER_NAME}} guarda tu sesión cifrada y puedes desconectarla cuando quieras.</p></details>
     <details><summary>¿{{CHARACTER_NAME}} puede entregar tareas por mí?</summary><p>No. Conectado a tu IA, solo consulta tus cursos. Las entregas las haces tú.</p></details>
@@ -128,8 +128,8 @@
         <li><img src="/assets/universidades/palermo.webp" width="44" height="44" alt="" loading="lazy"><div><b>Universidad de Palermo, Argentina</b><span>Blackboard y clases grabadas en Zoom</span></div></li>
       </ul>
       <h3>¿No está la tuya?</h3>
-      <p><b>Si usa Blackboard,</b> la agregas tú al conectar tu cuenta, con la dirección de tu aula virtual.</p>
-      <p><b>Si usa Moodle, Classroom u otra plataforma,</b> pide tu universidad y coordinamos una prueba por WhatsApp.</p>
+      <p><b>¿Usas Blackboard o Moodle?</b> Al conectar Campus, pulsa «¿No está tu institución?», pega el enlace de tu aula y elige el país. Para Moodle, usa el enlace que termina en <code>/login/index.php</code>.</p>
+      <p><b>¿Usas otra plataforma o no pudiste entrar?</b> Pide tu universidad y coordinamos una prueba por WhatsApp.</p>
       <button class="btn" type="button" data-unis-request>Pedir mi universidad</button>
     </div>
     <form class="uni-request ph-no-capture" method="post" action="/api/university-request/" data-unis-form hidden>
