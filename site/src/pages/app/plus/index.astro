@@ -9,7 +9,7 @@ import PlusBenefits from '../../../components/PlusBenefits.astro';
 import { WHATSAPP_LOGO } from '../../../lib/whatsapp-logo.mjs';
 ---
 <AppShell title="Mi suscripción" active="suscripcion">
-  <link rel="stylesheet" href="/campus-plus.css?v=20" />
+  <link rel="stylesheet" href="/campus-plus.css?v=21" />
   <div class="plus-page" data-plus-root>
     <section class="app-page-heading app-page-heading--compact"><p class="app-kicker">CAMPUS PLUS</p><h1>Mi suscripción</h1><p data-plus-price data-regular="S/15 al mes en Perú · US$5 fuera" hidden></p></section>
     <p class="plus-message" role="status" aria-live="polite" aria-atomic="true" aria-busy="true" data-plus-message data-loading="true"><span class="app-sr-only">Comprobando tu cuenta…</span><span class="app-skeleton plus-message__skeleton" aria-hidden="true"></span></p>
@@ -107,12 +107,24 @@ import { WHATSAPP_LOGO } from '../../../lib/whatsapp-logo.mjs';
       </section>
       <section class="plus-card plus-card--plus" data-plus-card="plus" data-plus-card-plus aria-labelledby="plus-card-plus" hidden>
         <h2 id="plus-card-plus">Plus</h2>
-        <p class="plus-card__price" data-plus-card-price><strong data-plus-card-amount></strong><span>/mes</span></p>
+        <p class="plus-card__price" data-plus-card-price><strong data-plus-card-amount></strong><span data-plus-price-period>/mes</span></p>
         <p class="plus-card__current" data-plus-card-plus-current>✓ Plan actual</p>
         <div class="plus-offer" data-plus-view="ready" hidden>
           <span class="plus-pill" data-plus-ready-trial hidden></span>
           <p class="plus-muted" data-plus-manual-offer hidden>La semana gratis empieza al confirmar el pago. Activa tus 30 días cuando quieras.</p>
           <ol class="plus-overview" data-plus-manual-overview><li><span>1</span><div><strong>Consulta tu precio</strong><p>Verás el monto y a quién pagar.</p></div></li><li><span>2</span><div><strong>Paga con Yape o Plin</strong><p>Haz el pago desde tu aplicación.</p></div></li><li><span>3</span><div><strong>Envía aquí tu comprobante</strong><p>Revisaremos el abono para activar Plus.</p></div></li></ol>
+          <div class="plus-discount" data-plus-discount hidden>
+            <details data-plus-code-details>
+              <summary>¿Tienes un código de descuento?</summary>
+              <form data-plus-code-form>
+                <label class="app-sr-only" for="plus-discount-code">Código de descuento</label>
+                <input type="text" class="ph-no-capture" id="plus-discount-code" data-plus-code autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código de descuento" maxlength="64" required aria-describedby="plus-discount-result" />
+                <button type="submit" class="app-button app-button--secondary" data-plus-apply>Aplicar</button>
+              </form>
+            </details>
+            <p role="status" aria-live="polite" id="plus-discount-result" data-plus-discount-result></p>
+            <button type="button" class="plus-alt-link" data-plus-remove-code hidden>Quitar descuento</button>
+          </div>
           <div class="plus-cta-stack">
             <button class="app-button plus-cta-primary" type="button" data-plus-checkout-qr hidden>Pagar con Yape o Plin</button>
             <button class="app-button plus-cta-primary" type="button" data-plus-checkout-card hidden>Pagar con tarjeta</button>

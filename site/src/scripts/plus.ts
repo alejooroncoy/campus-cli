@@ -12,13 +12,15 @@ const PLUS_SURVEY_DELAY_MS=5000;
 /** Si Flow no abrió en este tiempo, se muestra la vista con el enlace para continuar. */
 const FLOW_FALLBACK_MS=8000;
 
-type Order = {program?:string;startsAt?:string;id:string;accountId:number;kind:string;cohort:string;currency?:PlusCurrency;status:string;amountCents:number;renewalCents:number;expiresAt:string;createdAt:string;activeUntil:string|null;note:string;manualActivation?:boolean;isTest?:boolean;paymentMethod?:'flow';flowCard?:true};
+type Order = {discountPartner?:string;discountPercent?:number;program?:string;startsAt?:string;id:string;accountId:number;kind:string;cohort:string;currency?:PlusCurrency;status:string;amountCents:number;renewalCents:number;expiresAt:string;createdAt:string;activeUntil:string|null;note:string;manualActivation?:boolean;isTest?:boolean;paymentMethod?:'flow';flowCard?:true};
 type SubscriptionState='none'|'reserved'|'active'|'expiring'|'expired';
-type State = {orders:Order[];currentPlan:string;currency?:PlusCurrency;firstMonthCents?:number;monthlyPriceCents?:number;subscription:{currency?:PlusCurrency;activeUntil:string;renewalCents:number;isTest?:boolean}|null;subscriptionState?:SubscriptionState;renewableFrom?:string|null;planByRole?:boolean;admin:boolean;enabled:boolean;eligible:boolean;blocked:boolean;unavailable:boolean;flowAvailable?:boolean;transferAvailable?:boolean;cardAvailable?:boolean;reservationQrAvailable?:boolean;savedMonthQrAvailable?:boolean;reservation?:ReservationState;savedMonths?:{id:string}[]};
+type State = {discountAvailable?:boolean;orders:Order[];currentPlan:string;currency?:PlusCurrency;firstMonthCents?:number;monthlyPriceCents?:number;subscription:{currency?:PlusCurrency;activeUntil:string;renewalCents:number;isTest?:boolean}|null;subscriptionState?:SubscriptionState;renewableFrom?:string|null;planByRole?:boolean;admin:boolean;enabled:boolean;eligible:boolean;blocked:boolean;unavailable:boolean;flowAvailable?:boolean;transferAvailable?:boolean;cardAvailable?:boolean;reservationQrAvailable?:boolean;savedMonthQrAvailable?:boolean;reservation?:ReservationState;savedMonths?:{id:string}[]};
 const date=(value:string)=>new Date(value).toLocaleDateString('es-PE',{day:'numeric',month:'long',year:'numeric'});
 /** Same rule as the server, used only while an older server does not send subscriptionState. */
 const phaseFromDate=(until:string):SubscriptionState=>{const left=new Date(until).getTime()-Date.now();return left<=0?'expired':left<=7*86400000?'expiring':'active';};
 const hasSavedMonth=(order:Order)=>order.manualActivation===true&&order.isTest!==true;
+const discountLabel=(order:Order)=>order.discountPartner&&order.discountPercent
+  ? `${order.discountPercent}% de descuento con ${order.discountPartner}` : '';
 const orderStatus:Record<string,string>={active:'Pagado',payment_review:'En revisión',rejected:'Observado'};
 let cleanup=()=>{};
 let activeRoot:HTMLElement|undefined;
@@ -94,17 +96,86 @@ function mount(){
   function failure(error:unknown){if(disposed)return;message(error instanceof Error?error.message:'No pudimos conectar con Campus. Vuelve a intentarlo sin volver a pagar.',true);track('campus_flow_failed',{step:'plus',plus_step:lastView,error_kind:error instanceof TypeError?'network':'rejected'});}
   function expired(){const ended=quote!==null&&Date.now()>=new Date(quote.expiresAt).getTime();find<HTMLButtonElement>('submit').disabled=busy||ended;find('requote').hidden=!ended;if(ended&&!expiryTracked){expiryTracked=true;track('campus_plus_quote_expired',{plus_step:'payment'});}if(ended)message('Tu reserva de precio venció. Vuelve a comprobarlo antes de pagar. Si ya pagaste, contacta a soporte.',true);return ended;}
   const checkoutButtons=root.querySelectorAll<HTMLButtonElement>('[data-plus-checkout],[data-plus-checkout-card],[data-plus-checkout-qr],[data-plus-renew],[data-plus-renew-qr],[data-plus-renew-card],[data-plus-retry],[data-plus-flow-resume]');
+  const discountBox=find('discount'), codeForm=find<HTMLFormElement>('code-form');
+  const codeInput=find<HTMLInputElement>('code'), codeDetails=find<HTMLDetailsElement>('code-details');
+  const discountResult=find('discount-result'), removeCode=find<HTMLButtonElement>('remove-code');
+  const applyCode=find<HTMLButtonElement>('apply');
+  let applied:{code:string;amountCents:number}|undefined, discountOrderId:string|undefined, retryDiscount=false;
+  let updateOfferPrice:(cents:number)=>void=()=>{};
+  let regularPrice=0;
+  function codeFeedback(copy:string,invalid=false) {
+    discountResult.textContent=copy;
+    discountResult.dataset.error=String(invalid);
+    codeInput.setAttribute('aria-invalid',String(invalid));
+  }
+  function resetDiscount() {
+    applied=undefined; discountOrderId=undefined;
+    codeForm.reset(); codeDetails.open=false; codeDetails.hidden=false;
+    removeCode.hidden=true; discountBox.hidden=true; codeFeedback('');
+    text('price-period','/mes');
+  }
+  function showDiscount(renewalCents:number,percentOff:number,partner:string) {
+    codeDetails.hidden=true;
+    removeCode.hidden=Boolean(discountOrderId);
+    text('price-period',' en tu primer pago');
+    codeFeedback('');
+    const label=document.createElement('strong');
+    label.textContent=`${percentOff}% de descuento con ${partner}`;
+    discountResult.append(label,document.createElement('br'),`Luego, ${money(renewalCents)} al mes si renuevas.`);
+  }
+  function lockPayment(locked:boolean) {
+    busy=locked;
+    checkoutButtons.forEach(button=>button.disabled=locked);
+    codeInput.disabled=applyCode.disabled=removeCode.disabled=locked;
+  }
+  codeForm.onsubmit=async event=>{
+    event.preventDefault();
+    if(busy||disposed||discountBox.hidden||lastView!=='ready')return;
+    const code=codeInput.value.trim();
+    if(!code){codeFeedback('Escribe tu código de descuento.',true);return;}
+    lockPayment(true); codeFeedback('Comprobando tu código…');
+    try {
+      const price=await api('discount',{code});
+      if(disposed)return;
+      if(!price.partner||typeof price.partner!=='string'||price.currency!=='PEN'||price.renewalCents!==regularPrice||!Number.isInteger(price.percentOff)
+         ||price.percentOff<1||price.percentOff>99||price.amountCents!==regularPrice-Math.floor(regularPrice*price.percentOff/100))
+        throw new Error('Tu precio cambió. Actualiza la página antes de pagar.');
+      applied={code,amountCents:price.amountCents};codeInput.value='';
+      updateOfferPrice(price.amountCents);showDiscount(price.renewalCents,price.percentOff,price.partner);
+      removeCode.focus({preventScroll:true});
+    } catch(error) {
+      if(!disposed)codeFeedback(error instanceof Error && !(error instanceof TypeError) ? error.message : 'No pudimos comprobar el código. Vuelve a intentarlo.',true);
+    } finally {lockPayment(false);}
+  };
+  removeCode.onclick=()=>{
+    if(busy)return;
+    resetDiscount();discountBox.hidden=false;codeDetails.open=true;
+    updateOfferPrice(regularPrice);codeInput.focus();
+  };
+  codeInput.oninput=()=>codeFeedback('');
   /** Las reservas y el pago con tarjeta muestran el monto antes de abrir Flow. */
   async function checkout(origin:'offer'|'other'|'resume'='other',payment?:'card'|'qr'|'transfer'){
     const resume=origin==='resume',direct=origin==='offer'&&lastView==='ready'&&readyQr&&!reserve&&!payment;
-    if(busy)return;busy=true;checkoutButtons.forEach(b=>b.disabled=true);message(resume?'Abriendo tu pago…':'Comprobando tu precio…',false,true);
+    if(busy)return;
+    if(origin==='offer'&&!discountBox.hidden&&!applied&&codeInput.value.trim()){
+      codeDetails.open=true;codeFeedback('Aplica o borra el código antes de pagar.',true);codeInput.focus();return;
+    }
+    lockPayment(true);message(resume?'Abriendo tu pago…':'Comprobando tu precio…',false,true);
     surveyFor('payment');
     track('campus_plus_checkout_started',{plus_step:lastView});
     try{
-      const value=await api('checkout',{...(reserve?{reserve:true,program:reserve}:{}),...(payment?{payment}:{})});expiryTracked=false;if(disposed)return;
+      const discount=discountOrderId ? {discountOrderId} : applied ? {discountCode:applied.code,expectedCents:applied.amountCents} : {};
+      const value=await api('checkout',{...discount,...(reserve?{reserve:true,program:reserve}:{}),...(payment?{payment}:{})});expiryTracked=false;if(disposed)return;
       quote=value.order;
       find('qa').hidden=!quote!.isTest;
       if(quote!.status==='payment_review'||quote!.status==='active'){quote=null;await load();return;}
+      if(applied || discountOrderId){
+        if(!quote!.discountPercent||quote!.currency!=='PEN'||(applied&&quote!.amountCents!==applied.amountCents)
+            ||(discountOrderId&&quote!.id!==discountOrderId)){
+          quote=null;throw new Error('El descuento no se aplicó. Actualiza la página antes de pagar.');
+        }
+        discountOrderId=quote!.id;applied=undefined;
+      }
       if(quote!.paymentMethod==='flow'){
         const url=new URL(value.checkoutUrl);
         if(url.protocol!=='https:'||!(url.hostname==='flow.cl'||url.hostname.endsWith('.flow.cl')))throw Error('No pudimos abrir el pago de Flow.');
@@ -120,7 +191,7 @@ function mount(){
       text('filename','Seleccionar comprobante');
       find('file-feedback').hidden=true;input.removeAttribute('aria-invalid');
       text('copy','Copiar número');
-      text('offer',quote!.manualActivation?'TU MES GUARDADO':quote!.startsAt?'RESERVA CONFIRMADA':'CAMPUS PLUS');
+      text('offer',discountLabel(quote!)||(quote!.manualActivation?'TU MES GUARDADO':quote!.startsAt?'RESERVA CONFIRMADA':'CAMPUS PLUS'));
       text('payment-title',quote!.startsAt?'Tu pago de la reserva':'Tu pago de este mes');
       find('payment-manual').hidden=!hasSavedMonth(quote!);
       renderStart('payment-reservation',asProgram(quote!.program),quote!.startsAt);
@@ -130,7 +201,7 @@ function mount(){
       track('campus_plus_checkout_viewed',{offer:quote!.cohort,amount_cents:quote!.amountCents});
       find('view="payment"')?.scrollIntoView?.({block:'start',behavior:'smooth'});
       find('payment-title').focus({preventScroll:true});
-    }catch(error){failure(error);surveyFor(lastView);}finally{busy=false;checkoutButtons.forEach(b=>b.disabled=false);expired();}
+    }catch(error){failure(error);surveyFor(lastView);}finally{lockPayment(false);expired();}
   }
   flowLink.onclick=()=>{if(!flowLink.href||navigating)return;track('campus_plus_flow_opened',{flow_source:'link',...(flowOrder?{offer:flowOrder.cohort,amount_cents:flowOrder.amountCents}:{})});};
   let planPrice:number|undefined;
@@ -209,7 +280,7 @@ function mount(){
       const item=document.createElement('li'),what=document.createElement('div'),amount=document.createElement('strong'),detail=document.createElement('span'),result=document.createElement('span');
       what.className='plus-history__what';
       amount.textContent=money(order.amountCents,order.currency);
-      detail.textContent=[date(order.createdAt),order.flowCard?'Tarjeta':order.paymentMethod==='flow'?'QR de Flow':'Yape o Plin',order.status==='active'&&order.activeUntil?`cubre hasta el ${date(order.activeUntil)}`:''].filter(Boolean).join(' · ');
+      detail.textContent=[date(order.createdAt),discountLabel(order),order.flowCard?'Tarjeta':order.paymentMethod==='flow'?'QR de Flow':'Yape o Plin',order.status==='active'&&order.activeUntil?`cubre hasta el ${date(order.activeUntil)}`:''].filter(Boolean).join(' · ');
       result.className='plus-history__status';result.dataset.status=order.status;result.textContent=orderStatus[order.status];
       what.append(amount,detail);
       if(order.status==='rejected'&&order.note){const note=document.createElement('span');note.className='plus-history__note';note.textContent=`Motivo: ${order.note}`;what.append(note);}
@@ -252,6 +323,8 @@ function mount(){
       const state:State=await readWithRetry(()=>api('state'));if(disposed)return;
       // La oferta es solo para la primera activación: el servidor dice cuánto costará la próxima orden de esta cuenta.
       const openPrice=state.orders.find(order=>order.status==='quoted'||order.status==='payment_review');
+      resetDiscount();
+      if(openPrice?.discountPercent)discountOrderId=openPrice.id;
       showPlusPrice(root,{...config,currency:state.currency??'PEN',firstMonthCents:state.firstMonthCents??config.firstMonthCents,monthlyPriceCents:state.monthlyPriceCents??config.monthlyPriceCents,...(openPrice?{currency:openPrice.currency??state.currency??'PEN',manualActivation:openPrice.manualActivation===true,monthlyPriceCents:openPrice.renewalCents}:{})});
       savedCredit=state.savedMonths?.[0]?.id;
       find('saved').hidden=!savedCredit;
@@ -302,15 +375,17 @@ function mount(){
         track('campus_plus_status_viewed',{plus_status:'active'});
       }else if(!state.enabled){show('unavailable');message('La activación de Plus está pausada. No realices un pago nuevo.',true);}
       else if(!state.eligible){show('university');message();}
-      else if(state.orders[0]?.status==='rejected'){
+      else if(state.orders[0]?.status==='rejected'&&!retryDiscount){
+        retryDiscount=Boolean(state.orders[0].discountPercent);
         show('rejected');text('rejection',state.orders[0].note);message();track('campus_plus_status_viewed',{plus_status:'rejected'});
       }else{
         const manualQuote=state.orders.some(order=>order.status==='quoted'&&!order.paymentMethod);
         const qr = Boolean(state.flowAvailable && !manualQuote && transferAllowed);readyQr=qr;
         const effectiveCurrency = openPrice?.currency ?? state.currency ?? 'PEN';
         const effectiveCents = openPrice?.amountCents ?? state.firstMonthCents ?? config.firstMonthCents ?? (effectiveCurrency==='USD'?500:1500);
-        const priceText = money(effectiveCents, effectiveCurrency);
-        offerPrice={cents:effectiveCents,currency:effectiveCurrency};
+        regularPrice=effectiveCents;
+        discountBox.hidden=!discountOrderId&&(!state.discountAvailable||!!quoted||!!reserve||effectiveCurrency!=='PEN');
+        if(openPrice?.discountPercent&&openPrice.discountPartner)showDiscount(openPrice.renewalCents,openPrice.discountPercent,openPrice.discountPartner);
         const headingPrice = root.querySelector<HTMLElement>('.app-page-heading [data-plus-price]');
         if (headingPrice) headingPrice.hidden = true;
         find('ready-copy').hidden = manualActivation || !qr || Boolean(reserve);
@@ -330,11 +405,9 @@ function mount(){
         const ctaStack = cardButton.closest<HTMLElement>('.plus-cta-stack') ?? altWrap.parentElement!;
 
         qrButton.hidden = !offerQr;
-        qrButton.textContent = `Pagar ${priceText} con Yape o Plin`;
 
         const cardIsPrimary = offerCard && !offerQr;
         cardButton.hidden = !offerCard;
-        cardButton.textContent = cardIsPrimary ? `Pagar ${priceText} con tarjeta` : 'Tarjeta';
         cardButton.classList.toggle('plus-cta-primary', cardIsPrimary);
         cardButton.classList.toggle('app-button', cardIsPrimary);
         cardButton.classList.toggle('plus-alt-link', !cardIsPrimary);
@@ -350,9 +423,16 @@ function mount(){
         manualButton.classList.toggle('plus-alt-link', !manualIsPrimary);
         manualButton.classList.toggle('app-button', manualIsPrimary);
         manualButton.classList.toggle('plus-cta-primary', manualIsPrimary);
-        manualButton.textContent = quoted ? 'Retomar instrucciones de pago'
-          : manualIsPrimary ? `Pagar ${priceText} con Yape o Plin`
-          : 'Subir comprobante';
+        updateOfferPrice = cents => {
+          const priceText=money(cents,effectiveCurrency);
+          offerPrice={cents,currency:effectiveCurrency};
+          text('card-amount',priceText);
+          qrButton.textContent=`Pagar ${priceText} con Yape o Plin`;
+          cardButton.textContent=cardIsPrimary ? `Pagar ${priceText} con tarjeta` : 'Tarjeta';
+          manualButton.textContent=quoted ? 'Retomar instrucciones de pago'
+            : manualIsPrimary ? `Pagar ${priceText} con Yape o Plin` : 'Subir comprobante';
+        };
+        updateOfferPrice(effectiveCents);
         const hasAlt = (offerCard && !cardIsPrimary) || (showManual && !manualIsPrimary);
         altWrap.hidden = !hasAlt;
         if (manualIsPrimary) {
@@ -378,7 +458,7 @@ function mount(){
   find<HTMLButtonElement>('checkout').onclick=()=>void checkout('offer',find('checkout-qr').hidden?undefined:'transfer');
   find<HTMLButtonElement>('renew').onclick=()=>void checkout('other',find('renew-qr').hidden?undefined:'transfer');
   find<HTMLButtonElement>('renew-qr').onclick=()=>void checkout('other','qr');
-  find<HTMLButtonElement>('retry').onclick=()=>void checkout();
+  find<HTMLButtonElement>('retry').onclick=()=>retryDiscount ? void load() : void checkout();
   find<HTMLButtonElement>('checkout-card').onclick=()=>void checkout('offer','card');
   find<HTMLButtonElement>('checkout-qr').onclick=()=>void checkout('offer','qr');
   find<HTMLButtonElement>('renew-card').onclick=()=>void checkout('other','card');

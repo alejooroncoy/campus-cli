@@ -170,3 +170,13 @@ body:has([data-plus-root]) .app-campito-pill{display:none!important}
   .plus-page .plus-subscription:has([data-plus-usage]:not([hidden])) .plus-actions{grid-column:2;grid-row:2}
   .plus-page .plus-subscription:has([data-plus-usage]:not([hidden])) [data-plus-sub-rule]{grid-column:1/-1;grid-row:3}
 }
+
+.plus-discount{min-width:0;overflow-wrap:anywhere;font-size:14px;line-height:1.45}
+.plus-discount summary{color:#075f7c;font-weight:650;cursor:pointer;padding:6px 0;text-decoration:underline;text-underline-offset:3px}
+.plus-discount form{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 0}
+.plus-discount input{flex:1 1 248px;min-width:0;width:100%;height:44px;box-sizing:border-box;padding:0 10px;border:1px solid #8daab9;border-radius:12px;font:inherit;font-size:16px;color:#102a3a;background:#fff}
+.plus-discount input:focus-visible{outline:2px solid #08718e;outline-offset:2px}
+.plus-page .plus-discount .app-button{flex:1 0 86px;width:auto;min-height:44px;padding:8px 12px}
+.plus-discount [role=status]:not(:empty){padding:10px 12px;border-radius:12px;background:#e5f7ee;color:#155739}
+.plus-discount [role=status][data-error=true]{background:#fff0ee;color:#962d25}
+.plus-discount .plus-alt-link{padding-left:0}
