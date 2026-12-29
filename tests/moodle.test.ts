@@ -158,3 +158,34 @@ test('a different Moodle installation resolves through the catalog and cannot sh
   await assert.rejects(confirmMoodleDomain(connection, async () => assert.fail(), async () => false), /cancelado/);
   await assert.rejects(confirmMoodleDomain(connection, async () => new Response(html('')), async () => true), /confirmar/);
 });
+
+test('custom Moodle cookie names stay scoped and only legacy overview 404 falls back to the student index', async t => {
+  const custom = { ...cookie, name:'MoodleSession_MiCampus2' };
+  const older = { ...session, cookies:[custom] };
+  assert.deepEqual(capturePayload([custom], UPB).cookies, [custom]);
+  for (const name of ['session', 'MoodleSession; other', 'MoodleSession=extra']) {
+    assert.throws(() => capturePayload([{...cookie,name}],UPB));
+  }
+  const paths: string[] = [];
+  let status = 404;
+  t.mock.method(global, 'fetch', async (target: URL, init: RequestInit) => {
+    paths.push(target.href.slice(site.length));
+    assert.equal(new Headers(init.headers).get('cookie'),'MoodleSession_MiCampus2=fakeSession');
+    if (target.href.startsWith(site+'course/overview.php')) return new Response('', {status});
+    if (target.href === site+'course/view.php?id=7') return new Response(html(
+      '<li class="section main" id="section-3"><h3 class="sectionname">Lecturas</h3>'+
+      '<ul><li class="activity assign modtype_assign" id="module-8"><span class="instancename">Ensayo</span></li></ul></li>'));
+    assert.equal(target.href,site+'mod/assign/index.php?id=7');
+    return new Response(html('<table class="generaltable"><tr><td>1</td><td><a href="'+site+
+      'mod/assign/view.php?id=8&amp;secret=discard">Ensayo</a></td><td>15 de agosto</td><td>Pendiente</td><td>-</td></tr></table>'));
+  });
+  const content = await readMoodle(older,'moodle_list_contents',{courseId:'7'});
+  assert.ok('sections' in content);
+  assert.equal(content.sections[0].activities[0].id,'8');
+  const get = () => readMoodle(older,'moodle_list_assignments',{courseId:'7'});
+  assert.deepEqual(await get(), {courseId:'7',assignments:[{id:'8',name:'Ensayo',dueDate:null,
+    dueDateText:'15 de agosto',submissionStatus:'Pendiente',url:site+'mod/assign/view.php?id=8'}]});
+  status = 403;
+  await assert.rejects(get(), /403/);
+  assert.equal(paths.filter(p=>p.startsWith('mod/assign/index')).length,1);
+});

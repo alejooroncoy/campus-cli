@@ -40,7 +40,7 @@ export function parseMoodleUniversity(value: unknown): MoodleConnection {
 }
 
 export function isMoodleCookie(cookie: MoodleCookie, connection: MoodleConnection, now = Date.now()) {
-  return cookie?.name === 'MoodleSession' && /^[a-zA-Z0-9,-]{1,256}$/.test(cookie.value)
+  return typeof cookie?.name === 'string' && /^MoodleSession[A-Za-z0-9_-]{0,64}$/.test(cookie.name) && /^[a-zA-Z0-9,-]{1,256}$/.test(cookie.value)
     && cookie.domain === new URL(moodleSite(connection)).hostname && cookie.path === connection.sitePath
     && cookie.secure === true && cookie.httpOnly === true && typeof cookie.expires === 'number'
     && (cookie.expires === -1 || cookie.expires * 1000 > now);
