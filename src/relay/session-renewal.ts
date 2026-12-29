@@ -41,6 +41,7 @@ const withSignal = (timeoutMs: number, signal?: AbortSignal) =>
 function due(credentials: RelayCredentials | undefined, now: number, force = false): 'not-enrolled' | 'fresh' | 'due' | 'unauthorized' {
   const upload = credentials?.sessionUpload;
   if (!credentials?.tokens || !upload) return 'not-enrolled';
+  if (upload.moodle) return 'not-enrolled'; // Manual Moodle login, no SSO or keychain.
   if (now - upload.authorizedAt > RENEWAL_AUTHORIZATION_MS) return 'unauthorized';
   if (force) return 'due';
   if (upload.nextAttemptAt !== undefined && now < upload.nextAttemptAt) return 'fresh';
