@@ -13,7 +13,8 @@ import { registerMendeleyTools } from '../providers/academic/mendeley-mcp-tools.
 import { LocalMendeleyTokenStore, MendeleyService } from '../providers/academic/mendeley-service.js';
 import { isSessionValid, loadOrRefreshSession } from '../providers/blackboard/auth/session.js';
 import { track } from '../analytics.js';
-import { requireLocalCampusConnection } from '../local-connection.js';
+import { moodleTools, moodleResult } from '../providers/moodle/index.js';
+import { requireLocalCampusConnection, requireLocalMoodle, usesMoodle } from '../local-connection.js';
 import { keepSessionRenewed } from '../relay/session-renewal.js';
 
 // La versión que anunciamos en el handshake sale del package.json. Estaba
@@ -22,7 +23,7 @@ import { keepSessionRenewed } from '../relay/session-renewal.js';
 // raíz del paquete, que sí incluye package.json en lo publicado.
 const { version: VERSION } = require('../../package.json') as { version: string };
 
-const INSTRUCTIONS = `
+const COMMON_INSTRUCTIONS = `
 campus-cli conecta el campus universitario del estudiante con su agente de IA.
 
 Para investigación académica usa campus_research_search (Crossref, OpenAlex,
@@ -118,8 +119,10 @@ devuelve IDs de referencias de una carpeta; cruza esos IDs con la lista del grup
 para obtener los títulos. Recorre todas las páginas antes de afirmar que una
 carpeta está vacía o que faltan referencias.
 
-Blackboard Learn (Aula Virtual) es la plataforma de cursos implementada;
-sus herramientas llevan el prefijo blackboard_*. Antes de usar las herramientas
+`.trim();
+
+const BLACKBOARD_INSTRUCTIONS = `
+Blackboard Learn (Aula Virtual) usa el prefijo blackboard_*. Antes de usar las herramientas
 del servidor local, verifica sesión con
 blackboard_whoami; si falla, pide al usuario que corra \`campus login\` en su
 terminal (abre un navegador para el SSO de Microsoft).
@@ -187,40 +190,57 @@ por el usuario) y nunca sobrescriben archivos existentes.
 
 blackboard_raw_api cubre endpoints públicos no expuestos por una tool
 dedicada; cualquier método que modifique datos exige elicitation.
+`.trim();
 
-
-Futuro: canvas_* y moodle_* para otras universidades (Canvas, Moodle) —
-no implementados todavía.
+const MOODLE_INSTRUCTIONS = `
+Para Moodle usa moodle_whoami y moodle_list_courses. Sigue nextOffset
+y usa el ID de curso para moodle_list_contents, moodle_list_assignments
+y moodle_get_grades. Las fechas son UTC. Las tareas solo incluyen módulos
+assign. Relaciona assignmentId con la tarea para mostrar su fecha junto a la
+nota y el rango. Nunca interpretes un guion como cero. Solo lectura.
+Si la sesión venció, pide ejecutar campus login --university con el código del catálogo.
 `.trim();
 
 export function createLocalMcpServer() {
   track('mcp_started');
+  const moodle = usesMoodle();
   const server = new McpServer(
     {
       name: 'campus-cli',
       version: VERSION,
     },
     {
-      instructions: INSTRUCTIONS,
+      instructions: [COMMON_INSTRUCTIONS, moodle ? MOODLE_INSTRUCTIONS : BLACKBOARD_INSTRUCTIONS].join('\n\n'),
     }
   );
 
   // Every data tool requires the authenticated Campus account and its verified
   // vault connection. This identity check never consumes hosted consultations.
+  if (moodle) for (const tool of moodleTools) {
+    server.registerTool(tool.name, {
+      title: tool.title, description: tool.description, inputSchema: tool.schema,
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    }, async (args: Record<string, unknown>) => moodleResult(await requireLocalMoodle(), tool.name, args));
+  }
   const register = server.registerTool.bind(server);
   server.registerTool = ((name: any, ...parts: any[]) => {
     const handler = parts.pop();
     return (register as any)(name, ...parts, async (...input: any[]) => {
-      await requireLocalCampusConnection();
+      if (moodle) await requireLocalMoodle();
+      else await requireLocalCampusConnection();
       return handler(...input);
     });
   }) as typeof server.registerTool;
 
-  registerBlackboardTools(server);
-  registerBannerTools(server);
-  registerUpnTools(server);
-  registerMiupcTools(server);
-  registerUclassTools(server);
+  if (!moodle) {
+    registerBlackboardTools(server);
+    registerBannerTools(server);
+    registerUpnTools(server);
+    registerMiupcTools(server);
+    registerUclassTools(server);
+  }
+  // The wrapper above has already verified the Moodle account and bound capture.
+  const authorize = async () => moodle || isSessionValid(await loadOrRefreshSession());
   const browserReader = new ResearchBrowserReading({ openBrowser: automaticResearchBrowser({
     apiKey: process.env.BROWSERBASE_API_KEY, projectId: process.env.BROWSERBASE_PROJECT_ID,
     confirm: async ({ origin, doi }) => {
@@ -234,7 +254,7 @@ export function createLocalMcpServer() {
     },
   }) });
   registerResearchTools(server, {
-    authorize: async () => isSessionValid(await loadOrRefreshSession()),
+    authorize,
     browserRecovery: async (input, error) => {
       if (!browserRecoveryEligible(error)) throw error;
       const url = new URL(input.url);
@@ -245,7 +265,7 @@ export function createLocalMcpServer() {
     },
   });
   registerBrowserResearchTools(server, {
-    authorize: async () => isSessionValid(await loadOrRefreshSession()), reader: browserReader,
+    authorize, reader: browserReader,
   });
   const onclose = server.server.onclose;
   server.server.onclose = () => { onclose?.(); void browserReader.dispose(); };
@@ -253,7 +273,7 @@ export function createLocalMcpServer() {
   // browser even if the desktop client disconnects before asking to cancel.
   process.stdin.once('end', () => { void browserReader.dispose(); });
   registerMendeleyTools(server, {
-    authorize: async () => isSessionValid(await loadOrRefreshSession()),
+    authorize,
     service: new MendeleyService(new LocalMendeleyTokenStore()),
   });
   return server;

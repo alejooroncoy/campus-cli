@@ -4,7 +4,7 @@
 
 Conecta tu universidad con tu terminal o asistente de IA. **Campus local vuelve a ser gratuito y con el código disponible.** Puedes ejecutarlo en tu PC con tu propia sesión universitaria, con cuenta Campus obligatoria y sesión sincronizada al vault, sin suscripción ni cupos de consultas locales de Campus.
 
-Campus es una integración no oficial. Blackboard, UPC y UPN no patrocinan este proyecto. Canvas y Moodle siguen en el roadmap.
+Campus es una integración no oficial. Blackboard, UPC y UPN no patrocinan este proyecto. La primera integración con Moodle corresponde a UPB Virtual (Bolivia).
 
 **¿Tu universidad usa Blackboard?** Puedes agregar su aula virtual desde [Campus](https://campuscli.com), también si tiene dominio propio. Si la conexión falla, [pide soporte con un issue](https://github.com/alejooroncoy/campus-cli/issues/new?template=university-support.yml). Si quieres ayudar a adaptarlo, [los PR también son bienvenidos](CONTRIBUTING.md).
 
@@ -53,6 +53,37 @@ campus upn courses
 ```
 
 Las sesiones locales anteriores se pueden reutilizar mientras sean válidas. Si vencen, ejecuta `campus login` con tu universidad. Una sesión de otra universidad no autoriza consultar sus portales.
+
+## Conectar Moodle por URL
+
+Usa el enlace público de acceso y el país de tu universidad en formato ISO de dos letras. Por ejemplo, para [UPB Virtual](https://www.upbvirtual.net/upbvirtual/login/index.php) en Bolivia puedes ejecutar lo siguiente con una versión del relay que admita el alta por URL.
+
+```bash
+campus login --university-url https://www.upbvirtual.net/upbvirtual/login/index.php --country BO
+campus whoami
+campus status
+campus courses list --json
+```
+
+Usa el campo `id` de uno de los cursos en los siguientes comandos.
+
+| CLI | Herramienta MCP | Resultado |
+| --- | --- | --- |
+| `campus whoami` | `moodle_whoami` | Identidad de Moodle |
+| `campus courses list` | `moodle_list_courses` | Cursos, fechas y progreso disponible |
+| `campus courses contents <id>` | `moodle_list_contents` | Secciones, actividades y enlaces publicados |
+| `campus assignments list <id>` | `moodle_list_assignments` | Tareas de tipo `assign`, fecha de entrega en UTC y estado |
+| `campus courses grades <id>` | `moodle_get_grades` | Notas, rango, peso, porcentaje y comentarios visibles |
+
+Para cursos puedes usar `--classification inprogress`, `past`, `future` o `all`. Si recibes `nextOffset`, sigue con `--offset` y ese valor hasta obtener `null`. Para consultar el servicio hospedado agrega `hosted` después de `campus`. Si cambias de universidad, reinicia el cliente MCP local para actualizar sus herramientas.
+
+Después de autenticar tu cuenta Campus, el relay busca el sitio en el catálogo o lo incorpora sin publicarlo. También puedes agregar la dirección desde «Agrega tu universidad». La CLI muestra el código asignado. Confirma que el dominio y la ruta son los que usas habitualmente y completa el acceso en el navegador.
+
+Moodle usa una ventana temporal. Con tu consentimiento, Campus transfiere solo la cookie de sesión de Moodle al vault y conserva una copia local ligada a tu cuenta y al relay. La sesión dura como máximo dos horas. Si Moodle la cierra antes, repite `campus login --university <código>`. Campus no guarda tu contraseña.
+
+La detección comprueba el formulario estándar y la ruta de instalación. Las universidades con acceso exclusivo por SSO, cookies personalizadas o informes de otra versión de Moodle pueden necesitar ajustes. Encontrar la página de acceso no demuestra que todas las consultas estén disponibles.
+
+La integración es de solo lectura. Permite identificar materiales por su enlace. La descarga de archivos, los intentos de cuestionarios y los envíos quedan fuera de esta versión. Las actividades de Turnitin y los cuestionarios pueden aparecer en los contenidos sin figurar en la tabla de tareas.
 
 ## CLI local
 

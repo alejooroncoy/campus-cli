@@ -6,7 +6,9 @@ import { downloadCommand } from './providers/blackboard/commands/download.js';
 import { assignmentsCommand } from './providers/blackboard/commands/assignments.js';
 import { miupcCommands } from './providers/miupc/commands.js';
 import { upnCommands } from './providers/upn/commands.js';
-import { connectCampus, disconnectCampus, localCampusAccount, requireLocalCampusConnection } from './local-connection.js';
+import { moodleCommands } from './providers/moodle/commands.js';
+import { readMoodle } from './providers/moodle/index.js';
+import { requireLocalMoodle, usesMoodle, connectCampus, disconnectCampus, localCampusAccount, requireLocalCampusConnection } from './local-connection.js';
 import { loadOrRefreshSession, saveSession, isSessionValid } from './providers/blackboard/auth/session.js';
 import { assertPublicApiUrl, createClient } from './providers/blackboard/api/client.js';
 import { getMe, getSystemVersion } from './providers/blackboard/api/courses.js';
@@ -45,13 +47,16 @@ export function rawApiRequest(
 
 /** Free local queries share Campus identity and the verified vault connection. */
 export function localCommands(program: Command): void {
+  const moodle = usesMoodle();
   program.hook('preAction', async (_root, command) => {
     if (command.parent?.name() === 'account' || ['login', 'logout', 'mcp', 'endpoints'].includes(command.name())) return;
     if (command.parent?.name() === 'tools') return; // Calls authorize at the MCP tool boundary.
-    await requireLocalCampusConnection();
+    if (!moodle) await requireLocalCampusConnection();
   });
   const configureLogin = (command: Command) => command
     .option('--university <id>', 'Universidad anunciada por Campus')
+    .option('--university-url <url>', 'Agregar o buscar tu aula virtual por su URL pública de acceso')
+    .option('--country <iso>', 'País de la universidad para --university-url (dos letras, por ejemplo BO)')
     .option('--consent-session-upload', 'Autorizar el envío de la sesión universitaria al vault de Campus')
     .option('--save-credentials', 'Universidades sin SSO: guardar usuario y contraseña en el llavero de esta PC para volver a iniciar sesión solo')
     .option('--no-save-credentials', 'No guardar usuario ni contraseña, y borrar lo guardado para esta universidad')
@@ -63,12 +68,6 @@ export function localCommands(program: Command): void {
   account.command('logout').description('Cerrar la conexión de este equipo').action(disconnectCampus);
   account.command('whoami').description('Mostrar la cuenta Campus autenticada')
     .action(async () => console.log(JSON.stringify(await localCampusAccount(), null, 2)));
-  program.command('whoami').description('Mostrar el perfil universitario desde el equipo')
-    .action(async () => {
-      const loaded = await loadOrRefreshSession();
-      if (!isSessionValid(loaded)) throw new Error('Renueva tu sesión con campus login.');
-      console.log(JSON.stringify(await getMe(createClient(loaded!)), null, 2));
-    });
   const tools = program.command('tools').description('Herramientas del servidor MCP local gratuito');
   const withTools = async (run: (client: import('@modelcontextprotocol/sdk/client/index.js').Client) => Promise<unknown>) => {
     const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
@@ -96,6 +95,18 @@ export function localCommands(program: Command): void {
       if (result.isError) process.exitCode = 1;
       return result;
     }));
+  if (moodle) {
+    moodleCommands(program, async (tool, args) => {
+      console.log(JSON.stringify(await readMoodle(await requireLocalMoodle(), tool, args), null, 2));
+    });
+    return;
+  }
+  program.command('whoami').description('Mostrar el perfil universitario desde el equipo')
+    .action(async () => {
+      const loaded = await loadOrRefreshSession();
+      if (!isSessionValid(loaded)) throw new Error('Renueva tu sesión con campus login.');
+      console.log(JSON.stringify(await getMe(createClient(loaded!)), null, 2));
+    });
   // Course commands
   coursesCommand(program);
   messagesCommand(program);
