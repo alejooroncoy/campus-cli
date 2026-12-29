@@ -21,6 +21,22 @@ await new Promise(done=>server.listen(0,'127.0.0.1',done));
 const base=`http://127.0.0.1:${server.address().port}`,browser=await chromium.launch({headless:true});
 const byId=new Map(Object.values(profiles.byName).map(profile=>[profile.id,profile]));
 const requests=new Map(),errors=[],results={};
+async function checkCareerFilter(page){
+  const name='Comunicación Audiovisual y Medios Interactivos';
+  const button=page.locator('[data-combo-btn]');
+  if(!await button.isVisible())await page.locator('.vf-panel > summary').click();
+  await button.click();
+  await page.locator('[data-combo-q]').fill(name);
+  await page.getByRole('option',{name}).click();
+  const label=page.locator('[data-combo-label]');
+  assert.equal(await label.innerText(),name);
+  assert.ok(await button.evaluate(el=>{
+    const group=el.closest('.vf-grupo').getBoundingClientRect(),box=el.getBoundingClientRect();
+    return box.left>=group.left && box.right<=group.right;
+  }),'The selected career must stay inside the filter column');
+  assert.ok(await label.evaluate(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight),
+    'The full career name must be readable');
+}
 try{
   const context=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'});
   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
@@ -86,6 +102,7 @@ try{
   await page.locator('input[name=q]').fill(expected.crn);
   await savedCourse.waitFor({state:'visible'});
   await page.locator('input[name=q]').fill('');
+  await checkCareerFilter(page);
   assert.deepEqual(errors,[]);
   await mkdir('.test-results/seo',{recursive:true});
   await page.setViewportSize({width:390,height:844});
@@ -102,6 +119,7 @@ try{
   await mobilePanel.locator(':scope > summary').scrollIntoViewIfNeeded();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.screenshot({path:'.test-results/seo/verano-opiniones-mobile.png'});
+  await checkCareerFilter(page);
   const calculator=await context.newPage();
   calculator.on('pageerror',error=>errors.push(error.message));
   await calculator.route(url=>!url.href.startsWith(base),route=>route.abort());
