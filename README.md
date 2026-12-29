@@ -56,6 +56,14 @@ Las sesiones locales anteriores se pueden reutilizar mientras sean válidas. Si 
 
 ## Conectar Moodle por URL
 
+### Desde ChatGPT, sin instalar la CLI
+
+Al conectar [Campus](https://campuscli.com/app/copilot/) desde ChatGPT, inicia sesión en Campus. Elige «¿No está tu institución?», pega el enlace público de entrada a Moodle (termina en `/login/index.php`) y selecciona tu país. Verifica el dominio y la ruta antes de iniciar sesión en el navegador temporal. Al terminar, vuelve a ChatGPT y pide tus cursos.
+
+Si ya usas Campus, pide agregar tu universidad con el enlace y el país. Para renovar el acceso, pide «Reconectar Moodle» y abre el enlace privado de Campus. Nunca escribas tu contraseña en el chat. Las sesiones de Moodle duran como máximo dos horas.
+
+### Desde la terminal
+
 Usa el enlace público de acceso y el país de tu universidad en formato ISO de dos letras. Por ejemplo, para [UPB Virtual](https://www.upbvirtual.net/upbvirtual/login/index.php) en Bolivia puedes ejecutar lo siguiente con una versión del relay que admita el alta por URL.
 
 ```bash

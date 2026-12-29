@@ -42,7 +42,9 @@ The read-only `campus_apa7_guidance` tool is the exception to the Blackboard-ses
 
 ## Moodle por catálogo
 
-Usa `campus login --university-url <URL de login> --country <país ISO de dos letras>` o el código devuelto por el catálogo con `campus login --university <código>`. Verifica con `moodle_whoami`. Con `moodle_list_courses`, sigue `nextOffset` hasta `null`. Usa el ID numérico como cadena en `moodle_list_contents`, `moodle_list_assignments` y `moodle_get_grades`. La tabla de tareas solo cubre módulos `assign`. Relaciona `assignmentId` con el ID de tarea al informar la fecha junto con la nota y su rango. Las fechas son UTC. Un guion no demuestra un cero y un enlace no demuestra que se leyó el archivo. La conexión es de solo lectura y requiere volver a iniciar sesión al vencer.
+En el MCP remoto usa `campus_add_university` con el enlace público de Moodle y el país indicado por el estudiante. Para reconectar usa `campus_connect_moodle` o entrega el enlace privado de Campus devuelto por la consulta. Nunca pidas contraseñas, cookies ni códigos en el chat.
+
+En el equipo local usa `campus login --university-url <URL de login> --country <país ISO de dos letras>` o el código devuelto por el catálogo con `campus login --university <código>`. Verifica con `moodle_whoami`. Con `moodle_list_courses`, sigue `nextOffset` hasta `null`. Usa el ID numérico como cadena en `moodle_list_contents`, `moodle_list_assignments` y `moodle_get_grades`. La tabla de tareas solo cubre módulos `assign`. Relaciona `assignmentId` con el ID de tarea al informar la fecha junto con la nota y su rango. Las fechas son UTC. Un guion no demuestra un cero y un enlace no demuestra que se leyó el archivo. La conexión es de solo lectura y requiere volver a iniciar sesión al vencer.
 
 ## Primary workflow (Blackboard)
 

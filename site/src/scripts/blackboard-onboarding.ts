@@ -50,18 +50,18 @@ export function mountBlackboardOnboarding(): void {
       const canonical = typeof result.origin === 'string' ? blackboardEntryOrigin(result.origin) : null;
       if (result.status !== 'found' || !canonical) throw new OnboardingError('No pudimos confirmar esa aula virtual. Inténtalo otra vez.');
       if (id !== runId || !root.isConnected) return;
-      if (result.provider === 'moodle') {
+      const moodle = result.provider === 'moodle';
+      if (moodle) {
         const path = result.sitePath;
         if (typeof path !== 'string' || !/^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(path) || path.length > 256
           || canonical !== new URL(origin!).origin) throw new OnboardingError('La dirección de Moodle no coincide con tu enlace.');
         origin = canonical + path + 'login/index.php';
-        render('found', 'Encontramos tu Moodle.', 'En tu computadora, cambia XX por el código de dos letras de tu país y ejecuta este comando en la terminal.', 2);
-        domain.textContent = 'campus login --university-url ' + origin + ' --country XX';
-        note.textContent = 'Confirma la dirección del aula antes de entrar. Una vez conectada, puedes elegir tu IA.';
-        note.hidden = choose.hidden = false;
-        return;
+        if (blackboardEntryOrigin(origin) !== origin) throw new OnboardingError('Dirección de Moodle no válida.');
+        domain.textContent = new URL(origin).host + path;
+        note.textContent = 'En «¿No está tu institución?» confirma la dirección de Moodle y el país. Inicia sesión en la ventana de tu universidad.';
+      } else {
+        origin = canonical;
       }
-      origin = canonical;
       rememberBlackboardEntry(origin);
       document.cookie = blackboardEntryCookie(origin, location.hostname, location.protocol === 'https:');
       const session = await sessionPromise;
@@ -71,12 +71,12 @@ export function mountBlackboardOnboarding(): void {
         const checked = await fetch('/api/app/blackboard/connection/', {credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(20_000)});
         const connection = await checked.json();
         if (id !== runId || !root.isConnected) return;
-        if (!checked.ok || connection.status === 'unavailable') throw new OnboardingError('Encontramos tu Blackboard, pero no pudimos comprobar tu conexión. Vuelve a intentarlo.');
+        if (!checked.ok || connection.status === 'unavailable') throw new OnboardingError('No pudimos comprobar tu conexión. Vuelve a intentarlo.');
         if (connection.status === 'connected') {
           const connectedOrigin = typeof connection.origin === 'string' ? blackboardEntryOrigin(connection.origin) : null;
           if (!connectedOrigin) throw new OnboardingError('Tu cuenta tiene una conexión, pero no pudimos confirmar su universidad. Vuelve a comprobarla.');
-          if (connectedOrigin !== origin) {
-            render('conflict', 'Tu cuenta tiene otro Blackboard.', `Ya está conectada a ${new URL(connectedOrigin).hostname}. Revisa esa conexión antes de cambiar de universidad.`, 2);
+          if (connectedOrigin !== canonical) {
+            render('conflict', moodle ? 'Tu cuenta tiene otra aula virtual.' : 'Tu cuenta tiene otro Blackboard.', `Ya está conectada a ${new URL(connectedOrigin).hostname}. Revisa esa conexión antes de cambiar de universidad.`, 2);
             accountLabel.textContent = 'Revisar mi cuenta'; account.href = '/app/perfil/'; account.hidden = false;
             return;
           }
@@ -86,7 +86,7 @@ export function mountBlackboardOnboarding(): void {
         }
         if (!['connection_required', 'login_required'].includes(connection.status)) throw new OnboardingError('No pudimos comprobar tu conexión. Inténtalo otra vez.');
       }
-      render('found', 'Encontramos tu Blackboard.', session?.authenticated ? 'Ahora conecta tu universidad con su acceso oficial.' : 'Crea tu cuenta gratis para guardar la conexión y continuar.', 2);
+      render('found', moodle ? 'Encontramos tu Moodle.' : 'Encontramos tu Blackboard.', session?.authenticated ? 'Ahora conecta tu universidad con su acceso oficial.' : 'Crea tu cuenta gratis para guardar la conexión y continuar.', 2);
       account.href = '/api/app/auth/start/?connect=blackboard&return=%2Fapp%2Fcopilot%2F';
       accountLabel.textContent = session?.authenticated ? 'Conectar mi universidad' : 'Crear mi cuenta gratis';
       account.hidden = false;
