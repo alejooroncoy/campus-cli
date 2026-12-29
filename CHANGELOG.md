@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.7.0] — 2026-12-29
+
+### Added
+- Usa `campus login --university-url <URL> --country <ISO>` para buscar o agregar un aula virtual. El catálogo reconoce instalaciones compatibles de Moodle, incluida UPB Virtual. La CLI y MCP consultan perfil, cursos, secciones, tareas y calificaciones con una sesión verificada.
+
+---
+
 ## [3.6.4] — 2026-12-28
 
 ### Changed

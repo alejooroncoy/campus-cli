@@ -37,7 +37,7 @@ export function mountBlackboardOnboarding(): void {
   };
   const run = async () => {
     const id = ++runId;
-    render('searching', 'Buscando tu Blackboard…', 'Revisamos tu aula virtual y cómo inicias sesión.', 1);
+    render('searching', 'Buscando tu aula virtual…', 'Revisamos tu aula virtual y cómo inicias sesión.', 1);
     const sessionPromise = getCampusSession(true).catch(() => null);
     try {
       const relay = import.meta.env.PUBLIC_CAMPUS_RELAY_ORIGIN || 'https://mcp.campuscli.com';
@@ -46,10 +46,21 @@ export function mountBlackboardOnboarding(): void {
         body: JSON.stringify({url: origin}), signal: AbortSignal.timeout(60_000),
       });
       const result = await response.json();
-      if (!response.ok) throw new OnboardingError(typeof result.error === 'string' ? result.error : 'No pudimos abrir tu Blackboard. Revisa el link e inténtalo otra vez.');
+      if (!response.ok) throw new OnboardingError(typeof result.error === 'string' ? result.error : 'No pudimos abrir tu aula virtual. Revisa el link e inténtalo otra vez.');
       const canonical = typeof result.origin === 'string' ? blackboardEntryOrigin(result.origin) : null;
-      if (result.status !== 'found' || !canonical) throw new OnboardingError('No pudimos confirmar ese Blackboard. Inténtalo otra vez.');
+      if (result.status !== 'found' || !canonical) throw new OnboardingError('No pudimos confirmar esa aula virtual. Inténtalo otra vez.');
       if (id !== runId || !root.isConnected) return;
+      if (result.provider === 'moodle') {
+        const path = result.sitePath;
+        if (typeof path !== 'string' || !/^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(path) || path.length > 256
+          || canonical !== new URL(origin!).origin) throw new OnboardingError('La dirección de Moodle no coincide con tu enlace.');
+        origin = canonical + path + 'login/index.php';
+        render('found', 'Encontramos tu Moodle.', 'En tu computadora, cambia XX por el código de dos letras de tu país y ejecuta este comando en la terminal.', 2);
+        domain.textContent = 'campus login --university-url ' + origin + ' --country XX';
+        note.textContent = 'Confirma la dirección del aula antes de entrar. Una vez conectada, puedes elegir tu IA.';
+        note.hidden = choose.hidden = false;
+        return;
+      }
       origin = canonical;
       rememberBlackboardEntry(origin);
       document.cookie = blackboardEntryCookie(origin, location.hostname, location.protocol === 'https:');
@@ -83,7 +94,7 @@ export function mountBlackboardOnboarding(): void {
       note.hidden = false;
     } catch (error) {
       if (id !== runId || !root.isConnected) return;
-      render('error', 'No pudimos revisar ese Blackboard.', error instanceof OnboardingError ? error.message : 'No pudimos abrir tu aula virtual. Revisa tu conexión e inténtalo otra vez.', 1);
+      render('error', 'No pudimos revisar esa aula virtual.', error instanceof OnboardingError ? error.message : 'No pudimos abrir tu aula virtual. Revisa tu conexión e inténtalo otra vez.', 1);
       retry.hidden = false;
     }
   };
