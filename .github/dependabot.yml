@@ -22,9 +22,9 @@ updates:
       # Los saltos mayores se revisan a mano.
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
-      # Con la imagen de CI de Playwright 1.66, npm test no encuentra python3.
+      # Va a la par de la imagen de Playwright fijada en ci.yml: se suben juntas y a mano.
       - dependency-name: playwright
-        versions: ['1.66.x']
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
       # PostHog se mueve en bloque y el visor de PDF no tiene pruebas: se actualizan a mano.
       - dependency-name: '@posthog/*'
         update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
