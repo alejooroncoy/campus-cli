@@ -121,7 +121,7 @@ export default function SharedClass({ storeUrl, trial }: Props) {
         <Invite storeUrl={storeUrl} trial={trial} />
       </div>}
 
-      <p className="campu-muted shared-class-note">Texto y resumen automáticos, sin revisión humana. Los nombres salen del indicador visible de UClass: son probables, no una verificación de quién habló.</p>
+      <p className="campu-muted shared-class-note">Texto y resumen automáticos, sin revisión humana. Los nombres salen del indicador visible de la sala: son probables, no una verificación de quién habló.</p>
     </section>
     {tab !== 'ask' && <Invite storeUrl={storeUrl} trial={trial} boxed />}
   </>;
@@ -181,10 +181,10 @@ function Invite({ storeUrl, trial, boxed = false }: Props & { boxed?: boolean })
     <img src="/assets/campu/campu-wave-v2-192.webp" width="72" height="72" alt="" loading="lazy" />
     <div>
       <h2>¿Quieres estos apuntes de tus clases?</h2>
-      <p>Campito escucha contigo tu clase de UClass y te deja el resumen, las tareas con su fecha y cada cosa con su minuto, para que no te quedes atrás.{trial ? ' Tienes un mes gratis desde que conectas tu universidad.' : ''}</p>
+      <p>Campito escucha contigo tu clase virtual y te deja el resumen, las tareas con su fecha y cada cosa con su minuto, para que no te quedes atrás.{trial ? ' Tienes un mes gratis desde que conectas tu universidad.' : ''}</p>
       {phone ? <div className="shared-class-actions">
         <a className="shared-class-button" href="/campito/">Conoce Campito</a>
-        <small>Se agrega a Chrome en tu computadora, donde ves tus clases de UClass.</small>
+        <small>Se agrega a Chrome en tu computadora. Consulta <a href="/campito/#compatibilidad">dónde funciona</a>.</small>
       </div> : <div className="shared-class-actions">
         <a className="shared-class-button" href={storeUrl}>Agregar Campito a Chrome</a>
         <a className="shared-class-secondary" href="/campito/">Cómo funciona</a>
