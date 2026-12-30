@@ -346,6 +346,10 @@ test('raw API writes require MCP elicitation confirmation and account authorizat
  assert.ok(messages[0].length<600);
  await preview.raw({method:'POST',path:'/files',contentType:'application/pdf',bodyBase64:Buffer.from('%PDF-1.7 x').toString('base64')});
  assert.match(messages[1],/Archivo adjunto \(application\/pdf\): 10 bytes/);
+ await preview.raw({method:'POST',path:'/folders\nOtra',query:'name=a\r\nMendeley: GET /folders',contentType:'text/plain\nfalso',sourceUrl:'https://example.org/a.pdf\u2028b\u202e'});
+ assert.equal(messages[2].split('\n').length,3);
+ assert.match(messages[2],/^Mendeley: POST \/folders Otra\?name=a%0D%0AMendeley%3A\+GET\+%2Ffolders\n/);
+ assert.doesNotMatch(messages[2],/[\r\u2028\u202e]/);
  const declined=build(async()=>({action:'accept',content:{confirm:false}}));
  assert.equal((await declined.raw({method:'DELETE',path:'/folders/x'})).isError,true);
  const unsupported=build(async()=>{throw new Error('elicitation unsupported');});

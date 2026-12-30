@@ -12,13 +12,17 @@ async function confirmWrite(server:McpServer,message:string){
   if(result.action!=='accept'||result.content?.confirm!==true) throw new Error('Acción cancelada: el usuario no la confirmó en el cliente MCP.');
 }
 const PREVIEW_CHARS=300;
-const clip=(text:string)=>{const flat=text.replace(/\s+/g,' ').trim();return flat.length>PREVIEW_CHARS?`${flat.slice(0,PREVIEW_CHARS)}… (+${flat.length-PREVIEW_CHARS} caracteres)`:flat;};
+// Ningún valor del agente puede abrir líneas nuevas ni reordenar el texto de la confirmación.
+const oneLine=(text:string)=>text.replace(/[\s\p{Cc}\p{Cf}]+/gu,' ').trim();
+const clip=(text:string)=>{const flat=oneLine(text);return flat.length>PREVIEW_CHARS?`${flat.slice(0,PREVIEW_CHARS)}… (+${flat.length-PREVIEW_CHARS} caracteres)`:flat;};
 /** Texto que ve el alumno al confirmar: método, ruta y qué se va a enviar (el cuerpo, recortado). */
 function describeWrite(input:{method:string;path:string;query?:string;body?:string;bodyBase64?:string;sourceUrl?:string;contentType?:string}){
-  const lines=[`Mendeley: ${input.method} ${input.path}${input.query?`?${input.query}`:''}`];
-  if(input.body)lines.push(`Cuerpo (${input.contentType??'sin tipo'}): ${clip(input.body)}`);
-  if(input.bodyBase64)lines.push(`Archivo adjunto (${input.contentType??'sin tipo'}): ${Math.floor(input.bodyBase64.length*3/4)-(input.bodyBase64.match(/=+$/)?.[0].length??0)} bytes`);
-  if(input.sourceUrl)lines.push(`Archivo descargado desde: ${input.sourceUrl}`);
+  // La query se muestra codificada igual que se envía.
+  const lines=[`Mendeley: ${input.method} ${oneLine(input.path)}${input.query?`?${new URLSearchParams(input.query)}`:''}`];
+  const contentType=oneLine(input.contentType??'sin tipo');
+  if(input.body)lines.push(`Cuerpo (${contentType}): ${clip(input.body)}`);
+  if(input.bodyBase64)lines.push(`Archivo adjunto (${contentType}): ${Math.floor(input.bodyBase64.length*3/4)-(input.bodyBase64.match(/=+$/)?.[0].length??0)} bytes`);
+  if(input.sourceUrl)lines.push(`Archivo descargado desde: ${oneLine(input.sourceUrl)}`);
   lines.push('¿Autorizas esta acción exacta sobre tu biblioteca?');
   return lines.join('\n');
 }
