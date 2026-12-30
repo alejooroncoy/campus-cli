@@ -100,6 +100,11 @@ const schemas = [
     document.querySelector('[data-verano-buscar]')?.addEventListener('click', () => {
       track('campus_cta_clicked', { location: 'hero', target: 'verano', activity: 'search', intent: 'navigate', verano_program: 'pregrado' });
     });
+    document.querySelector<HTMLInputElement>('#buscar-cursos input[name="q"]')?.addEventListener('input', function trackSearch() {
+      if (!this.value.trim()) return;
+      track('campus_verano_search_used', { verano_program: 'pregrado' });
+      this.removeEventListener('input', trackSearch);
+    });
   </script>
   <style>
     .v-hero-acciones [data-verano-buscar] {
