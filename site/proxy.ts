@@ -6,6 +6,9 @@
  * sin llegar a pintar la app ni contar una visita. Solo se mira que la cookie exista: si está vencida,
  * lo resuelve AccountGate en el navegador, y los datos los protege la API.
  *
+ * Solo salta aquí una URL sin parámetros o con `utm_*`. Con cualquier otro (baja, ref, pregunta,
+ * ai_client...) la página tiene que llegar a leerlo, así que decide AccountGate como antes.
+ *
  * Markdown:
  * Cada página con index.md lo anuncia con <link rel="alternate">, y vercel.json intenta
  * responder `Accept: text/markdown` con una reescritura. Esa reescritura nunca se aplica a
@@ -63,10 +66,12 @@ const hasSession = (request: Request) =>
     return name === SESSION_COOKIE && Boolean(value);
   });
 
-/** A /empezar/ conservando solo la atribución de campaña. */
+const onlyCampaign = (url: URL) => [...url.searchParams.keys()].every((key) => key.startsWith("utm_"));
+
+/** A /empezar/ con la misma atribución de campaña. */
 const signUp = (url: URL) => {
   const target = new URL("/empezar/", url);
-  for (const [key, value] of url.searchParams) if (key.startsWith("utm_")) target.searchParams.append(key, value);
+  target.search = url.search;
   return new Response(null, { status: 307, headers: { Location: target.href, "Cache-Control": "no-store" } });
 };
 
@@ -74,8 +79,7 @@ export default function proxy(request: Request) {
   const url = new URL(request.url);
   const read = request.method === "GET" || request.method === "HEAD";
   if (APP_PATH.test(url.pathname)) {
-    // El enlace de baja de un correo funciona sin entrar.
-    return read && !url.searchParams.has("baja") && !hasSession(request) ? signUp(url) : next();
+    return read && onlyCampaign(url) && !hasSession(request) ? signUp(url) : next();
   }
   const markdown = read && prefersMarkdown(request.headers.get("accept") ?? "");
   if (!markdown) {

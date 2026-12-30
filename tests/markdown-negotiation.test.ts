@@ -91,7 +91,7 @@ test('a function-built page gets its HTML function for browsers and its Markdown
 const visit = (path: string, cookie?: string, method = 'GET') =>
   proxy(new Request(`${ORIGIN}${path}`, { method, headers: { accept: 'text/html', ...(cookie ? { cookie } : {}) } }));
 
-test('without a session cookie the app redirects to sign-up on the server, keeping only campaign parameters', () => {
+test('without a session cookie the app redirects to sign-up on the server, keeping campaign parameters', () => {
   assert.ok(config.proxy.matcher.includes(APP_MATCHER));
   for (const path of ['/app', '/app/', '/app/asistente/', '/app/asistente/c/abc/']) {
     for (const cookie of [undefined, 'otra=1', 'campus_matricula=', 'xcampus_matricula=1']) {
@@ -101,13 +101,16 @@ test('without a session cookie the app redirects to sign-up on the server, keepi
       assert.equal(response.headers.get('cache-control'), 'no-store');
     }
   }
-  assert.equal(visit('/app/asistente/?q=x&utm_source=ig&paso=2').headers.get('location'), `${ORIGIN}/empezar/?utm_source=ig`);
+  assert.equal(visit('/app/asistente/?utm_source=ig&utm_medium=bio').headers.get('location'), `${ORIGIN}/empezar/?utm_source=ig&utm_medium=bio`);
 });
 
-test('a session cookie, the unsubscribe link, other methods and look-alike paths are not redirected', () => {
+test('a session cookie, parameters the page must read, other methods and look-alike paths are not redirected', () => {
   for (const [path, cookie, method] of [
     ['/app/asistente/', 'a=1; campus_matricula=token', 'GET'],
     ['/app/novedades/?baja=abc', undefined, 'GET'],
+    ['/app/turnitin/?source=mcp&ai_client=claude', undefined, 'GET'],
+    ['/app/?ref=formato-apa-7-arriba', undefined, 'GET'],
+    ['/app/asistente/?utm_source=ig&pregunta=hola', undefined, 'GET'],
     ['/app/', undefined, 'POST'],
     ['/apple/', undefined, 'GET'],
   ] as const) {
