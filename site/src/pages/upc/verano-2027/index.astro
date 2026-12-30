@@ -1,7 +1,7 @@
 ---
 import Base from '../../../layouts/Base.astro';
-import VeranoAvisoExplora from '../../../components/VeranoAvisoExplora.astro';
-import VeranoAvisoModalidad from '../../../components/VeranoAvisoModalidad.astro';
+import VeranoAvisos from '../../../components/VeranoAvisos.astro';
+import VeranoBarra from '../../../components/VeranoBarra.astro';
 import VeranoCampito from '../../../components/VeranoCampito.astro';
 import VeranoCurso from '../../../components/VeranoCurso.astro';
 import VeranoFiltros from '../../../components/VeranoFiltros.astro';
@@ -15,8 +15,8 @@ const carreras = [...verano.carreras].sort((a, b) => a.nombre.localeCompare(b.no
   .map((c) => ({ slug: c.slug, nombre: c.nombre, n: cursosDeCarrera(c).ofrecidos.length }));
 const porCurso = carrerasPorCurso();
 const actualizado = fechaActualizado();
-const title = 'Cursos de verano 2027 UPC: secciones, horarios y profesores | Campus';
-const description = `Qué cursos abre la UPC en el verano 2027: ${cursos.length} cursos y ${verano.secciones} secciones con créditos, NRC, horario, sede y profesor. Filtra por carrera, modalidad, sede y días. Actualizado el ${actualizado}.`;
+const title = 'Cursos de verano UPC 2027: horarios y profesores | Campus';
+const description = 'Mira qué cursos abre la UPC en verano 2027, con horario, NRC, cupos y profesor. Filtra por tu carrera y arma tu horario sin cruces, gratis.';
 const schemas = [
   { '@context': 'https://schema.org', '@type': 'WebPage', '@id': url + '#webpage', url, name: title, description,
     inLanguage: 'es-PE', dateModified: verano.actualizado.slice(0, 10), isPartOf: { '@id': ORIGIN + '/#website' },
@@ -29,27 +29,27 @@ const schemas = [
 <Base title={title} description={description} canonical={url} schemas={schemas}
   ogImage={`${ORIGIN}/assets/og-verano-2027-v2.jpg`} ogImageAlt="Cursos de verano 2027 UPC: horarios, profes y NRC"
   ogTitle="Cursos de verano 2027 UPC" headerAction={{ label: 'Probar Campus', href: '/?utm_source=verano-2027&utm_medium=web' }}>
-  <link slot="head" rel="stylesheet" href="/verano.css?v=40" />
+  <link slot="head" rel="stylesheet" href="/verano.css?v=44" />
   <main class="verano">
     <header class="v-hero">
       <p class="v-eyebrow">UPC · Pregrado · Verano 2027</p>
-      <h1>¿Qué cursos abren en verano?</h1>
+      <h1>Cursos de verano UPC 2027</h1>
       <p class="v-lead">Los {cursos.length} cursos y {verano.secciones} secciones que la UPC publicó en Banner, con créditos, horario, sede y profesor. Filtra por tu carrera y los días que puedes, agrega secciones y arma tu horario sin cruces.</p>
       <p class="v-sello">Actualizado el {actualizado} · Fuente: programación pública de Banner{epe && <> · ¿Estudias EPE? <a href={`${BASE}epe/`}>Mira los cursos de EPE</a></>}</p>
     </header>
 
-    <VeranoAvisoModalidad />
-    <VeranoAvisoExplora cursos={cursos} />
+    <VeranoAvisos cursos={cursos}>
+      El buscador de Banner esconde las secciones llenas o cerradas; aquí también aparecen, marcadas con 0 cupos. La programación puede cambiar hasta la matrícula. Si un curso no aparece aquí, no significa que no se vaya a dictar: revisa Banner o pregunta en tu facultad. Los cupos son de la fecha de actualización. Campus no está afiliado a la UPC. Los datos vienen de la programación pública de Banner y de las mallas oficiales publicadas.
+    </VeranoAvisos>
 
-    <aside class="v-franja-aviso" aria-label="Antes de matricularte">
-      <span class="v-aviso-i" aria-hidden="true">!</span>
-      <p><strong>Antes de matricularte:</strong> El buscador de Banner esconde las secciones llenas o cerradas; aquí también aparecen, marcadas con 0 cupos. La programación puede cambiar hasta la matrícula. Si un curso no aparece aquí, no significa que no se vaya a dictar: revisa Banner o pregunta en tu facultad. Los cupos son de la fecha de actualización. Campus no está afiliado a la UPC. Los datos vienen de la programación pública de Banner y de las mallas oficiales publicadas.</p>
-    </aside>
+    <div class="v-hero-acciones">
+      <a class="v-boton-matricula" href="#buscar-cursos" data-verano-buscar>Buscar cursos y horarios</a>
+    </div>
 
     <VeranoCampito origen="verano-2027" />
 
     <div class="v-layout">
-      <aside class="v-lado">
+      <aside class="v-lado" id="buscar-cursos" tabindex="-1">
         <VeranoFiltros carreras={carreras} />
         <VeranoHorario />
         <a class="v-enlace-carrera" data-enlace-carrera hidden href="#"></a>
@@ -89,6 +89,31 @@ const schemas = [
       </ul>
     </section>
   </main>
+  <VeranoBarra />
   <VeranoInteracciones />
-  <script>import '../../../scripts/verano.ts'; import '../../../scripts/verano-horario.ts'; import '../../../scripts/verano-profes.ts';</script>
+  <script>
+    import { track } from '../../../scripts/analytics';
+    import '../../../scripts/verano.ts';
+    import '../../../scripts/verano-horario.ts';
+    import '../../../scripts/verano-profes.ts';
+
+    document.querySelector('[data-verano-buscar]')?.addEventListener('click', () => {
+      track('campus_cta_clicked', { location: 'hero', target: 'verano', activity: 'search', intent: 'navigate', verano_program: 'pregrado' });
+    });
+    document.querySelector<HTMLInputElement>('#buscar-cursos input[name="q"]')?.addEventListener('input', function trackSearch() {
+      if (!this.value.trim()) return;
+      track('campus_verano_search_used', { verano_program: 'pregrado' });
+      this.removeEventListener('input', trackSearch);
+    });
+  </script>
+  <style>
+    .v-hero-acciones [data-verano-buscar] {
+      width: fit-content;
+      max-width: 100%;
+    }
+
+    #buscar-cursos {
+      scroll-margin-block-start: 96px;
+    }
+  </style>
 </Base>

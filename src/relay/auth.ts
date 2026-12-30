@@ -1,3 +1,4 @@
+import type { MoodleCookie, MoodleConnection } from '../providers/moodle/connection.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,6 +21,7 @@ function storedConnectionShape(value: unknown): StoredBlackboardConnection | und
 export const LOGIN_REQUIRED = 'Inicia sesión en el relay de Campus: campus login. El acceso depende del plan y cupo de tu cuenta.';
 /** Autorización dada en `campus login` para volver a subir solo cookies de la universidad. */
 export type SessionUpload = {
+  moodle?: { connection: MoodleConnection; userId?: string; cookie?: MoodleCookie };
   universityId: string; expiresAt: number; accountId?: string; localExecution?: true;
   /** Conexión con la que se inició sesión; permite renovar una universidad que no está en la lista incluida. */
   connection?: StoredBlackboardConnection;
@@ -59,6 +61,7 @@ export class RelayCredentialStore {
     return { redirectUrl: value.redirectUrl, client: OAuthClientInformationSchema.parse(value.client),
       ...(value.tokens ? { tokens: OAuthTokensSchema.parse(value.tokens) } : {}),
       ...(validUpload ? { sessionUpload: { universityId: upload.universityId, expiresAt: upload.expiresAt, authorizedAt: upload.authorizedAt,
+        ...(upload.moodle ? { moodle: upload.localExecution === true ? upload.moodle : { connection: upload.moodle.connection } } : {}),
         ...(typeof upload.accountId === 'string' && upload.accountId ? { accountId: upload.accountId } : {}),
         ...(storedConnectionShape(upload.connection) ? { connection: storedConnectionShape(upload.connection) } : {}),
         ...(upload.localExecution === true ? { localExecution: true as const } : {}),

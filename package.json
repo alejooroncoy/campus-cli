@@ -1,6 +1,6 @@
 {
   "name": "campus-cli",
-  "version": "3.6.3",
+  "version": "3.7.0",
   "description": "CLI y servidor MCP local gratuito para tu universidad, con Campus Plus hospedado opcional.",
   "mcpName": "io.github.alejooroncoy/campus-cli",
   "main": "run.js",
@@ -19,7 +19,9 @@
     "docs/mi-mundo-upn.md",
     "docs/academic-research.md",
     "CHANGELOG.md",
-    "SECURITY.md"
+    "SECURITY.md",
+    "NOTICE.md",
+    "TRADEMARKS.md"
   ],
   "bin": {
     "campus": "run.js",
@@ -30,7 +32,8 @@
   },
   "scripts": {
     "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc",
-    "prepublishOnly": "npm run build",
+    "check:mcp-version": "node scripts/check-mcp-version.cjs",
+    "prepublishOnly": "npm run check:mcp-version && npm run build",
     "test": "tsx --test tests/**/*.test.ts",
     "dev": "tsx src/index.ts",
     "start": "node dist/index.js"
@@ -58,7 +61,7 @@
     "type": "git",
     "url": "git+https://github.com/alejooroncoy/campus-cli.git"
   },
-  "license": "ISC",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "commonjs",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -75,6 +78,7 @@
     "ipaddr.js": "^2.5.0",
     "ora": "^10.0.0",
     "pdfjs-dist": "^6.5.438",
+    "undici": "^7.30.5",
     "parse5": "8.1.1"
   },
   "devDependencies": {
@@ -88,6 +92,6 @@
     "node": ">=22.13.0 || >=24"
   },
   "optionalDependencies": {
-    "@napi-rs/keyring": "2.1.2"
+    "@napi-rs/keyring": "2.1.3"
   }
 }

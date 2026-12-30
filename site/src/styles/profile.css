@@ -409,3 +409,27 @@ body:has([data-app-profile-university]:not([hidden])) [data-plus-promo] { displa
   .profile-preferences .app-account-preference__choice input { appearance: auto; }
   .profile-preferences .app-account-preference__choice input::after { content: none; }
 }
+
+/* Perfil corto: quién eres, tu plan y filas grandes. */
+.campus-profile { gap: 16px; max-width: 640px; margin-inline: auto; }
+.campus-profile .profile-overview { grid-template-columns: minmax(0, 1fr); }
+.campus-profile .profile-identity { margin: 0 0 14px; }
+.campus-profile .profile-account .profile-row { flex-direction: row; align-items: center; justify-content: space-between; }
+.campus-profile .profile-plan [data-profile-mcp] { display: none; }
+.campus-profile .profile-plan__balance { font-size: 18px; }
+.campus-profile .profile-list .profile-row { display: flex; align-items: center; gap: 14px; min-height: 76px; }
+.campus-profile .profile-list .profile-row[hidden] { display: none; }
+.campus-profile .profile-list .profile-row__icon { align-self: center; margin: 0; }
+.campus-profile .profile-list .profile-row__body h3 { font-size: 17px; }
+.profile-more > summary { display: flex; align-items: center; justify-content: space-between; min-height: 64px; padding: 0 var(--profile-pad); cursor: pointer; list-style: none; }
+.profile-more > summary::-webkit-details-marker { display: none; }
+.profile-more > summary h2 { font-size: 17px; }
+.profile-more > summary::after { content: "›"; font-size: 24px; color: var(--app-muted); }
+.profile-more[open] > summary::after { transform: rotate(90deg); }
+.profile-more .profile-preferences { padding: 0 12px 12px; }
+.profile-more__feedback { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding-inline: 8px; }
+/* Mi UPC trae un mensaje y un botón largos: el botón baja a su propia línea. */
+.campus-profile .profile-list #miupc:not([hidden]) { flex-wrap: wrap; }
+.campus-profile #miupc .profile-row__body { flex: 1 1 calc(100% - 40px); }
+.campus-profile #miupc .profile-row__actions { flex: 1; padding-left: 35px; }
+.profile-more .profile-reviews-link { display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin: 0; padding-inline: 8px; border: 0; }

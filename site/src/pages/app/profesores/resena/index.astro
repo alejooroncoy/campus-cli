@@ -1,0 +1,13 @@
+---
+// Dejar una reseña sin salir de la app.
+import AppShell from '../../../../layouts/AppShell.astro';
+import ReviewForm from '../../../../components/ReviewForm.astro';
+---
+<AppShell title="Escribir reseña" active="docentes">
+  <ReviewForm inApp />
+</AppShell>
+<style is:global>
+  body.campus-app-body .app-main .resena{max-width:640px;padding:8px 16px 40px}
+  html.night body.campus-app-body .resena{--r-ink:#06283a;--r-muted:#35576a}
+  html.night body.campus-app-body .resena .resena__card :is(h2,h3,p,label,small,span){text-shadow:none}
+</style>

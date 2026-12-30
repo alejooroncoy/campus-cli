@@ -29,12 +29,14 @@ const scenarios={
   // Captura del 2026-11-12: prueba vencida, un pago observado y un QR sin terminar. Sin aviso de prueba ni tres "Sin…".
   unfinished:{view:'flow',plan:'free',state:{orders:[order({status:'quoted',activeUntil:null,createdAt:iso(-1*day),amountCents:500,renewalCents:1000}),order({status:'rejected',paymentMethod:undefined,activeUntil:null,createdAt:iso(-27*day),amountCents:500,note:'El monto no coincide.'}),order({isTest:true,createdAt:iso(-2*day),activeUntil:iso(-1*day)})],subscription:{cohort:'founder',renewalCents:1000,activeUntil:iso(-1*day),isTest:true},subscriptionState:'expired',renewableFrom:null,currentPlan:'free',enabled:true,eligible:true,flowAvailable:true},panel:false,qa:false,history:/Motivo: El monto no coincide\./},
   // Cuenta 770 (2026-11-20): cortesía con un mes pagado ya vencido. Sigue en Plus; nada de «volvió a Campus Free».
-  courtesyexpired:{view:'active',plan:'plus',state:{orders:[order({createdAt:iso(-44*day),activeUntil:iso(-14*day)})],subscription:{cohort:'standard',renewalCents:1500,activeUntil:iso(-14*day)},subscriptionState:'expired',renewableFrom:iso(-21*day),currentPlan:'plus',enabled:true,eligible:true,flowAvailable:true},panel:false,activeText:/^Tu cuenta tiene acceso a Campus Plus\.$/,renewHidden:true,history:/Historial de pagos/},
+  courtesyexpired:{view:'active',plan:'plus',badge:'Activo',renewHidden:true,facts:false,name:'Campus Plus',cards:true,rule:/^Tu cuenta tiene acceso a Campus Plus\.$/,state:{orders:[order({createdAt:iso(-44*day),activeUntil:iso(-14*day)})],subscription:{cohort:'standard',renewalCents:1500,activeUntil:iso(-14*day)},subscriptionState:'expired',renewableFrom:iso(-21*day),currentPlan:'plus',enabled:true,eligible:true,flowAvailable:true},history:/Historial de pagos/},
   // Admin con una prueba de QA ya vencida: no es «acceso de prueba hasta» una fecha pasada ni aviso de prueba.
-  adminexpiredtest:{view:'active',plan:'plus',state:{orders:[order({isTest:true,createdAt:iso(-3*day),activeUntil:iso(-2*day)})],subscription:{cohort:'founder',renewalCents:1000,activeUntil:iso(-2*day),isTest:true},subscriptionState:'none',renewableFrom:null,currentPlan:'plus',enabled:true,eligible:true,flowAvailable:true},panel:false,qa:false,activeText:/^Tu cuenta tiene acceso a Campus Plus\.$/,renewHidden:true},
+  adminexpiredtest:{view:'active',plan:'plus',badge:'Activo',renewHidden:true,facts:false,name:'Campus Plus',cards:true,rule:/^Tu cuenta tiene acceso a Campus Plus\.$/,state:{orders:[order({isTest:true,createdAt:iso(-3*day),activeUntil:iso(-2*day)})],subscription:{cohort:'founder',renewalCents:1000,activeUntil:iso(-2*day),isTest:true},subscriptionState:'none',renewableFrom:null,currentPlan:'plus',enabled:true,eligible:true,flowAvailable:true},qa:false},
   // Cortesía con un mes pagado que vence pronto: Plus por rol, sin «Vence pronto», sin renovar ni prometer avisos.
+  // Plus por el tipo de cuenta, sin mes pagado: la misma tarjeta y los mismos planes.
+  roleonly:{view:'active',plan:'plus',state:{orders:[],subscription:null,subscriptionState:'none',renewableFrom:null,currentPlan:'plus',planByRole:true,enabled:true,eligible:true,monthlyPriceCents:1500},badge:'Activo',renewHidden:true,rule:/tu tipo de cuenta/,facts:false,name:'Campus Plus',cards:true,noText:/Campus Free|Hablar con Campito/},
   courtesyexpiring:{view:'active',plan:'plus',state:{orders:[order({createdAt:iso(-27*day),activeUntil:iso(3*day)})],subscription:{cohort:'standard',renewalCents:1500,activeUntil:iso(3*day)},subscriptionState:'expiring',renewableFrom:iso(-4*day),currentPlan:'plus',planByRole:true,enabled:true,eligible:true,flowAvailable:true},badge:'Activo',renewHidden:true,rule:/viene de tu tipo de cuenta/,facts:'byRole',noText:/Campus Free|Vence pronto|Te avisaremos|Ya puedes renovar/},
-  qa:{view:'active',plan:'plus',state:{orders:[order({isTest:true})],subscription:{cohort:'founder',renewalCents:1000,activeUntil:iso(0.5*day),isTest:true},subscriptionState:'none',renewableFrom:null,currentPlan:'plus',enabled:true,eligible:true,flowAvailable:true},panel:false},
+  qa:{view:'active',plan:'plus',badge:'Activo',renewHidden:true,facts:false,name:'Campus Plus',cards:true,rule:/^Acceso de prueba hasta el /,state:{orders:[order({isTest:true})],subscription:{cohort:'founder',renewalCents:1000,activeUntil:iso(0.5*day),isTest:true},subscriptionState:'none',renewableFrom:null,currentPlan:'plus',enabled:true,eligible:true,flowAvailable:true}},
 };
 const browser=await chromium.launch({headless:true});
 try{
@@ -49,10 +51,9 @@ try{
       await page.goto(base+'/app/plus/');
       await page.locator('[data-plus-message][data-loading=false]').waitFor({state:'attached',timeout:15000});
       const panel=page.locator('[data-plus-subscription]');
-      // With a paid month, the plan card replaces the active panel: one card per state.
-      const merged=sc.view==='active'&&sc.panel!==false;
-      await page.locator(merged?'[data-plus-subscription]:visible':`[data-plus-view=${sc.view}]:visible`).waitFor({timeout:15000});
-      if(merged)assert.equal(await page.locator('[data-plus-view=active]').isVisible(),false,name+' duplicates the plan');
+      // One layout for every account: the plan card is the only «you have Plus» view.
+      await page.locator(sc.view==='active'&&sc.panel!==false?'[data-plus-subscription]:visible':`[data-plus-view=${sc.view}]:visible`).waitFor({timeout:15000});
+      assert.equal(await page.locator('[data-plus-view=active]').count(),0,name+' old plan view');
       if(sc.panel===false){assert.equal(await panel.isVisible(),false,name+' must not show the panel');}
       else{
         await panel.waitFor({state:'visible'});
@@ -61,20 +62,29 @@ try{
         const renew=page.locator('[data-plus-renew]');
         if(sc.view==='active')assert.equal(await renew.isHidden(),sc.renewHidden,name+' renew button');
         const text=await panel.textContent()+(await page.locator('[data-plus-history-panel]').textContent());
-        if(sc.view==='active')assert.equal((await page.locator('[data-plus-sub-until-label]').textContent()).trim(),sc.facts==='byRole'?'Mes pagado hasta':'Vigente hasta',name+' until label');
+        if(sc.view==='active'&&sc.facts!==false)assert.equal((await page.locator('[data-plus-sub-until-label]').textContent()).trim(),sc.facts==='byRole'?'Mes pagado hasta':'Vigente hasta',name+' until label');
         if(sc.facts==='byRole')assert.equal((await page.locator('[data-plus-sub-renewal]').textContent()).trim(),'No la necesitas',name+' renewal');
         else if(sc.facts!==false)assert.match(text,/estudiante@example\.test/,name+' notice');
         else assert.equal(await page.locator('[data-plus-sub-facts]').isVisible(),false,name+' facts');
         if(sc.noText)assert.doesNotMatch(await page.locator('main').innerText(),sc.noText,name+' wrong promise');
         assert.ok(((text.match(/cobros? autom/g)??[]).length)<=1,name+' repeats the no-autopay notice');
         if(sc.name)assert.equal((await page.locator('[data-plus-sub-name]').textContent()).trim(),sc.name,name);
+        if(sc.cards){
+          assert.equal(await page.locator('[data-plus-card-plus]').isVisible(),true,name+' plan cards');
+          await page.locator('[data-plus-change-free]').click();
+          assert.match(await page.locator('[data-plus-change-dialog]').innerText(),/No hay ningún pago ni renovación que cancelar/,name+' downgrade');
+          assert.equal(await page.locator('[data-plus-change-paid]').isVisible(),false,name+' no end date');
+          await page.locator('[data-plus-change-dialog] [data-plus-change-close]').click();
+        }
         assert.match(await page.locator('[data-plus-history-panel]').textContent(),/Historial de pagos/);
         assert.doesNotMatch(text,/[—–]/,'no dash separators');
       }
-      if(sc.activeText){
-        assert.match((await page.locator('[data-plus-active-until]').textContent()).trim(),sc.activeText,name+' active text');
-        assert.equal(await page.locator('[data-plus-renew]').isHidden(),sc.renewHidden,name+' renew button');
-        assert.doesNotMatch(await page.locator('main').innerText(),/Campus Free|Plus vencido/,name+' must not say Free');
+      if(sc.view==='ready'){
+        // Gratis y vencido: las mismas dos tarjetas, con el pago dentro de la de Plus.
+        const plus=page.locator('[data-plus-card-plus]');
+        assert.equal(await page.locator('[data-plus-card="free"]').isVisible(),true,name+' free card');
+        assert.equal(await plus.locator('[data-plus-view=ready]').isVisible(),true,name+' payment inside Plus');
+        assert.equal(await plus.locator('[data-plus-card-plus-current]').isVisible(),false,name+' no current plan in Plus');
       }
       if(sc.history)assert.match(await page.locator('[data-plus-history-panel]').textContent(),sc.history,name+' history');
       if(sc.qa===false)assert.equal(await page.locator('[data-plus-qa]').isVisible(),false,name+' must not show the test notice');

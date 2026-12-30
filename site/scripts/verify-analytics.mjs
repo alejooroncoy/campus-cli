@@ -35,7 +35,7 @@ assert.deepEqual(safeAnalyticsProperties({ client_shell: 'android_app' }), { cli
 assert.deepEqual(safeAnalyticsProperties({ client_shell: 'Samsung SM-A515F' }), {});
 const webBundle = await build({ entryPoints: ['src/scripts/web-analytics.ts'], bundle: true, format: 'esm', write: false });
 const { metaCampaign, engageCampaign, partnerCampaign, partnerUniversity, safeWebProperties, webPageProperties, ScrollDepth } = await import(`data:text/javascript;base64,${Buffer.from(webBundle.outputFiles[0].text).toString('base64')}`);
-for (const [slug, family] of [['promedio-ponderado','tool_average'],['citar-tesis-apa-7','tool_thesis'],['citar-figura-apa-7','tool_figure'],['estudiar-pdf','tool_study'],['cursos-verano-electivos','tool_courses'],['formato-apa-7','tool_apa_format'],['normas-apa-7ma-edicion','tool_apa_rules']]) {
+for (const [slug, family] of [['promedio-ponderado','tool_average'],['promedio-ponderado/utp','tool_average'],['promedio-ponderado/upn','tool_average'],['promedio-ponderado/cientifica','tool_average'],['promedio-ponderado/continental','tool_average'],['promedio-ponderado/usil','tool_average'],['promedio-ponderado/usmp','tool_average'],['promedio-ponderado/upao','tool_average'],['promedio-ponderado/unsa','tool_average'],['promedio-ponderado/upsjb','tool_average'],['promedio-ponderado/unicesar','tool_average'],['citar-tesis-apa-7','tool_thesis'],['citar-figura-apa-7','tool_figure'],['estudiar-pdf','tool_study'],['cursos-verano-electivos','tool_courses'],['formato-apa-7','tool_apa_format'],['normas-apa-7ma-edicion','tool_apa_rules']]) {
   const path = `/herramientas/${slug}/`;
   assert.equal(analyticsPage(path + '?email=private@example.test#private'), family);
   const view = webPageProperties(path, 'https://campuscli.com', '', 390);

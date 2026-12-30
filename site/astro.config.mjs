@@ -78,7 +78,8 @@ lastmod.set("/turnitin/", "2026-10-15");
 // of the last real content change; bump one when its page changes.
 lastmod.set("/herramientas/formato-apa-7/", "2026-10-30");
 lastmod.set("/herramientas/normas-apa-7ma-edicion/", "2026-10-30");
-lastmod.set("/herramientas/", "2026-10-30");
+lastmod.set("/herramientas/", "2026-12-27");
+for (const slug of ["utp", "upn", "cientifica", "continental", "usil", "usmp", "upao", "unsa", "upsjb", "unicesar"]) lastmod.set(`/herramientas/promedio-ponderado/${slug}/`, "2026-12-27");
 fromFile("/blackboard-upc/", "./src/html/blackboard-upc/index.html");
 fromFile("/blackboard-chatgpt/", "./src/html/blackboard-chatgpt/index.html");
 fromFile("/blackboard-mcp/", "./src/html/blackboard-mcp/index.html");
@@ -102,7 +103,7 @@ for (const slug of ["terminos", "privacidad", "no-afiliacion"]) {
 }
 
 // Google should discover the public catalogue and guides in the sitemap.
-const noindexRoutes = new Set(["/profes/resena/", "/upc/verano-2027/matricula/"]);
+const noindexRoutes = new Set(["/profes/resena/", "/upc/verano-2027/matricula/", "/login/"]);
 const excludedPrefixes = [
   "/ucal/avisos/",
   "/clase/",

@@ -139,29 +139,66 @@ async function start(): Promise<void> {
   if (location.hash === '#pedir') document.getElementById('pedir')?.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
 
-// «Cuéntanos qué usas»: si el alumno llega desde el ícono de Campito en una plataforma que
-// todavía no escuchamos (Meet, Teams), la dirección trae `plataforma` y los utm. Se pasan tal
-// cual al formulario para saber cuál pidió, y se le explica por qué no pasó nada. Solo se
-// aceptan etiquetas cortas en minúsculas: nunca se copia un texto libre de la dirección.
-const PLATFORM_NAMES = new Map([['meet', 'Google Meet'], ['teams', 'Microsoft Teams']]);
-const FORM_PARAMS = ['plataforma', 'utm_source', 'utm_medium', 'utm_campaign'];
-
 function setupRequest(): void {
-  const link = document.querySelector<HTMLAnchorElement>('[data-cf-request]');
-  if (!link) return;
-  const from = new URLSearchParams(location.search);
-  const to = new URL(link.href);
-  for (const key of FORM_PARAMS) {
-    const value = from.get(key);
-    if (value && /^[a-z0-9_-]{1,40}$/.test(value)) to.searchParams.set(key, value);
-  }
-  link.href = to.toString();
-  const name = PLATFORM_NAMES.get(from.get('plataforma') ?? '');
-  const note = document.querySelector<HTMLElement>('[data-cf-platform-note]');
-  if (name && note) {
-    note.textContent = `Abriste ${CHARACTER_NAME} en ${name}. Todavía no lo escuchamos.`;
+  const form = document.querySelector<HTMLFormElement>('[data-cf-request]');
+  const result = document.querySelector<HTMLElement>('[data-cf-result]');
+  if (!form || !result) return;
+  const hint = new URLSearchParams(location.search).get('plataforma');
+  const source = hint === 'meet' || hint === 'teams' ? hint : 'web';
+  const options = [...form.querySelectorAll<HTMLInputElement>('input[name="platform"]')];
+  const other = form.querySelector<HTMLInputElement>('input[name="other"]')!;
+  if (source !== 'web') {
+    const name = source === 'meet' ? 'Google Meet' : 'Microsoft Teams';
+    const note = document.querySelector<HTMLElement>('[data-cf-platform-note]')!;
+    note.textContent = `${CHARACTER_NAME} todavía no escucha clases en ${name}. Puedes pedirlo aquí.`;
     note.hidden = false;
+    options.find(option => option.value === source)!.checked = true;
   }
+  function syncOptions() {
+    const show = options.some(option => option.checked && option.value === 'other');
+    other.parentElement!.hidden = other.disabled = !show;
+    other.required = show;
+    options[0].setCustomValidity(options.some(option => option.checked) ? '' : 'Elige al menos una plataforma.');
+  }
+  options.forEach(option => option.addEventListener('change', syncOptions));
+  syncOptions();
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = form.querySelector('button')!;
+    if (button.disabled) return;
+    const data = new FormData(form);
+    button.disabled = true;
+    result.textContent = 'Enviando…';
+    try {
+      const response = await fetch(form.action, {
+        method: 'POST', credentials: 'omit', referrerPolicy: 'origin',
+        headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(12000),
+        body: JSON.stringify({
+          platforms: data.getAll('platform'), other: data.get('other'), source,
+          school: data.get('school'), access: data.get('access'), email: data.get('email'),
+          consent: data.get('consent'), website: data.get('website'),
+        }),
+      });
+      if (response.status === 429) {
+        result.textContent = 'Se alcanzó el límite de solicitudes. Vuelve a intentarlo mañana.';
+      } else if (response.status === 400) {
+        result.textContent = 'Revisa la plataforma, tu institución y el correo. Escribe solo nombres, sin enlaces.';
+      } else {
+        if (!response.ok) throw Error();
+        const { receipt } = await response.json();
+        if (!receipt) throw Error();
+        form.reset();
+        form.hidden = true;
+        result.textContent = `¡Gracias! Recibimos tu solicitud. Guarda este código para pedir que la borremos en info@campuscli.com: ${receipt}`;
+        result.focus();
+      }
+    } catch {
+      result.textContent = 'No pudimos confirmar el envío. Inténtalo de nuevo en unos minutos.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+  form.hidden = false;
 }
 
 document.querySelectorAll<HTMLElement>('[data-cf-tabs]').forEach(setupTabs);

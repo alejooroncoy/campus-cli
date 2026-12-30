@@ -1,4 +1,4 @@
-import {removePushDevice} from './proactive-device';
+import { logout } from './logout';
 import { analyticsHeaders, track } from './analytics';
 import { universitySetupHref, universityDoneHref } from "./university-onboarding";
 import { readGuestUniversity, declaredUniversity, universityLabel, universitySearchMatches, universitySelectionPayload, type UniversityChoice } from './guest-university';
@@ -144,7 +144,7 @@ function applyAccountUI(profile: UIProfileCache | null): void {
     if (menuLogin) {
       menuLogin.hidden = false;
       const back = location.pathname === '/app/plus/' ? plusReturnPath(requestedProgram(location.search)) : location.pathname;
-      menuLogin.setAttribute("href", `/api/app/auth/start?return=${encodeURIComponent(back)}`);
+      menuLogin.setAttribute("href", `/login/?return=${encodeURIComponent(back)}`);
     }
 
 
@@ -248,7 +248,7 @@ function initPage() {
       .catch(error => { if (universitiesLoading) universitiesLoading.hidden = true; setUniversityStatus(error.message); });
   }
 
-  const loginUrl = location.pathname==='/app/copilot/'?connectorLoginHref(location.search):`/api/app/auth/start?return=${encodeURIComponent(location.pathname)}`;
+  const loginUrl = location.pathname==='/app/copilot/'?connectorLoginHref(location.search):`/login/?return=${encodeURIComponent(location.pathname)}`;
   if (login) login.href = loginUrl;
 
   const renderSession = (value: CampusSession) => {
@@ -484,13 +484,7 @@ function initPage() {
   document.querySelectorAll<HTMLElement>("[data-app-logout], [data-app-sidebar-logout]").forEach(btn => {
     btn.addEventListener("click", async () => {
       try {
-        await removePushDevice();
-        const response = await fetch("/api/app/logout", { method: "POST", headers: analyticsHeaders() });
-        if (!response.ok) throw new Error();
-        track('campus_logout_completed');
-        clearCampusSession();
-        writeUICache(null);
-        location.assign("/app/");
+        await logout();
       } catch {
         say("No pudimos cerrar la sesión. Inténtalo otra vez.");
       }
@@ -646,5 +640,21 @@ document.addEventListener('click',event=>{
   const link=event.target instanceof Element ? event.target.closest('a[href]') as HTMLAnchorElement|null : null;
   if(!link)return;
   const url=new URL(link.href,location.href);
-  if(url.origin===location.origin && url.pathname==='/api/app/auth/start')markGuestDraftHandoff();
+  if(url.origin===location.origin && url.pathname==='/login/')markGuestDraftHandoff();
 },true);
+
+// «Regresar» vuelve a la pantalla anterior de la app. Si se entró directo, el enlace lleva al inicio.
+// En captura, para llegar antes que la navegación de Astro.
+document.addEventListener("click", event => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (!(event.target instanceof Element) || !event.target.closest("[data-app-back]")) return;
+  const navigation = (window as { navigation?: { currentEntry: { index: number } | null; entries(): { url: string | null }[] } }).navigation;
+  const previous = navigation?.currentEntry
+    ? navigation.entries()[navigation.currentEntry.index - 1]?.url
+    : history.length > 1 ? document.referrer : null;
+  if (!previous) return;
+  const url = new URL(previous, window.location.href);
+  if (url.origin !== window.location.origin || !url.pathname.startsWith("/app/")) return;
+  event.preventDefault();
+  history.back();
+}, true);

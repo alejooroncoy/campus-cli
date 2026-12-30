@@ -129,7 +129,6 @@
 .cf-seats__row i.is-taken { background: var(--green); }
 .cf-seats__label { margin: 0; color: var(--ink); font-size: 13.5px; }
 .cf-seats__label strong { color: var(--green); }
-.cf-plan__trial { margin: 0 0 12px; color: var(--green); font-size: 0.875rem; font-weight: 600; }
 .cf-plan__fine { margin: 12px 0 0; color: var(--muted); font-size: 0.78125rem; line-height: 1.5; text-align: center; }
 
 /* Privacidad */
@@ -180,3 +179,21 @@
 @media (prefers-reduced-motion: reduce) {
   .cf * { transition: none !important; animation: none !important; }
 }
+
+.cf-request:not([hidden]) { display: grid; gap: 18px; width: 100%; max-width: 760px; margin-top: 12px; color: var(--ink); font-size: 15px; }
+.cf-request fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.cf-request legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
+.cf-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.cf-options label { display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.cf-options label:has(:checked) { background: #effaf5; border-color: #087553; }
+.cf-request input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: #087553; }
+.cf-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); gap: 16px; }
+.cf-field:not([hidden]) { display: grid; gap: 6px; font-weight: 600; min-width: 0; }
+.cf-options + .cf-field { margin-top: 12px; }
+.cf-field input, .cf-field select { box-sizing: border-box; min-width: 0; width: 100%; padding: 11px; border: 1px solid #8099a5; border-radius: 9px; background: white; color: var(--ink); font: inherit; font-size: 16px; font-weight: 400; }
+.cf-consent { display: flex; align-items: flex-start; gap: 10px; line-height: 1.5; }
+.cf-consent a { color: #066a8a; text-decoration: underline; }
+.cf-request .button { justify-self: start; margin-top: 0; }
+.cf-request :focus-visible { outline: 2px solid #066a8a; outline-offset: 3px; }
+.cf-receipt { overflow-wrap: anywhere; }
+.cf-compat__ask, .cf-receipt, .cf-request { min-width: 0; }

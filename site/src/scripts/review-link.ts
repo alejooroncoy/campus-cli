@@ -44,7 +44,10 @@ function initReviewLink() {
   const explicitRaffleEntry = new URLSearchParams(location.search).get('raffle')==='resenas-2026';
   const raffleEntry = explicitRaffleEntry;
   const searchEntry = readReviewSearchEntry(location.search);
-  const initialUniversity=professorUniversity(searchEntry?.university);
+  // Dentro de la app puede llegar cualquier universidad por nombre, no solo las del catálogo público.
+  const entry=new URLSearchParams(location.search);
+  const named={name:(entry.get('uni')??'').trim(),...(Number(entry.get('uni_id'))>0?{id:Number(entry.get('uni_id'))}:{})};
+  const initialUniversity=professorUniversity(searchEntry?.university)??(validReviewUniversityChoice(named)?named:null);
   const state: Draft = { professor: null, newProfessor: null, university: initialUniversity?'__other__':null, otherUniversity:initialUniversity, course: null, text: '', rating: '', courseQuery:'',term:'',raffleEntry,raffleRulesVersion:null,pendingSubmit: false, savedAt: 0 };
   let sending = false, started = false, authenticated = false;
   let reviewOwner: string | undefined;

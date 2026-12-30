@@ -14,7 +14,7 @@ FORM: «Clase con memoria», reemplaza a «Dos pestañas» a pedido del fundador
       <div class="cp-actions">
         <a class="button cf-install" href="https://chromewebstore.google.com/detail/dhkmcgkafhfhelolngmdgepiddjmphld?utm_source=campuscli&amp;utm_medium=web&amp;utm_campaign=campito" target="_blank" rel="noopener noreferrer">Agrégalo a Chrome <svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-up-right"></use></svg></a>
       </div>
-      <a class="cf-pill" href="#precio"><span class="cf-pill__dot"></span><!-- trial:start -->Tu primera clase es gratis · <!-- trial:end -->Campus Plus: <strong>S/15 al mes en Perú (US$5 fuera)</strong> </a>
+      <a class="cf-pill" href="#precio"><span class="cf-pill__dot"></span>Un mes gratis · después Campus Plus: <strong>S/15 al mes en Perú (US$5 fuera)</strong> </a>
       <p class="cf-requirements">Chrome en computadora · Clases virtuales en el navegador · <a href="#compatibilidad">Dónde funciona</a></p>
     </div>
 
@@ -151,11 +151,11 @@ FORM: «Clase con memoria», reemplaza a «Dos pestañas» a pedido del fundador
     </div>
     <ul class="cf-compat__list">
       <li>
-        <div><strong>La clase virtual de tu aula virtual (Class)</strong> <span>La sala en vivo que abres desde tu curso. Si tu universidad usa este mismo sistema con otra dirección, {{CHARACTER_NAME}} te pide un permiso al empezar y ahí está en prueba.</span></div>
+        <div><strong>Class desde tu aula virtual</strong> <span>Funciona en upc.class.com. Desde la versión 0.3.45, upn.class.com está en prueba y requiere tu permiso.</span></div>
         <b class="cf-compat__tag cf-compat__tag--ok">Funciona</b>
       </li>
       <li>
-        <div><strong>Zoom, entrando desde el navegador</strong> <span>Con «Unirse desde el navegador». Te pide un permiso al empezar, porque Zoom no es solo de tu universidad, y la primera vez te pregunta de qué curso es.</span></div>
+        <div><strong>Zoom, entrando desde el navegador</strong> <span>Desde la versión 0.3.45, elige «Unirse desde el navegador». Autoriza el acceso a Zoom y elige el curso.</span></div>
         <b class="cf-compat__tag cf-compat__tag--test">En prueba</b>
       </li>
       <li>
@@ -173,16 +173,49 @@ FORM: «Clase con memoria», reemplaza a «Dos pestañas» a pedido del fundador
     </ul>
     <div class="cf-compat__ask" id="pedir">
       <p class="cf-compat__seen" data-cf-platform-note role="status" hidden></p>
-      <h3>¿Usas Meet o Teams, u otra plataforma?</h3>
-      <p>Todavía no tenemos compatibilidad. Si quieres, háblanos y lo implementamos: lo que más pidan es lo que construimos primero.</p>
-      <a class="button" data-cf-request href="https://tally.so/r/5X2KgP?utm_source=campuscli&amp;utm_medium=web&amp;utm_campaign=campito_pedir" target="_blank" rel="noopener noreferrer">Cuéntanos qué usas</a>
+      <h3 id="cf-request-title">¿Dónde te gustaría usar {{CHARACTER_NAME}}?</h3>
+      <p>Cuéntanos cómo entras a clase. Tus respuestas nos ayudan a decidir qué plataforma añadir primero. No necesitas una cuenta.</p>
+      <form class="cf-request ph-no-capture" data-cf-request aria-labelledby="cf-request-title" method="post" action="/api/campito-platforms/" hidden>
+        <fieldset>
+          <legend>¿Qué plataformas usas? Puedes marcar varias.</legend>
+          <div class="cf-options">
+            <label><input type="checkbox" name="platform" value="meet">Google Meet</label>
+            <label><input type="checkbox" name="platform" value="teams">Microsoft Teams</label>
+            <label><input type="checkbox" name="platform" value="zoom">Zoom</label>
+            <label><input type="checkbox" name="platform" value="class">Class (UClass)</label>
+            <label><input type="checkbox" name="platform" value="other">Otra</label>
+          </div>
+          <label class="cf-field" hidden>Nombre de la plataforma<input name="other" maxlength="60" disabled></label>
+        </fieldset>
+        <div class="cf-fields">
+          <label class="cf-field">Universidad o instituto<input name="school" autocomplete="organization" maxlength="120" required></label>
+          <label class="cf-field">¿Cómo entras normalmente?
+            <select name="access" required>
+              <option value="">Selecciona una opción</option>
+              <option value="browser">Navegador en computadora</option>
+              <option value="desktop">Aplicación de escritorio</option>
+              <option value="mobile">Celular o tablet</option>
+            </select>
+          </label>
+        </div>
+        <label class="cf-field">Correo para avisarte cuando esté disponible (opcional)
+          <input type="email" name="email" autocomplete="email" maxlength="254">
+        </label>
+        <input type="text" name="website" tabindex="-1" autocomplete="off" hidden>
+        <label class="cf-consent"><input type="checkbox" name="consent" value="campito-platforms-v1" required>
+          <span>Acepto que Campus use mi respuesta para priorizar plataformas y, si dejo mi correo, para avisarme cuando estén disponibles. <a href="/privacidad/#campu-formulario-plataformas" target="_blank" rel="noopener">Ver privacidad</a></span>
+        </label>
+        <button class="button" type="submit">Enviar solicitud</button>
+      </form>
+      <p class="cf-receipt ph-no-capture" data-cf-result role="status" tabindex="-1"></p>
+      <noscript>Activa JavaScript para enviar tu solicitud.</noscript>
     </div>
   </section>
 
   <section class="cf-pricing shell" id="precio" aria-labelledby="cf-pricing-title">
     <div class="cf-pricing__copy">
       <p class="cp-kicker"><span></span> CAMPUS PLUS</p>
-      <h2 id="cf-pricing-title">Tu mes para ponerte al día, cuando lo necesites.</h2>
+      <h2 id="cf-pricing-title">Lo que te llevas con Plus.</h2>
       <p>Pregunta qué te perdiste en clase y encuentra el momento que necesitas repasar.</p>
       <ul class="cf-pricing__list">
         <li>{{CHARACTER_NAME}} en tus clases virtuales: apuntes con su minuto, «¿qué me perdí?» y el trabajo que dejaron</li>
@@ -195,18 +228,17 @@ FORM: «Clase con memoria», reemplaza a «Dos pestañas» a pedido del fundador
     <div class="cf-plan">
       <div class="cf-plan__head">
         <p class="cf-plan__name">Campus Plus</p>
-        <span class="cf-plan__badge">+1 semana gratis al pagar</span>
+        <span class="cf-plan__badge">Primer mes gratis</span>
       </div>
       <div class="cf-plan__price-group">
-        <p class="cf-plan__price"><strong>S/15</strong><span>/ mes</span></p>
-        <p class="cf-plan__then">Tu mes de 30 días empieza cuando lo actives, sin cobros automáticos.</p>
+        <p class="cf-plan__price"><strong>S/0</strong><span>tu primer mes</span></p>
+        <p class="cf-plan__then">Empieza cuando conectas tu universidad. Después, S/15 al mes, solo si quieres seguir.</p>
       </div>
-      <!-- trial:start --><p class="cf-plan__trial">Tu primera clase es gratis.</p><!-- trial:end -->
       <div class="cf-plan__actions">
         <a class="button button--full cf-install" href="https://chromewebstore.google.com/detail/dhkmcgkafhfhelolngmdgepiddjmphld?utm_source=campuscli&amp;utm_medium=web&amp;utm_campaign=campito" target="_blank" rel="noopener noreferrer">Agrégalo a Chrome <svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#arrow-up-right"></use></svg></a>
-        <a class="cf-plan__buy" href="/app/plus/">Comprar mi mes de Plus</a>
+        <a class="cf-plan__buy" href="/app/plus/">Comprar un mes de Plus</a>
       </div>
-      <p class="cf-plan__fine">En Perú pagas con Yape o Plin · Otros países: US$5 / mes.</p>
+      <p class="cf-plan__fine">Sin tarjeta ni cobros automáticos. En Perú pagas con Yape o Plin · Otros países: US$5 al mes.</p>
     </div>
   </section>
 
@@ -225,7 +257,7 @@ FORM: «Clase con memoria», reemplaza a «Dos pestañas» a pedido del fundador
       <details><summary>¿Reemplaza a la grabación de la clase?<svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#plus"></use></svg></summary><p>No. La grabación oficial llega después; {{CHARACTER_NAME}} te sirve durante la clase y te deja los apuntes al terminar, con el minuto de cada cosa para ir directo a esa parte.</p></details>
       <details><summary>¿Se equivoca?<svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#plus"></use></svg></summary><p>Puede, sobre todo si el audio llega mal. Por eso cada respuesta trae el minuto: revisas qué se dijo exactamente. No reemplaza estar atento a tu clase.</p></details>
       <details><summary>¿Graba mi voz?<svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#plus"></use></svg></summary><p>Solo si lo autorizas, una vez, y solo mientras tu micrófono está abierto en tu clase. Se guarda como texto.</p></details>
-      <details><summary>¿Funciona con mi universidad?<svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#plus"></use></svg></summary><p>Depende de la plataforma de tu clase, no de tu universidad. Funciona con la clase virtual de tu aula virtual (Class) y con Zoom desde el navegador (en prueba), siempre en Chrome en computadora. Meet y Teams todavía no: <a href="#pedir">cuéntanos si los usas</a>. Campus es independiente: no es un servicio de tu universidad ni de Zoom.</p></details>
+      <details><summary>¿Funciona con mi universidad?<svg class="cp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg#plus"></use></svg></summary><p>Consulta <a href="#compatibilidad">dónde funciona</a> según la plataforma de tu clase. Necesitas Chrome en una computadora. Meet y Teams todavía no: <a href="#pedir">cuéntanos si los usas</a>. Campus es independiente: no es un servicio de tu universidad ni de Zoom.</p></details>
     </div>
   </section>
 </main>
