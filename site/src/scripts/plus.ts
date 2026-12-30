@@ -38,7 +38,7 @@ function mount(){
   const find=<T extends HTMLElement>(key:string)=>root.querySelector<T>(`[data-plus-${key}]`)!;
   const text=(key:string,value:string)=>{find(key).textContent=value;};
   const back = plusReturnPath(wanted);
-  find<HTMLAnchorElement>('login').href = `/api/app/auth/start?return=${encodeURIComponent(back)}`;
+  find<HTMLAnchorElement>('login').href = `/login/?return=${encodeURIComponent(back)}`;
   find<HTMLAnchorElement>('university-link').href = universitySetupHref(back);
   function renderStart(key:string,program:ReservationProgram|null,startsAt?:string|null){
     const node=find(key);

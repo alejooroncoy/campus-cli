@@ -12,7 +12,7 @@ const plus = { ...free, plan: 'plus', usage: { remaining: 0, limit: 100, period:
 assert.equal(copilotAccountView(guest).state, 'guest');
 assert.equal(copilotAccountView(guest).label, 'Sin iniciar sesión');
 assert.match(copilotAccountView(guest).description, /crea tu cuenta gratis o inicia sesión/i);
-assert.equal(copilotAccountView(guest).action.href, '/api/app/auth/start?return=%2Fapp%2Fcopilot%2F');
+assert.equal(copilotAccountView(guest).action.href, '/login/?return=%2Fapp%2Fcopilot%2F');
 assert.equal(copilotAccountView(free).label, 'Campus Free');
 // El plan gratis trae una prueba del conector: la página no puede decir que hace falta Plus.
 assert.match(copilotAccountView(free).description, /probar el conector gratis: tienes 10 consultas en tu IA/);

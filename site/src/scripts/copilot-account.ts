@@ -32,7 +32,7 @@ export function copilotAccountView(session: CampusSession | "loading" | "error")
   if (session.authenticated === false) return {
     state: "guest", label: "Sin iniciar sesión",
     description: "Crea tu cuenta gratis o inicia sesión. Con la cuenta gratis ya puedes probar el conector: 10 consultas en tu IA, aparte de las de la web. Con Plus no tienen límite.",
-    action: { label: "Crear cuenta o entrar", href: "/api/app/auth/start?return=%2Fapp%2Fcopilot%2F" },
+    action: { label: "Crear cuenta o entrar", href: "/login/?return=%2Fapp%2Fcopilot%2F" },
   };
   if (session.authenticated !== true) return unavailable();
   if (session.accessBlocked) return {

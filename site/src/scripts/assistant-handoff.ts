@@ -8,7 +8,7 @@ export function connectAiHref(path:string){
 
 export function connectorLoginHref(search:string){
  const back=assistantReturnPath(new URLSearchParams(search).get('return'));
- return `/api/app/auth/start?return=${encodeURIComponent(back?connectAiHref(back):'/app/copilot/')}`;
+ return `/login/?return=${encodeURIComponent(back?connectAiHref(back):'/app/copilot/')}`;
 }
 
 export function assistantConversationId(path:string|null){
@@ -21,5 +21,5 @@ export function assistantLoginHref(path:string, search?: string){
  const candidate = path.includes('?') ? path : `${path}${modalParam}`;
  const back = assistantReturnPath(candidate) ?? assistantReturnPath(path) ?? '/app/asistente/';
  const normalized = back.replace(/^\/app\/profes/, '/app/asistente');
- return `/api/app/auth/start?return=${encodeURIComponent(normalized)}`;
+ return `/login/?return=${encodeURIComponent(normalized)}`;
 }
