@@ -45,6 +45,14 @@ if (calc) {
   const scaleName = (): ScaleName => scaleSelect && scaleSelect.value in gradeScales ? scaleSelect.value as ScaleName : '0-20';
   // La página de una universidad trae su nota aprobatoria; solo vale en la escala de esa universidad.
   const { universityScale, passing: universityPassing, hint: universityHint, university, roundsFrom, roundsEachGrade } = calc.dataset;
+  const revealMobileResult = () => {
+    if (university || !resultCta || !window.matchMedia('(max-width: 800px)').matches) return;
+    const viewport = window.visualViewport;
+    const viewportBottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
+    if (resultCta.getBoundingClientRect().bottom > viewportBottom) {
+      result.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  };
   const scale = () => {
     const chosen = gradeScales[scaleName()];
     return universityPassing && scaleName() === universityScale ? { ...chosen, passing: Number(universityPassing), hint: universityHint ?? chosen.hint } : chosen;
@@ -145,6 +153,7 @@ if (calc) {
       const confirmed = university && roundsFrom && scaleName() === universityScale && passing === Number(universityPassing) ? { name: university, from: Number(roundsFrom), eachGrade: roundsEachGrade ? Number(roundsEachGrade) : undefined } : undefined;
       const answer = gradeNeeded(sum, total, passing, { min, max }, confirmed);
       strong.textContent = answer.value; text.textContent = answer.text;
+      revealMobileResult();
       return;
     }
     if (!invalidReason && mode() === 'percentages' && Math.abs(total - 100) > 0.000001) invalidReason = 'percent_sum';
@@ -171,6 +180,7 @@ if (calc) {
         : '¿Quieres seguir repasando a tu ritmo? Usa los apuntes para encontrar rápido los temas que quieres repasar.';
       campitoTip.hidden = false;
     }
+    revealMobileResult();
   });
 }
 const thesis = page?.querySelector<HTMLElement>('[data-thesis]');
