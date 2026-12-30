@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import verano from '../src/data/upc-verano-2027.json' with { type: 'json' };
 import {
-  buildCourses, checkCrn, checkHidden, decodeEntities, fetchTerm, md, mergeOffering, nextDocument, summarize, toSection, updateCurricula,
+  buildCourses, checkCrn, checkHidden, combineListings, decodeEntities, fetchTerm, md, mergeOffering, nextDocument, sectionState, summarize, toSection, updateCurricula,
 } from './sync-verano-banner.mjs';
 
 const meeting = (overrides) => ({
@@ -78,11 +78,11 @@ test('cursos: agrupados por código, ordenados y secciones por NRC numérico', (
 
 test('fusión: una sección oculta se conserva salvo NRC inexistente confirmado', () => {
   const previous = {
-    A: course('A', [section('1', { profesores: ['B, b', 'A, a'] }), section('2'), section('3'), section('4')]),
+    A: course('A', [section('1', { profesores: ['P, p', 'B, b', 'A, a'] }), section('2'), section('3'), section('4'), section('6', { profesores: ['B, b', 'A, a'] })]),
     B: course('B', [section('7', { cupos: 30 })]),
     C: course('C', [section('8')]),
   };
-  const fresh = { A: course('A', [section('1', { profesores: ['A, a', 'B, b'] }), section('5')]) };
+  const fresh = { A: course('A', [section('1', { profesores: ['P, p', 'A, a', 'B, b'] }), section('5'), section('6', { profesores: ['A, a', 'B, b'] })]) };
   const checks = new Map([
     ['2', { status: 'exists', cupos: 0 }],
     ['3', { status: 'unknown' }],
@@ -91,11 +91,12 @@ test('fusión: una sección oculta se conserva salvo NRC inexistente confirmado'
     ['8', { status: 'missing' }],
   ]);
   const { courses, kept, retired } = mergeOffering(previous, fresh, checks);
-  assert.deepEqual(courses.A.sections.map((s) => s.crn), ['1', '2', '3', '5']);
+  assert.deepEqual(courses.A.sections.map((s) => s.crn), ['1', '2', '3', '5', '6']);
   assert.equal(courses.A.sections[1].cupos, 0, 'la llena trae sus cupos reales');
   assert.equal(courses.A.sections[2].cupos, null, 'la inconclusa se conserva, pero sin los cupos de cuando tenía');
   assert.equal(courses.A.sections[2].bloques.length, 0);
-  assert.deepEqual(courses.A.sections[0].profesores, ['B, b', 'A, a'], 'mismos docentes en otro orden no ensucia el diff');
+  assert.deepEqual(courses.A.sections[0].profesores, ['P, p', 'B, b', 'A, a'], 'mismos docentes secundarios en otro orden no ensucia el diff');
+  assert.deepEqual(courses.A.sections[4].profesores, ['A, a', 'B, b'], 'si cambia el docente principal (posición 0), sí se actualiza');
   assert.deepEqual(courses.B.sections.map((s) => [s.crn, s.cupos]), [['7', 0]], 'un curso con todas sus secciones llenas no desaparece');
   assert.equal(courses.C, undefined);
   assert.deepEqual(retired, [{ code: 'A', crn: '4' }, { code: 'C', crn: '8' }]);
@@ -215,4 +216,47 @@ test('nextDocument sin mallas (EPE) no inventa `carreras`', () => {
   assert.equal(next.secciones, 1);
   assert.equal('carreras' in next, false);
   assert.equal(nextDocument(next, courses, undefined), null);
+});
+
+test('secciones cerradas: estado según capacidad y vacantes, y solo cuando Banner la cierra', () => {
+  assert.equal(sectionState(row({ openSection: true, seatsAvailable: 0 })), null, 'abierta, aunque marque 0');
+  assert.equal(sectionState(row({ seatsAvailable: 12 })), null, 'sin el campo cuenta como abierta');
+  assert.equal(sectionState(row({ openSection: false, maximumEnrollment: 0, seatsAvailable: 0 })), 'sin_cupos');
+  assert.equal(sectionState(row({ openSection: false, maximumEnrollment: 30, seatsAvailable: 0 })), 'llena');
+  assert.equal(sectionState(row({ openSection: false, maximumEnrollment: 30, seatsAvailable: -2 })), 'llena');
+  assert.equal(sectionState(row({ openSection: false, maximumEnrollment: 30, seatsAvailable: 4 })), 'cerrada');
+  const abierta = toSection(row({ openSection: true })).section;
+  assert.equal('estado' in abierta, false, 'una abierta no lleva la clave: el JSON publicado no cambia');
+  const llena = toSection(row({ openSection: false, maximumEnrollment: 30, seatsAvailable: -1 })).section;
+  assert.deepEqual([llena.estado, llena.cupos], ['llena', 0]);
+});
+
+test('secciones cerradas: se suman a las abiertas sin duplicar NRC y entran a los cursos', () => {
+  const open = [row({ courseReferenceNumber: '1', openSection: true })];
+  const closed = [row({ courseReferenceNumber: '1', openSection: false, maximumEnrollment: 30, seatsAvailable: 0 }),
+    row({ courseReferenceNumber: '43', courseNumber: '0257', subject: '1AMS', courseTitle: 'Lectura', openSection: false, maximumEnrollment: 0, seatsAvailable: 0 })];
+  const { rows, closedCount } = combineListings(open, closed);
+  assert.equal(closedCount, 1, 'el NRC 1 ya venía abierto: manda la lista abierta');
+  const cursos = buildCourses(rows);
+  assert.equal(cursos['1AAD0170'].sections[0].estado, undefined);
+  assert.equal(cursos['1AMS0257'].sections[0].estado, 'sin_cupos');
+});
+
+test('descarga de cerradas: pide chk_open_only=false y la abierta no lo manda', async () => {
+  const urls = [];
+  const fake = async (url) => {
+    if (!url.includes('searchResults/searchResults')) return new Response('', { headers: { 'set-cookie': 'JSESSIONID=x; Path=/' } });
+    urls.push(url);
+    return Response.json({ success: true, totalCount: 1, data: [row({ courseReferenceNumber: String(urls.length) })] });
+  };
+  await fetchTerm('202701', fake);
+  await fetchTerm('202701', fake, { openOnly: false });
+  assert.equal(new URL(urls[0]).searchParams.has('chk_open_only'), false);
+  assert.equal(new URL(urls[1]).searchParams.get('chk_open_only'), 'false');
+});
+
+test('resumen: cuenta las cerradas leídas', () => {
+  const previous = { term: '202701', periodo: 'Verano 2027', actualizado: '2026-11-28T00:00:00.000Z', secciones: 1, cursos: { A: course('A', [section('1')]) } };
+  const next = { ...previous, secciones: 2, cursos: { A: course('A', [section('1'), section('2', { estado: 'llena', cupos: 0 })]) } };
+  assert.match(summarize(previous, next, { listed: 2, closed: 1 }), /Cerradas en Banner \(llenas o sin cupos\), con su horario: 1/);
 });

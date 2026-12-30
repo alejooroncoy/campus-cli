@@ -30,7 +30,7 @@
           {
             "@type": "HowToStep",
             "name": "Inicia sesión en tu campus",
-            "text": "Ejecuta npx campus-cli account login. Se abre el navegador con el SSO de Microsoft de UPC.",
+            "text": "Ejecuta npx campus-cli@3 login y autoriza tu cuenta Campus. Después inicia sesión en el navegador con tu cuenta universitaria.",
             "url": "https://campuscli.com/blackboard-mcp/cursor/#pasos"
           },
           {
@@ -88,7 +88,7 @@
             "name": "¿Necesito instalar algo además de Cursor?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando npx descarga el cliente; las consultas utilizan el relay y requieren el acceso y cupo de tu cuenta."
+              "text": "Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando npx descarga Campus CLI. Las consultas del servidor local son gratuitas y se ejecutan en tu equipo."
             }
           },
           {
@@ -134,7 +134,7 @@
           {
             "@type": "HowToStep",
             "name": "Inicia sesión en tu campus",
-            "text": "Ejecuta npx campus-cli account login. Se abre el navegador con el SSO de Microsoft de UPC.",
+            "text": "Ejecuta npx campus-cli@3 login y autoriza tu cuenta Campus. Después inicia sesión en el navegador con tu cuenta universitaria.",
             "url": "https://campuscli.com/blackboard-mcp/claude-code/#pasos"
           },
           {
@@ -192,7 +192,7 @@
             "name": "¿Necesito instalar algo además de Claude Code?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando npx descarga el cliente; las consultas utilizan el relay y requieren el acceso y cupo de tu cuenta."
+              "text": "Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando npx descarga Campus CLI. Las consultas del servidor local son gratuitas y se ejecutan en tu equipo."
             }
           },
           {
@@ -238,7 +238,7 @@
           {
             "@type": "HowToStep",
             "name": "Inicia sesión en tu campus",
-            "text": "Ejecuta npx campus-cli account login. Se abre el navegador con el SSO de Microsoft de UPC.",
+            "text": "Ejecuta npx campus-cli@3 login y autoriza tu cuenta Campus. Después inicia sesión en el navegador con tu cuenta universitaria.",
             "url": "https://campuscli.com/blackboard-mcp/claude-desktop/#pasos"
           },
           {
@@ -296,7 +296,7 @@
             "name": "¿Necesito instalar algo además de Claude Desktop?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando npx descarga el cliente; las consultas utilizan el relay y requieren el acceso y cupo de tu cuenta."
+              "text": "Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando npx descarga Campus CLI. Las consultas del servidor local son gratuitas y se ejecutan en tu equipo."
             }
           },
           {
@@ -342,7 +342,7 @@
           {
             "@type": "HowToStep",
             "name": "Inicia sesión en tu campus",
-            "text": "Ejecuta npx campus-cli account login. Se abre el navegador con el SSO de Microsoft de UPC.",
+            "text": "Ejecuta npx campus-cli@3 login y autoriza tu cuenta Campus. Después inicia sesión en el navegador con tu cuenta universitaria.",
             "url": "https://campuscli.com/blackboard-mcp/codex/#pasos"
           },
           {
@@ -400,7 +400,7 @@
             "name": "¿Necesito instalar algo además de OpenAI Codex CLI?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando npx descarga el cliente; las consultas utilizan el relay y requieren el acceso y cupo de tu cuenta."
+              "text": "Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando npx descarga Campus CLI. Las consultas del servidor local son gratuitas y se ejecutan en tu equipo."
             }
           },
           {
@@ -446,7 +446,7 @@
           {
             "@type": "HowToStep",
             "name": "Inicia sesión en tu campus",
-            "text": "Ejecuta npx campus-cli account login. Se abre el navegador con el SSO de Microsoft de UPC.",
+            "text": "Ejecuta npx campus-cli@3 login y autoriza tu cuenta Campus. Después inicia sesión en el navegador con tu cuenta universitaria.",
             "url": "https://campuscli.com/blackboard-mcp/github-copilot/#pasos"
           },
           {
@@ -504,7 +504,7 @@
             "name": "¿Necesito instalar algo además de GitHub Copilot en VS Code?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando npx descarga el cliente; las consultas utilizan el relay y requieren el acceso y cupo de tu cuenta."
+              "text": "Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando npx descarga Campus CLI. Las consultas del servidor local son gratuitas y se ejecutan en tu equipo."
             }
           },
           {
@@ -550,7 +550,7 @@
           {
             "@type": "HowToStep",
             "name": "Inicia sesión en tu campus",
-            "text": "Ejecuta npx campus-cli account login. Se abre el navegador con el SSO de Microsoft de UPC.",
+            "text": "Ejecuta npx campus-cli@3 login y autoriza tu cuenta Campus. Después inicia sesión en el navegador con tu cuenta universitaria.",
             "url": "https://campuscli.com/blackboard-mcp/windsurf/#pasos"
           },
           {
@@ -608,7 +608,7 @@
             "name": "¿Necesito instalar algo además de Windsurf?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando npx descarga el cliente; las consultas utilizan el relay y requieren el acceso y cupo de tu cuenta."
+              "text": "Necesitas Node.js 22.13 o superior, una cuenta Campus y una sesión UPC vigente. El comando npx descarga Campus CLI. Las consultas del servidor local son gratuitas y se ejecutan en tu equipo."
             }
           },
           {
@@ -680,18 +680,18 @@
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "¿Cuántos tipos de servidor MCP de Blackboard existen?",
+            "name": "¿Qué permisos exige cada servidor MCP para Blackboard?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Tres, más un homónimo. Los institucionales envuelven la API oficial y requieren credenciales OAuth2 del administrador del LMS. Los de estudiante usan la sesión del propio alumno. Los proyectos por universidad son conectores personales, normalmente sin mantenimiento. Y aparte está el patrón blackboard, una técnica de memoria compartida entre agentes que no tiene relación con Blackboard Learn."
+              "text": "El servidor oficial requiere activación por un administrador. Algunos conectores de terceros requieren credenciales de la API. Campus usa una conexión verificada con tu cuenta universitaria."
             }
           },
           {
             "@type": "Question",
-            "name": "¿Puede un estudiante usar un servidor MCP institucional de Blackboard?",
+            "name": "¿Puede un estudiante usar el servidor MCP oficial de Blackboard?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "En la práctica no. Requieren una developer key emitida por el administrador del LMS, con rol de docente o de sistema."
+              "text": "Blackboard ofrece su propio servidor MCP desde diciembre de 2026. Un administrador de tu universidad debe habilitarlo. Si lo habilita, puedes conectarte con tu cuenta institucional y usar las herramientas permitidas para estudiantes."
             }
           },
           {
@@ -707,15 +707,15 @@
             "name": "¿Cuál conviene para consultar mis notas y tareas?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Uno de estudiante, que autentique con tu propia sesión. Campus es la opción implementada para Blackboard UPC."
+              "text": "Si tu universidad habilitó el servidor oficial, puedes usarlo con tu cuenta institucional. Campus también consulta cursos, notas y tareas con una sesión de estudiante en las universidades compatibles."
             }
           },
           {
             "@type": "Question",
-            "name": "¿Qué pasa si mi universidad no está soportada?",
+            "name": "¿Cómo sé si Campus funciona con mi universidad?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Hoy solo Blackboard UPC está implementado. Canvas y Moodle están en el roadmap, y el repositorio acepta issues para coordinar soporte de otras universidades."
+              "text": "UPC está preconfigurada. Puedes revisar en el repositorio de Campus CLI cómo conectar otra instancia compatible de Blackboard Learn y qué tipos de acceso admite."
             }
           },
           {

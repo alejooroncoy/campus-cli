@@ -94,7 +94,7 @@ GET /learn/api/public/v1/courses/{courseId}/contents/{id}/attachments/{id}/downl
 
 ## Este repositorio es público
 
-El código de campus-cli es abierto a propósito. El material de negocio no.
+El código de campus-cli es público a propósito (licencia PolyForm Shield). El material de negocio no.
 
 **Nunca commitees** estrategia de SEO o distribución, análisis de competidores,
 textos de campaña, precios internos ni listas de contactos. Va en `marketing/`,

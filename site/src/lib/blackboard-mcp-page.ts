@@ -2,12 +2,12 @@ import rawBody from '../html/blackboard-mcp/index.html?raw';
 
 // Shared by the visible page, its Markdown version and FAQ structured data.
 export const blackboardMcpFaqs = [
-  {question:'¿Qué es Blackboard MCP?', answer:'Blackboard MCP es una conexión mediante Model Context Protocol que permite a un asistente compatible consultar cursos, tareas, fechas, notas, anuncios y materiales de Blackboard UPC con tu autorización.'},
-  {question:'¿Qué necesito para conectar Blackboard con mi IA?', answer:'Necesitas una cuenta de Campus, una sesión universitaria vigente y un asistente compatible con MCP. El acceso depende de las herramientas disponibles y del plan y cupo de tu cuenta. Los requisitos del asistente se consultan por separado.'},
-  {question:'¿Blackboard MCP es gratis con Campus?', answer:'Campus Free permite probar el conector con el cupo de tu cuenta. Consulta los planes vigentes para ampliar tu acceso. Instalar el cliente de terminal no elimina los requisitos: en la versión 3.x las consultas también pasan por el relay y conservan el control de plan y cupo de Campus.'},
+  {question:'¿Qué es Blackboard MCP?', answer:'Blackboard MCP conecta Blackboard Learn con un asistente mediante Model Context Protocol. Campus permite consultar cursos, tareas, fechas, notas, anuncios y materiales con tu sesión universitaria.'},
+  {question:'¿Qué necesito para conectar Blackboard con mi IA?', answer:'Necesitas una cuenta Campus, una sesión universitaria vigente y un asistente compatible. Para ejecutarlo en tu equipo, instala Node.js 22.13 o superior. Para conectarte al servidor remoto, comprueba que tu asistente admita MCP con OAuth.'},
+  {question:'¿Blackboard MCP es gratis con Campus?', answer:'El servidor MCP local es gratuito con una cuenta Campus y una sesión universitaria verificada. El servidor remoto incluye 10 consultas de prueba y después requiere Campus Plus.'},
   {question:'¿Puedo conectar ChatGPT, Claude o Gemini?', answer:'Puedes usar un asistente que admita la conexión MCP de Campus y su autorización. Elige su guía de configuración y comprueba los requisitos de su plan. En los clientes que lo admiten puedes usar el servidor remoto sin instalar la CLI.'},
   {question:'¿Qué hago si mi sesión universitaria caducó?', answer:'Vuelve a conectar tu cuenta universitaria desde Campus. Si usas la terminal, ejecuta campus login para renovar la sesión. Un error de sesión no se resuelve creando otra cuenta.'},
-  {question:'¿El conector envía tareas por mí?', answer:'El relay actual consulta Blackboard. Las entregas y los cambios de tus actividades se realizan en el Aula Virtual de tu universidad.'},
+  {question:'¿El conector remoto envía tareas por mí?', answer:'El servicio hospedado solo consulta Blackboard. En el modo local, una entrega o escritura sensible requiere tu confirmación directa y un cliente compatible con esa confirmación.'},
   {question:'¿Campus está afiliado a Blackboard o UPC?', answer:'Campus es un proyecto independiente y no está afiliado a Blackboard ni a UPC. El Aula Virtual y los sistemas de tu universidad siguen siendo las fuentes oficiales.'},
 ];
 

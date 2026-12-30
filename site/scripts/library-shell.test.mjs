@@ -24,9 +24,11 @@ test('public library shares the main website header and footer while keeping its
   assert.equal((html.match(/id="campus-content"/g) ?? []).length, 1);
   assert.equal((html.match(/<title>/g) ?? []).length, 1);
   assert.equal((html.match(/rel="canonical"/g) ?? []).length, 1);
+  // La portada trae su propia cabecera; la compartida se compara con la del blog.
   const homepage = await readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
-  assert.equal((homepage.match(/id="home-library-title"/g) ?? []).length, 1);
-  assert.equal(html.match(/<header class="shell site-header">[\s\S]*?<\/header>/)?.[0], homepage.match(/<header class="shell site-header">[\s\S]*?<\/header>/)?.[0]);
+  assert.match(homepage, /href="\/biblioteca\/"/);
+  const shared = await readFile(new URL('../dist/blog/index.html', import.meta.url), 'utf8');
+  assert.equal(html.match(/<header class="shell site-header">[\s\S]*?<\/header>/)?.[0], shared.match(/<header class="shell site-header">[\s\S]*?<\/header>/)?.[0]);
   assert.match(html, /href="\/biblioteca\/">Biblioteca/);
   assert.equal(response.headers.get('cache-control'), 'no-store');
 });

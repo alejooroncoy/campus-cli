@@ -1,3 +1,6 @@
+import { Agent } from 'node:https';
+import { publicLookup } from '../../../security/public-network.js';
+import { isBlackboardTenantHost } from '../universities.js';
 import axios, { AxiosInstance, AxiosError } from 'axios';
 import path from 'path';
 import { createHash } from 'node:crypto';
@@ -115,6 +118,9 @@ export type ClientOptions = {
 };
 
 export function createClient(session: Session, options: ClientOptions = {}): AxiosInstance {
+  if (session.userAgent !== undefined && (typeof session.userAgent !== 'string' || !/^[\x20-\x7e]{1,512}$/.test(session.userAgent))) {
+    throw new Error('Invalid university session user agent');
+  }
   // El origen sale de la sesión (validado con las reglas del catálogo) o, en sesiones viejas, del código.
   const connection = sessionConnection(session);
   const baseUrl = connection.origin;
@@ -126,10 +132,13 @@ export function createClient(session: Session, options: ClientOptions = {}): Axi
 
   const client = axios.create({
     baseURL: baseUrl,
+    ...(!connection.builtIn && !isBlackboardTenantHost(new URL(baseUrl).hostname)
+      ? { httpsAgent: new Agent({ lookup: publicLookup }), proxy: false as const } : {}),
     headers: {
       Cookie: cookieStr,
       Accept: 'application/json',
       'Content-Type': 'application/json',
+      ...(session.userAgent ? { 'User-Agent': session.userAgent } : {}),
       ...(session.xsrfToken ? { 'X-Blackboard-XSRF': session.xsrfToken } : {}),
     },
     withCredentials: true,

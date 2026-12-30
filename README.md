@@ -2,11 +2,11 @@
 
 [![npm version](https://img.shields.io/npm/v/campus-cli.svg)](https://www.npmjs.com/package/campus-cli)
 
-Conecta tu universidad con tu terminal o asistente de IA. **Campus local vuelve a ser gratuito y de código abierto.** Puedes ejecutarlo en tu PC con tu propia sesión universitaria, con cuenta Campus obligatoria y sesión sincronizada al vault, sin suscripción ni cupos de consultas locales de Campus.
+Conecta tu universidad con tu terminal o asistente de IA. **Campus local vuelve a ser gratuito y con el código disponible.** Puedes ejecutarlo en tu PC con tu propia sesión universitaria, con cuenta Campus obligatoria y sesión sincronizada al vault, sin suscripción ni cupos de consultas locales de Campus.
 
-Campus es una integración no oficial. Blackboard, UPC y UPN no patrocinan este proyecto. Canvas y Moodle siguen en el roadmap.
+Campus es una integración no oficial. Blackboard, UPC y UPN no patrocinan este proyecto. La primera integración con Moodle corresponde a UPB Virtual (Bolivia).
 
-**¿Tu universidad usa Blackboard y Campus todavía no funciona allí?** [Pide soporte con un issue](https://github.com/alejooroncoy/campus-cli/issues/new?template=university-support.yml): no necesitas programar. Si quieres ayudar a adaptarlo, [los PR también son bienvenidos](CONTRIBUTING.md).
+**¿Tu universidad usa Blackboard?** Puedes agregar su aula virtual desde [Campus](https://campuscli.com), también si tiene dominio propio. Si la conexión falla, [pide soporte con un issue](https://github.com/alejooroncoy/campus-cli/issues/new?template=university-support.yml). Si quieres ayudar a adaptarlo, [los PR también son bienvenidos](CONTRIBUTING.md).
 
 ## Local gratuito y Campus Plus
 
@@ -26,7 +26,7 @@ El modo local consulta directamente los sistemas universitarios. Campus no cobra
 Requiere Node.js 22.13 o superior y un navegador para el login universitario.
 
 ```bash
-npm install -g campus-cli@3.5.0
+npm install -g campus-cli@3.6.4
 campus login
 campus courses list --json
 ```
@@ -53,6 +53,45 @@ campus upn courses
 ```
 
 Las sesiones locales anteriores se pueden reutilizar mientras sean válidas. Si vencen, ejecuta `campus login` con tu universidad. Una sesión de otra universidad no autoriza consultar sus portales.
+
+## Conectar Moodle por URL
+
+### Desde ChatGPT, sin instalar la CLI
+
+Al conectar [Campus](https://campuscli.com/app/copilot/) desde ChatGPT, inicia sesión en Campus. Elige «¿No está tu institución?», pega el enlace público de entrada a Moodle (termina en `/login/index.php`) y selecciona tu país. Verifica el dominio y la ruta antes de iniciar sesión en el navegador temporal. Al terminar, vuelve a ChatGPT y pide tus cursos.
+
+Si ya usas Campus, pide agregar tu universidad con el enlace y el país. Para renovar el acceso, pide «Reconectar Moodle» y abre el enlace privado de Campus. Nunca escribas tu contraseña en el chat. El acceso desde ChatGPT dura hasta ocho horas. Tu universidad puede pedirte volver a entrar antes. Si ya hay otra universidad vinculada a tu cuenta, Campus conserva esa conexión.
+
+### Desde la terminal
+
+Usa el enlace público de acceso y el país de tu universidad en formato ISO de dos letras. Por ejemplo, para [UPB Virtual](https://www.upbvirtual.net/upbvirtual/login/index.php) en Bolivia puedes ejecutar lo siguiente con una versión del relay que admita el alta por URL.
+
+```bash
+campus login --university-url https://www.upbvirtual.net/upbvirtual/login/index.php --country BO
+campus whoami
+campus status
+campus courses list --json
+```
+
+Usa el campo `id` de uno de los cursos en los siguientes comandos.
+
+| CLI | Herramienta MCP | Resultado |
+| --- | --- | --- |
+| `campus whoami` | `moodle_whoami` | Identidad de Moodle |
+| `campus courses list` | `moodle_list_courses` | Cursos, fechas y progreso disponible |
+| `campus courses contents <id>` | `moodle_list_contents` | Secciones, actividades y enlaces publicados |
+| `campus assignments list <id>` | `moodle_list_assignments` | Tareas de tipo `assign`, fecha de entrega en UTC y estado |
+| `campus courses grades <id>` | `moodle_get_grades` | Notas, rango, peso, porcentaje y comentarios visibles |
+
+Para cursos puedes usar `--classification inprogress`, `past`, `future` o `all`. Si recibes `nextOffset`, sigue con `--offset` y ese valor hasta obtener `null`. Para consultar el servicio hospedado agrega `hosted` después de `campus`. Si cambias de universidad, reinicia el cliente MCP local para actualizar sus herramientas.
+
+Después de autenticar tu cuenta Campus, el relay busca el sitio en el catálogo o lo incorpora sin publicarlo. También puedes agregar la dirección desde «Agrega tu universidad». La CLI muestra el código asignado. Confirma que el dominio y la ruta son los que usas habitualmente y completa el acceso en el navegador.
+
+Moodle usa una ventana temporal. Con tu consentimiento, Campus transfiere solo la cookie de sesión de Moodle al vault y conserva una copia local ligada a tu cuenta y al relay. La sesión dura como máximo dos horas. Si Moodle la cierra antes, repite `campus login --university <código>`. Campus no guarda tu contraseña.
+
+Campus comprueba el sitio y la ruta de instalación. En ChatGPT también admite accesos institucionales compatibles mediante Microsoft, Google y proveedores configurados por Campus. Algunas universidades restringen el navegador remoto o personalizan sus informes y pueden requerir ajustes. Encontrar la página de acceso no demuestra que todas las consultas estén disponibles.
+
+La integración es de solo lectura. Permite identificar materiales por su enlace. La descarga de archivos, los intentos de cuestionarios y los envíos quedan fuera de esta versión. Las actividades de Turnitin y los cuestionarios pueden aparecer en los contenidos sin figurar en la tabla de tareas.
 
 ## CLI local
 
@@ -120,7 +159,11 @@ La analítica de uso se puede desactivar con `POSTHOG_DISABLED=1`. Registra nomb
 
 Queremos que Campus llegue a más universidades y países que usan Blackboard.
 
-- **Quiero usarlo:** [abre una solicitud de soporte](https://github.com/alejooroncoy/campus-cli/issues/new?template=university-support.yml) con el nombre de tu universidad, país, enlace público al aula virtual y lo que necesitas consultar o el error que encuentras. Puedes abrir el issue aunque todavía no hayas instalado Campus.
+Agrega la URL pública de tu aula en Campus y usa el código de universidad resultante con `campus login --university <código>`. Se admiten Blackboard Classic y Ultra, con usuario y contraseña, SAML o acceso oficial mediante navegador (incluido OAuth/OIDC). El relay comprueba la identidad antes de guardar la conexión. Los permisos de cursos, materiales, tareas y notas se comprueban al usar cada función.
+
+Algunas instituciones vinculan la sesión a una red, navegador o dispositivo administrado. Conservar el User-Agent puede ayudar, pero no elimina esas políticas: si Campus no puede verificar la sesión, el alta no se da por completada. Banner, Mi UPC, Mi Mundo UPN y grabaciones dependen de las integraciones disponibles para cada universidad.
+
+- **Necesito ayuda para conectarlo:** [abre una solicitud de soporte](https://github.com/alejooroncoy/campus-cli/issues/new?template=university-support.yml) con el nombre de tu universidad, país, enlace público al aula virtual y lo que necesitas consultar o el error que encuentras. Puedes abrir el issue aunque todavía no hayas instalado Campus.
 - **Quiero ayudar a adaptarlo:** [lee la guía para contribuir](CONTRIBUTING.md), haz un fork y envía un PR a `main` con el cambio, los pasos para comprobarlo y las pruebas que ejecutaste.
 
 No publiques contraseñas, cookies, tokens ni datos personales o académicos en issues, capturas o PR. La compatibilidad se confirma al probar cada universidad; pedir soporte o abrir un PR no la habilita automáticamente en el servicio de Campus.
@@ -136,4 +179,4 @@ npm pack --dry-run
 
 La distribución incluye los proveedores locales y el cliente opcional del relay. El backend hospedado mantiene sus dependencias de núcleo versionadas y sus controles de acceso independientes.
 
-Licencia ISC. Los términos del servicio hospedado son independientes de la licencia del código.
+Licencia [PolyForm Shield 1.0.0](LICENSE): puedes usar, modificar y compartir el código para cualquier fin que no sea ofrecer un producto que compita con Campus. Los nombres, logotipos y el personaje Campito tienen [todos los derechos reservados](TRADEMARKS.md). Las versiones hasta la 3.6.3 conservan la licencia ISC ([NOTICE.md](NOTICE.md)). Los términos del servicio hospedado son independientes de la licencia del código.

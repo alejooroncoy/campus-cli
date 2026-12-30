@@ -4,8 +4,9 @@ import { readFile } from 'node:fs/promises';
 const deployConfig = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
 const csp = deployConfig.headers.flatMap(rule => rule.headers).find(header => header.key === 'Content-Security-Policy').value;
 assert.match(csp, /connect-src[^;]*https:\/\/us\.i\.posthog\.com/);
-assert.deepEqual(deployConfig.rewrites.slice(0, 3), [
+assert.deepEqual(deployConfig.rewrites.slice(0, 4), [
   { source: '/c-events/static/:path(.*)', destination: 'https://us-assets.i.posthog.com/static/:path' },
+  { source: '/c-events/array/:token/config/', destination: 'https://us-assets.i.posthog.com/array/:token/config' },
   { source: '/c-events/array/:path(.*)', destination: 'https://us-assets.i.posthog.com/array/:path' },
   { source: '/c-events/:path(.*)', destination: 'https://us.i.posthog.com/:path' },
 ]);
@@ -34,7 +35,7 @@ assert.deepEqual(safeAnalyticsProperties({ client_shell: 'android_app' }), { cli
 assert.deepEqual(safeAnalyticsProperties({ client_shell: 'Samsung SM-A515F' }), {});
 const webBundle = await build({ entryPoints: ['src/scripts/web-analytics.ts'], bundle: true, format: 'esm', write: false });
 const { metaCampaign, engageCampaign, partnerCampaign, partnerUniversity, safeWebProperties, webPageProperties, ScrollDepth } = await import(`data:text/javascript;base64,${Buffer.from(webBundle.outputFiles[0].text).toString('base64')}`);
-for (const [slug, family] of [['promedio-ponderado','tool_average'],['citar-tesis-apa-7','tool_thesis'],['citar-figura-apa-7','tool_figure'],['estudiar-pdf','tool_study'],['cursos-verano-electivos','tool_courses'],['formato-apa-7','tool_apa_format'],['normas-apa-7ma-edicion','tool_apa_rules']]) {
+for (const [slug, family] of [['promedio-ponderado','tool_average'],['promedio-ponderado/utp','tool_average'],['promedio-ponderado/upn','tool_average'],['promedio-ponderado/cientifica','tool_average'],['promedio-ponderado/continental','tool_average'],['promedio-ponderado/usil','tool_average'],['promedio-ponderado/usmp','tool_average'],['promedio-ponderado/upao','tool_average'],['promedio-ponderado/unsa','tool_average'],['promedio-ponderado/upsjb','tool_average'],['promedio-ponderado/unicesar','tool_average'],['citar-tesis-apa-7','tool_thesis'],['citar-figura-apa-7','tool_figure'],['estudiar-pdf','tool_study'],['cursos-verano-electivos','tool_courses'],['formato-apa-7','tool_apa_format'],['normas-apa-7ma-edicion','tool_apa_rules']]) {
   const path = `/herramientas/${slug}/`;
   assert.equal(analyticsPage(path + '?email=private@example.test#private'), family);
   const view = webPageProperties(path, 'https://campuscli.com', '', 390);
@@ -42,7 +43,39 @@ for (const [slug, family] of [['promedio-ponderado','tool_average'],['citar-tesi
   assert.equal(view.$current_url, 'https://campuscli.com' + path);
   assert.deepEqual(safeAnalyticsProperties({ tool: family === 'tool_average' ? 'average' : 'private', page: family, grade: 18, credits: 4, course: 'Private course', result: 16 }), { ...(family === 'tool_average' ? {tool:'average'} : {}), page: family });
 }
-assert.equal(analyticsPage('/herramientas/private-slug/'), 'other');
+for (const [input, path, page] of [
+  ['/herramientas/private-slug/', '/herramientas/:tool/', 'tool_other'],
+  ['/sorteos/?utm_source=private', '/sorteos/', 'review_raffle'],
+  ['/sorteos/bases/', '/sorteos/bases/', 'review_raffle'],
+  ['/upc/verano-2027/', '/upc/verano-2027/', 'verano'],
+  ['/upc/verano-2027/epe/', '/upc/verano-2027/epe/', 'verano'],
+  ['/upc/verano-2027/matricula/', '/upc/verano-2027/matricula/', 'verano'],
+  ['/upc/verano-2027/private-slug/?code=private', '/upc/verano-2027/:carrera/', 'verano'],
+  ['/ucal/', '/upc-compra-ucal/', 'ucal'],
+  ['/ucal/avisos/', '/ucal/avisos/', 'ucal_announcements'],
+  ['/reclamos/', '/reclamos/', 'complaints'],
+  ['/cancelaciones-y-devoluciones/', '/cancelaciones-y-devoluciones/', 'refunds'],
+  ['/app/clases/private-id/?code=private', '/app/clases/', 'classes_app'],
+  ['/app/novedades/', '/app/novedades/', 'updates_app'],
+  ['/app/review/', '/app/asistente/', 'assistant'],
+  ['/app/resenas/', '/app/resenas/', 'campus_reviews'],
+  ['/app/private-route/private-id/', '/app/:other/', 'app_other'],
+  ['/application/private-id/', '/:other/', 'other'],
+]) {
+  const properties = webPageProperties(input, 'https://campuscli.com', '', 390);
+  assert.equal(properties.$pathname, path, input);
+  assert.equal(properties.$current_url, 'https://campuscli.com' + path, input);
+  assert.equal(analyticsPage(input), page, input);
+  assert.deepEqual(safeAnalyticsProperties({ page, target: page }), { page, target: page });
+  assert.deepEqual(safeWebProperties({ ...properties, $prev_pageview_pathname: path }), {
+    ...properties, $prev_pageview_pathname: path,
+  });
+}
+assert.deepEqual(safeWebProperties({
+  $current_url: 'https://campuscli.com/app/clases/private-id/',
+  $pathname: '/app/clases/private-id/',
+  $prev_pageview_pathname: '/upc/verano-2027/private-slug/',
+}), {});
 assert.deepEqual(safeAnalyticsProperties({ tool: 'average', calculation_mode: 'percentages', invalid_reason: 'percent_sum', grade: 18 }), { tool: 'average', calculation_mode: 'percentages', invalid_reason: 'percent_sum' });
 assert.deepEqual(safeAnalyticsProperties({ invalid_reason: 'Curso privado 17.5' }), {}, 'a free-text reason never leaves the browser');
 assert.deepEqual(safeWebProperties({
@@ -164,7 +197,7 @@ for (const [path, page] of [
   ['/biblioteca/', 'library'], ['/biblioteca/trabajo-privado/', 'library_item'],
   ['/app/biblioteca/', 'library_app'], ['/opiniones-campus/', 'campus_reviews'],
   ['/about/', 'about'], ['/contacto/', 'contact'], ['/terminos/', 'terms'],
-  ['/no-afiliacion/', 'independence'], ['/app/asistente?code=private', 'assistant'],
+  ['/no-afiliacion/', 'independence'], ['/empezar/', 'start'], ['/app/asistente?code=private', 'assistant'],
 ]) {
   assert.equal(analyticsPage(path), page, path);
   assert.deepEqual(safeAnalyticsProperties({ page, target: page, url: path }), { page, target: page });

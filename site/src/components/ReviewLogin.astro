@@ -1,0 +1,32 @@
+<dialog class="review-login" data-raffle-auth-dialog aria-labelledby="review-login-title" aria-describedby="review-login-description">
+  <button type="button" class="review-login__close" data-raffle-auth-close aria-label="Cerrar acceso con Google"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+  <h2 id="review-login-title">Tu experiencia ayuda a elegir mejor.</h2>
+  <p id="review-login-description">Entra gratis para escribir tu reseña.<br/>Tu nombre no se publica.</p>
+  <p>Si participas en el sorteo, usamos tu cuenta para registrar tus oportunidades y contactarte si ganas.</p>
+  <p class="review-login__status" data-raffle-auth-status role="status" hidden></p>
+  <button type="button" class="review-login__google" data-raffle-auth-continue>
+    <svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#4285f4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.9h11a9.4 9.4 0 0 1-4.1 6.2v5h6.7c3.9-3.6 6-8.8 6-15z"/><path fill="#34a853" d="M24 44c5.5 0 10.2-1.8 13.6-4.5l-6.7-5c-1.8 1.2-4.1 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.5H5.7v5.2A20 20 0 0 0 24 44z"/><path fill="#fbbc05" d="M12.6 27.9a12 12 0 0 1 0-7.8v-5.2H5.7a20 20 0 0 0 0 18.2z"/><path fill="#ea4335" d="M24 11.6c3 0 5.7 1 7.8 3l5.8-5.8A19.4 19.4 0 0 0 24 4 20 20 0 0 0 5.7 14.9l6.9 5.2c1.6-4.9 6.1-8.5 11.4-8.5z"/></svg>
+    <span data-raffle-auth-label>Continuar con Google</span>
+  </button>
+  <p class="review-login__legal">Tu cuenta Campus es gratis. Al continuar, aceptas los <a href="/terminos/" target="_blank" rel="noopener noreferrer">términos</a> y la <a href="/privacidad/" target="_blank" rel="noopener noreferrer">política de privacidad</a>.</p>
+</dialog>
+<style is:global>
+ body:has(.review-login[open]){overflow:hidden}
+ .review-login{box-sizing:border-box;width:calc(100% - 32px);max-width:480px;max-height:calc(100dvh - 32px);margin:auto;padding:48px 28px 28px;border:0;border-radius:16px;background:#f4f8f8;color:#102e3d;box-shadow:0 24px 64px #0003;overflow:auto;scrollbar-color:#91adbb #f4f8f8;scrollbar-width:thin}
+ .review-login:not([open]),.review-login [hidden]{display:none!important}
+ .review-login::backdrop{background:#102e3d80}
+ .review-login::selection,.review-login ::selection{background:#caeaf3;color:#102e3d}
+ .review-login :focus-visible{outline:2px solid #176c9d;outline-offset:3px}
+ .review-login h2{margin:0 0 16px;padding-right:8px;font-size:clamp(1.5rem,5vw,1.75rem);line-height:1.15;letter-spacing:-.03em;text-wrap:balance}
+ .review-login p{margin:0 0 24px;color:#526e7b;font-size:1rem;line-height:1.5}
+ .review-login__close{position:absolute;top:8px;right:8px;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:#526e7b;cursor:pointer}
+ .review-login__close:hover{background:#e5eff2}
+ .review-login__google{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:52px;padding:14px 16px;box-sizing:border-box;border:1px solid #ccdce2;border-radius:12px;background:#fff;color:#102e3d;font:inherit;font-weight:650;font-size:1rem;line-height:1.4;cursor:pointer}
+ .review-login__google svg{flex-shrink:0}
+ .review-login__google:hover{background:#edf3f5}
+ .review-login__google:disabled{opacity:.65;cursor:progress}
+ .review-login .review-login__legal{margin:16px 0 0;text-align:center;font-size:.78rem}
+ .review-login__legal a{text-decoration:underline;text-underline-offset:3px}
+ .review-login .review-login__status{font-size:.875rem}
+ @media(max-width:360px){.review-login{padding-inline:20px}}
+</style>

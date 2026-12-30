@@ -5,7 +5,6 @@ const requests = new Map<number, Promise<Opinion>>();
 const queue: (() => void)[] = [];
 let running = 0;
 const advance = () => { while (running < 4 && queue.length) queue.shift()!(); };
-const nodes = (id: number) => document.querySelectorAll<HTMLDetailsElement>(`[data-profesor-id="${id}"]`);
 const make = (tag: string, className: string, content = '') => { const element = document.createElement(tag); element.className = className; element.textContent = content; return element; };
 const formatScore = (value: number) => new Intl.NumberFormat('es-PE', { maximumFractionDigits: 1 }).format(value);
 function dateLabel(value: string) {
@@ -52,7 +51,18 @@ function render(node: HTMLDetailsElement, opinion: Opinion) {
 
 function load(node: HTMLDetailsElement) {
   const id = Number(node.dataset.profesorId);
-  if (!Number.isSafeInteger(id) || id < 1) return;
+  if (!Number.isSafeInteger(id) || id < 1 || node.dataset.opinionesEstado === 'loading' || node.dataset.opinionesEstado === 'ready') return;
+  if (!node.querySelector('[data-profesor-fuentes]')) {
+    const template = document.querySelector<HTMLTemplateElement>('[data-verano-opiniones]');
+    const container = node.querySelector('.v-profesor-contenido');
+    if (!template || !container) return;
+    container.prepend(template.content.cloneNode(true));
+  }
+  node.dataset.opinionesEstado = 'loading';
+  node.setAttribute('aria-busy', 'true');
+  node.querySelector<HTMLElement>('[data-profesor-resumen]')!.textContent = 'Consultando opiniones…';
+  node.querySelector<HTMLButtonElement>('[data-profesor-reintentar]')!.hidden = true;
+  node.querySelector<HTMLElement>('[data-profesor-estado]')!.textContent = '';
   if (!requests.has(id)) {
     const pending = new Promise<Opinion>((resolve, reject) => {
       queue.push(() => {
@@ -64,30 +74,32 @@ function load(node: HTMLDetailsElement) {
       advance();
     });
     requests.set(id, pending);
-    nodes(id).forEach(element => {
-      element.setAttribute('aria-busy', 'true');
-      const summary = element.querySelector<HTMLElement>('[data-profesor-resumen]'); if (summary) summary.textContent = 'Consultando opiniones…';
-      element.querySelector<HTMLButtonElement>('[data-profesor-reintentar]')!.hidden = true;
-      element.querySelector<HTMLElement>('[data-profesor-estado]')!.textContent = '';
-    });
-    void pending.then(opinion => nodes(id).forEach(element => { render(element, opinion); element.removeAttribute('aria-busy'); }), () => {
-      requests.delete(id);
-      nodes(id).forEach(element => {
-        element.removeAttribute('aria-busy');
-        element.querySelector<HTMLElement>('[data-profesor-resumen]')!.textContent = 'Opiniones temporalmente no disponibles';
-        element.querySelector<HTMLElement>('[data-profesor-estado]')!.textContent = 'No pudimos consultar las opiniones. Puedes volver a cargar o abrir la ficha del profesor.';
-        element.querySelector<HTMLButtonElement>('[data-profesor-reintentar]')!.hidden = false;
-      });
-    });
   }
+  const pending = requests.get(id)!;
+  void pending.then(opinion => {
+    render(node, opinion);
+    node.dataset.opinionesEstado = 'ready';
+    node.removeAttribute('aria-busy');
+  }, () => {
+    // Several panels can share the same request. A late rejection must not
+    // evict a newer retry, and opening another course must reuse cached data.
+    if (requests.get(id) === pending) requests.delete(id);
+    node.dataset.opinionesEstado = 'error';
+    node.removeAttribute('aria-busy');
+    node.querySelector<HTMLElement>('[data-profesor-resumen]')!.textContent = 'Opiniones temporalmente no disponibles';
+    node.querySelector<HTMLElement>('[data-profesor-estado]')!.textContent = 'No pudimos consultar las opiniones. Puedes volver a cargar o abrir la ficha del profesor.';
+    node.querySelector<HTMLButtonElement>('[data-profesor-reintentar]')!.hidden = false;
+  });
 }
 document.addEventListener('toggle', event => {
   const target = event.target;
   if (!(target instanceof HTMLDetailsElement) || !target.open) return;
   if (target.matches('[data-profesor-id]')) load(target);
-  else if (target.matches('[data-curso]')) target.querySelectorAll<HTMLDetailsElement>('[data-profesor-id]').forEach(load);
 }, true);
-document.querySelectorAll<HTMLDetailsElement>('[data-curso][open] [data-profesor-id]').forEach(load);
-document.querySelectorAll<HTMLButtonElement>('[data-profesor-reintentar]').forEach(button => button.addEventListener('click', () => {
-  const parent = button.closest<HTMLDetailsElement>('[data-profesor-id]'); if (parent) load(parent);
-}));
+document.querySelectorAll<HTMLDetailsElement>('[data-profesor-id][open]').forEach(load);
+document.addEventListener('click', event => {
+  if (!(event.target instanceof Element)) return;
+  const button = event.target.closest('[data-profesor-reintentar]');
+  const parent = button?.closest<HTMLDetailsElement>('[data-profesor-id]');
+  if (parent) load(parent);
+});

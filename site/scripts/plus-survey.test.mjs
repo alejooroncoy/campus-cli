@@ -74,3 +74,10 @@ const feedbackSent = {...completed,$survey_id:feedbackId};
 assert.deepEqual(safe('survey sent',feedbackSent),feedbackSent);
 for (const event of ['survey shown','survey sent','survey dismissed']) assert.deepEqual(person(event,{...feedbackSent}),{},`${event} no marca a la persona`);
 console.log('plus-survey: ok');
+
+// Native review feedback uses the same strict event boundary and remembers an actual display.
+const {REVIEW_FEEDBACK_SURVEY_ID:reviewId,REVIEW_FEEDBACK_SEEN_PROPERTY:seenProperty}=await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
+assert.deepEqual(safe('survey sent',{...completed,$survey_id:reviewId}),{...completed,$survey_id:reviewId});
+assert.equal(person('survey shown',{$survey_id:reviewId,$survey_iteration:null})[seenProperty],true);
+assert.equal(person('survey dismissed',{$survey_id:reviewId,$survey_iteration:null})[`$survey_dismissed/${reviewId}`],true);
+assert.deepEqual(safe('survey shown',{$survey_id:'unknown',$survey_iteration:null}),{});

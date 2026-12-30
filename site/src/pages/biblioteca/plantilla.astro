@@ -16,7 +16,32 @@ import Icon from '../../components/LucideIcon.astro';
     </div>
     <div class="lib-navigation-status lib-navigation-quiet" data-library-navigation-status role="status" aria-live="polite" aria-atomic="true"><span data-library-navigation-message></span><button class="lib-button lib-secondary" type="button" data-library-navigation-retry hidden>Reintentar</button></div>
     <div class="lib-container" id="contenido" set:html="__CAMPUS_LIBRARY_BODY__" />
+    <aside class="lib-ask-card" aria-labelledby="lib-ask-title">
+      <div class="lib-ask-card__copy">
+        <p class="lib-ask-card__eyebrow">¿Usas este material para un trabajo?</p>
+        <h2 id="lib-ask-title">Resuélvelo en un clic con Campus</h2>
+      </div>
+      <div class="lib-ask-card__actions">
+        <a class="lib-ask-link" href="/app/asistente/?pregunta=%C2%BFC%C3%B3mo%20citar%20una%20fuente%20en%20APA%207%3F" rel="nofollow">
+          <span>¿Cómo citar esta fuente en APA 7?</span>
+          <Icon name="arrow-right" size={16} />
+        </a>
+        <a class="lib-ask-link" href="/app/asistente/?pregunta=Expl%C3%ADcame%20las%20ideas%20clave%20de%20este%20tema%20para%20estudiar" rel="nofollow">
+          <span>Explicarme las ideas clave de este tema</span>
+          <Icon name="arrow-right" size={16} />
+        </a>
+      </div>
+    </aside>
     <p class="lib-site-disclaimer">Materiales compartidos por estudiantes. <a href="/privacidad/#biblioteca">Cómo se publican los aportes</a> · <a href="mailto:info@campuscli.com">Reportar un material</a></p>
   </main>
+  <style>
+    .lib-ask-card{margin:28px 0 18px;padding:18px 20px;border:1px solid #d2e1e7;border-radius:14px;background:#f5fbfd;display:grid;gap:14px}
+    .lib-ask-card__eyebrow{margin:0;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:#08718e}
+    .lib-ask-card h2{margin:4px 0 0;font-size:20px;line-height:1.25;color:#102a3a}
+    .lib-ask-card__actions{display:grid;gap:8px}
+    .lib-ask-link{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:10px 14px;border:1px solid #b8d4df;border-radius:10px;background:#fff;color:#102a3a;font-size:14px;font-weight:600;text-decoration:none}
+    .lib-ask-link:hover{border-color:#087fa4;background:#e2f6fb}
+    @media(min-width:720px){.lib-ask-card__actions{grid-template-columns:1fr 1fr}}
+  </style>
   <script src="../../scripts/library-public.ts"></script>
 </Base>

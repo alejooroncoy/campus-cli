@@ -99,14 +99,17 @@ try{
       if(path==='/api/app/correction-preferences')return route.fulfill({json:{authenticated,enabled:false}});
       return route.fulfill({json:{}});
     });
-    await screen.goto(base+'/app/perfil/',{waitUntil:'networkidle'});
-    await screen.locator('[data-app-profile-guest]').waitFor({state:'visible'});
+    // Toda la app es con cuenta: sin sesión, el perfil lleva al alta y no guarda ninguna elección.
+    await screen.goto(base+'/app/perfil/');
+    await screen.waitForURL(url=>url.pathname==='/empezar/');
+    await screen.waitForLoadState('networkidle');
     assert.equal(await screen.locator('[data-marketing-consent],[data-marketing-choice]').count(),0);
-    assert.equal(await screen.getByRole('switch',{name:'Medición de anuncios'}).count(),0);
-    assert.equal(writes.length,0);assert.equal(await screen.locator('[data-app-login]').isEnabled(),true);
+    assert.equal(await screen.getByRole('switch',{name:'Ayudar a medir nuestros anuncios'}).count(),0);
+    assert.equal(writes.length,0);
     authenticated=true;
-    await screen.reload({waitUntil:'networkidle'});
-    const control=screen.getByRole('switch',{name:'Medición de anuncios'}),card=screen.locator('#privacidad');
+    // El ajuste vive en «Más opciones», que se abre al llegar por su enlace.
+    await screen.goto(base+'/app/perfil/#privacidad',{waitUntil:'networkidle'});
+    const control=screen.getByRole('switch',{name:'Ayudar a medir nuestros anuncios'}),card=screen.locator('#privacidad');
     await control.waitFor({state:'visible'});await screen.waitForFunction(()=>!document.querySelector('#privacidad input').disabled);
     assert.equal(await control.isChecked(),true);
     await control.uncheck();await card.getByRole('status').filter({hasText:'Medición desactivada.'}).waitFor();
@@ -118,7 +121,8 @@ try{
     await screen.reload({waitUntil:'networkidle'});
     await screen.waitForFunction(()=>!document.querySelector('#privacidad input').disabled);
     assert.equal(await control.isChecked(),false);assert.equal(preference.enabled,false);
-    failSave=true;await control.check();await card.getByRole('status').filter({hasText:'No pudimos guardar'}).waitFor();
+    // The failed save restores the unchecked state, sometimes before Playwright finishes the click.
+    failSave=true;await control.click();await card.getByRole('status').filter({hasText:'No pudimos guardar'}).waitFor();
     assert.equal(await control.isChecked(),false);assert.equal(preference.enabled,false);
     failSave=false;await control.check();await card.getByRole('status').filter({hasText:'Medición activada.'}).waitFor();
     await control.uncheck();await card.getByRole('status').filter({hasText:'Medición desactivada.'}).waitFor();

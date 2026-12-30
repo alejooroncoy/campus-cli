@@ -34,6 +34,8 @@ summary:
 ---
 ChatGPT y Claude son muy buenos leyendo un PDF que ya está sobre la mesa. El problema nunca fue la IA: fue todo lo que haces antes de poder subir ese PDF. Buscar en qué curso está, en qué carpeta, descargarlo, confirmar que es la versión correcta y recién ahí empezar a preguntar. Esta guía compara ese camino con uno donde tu asistente entra directo a Blackboard por ti.
 
+![Campito uniendo un enchufe con su conector](/assets/blog/campito-connection.webp)
+
 ## El método manual: seis pasos antes de la primera pregunta
 
 Así se ve, paso a paso, pedirle a una IA que te ayude con un archivo que vive en Blackboard cuando la IA no tiene acceso al Aula Virtual:
@@ -53,14 +55,9 @@ Un trabajo final típico no es un solo documento. Suele tener enunciado, rúbric
 
 El resultado no es que la IA se equivoque: es que responde bien a una pregunta incompleta, porque nunca vio la mitad del material.
 
-1. Buscar el curso en Blackboard
-2. Ubicar la carpeta correcta
-3. Descargar el archivo
-4. Confirmar que es la versión vigente
-5. Subirlo a ChatGPT o Claude
-6. Recién preguntar
+Con Campus conectado, le dices al agente qué curso y qué entregable, y él busca, descarga y compara lo necesario. La primera vez te pide permiso:
 
-1. Le dices al agente qué curso y qué entregable, y él busca, descarga y compara todo lo necesario por ti
+![Claude pidiendo permiso para usar la herramienta de tareas de Campus, con los botones Decline, Always allow y Allow once](/assets/blog/claude/04-permiso.webp)
 
 ## Caso práctico: pedirle una revisión exhaustiva de tu proyecto
 
@@ -87,3 +84,5 @@ La diferencia entre los dos caminos no es la capacidad de la IA para leer y comp
 
 Hay dos formas de usarlo, según dónde trabajes: desde tu asistente, con [el servidor Blackboard MCP para conectar el Aula Virtual con tu IA](https://campuscli.com/blackboard-mcp/); o desde la terminal, con [Blackboard CLI para consultar cursos, tareas y notas por comandos](https://campuscli.com/blackboard-cli/).
 
+
+![Claude mostrando la semana preparada por Campus, con los datos personales borrosos](/assets/blog/claude/05-respuesta.webp)

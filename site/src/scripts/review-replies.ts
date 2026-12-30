@@ -99,7 +99,7 @@ function bindThread(thread:HTMLDetailsElement){
    const response=await fetch('/api/app/session/',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(10000)});
    if(!response.ok)throw new Error();const session=await response.json();composer.replaceChildren();
    if(!session.authenticated){
-    const a=node('a','Entrar para responder','prof-public__text-button');a.href=`/api/app/auth/start?return=${encodeURIComponent(`${location.pathname}#review-${id}`)}`;
+    const a=node('a','Entrar para responder','prof-public__text-button');a.href=`/login/?return=${encodeURIComponent(`${location.pathname}#review-${id}`)}`;
     composer.append(node('p','Lee libremente. Para responder, entra con tu cuenta Campus.','prof-public__help'),a);return;
    }
    const university=profileUniversity();

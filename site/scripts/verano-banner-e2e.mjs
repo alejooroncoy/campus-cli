@@ -1,4 +1,4 @@
-// Banner de reserva en las páginas de verano: las tres variantes del ángulo y el destino del botón.
+// Banner de verano: variantes, orden móvil y medición de la vista y del clic.
 // Corre contra el sitio construido (`npm run build`). Ninguna petición sale a internet.
 import {createServer} from 'node:http';
 import {readFile, stat} from 'node:fs/promises';
@@ -20,29 +20,61 @@ const server = createServer(async (req, res) => {
 await new Promise(done => server.listen(0, '127.0.0.1', done));
 const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({headless:true});
-const ganchos = {
-  control: ['«Esto entra en el parcial». ¿Lo escuchaste?', '¿Qué dijo el profe que entra en el parcial?'],
-  materiales: ['Deja de buscar qué subirle a tu IA.', 'Explícame lo que toca esta semana.'],
-  entregas: ['¿Qué tienes que entregar esta semana?', '¿Qué me falta entregar?'],
-};
+const eventosBoton = () => JSON.parse(sessionStorage.getItem('campus-analytics-debug') ?? '[]')
+  .filter(item => item.properties.location === 'verano_banner');
 try {
   for (const [ruta, programa] of [['/upc/verano-2027/', 'pregrado'], ['/upc/verano-2027/epe/', 'epe']]) {
-    for (const [variante, [texto, pregunta]] of Object.entries(ganchos)) {
-      const context = await browser.newContext({viewport:{width:390, height:844}, serviceWorkers:'block'});
+    for (const width of [320,390,1280]) {
+      // En 390 la pantalla es baja para que el botón empiece fuera de ella y se pueda medir cuándo entra.
+      const context = await browser.newContext({viewport:{width,height:width === 390 ? 600 : 844}, serviceWorkers:'block'});
       const page = await context.newPage(), errores = [];
       page.on('pageerror', error => errores.push(error.message));
       await page.route(url => !url.href.startsWith(base), route => route.abort());
-      await page.goto(`${base}${ruta}?variante=${variante}`);
-      const titulo = page.locator('[data-reserva-gancho]');
-      await titulo.scrollIntoViewIfNeeded();
-      await page.waitForFunction(esperado => document.querySelector('[data-reserva-gancho]')?.textContent?.trim() === esperado, texto);
-      assert.equal((await page.locator('[data-reserva-pregunta]').textContent()).trim(), pregunta);
-      assert.match(await page.locator('[data-reserva-boton]').getAttribute('href'), new RegExp(`^/app/plus/\\?reservar=${programa}&`));
+      await page.goto(`${base}${ruta}`);
+      const boton = page.locator('[data-reserva-boton]');
+      assert.equal(await boton.innerText(), 'Probar un mes gratis');
+      assert.match(await page.locator('[data-reserva-gancho]').innerText(), /aprobar tu próximo ciclo[\s\S]*junto a Campito/);
+      assert.equal(await page.locator('.v-demo-yo').innerText(), 'Ayúdame con mi proyecto final');
+      assert.equal(await page.locator('[data-reserva] a, [data-reserva] button').count(), 1);
+      assert.match(await page.locator('[data-reserva-boton]').getAttribute('href'), /^\/empezar\/\?utm_source=/);
+      const layout = await boton.evaluate(element => {
+        const bounds = element.getBoundingClientRect();
+        const example = document.querySelector('.v-demo').getBoundingClientRect();
+        return { height:bounds.height, fits:bounds.right <= innerWidth,
+          exampleHidden:example.height === 0, exampleBeside:example.left >= bounds.right && example.right <= innerWidth };
+      });
+      assert.ok(layout.height >= 48 && layout.fits, JSON.stringify(layout));
+      if (width < 861) {
+        // En el celular solo quedan la promesa, una línea, el botón y la nota del mes gratis.
+        assert.ok(layout.exampleHidden, JSON.stringify(layout));
+        assert.equal(await page.locator('[data-reserva-cuerpo]').innerText(), 'Campito conecta tus tareas, notas y clases con tu IA.');
+        assert.ok(await page.locator('[data-reserva-nota]').isVisible());
+      } else assert.ok(layout.exampleBeside, JSON.stringify(layout));
+
+      if (width === 390) {
+        // Diez píxeles del botón no cuentan como una vista, aunque se deje ahí.
+        await boton.evaluate(element => window.scrollBy({top:element.getBoundingClientRect().top - innerHeight + 10, behavior:'instant'}));
+        await page.waitForTimeout(1000);
+        assert.deepEqual(await page.evaluate(eventosBoton), []);
+        await boton.scrollIntoViewIfNeeded();
+        await page.waitForFunction(() => JSON.parse(sessionStorage.getItem('campus-analytics-debug') ?? '[]')
+          .some(item => item.event === 'campus_cta_viewed' && item.properties.location === 'verano_banner'));
+      }
+
+      // Keep the current document to check event order and deduplication after a real click.
+      await boton.evaluate(element => element.addEventListener('click', event => event.preventDefault(), {once:true}));
+      await boton.click();
+      assert.deepEqual((await page.evaluate(eventosBoton)).map(({event, properties}) => [
+        event, properties.verano_program, properties.target,
+      ]), [
+        ['campus_cta_viewed', programa, 'start'],
+        ['campus_cta_clicked', programa, 'start'],
+      ]);
       assert.deepEqual(errores, []);
       await context.close();
     }
   }
-  console.log('verano-banner-e2e: 3 ángulos en Pregrado y EPE, OK');
+  console.log('verano-banner-e2e: oferta gratuita, diseño móvil y vista → clic en Pregrado y EPE, OK');
 } finally {
   await browser.close();
   server.close();

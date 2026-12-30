@@ -1,5 +1,4 @@
-import { analyticsPage, analyticsUniversity } from './analytics-contract.ts';
-import { PROFESSOR_UNIVERSITY_SLUGS } from '../lib/professor-universities.mjs';
+import { analyticsPath, isAnalyticsPath } from './analytics-contract.ts';
 
 export const webEvents = new Set(['$pageview', '$pageleave', '$web_vitals']);
 const scrollFields = ['last_scroll', 'max_scroll', 'last_content', 'max_content'];
@@ -61,27 +60,6 @@ function whatsappCampaign(search: string): Record<string, string> {
   });
   return matches && !query.has('utm_content') ? whatsappCampaignLabels : {};
 }
-// These are route families, never user-provided paths, slugs or conversation IDs.
-const paths: Record<string, string> = {
-  tools: '/herramientas/', tool_average: '/herramientas/promedio-ponderado/',
-  tool_thesis: '/herramientas/citar-tesis-apa-7/', tool_figure: '/herramientas/citar-figura-apa-7/',
-  tool_study: '/herramientas/estudiar-pdf/', tool_courses: '/herramientas/cursos-verano-electivos/',
-  tool_apa_format: '/herramientas/formato-apa-7/', tool_apa_rules: '/herramientas/normas-apa-7ma-edicion/',
-  home: '/', ucal: '/upc-compra-ucal/', app: '/app/', assistant: '/app/asistente/', connect: '/app/copilot/',
-  profile: '/app/perfil/', plus: '/app/plus/', turnitin_app: '/app/turnitin/',
-  turnitin: '/turnitin/', campito: '/campito/', professors: '/profes/', professor_directory: '/profes/upc/',
-  professor_profile: '/profes/upc/:professor/', professor_review_form: '/profes/upc/:professor/escribir/',
-  professor_review_link: '/profes/resena/', professor_reviews: '/profes/resenas/', library: '/biblioteca/', library_item: '/biblioteca/:item/',
-  library_app: '/app/biblioteca/', campus_reviews: '/opiniones-campus/', cli: '/campus-cli/',
-  blackboard_upc: '/blackboard-upc/', chatgpt: '/blackboard-chatgpt/', terminal: '/blackboard-cli/',
-  mcp: '/blackboard-mcp/', blog: '/blog/', privacy: '/privacidad/', about: '/about/',
-  contact: '/contacto/', terms: '/terminos/', independence: '/no-afiliacion/', shared_class: '/clase/:token/', other: '/:other/',
-};
-// Las fichas de profesores llevan la universidad (familia cerrada) en la ruta; la UPC conserva /profes/upc/.
-const professorFamilies = ['professor_directory', 'professor_profile', 'professor_review_form'];
-const professorPath = (page: string, university: string) => paths[page].replace('/profes/upc/', `/profes/${university}/`);
-const validPaths = new Set([...Object.values(paths), ...PROFESSOR_UNIVERSITY_SLUGS.flatMap(university => professorFamilies.map(page => professorPath(page, university)))]);
-const validPath = (value: unknown) => typeof value === 'string' && validPaths.has(value);
 const origin = (value: unknown): string | undefined => {
   if (typeof value !== 'string') return;
   try { const url = new URL(value); if (url.protocol === 'https:' || url.protocol === 'http:') return url.origin; } catch { /* Optional. */ }
@@ -105,7 +83,7 @@ export function safeWebProperties(input: Record<string, unknown>): Record<string
     Object.assign(safe, whatsappCampaignLabels);
   }
   const base = origin(input.$current_url);
-  if (base && validPath(input.$pathname)) {
+  if (base && isAnalyticsPath(input.$pathname)) {
     safe.$current_url = base + input.$pathname;
     safe.$pathname = input.$pathname;
     safe.$host = new URL(base).host;
@@ -129,7 +107,7 @@ export function safeWebProperties(input: Record<string, unknown>): Record<string
     const key = `$web_vitals_${name}_value`, value = input[key];
     if (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value < 900_000) safe[key] = value;
   }
-  if (validPath(input.$prev_pageview_pathname)) safe.$prev_pageview_pathname = input.$prev_pageview_pathname;
+  if (isAnalyticsPath(input.$prev_pageview_pathname)) safe.$prev_pageview_pathname = input.$prev_pageview_pathname;
   if (typeof input.$prev_pageview_duration === 'number' && Number.isFinite(input.$prev_pageview_duration)
     && input.$prev_pageview_duration >= 0) safe.$prev_pageview_duration = Math.min(input.$prev_pageview_duration, 86400);
   return safe;
@@ -168,9 +146,7 @@ export class ScrollDepth {
 }
 
 export function webPageProperties(pathname: string, siteOrigin: string, referrer: string, width: number, search = '') {
-  const page = analyticsPage(pathname), university = analyticsUniversity(pathname);
-  const path = university && professorFamilies.includes(page) ? professorPath(page, university) : paths[page] ?? paths.other;
-  return safeWebProperties({ $current_url: siteOrigin, $pathname: path,
+  return safeWebProperties({ $current_url: siteOrigin, $pathname: analyticsPath(pathname),
     $referrer: referrer || '$direct', $device_type: width < 761 ? 'Mobile' : width < 1200 ? 'Tablet' : 'Desktop',
     ...marketingCampaign(search), ...engageCampaign(search), ...whatsappCampaign(search), ...partnerCampaign(search) });
 }

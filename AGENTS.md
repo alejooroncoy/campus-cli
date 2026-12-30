@@ -17,7 +17,7 @@
 
 El procedimiento detallado está en `docs/site-production.md`, documento local que no se versiona.
 
-This CLI/MCP server gives agents direct access to a student's university campus systems. Today only Blackboard Learn (UPC Aula Virtual) is implemented — all its tools use the `blackboard_` prefix. Use it to help students check their courses, assignments, grades, and download materials — all without opening a browser. (Future: `canvas_*`, `moodle_*` for other universities — not implemented yet.)
+This CLI/MCP server gives agents direct access to a student's university campus systems. Blackboard Learn uses `blackboard_*`. Compatible Moodle sites use read-only `moodle_*` tools.
 
 ## Campus local gratuito y Campus Plus hospedado (3.3+)
 
@@ -25,7 +25,7 @@ This CLI/MCP server gives agents direct access to a student's university campus 
 
 Los comandos `campus …` y `campus mcp` ejecutan las consultas en la PC gratuitamente, con identidad Campus autenticada y conexión verificada en el vault. La verificación de cuenta y la sincronización no consumen consultas hospedadas. La renovación desde CLI usa el navegador de la PC y actualiza el vault y la copia local.
 
-`campus hosted …`, `campus hosted mcp` y el endpoint remoto usan la misma autorización y sesión del vault; activar Plus no exige reconectar la universidad. Las consultas hospedadas tienen 10 consultas gratuitas de prueba y luego requieren Plus. No se cambia automáticamente de modo ante errores. Las confirmaciones de entregas y escrituras sensibles siguen siendo obligatorias en local; el relay actual solo lee Blackboard.
+`campus hosted …`, `campus hosted mcp` y el endpoint remoto usan la misma autorización y sesión del vault; activar Plus no exige reconectar la universidad. Las consultas hospedadas tienen 10 consultas gratuitas de prueba y luego requieren Plus. No se cambia automáticamente de modo ante errores. Las confirmaciones de entregas y escrituras sensibles siguen siendo obligatorias en local; el relay ofrece lecturas de Blackboard y Moodle.
 
 ## Setup
 
@@ -40,7 +40,13 @@ If you get `Not authenticated`, ask the user to run `campus login`.
 
 The read-only `campus_apa7_guidance` tool is the exception to the Blackboard-session requirement: hosts may expose it to an authenticated, entitled Campus account without a current Blackboard session. Its host-provided authorization check must still fail closed.
 
-## Primary workflow
+## Moodle por catálogo
+
+En el MCP remoto usa `campus_add_university` con el enlace público de Moodle y el país indicado por el estudiante. Para reconectar usa `campus_connect_moodle` o entrega el enlace privado de Campus devuelto por la consulta. Nunca pidas contraseñas, cookies ni códigos en el chat.
+
+En el equipo local usa `campus login --university-url <URL de login> --country <país ISO de dos letras>` o el código devuelto por el catálogo con `campus login --university <código>`. Verifica con `moodle_whoami`. Con `moodle_list_courses`, sigue `nextOffset` hasta `null`. Usa el ID numérico como cadena en `moodle_list_contents`, `moodle_list_assignments` y `moodle_get_grades`. La tabla de tareas solo cubre módulos `assign`. Relaciona `assignmentId` con el ID de tarea al informar la fecha junto con la nota y su rango. Las fechas son UTC. Un guion no demuestra un cero y un enlace no demuestra que se leyó el archivo. La conexión es de solo lectura y requiere volver a iniciar sesión al vencer.
+
+## Primary workflow (Blackboard)
 
 ```
 1. blackboard_list_courses                           → find the relevant courseId

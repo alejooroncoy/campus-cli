@@ -1,0 +1,23 @@
+---
+// Los avisos de verano juntos y plegados: lo importante se lee en el título y el
+// primer curso queda más arriba en el celular. El texto completo sigue en el HTML.
+import VeranoAvisoExplora from './VeranoAvisoExplora.astro';
+import VeranoAvisoModalidad from './VeranoAvisoModalidad.astro';
+import type { Curso, ProgramaReferencia } from '../lib/verano';
+interface Props { cursos: Curso[]; programa?: ProgramaReferencia }
+const { cursos, programa = 'pregrado' } = Astro.props;
+---
+<details class="v-avisos">
+  <summary>
+    <span class="v-aviso-i" aria-hidden="true">!</span>
+    <span><strong>La UPC anunció clases remotas.</strong> Lee los avisos antes de matricularte</span>
+  </summary>
+  <div class="v-avisos-lista">
+    <VeranoAvisoModalidad />
+    <VeranoAvisoExplora cursos={cursos} programa={programa} />
+    <aside class="v-franja-aviso" aria-label="Antes de matricularte">
+      <span class="v-aviso-i" aria-hidden="true">!</span>
+      <p><strong>Antes de matricularte:</strong> <slot /></p>
+    </aside>
+  </div>
+</details>

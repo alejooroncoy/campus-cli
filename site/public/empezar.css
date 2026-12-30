@@ -1,0 +1,64 @@
+/* /empezar: alta en tres pantallas, una columna. Usa los tokens de styles.css. */
+body.site-compact { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+body.site-compact > .site-header, body.site-compact > .site-compact-footer { box-sizing: border-box; flex-shrink: 0; align-self: center; }
+body.site-compact > main { flex: 1 0 auto; }
+
+.st { box-sizing: border-box; width: 100%; max-width: 560px; margin: 0 auto; padding: 16px 20px 48px; color: var(--ink); }
+.st [hidden] { display: none; }
+.st-steps { display: flex; gap: 8px; margin: 0 0 32px; padding: 0; list-style: none; }
+.st-steps li { flex: 1; padding-top: 12px; border-top: 4px solid var(--line); color: var(--muted); font-size: 15px; font-weight: 700; }
+.st-steps .done { border-color: var(--sky); }
+.st-steps [aria-current] { border-color: var(--sky); color: var(--ink); }
+.st h1 { margin: 0; color: var(--ink); font-size: clamp(28px, 6vw, 38px); line-height: 1.1; letter-spacing: -1px; text-wrap: balance; }
+.st h1:focus { outline: 0; }
+.st-campito { display: block; width: 112px; height: 112px; margin: 0 0 12px -8px; object-fit: contain; }
+.st-lead { margin: 12px 0 0; color: var(--muted); font-size: 18px; line-height: 1.5; text-wrap: pretty; }
+.st-webview { margin: 16px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--paper); border: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
+.st-button { display: flex; align-items: center; justify-content: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 58px; margin-top: 26px; padding: 14px 20px; border-radius: 16px; background: var(--night); color: #fff; font-size: 19px; font-weight: 700; text-align: center; text-decoration: none; box-shadow: 0 14px 28px -14px rgba(17, 38, 51, .7); }
+.st-button:hover { background: #1d3d50; }
+.st-button svg { flex: none; }
+.st-back { margin: 14px 0 0; font-size: 16px; text-align: center; }
+.st-back a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.st-note { margin: 12px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; text-align: center; }
+.st-note a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.st-nav { display: flex; justify-content: space-between; gap: 16px; margin-top: 14px; }
+.st-quiet { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 16px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.st-quiet:hover { color: var(--ink); text-decoration: underline; }
+.st-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 24px; }
+.st-pick button { display: grid; justify-items: center; gap: 10px; padding: 24px 8px 20px; border: 1.5px solid var(--line); border-radius: 20px; background: var(--paper); color: var(--ink); font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
+.st-pick button:hover, .st-pick [aria-pressed="true"] { border-color: var(--sky); }
+.st-pick [aria-pressed="true"] { box-shadow: 0 0 0 4px rgba(23, 182, 231, .22); }
+.st-pick img { width: 34px; height: 34px; object-fit: contain; }
+.st-card { margin-top: 26px; padding: 18px; border: 1px solid var(--line); border-radius: 20px; background: var(--paper); }
+.st-card ol { display: grid; gap: 10px; margin: 0; padding-left: 22px; line-height: 1.5; }
+.st-card ol:not(:empty) + .st-copy { margin-top: 16px; }
+.st-copy { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; border-radius: 14px; background: var(--canvas); }
+.st-copy span { flex: 1; overflow-wrap: anywhere; font-size: 15px; line-height: 1.4; }
+.st-copy button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.st-video { display: block; width: 100%; height: auto; margin-top: 26px; border-radius: 20px; background: var(--night); }
+.st-video[hidden] { display: none; }
+.st-free { margin: 16px 0 0; font-weight: 700; }
+.st-phone { margin-top: 20px; padding: 16px 20px; border-radius: 16px; background: var(--sky-pale); line-height: 1.5; }
+.st-phone p { margin: 0; }
+.st-phone a, .st-phone button { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.st-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 420px) { .st-steps li { font-size: 13px; } }
+body.site-compact .site-header__actions { grid-column: -2; justify-self: end; margin-left: auto; }
+
+.st-codigo{margin:14px 0 0;text-align:center}
+.st-codigo[hidden]{display:none}
+.st-codigo summary{min-height:44px;line-height:44px;cursor:pointer;font-weight:600;text-decoration:underline}
+.st-codigo form{display:flex;gap:8px}
+.st-codigo form[hidden]{display:none}
+.st-codigo input{flex:1;min-width:0;min-height:48px;padding:0 14px;border:2px solid #c9d8e6;border-radius:14px;font:inherit}
+.st-codigo button{min-height:48px;padding:0 18px;border:0;border-radius:14px;background:#ffcc33;color:#06283a;font:inherit;font-weight:700;cursor:pointer}
+
+/* Campito acompaña los tres pasos: el dibujo fijo ocupa el mismo sitio que el 3D. */
+.st-buddy { position: relative; width: 150px; height: 150px; margin: -14px auto 4px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.st-buddy .st-campito { box-sizing: border-box; width: 150px; height: 150px; margin: 0; padding: 19px; }
+.st-buddy canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+/* La entrada en video: tapa la página desde el primer dibujo y se desvanece al terminar. */
+.st-entrada { position: fixed; inset: 0; z-index: 100; background: #031323; transition: opacity .45s ease; }
+.st-entrada.off { opacity: 0; pointer-events: none; }
+.st-entrada video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.st-entrada button { position: absolute; top: 14px; right: 14px; min-height: 44px; padding: 4px 18px; border: 0; border-radius: 99px; background: rgba(255, 255, 255, .12); color: #fff; font: 700 14px "Campus Sans", system-ui, sans-serif; cursor: pointer; }

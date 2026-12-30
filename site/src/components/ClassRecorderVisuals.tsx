@@ -33,20 +33,20 @@ export function LevelBars({ level, active, bars = 28 }: { level: number; active:
   </span>;
 }
 
-const STEPS: { key: string; label: string }[] = [
-  { key: 'upload', label: 'Audio en tu cuenta' },
+const STEPS: { key: string; label: string; active?: string }[] = [
+  { key: 'upload', label: 'Audio en tu cuenta', active: 'Subiendo el audio' },
   { key: 'transcribe', label: 'Transcribiendo en español' },
   { key: 'ready', label: 'Texto listo para repasar' },
 ];
-/** Progreso de una clase después de grabar, derivado solo de su estado. */
+/** Progreso mientras algo está pasando de verdad: se sube el audio o se transcribe. Un borrador quieto no es progreso. */
 export function TranscriptionSteps({ status }: { status?: string }) {
-  const at = status === 'ready' ? 3 : status === 'processing' ? 1 : status === 'queued' ? 1 : status === 'draft' ? 0 : -1;
+  const at = status === 'ready' ? 3 : status === 'processing' ? 1 : status === 'queued' ? 1 : status === 'uploading' ? 0 : -1;
   if (at < 0 || at >= 3) return null;
   return <div className="classes-steps" role="status" aria-label="Progreso de la transcripción">
-    <img src="/assets/campu/campu-body-v3-192.webp" width="40" height="40" alt="" aria-hidden="true" />
+    <img src="/assets/campu/campu-wave-v2-96.webp" width="40" height="40" alt="" aria-hidden="true" />
     <ol>
       {STEPS.map((step, i) => <li key={step.key} data-state={i < at ? 'done' : i === at ? 'current' : 'next'}>
-        <span aria-hidden="true" />{step.label}{i === at && status === 'queued' ? ' · en cola' : ''}
+        <span aria-hidden="true" />{i === at ? step.active ?? step.label : step.label}{i === at && status === 'queued' ? ' · en cola' : ''}
       </li>)}
     </ol>
   </div>;
@@ -103,7 +103,7 @@ export function SignedOutClasses({ message }: { message?: string }) {
       <ul className="classes-signedout__benefits">
         {SIGNED_OUT_BENEFITS.map(b => <li key={b.icon}><span className="classes-signedout__icon"><BenefitIcon name={b.icon} /></span><span><strong>{b.title}</strong><small>{b.text}</small></span></li>)}
       </ul>
-      <div className="classes-signedout__cta-bar"><a className="app-button classes-signedout__cta" href="/api/app/auth/start?return=/app/clases/" aria-busy={opening} data-opening={opening} onClick={() => setOpening(true)}>{opening ? <><span className="classes-signedout__spinner" aria-hidden="true" />Abriendo inicio de sesión…</> : 'Iniciar sesión'}</a></div>
+      <div className="classes-signedout__cta-bar"><a className="app-button classes-signedout__cta" href="/login/?return=/app/clases/" aria-busy={opening} data-opening={opening} onClick={() => setOpening(true)}>{opening ? <><span className="classes-signedout__spinner" aria-hidden="true" />Abriendo inicio de sesión…</> : 'Iniciar sesión'}</a></div>
     </div>
   </section>;
 }

@@ -2,7 +2,7 @@ import { analyticsHeaders, track } from './analytics';
 import type { CampusSession } from './campus-session';
 
 // `coverage` lo decide el backend (GET /api/app/universities): hay datos verificados de profesores y cursos.
-export type UniversityChoice = { id: number | null; name: string; shortName: string | null; coverage?: boolean };
+export type UniversityChoice = { id: number | null; name: string; shortName: string | null; country?: string; coverage?: boolean };
 export const GUEST_UNIVERSITY_KEY = 'campus-university-choice-v1';
 let memoryChoice: UniversityChoice | null = null;
 let choicesRequest: Promise<UniversityChoice[]> | undefined;
@@ -16,14 +16,17 @@ function validChoice(value: unknown): value is UniversityChoice {
     && (item.shortName === null || (typeof item.shortName === 'string' && item.shortName.length <= 100))
     && (item.coverage === undefined || (typeof item.coverage === 'boolean' && item.id !== null));
 }
-export function declaredUniversity(value: unknown): UniversityChoice | null {
+export function declaredUniversity(value: unknown, country?: string): UniversityChoice | null {
   if (typeof value !== 'string') return null;
   const name = value.trim().replace(/\s+/g, ' ');
+  const cleanCountry = typeof country === 'string' && /^[A-Z]{2}$/.test(country) ? country : undefined;
   return name.length >= 2 && name.length <= 160 && /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’()&/-]+$/u.test(name)
-    ? {id:null,name,shortName:null} : null;
+    ? {id:null,name,shortName:null,...(cleanCountry?{country:cleanCountry}:{})} : null;
 }
 export function universitySelectionPayload(choice: UniversityChoice) {
-  return choice.id === null ? {universityName:choice.name} : {universityId:choice.id};
+  return choice.id === null
+    ? {universityName:choice.name,...(choice.country?{country:choice.country}:{})}
+    : {universityId:choice.id};
 }
 export function readGuestUniversity(): UniversityChoice | null {
   try {

@@ -1,10 +1,11 @@
-import {removePushDevice} from './proactive-device';
+import { logout } from './logout';
 import { analyticsHeaders, track } from './analytics';
 import { universitySetupHref, universityDoneHref } from "./university-onboarding";
 import { readGuestUniversity, declaredUniversity, universityLabel, universitySearchMatches, universitySelectionPayload, type UniversityChoice } from './guest-university';
 import { renderProfileAccount } from "./profile-account";
 import { renderCopilotAccount } from "./copilot-account";
 import {connectorLoginHref} from './assistant-handoff';
+import { plusReturnPath, requestedProgram } from './plus-reservation';
 import {markGuestDraftHandoff} from "./conversation-drafts";
 import { watchLiveCampusSession } from "./live-session";
 import { watchSessionChanges } from "./session-sync";
@@ -142,7 +143,8 @@ function applyAccountUI(profile: UIProfileCache | null): void {
     if (menuLogout) menuLogout.hidden = true;
     if (menuLogin) {
       menuLogin.hidden = false;
-      menuLogin.setAttribute("href", `/api/app/auth/start?return=${encodeURIComponent(location.pathname)}`);
+      const back = location.pathname === '/app/plus/' ? plusReturnPath(requestedProgram(location.search)) : location.pathname;
+      menuLogin.setAttribute("href", `/login/?return=${encodeURIComponent(back)}`);
     }
 
 
@@ -180,9 +182,15 @@ async function loadUniversities(optionsEl: HTMLDataListElement | null) {
 const mobileKeyboardViewport = createKeyboardViewportState();
 let stopMobileKeyboard: (() => void) | undefined;
 
-let stopSessionDisplay: (() => void) | undefined;
+let activeBody: HTMLElement | undefined;
+let pageListeners: AbortController | undefined;
 function initPage() {
-  stopSessionDisplay?.();
+  // Both the regular load fallback and Astro can initialize the same document.
+  if (activeBody === document.body) return;
+  activeBody = document.body;
+  pageListeners?.abort();
+  pageListeners = new AbortController();
+  const { signal } = pageListeners;
   stopMobileKeyboard?.();
   stopMobileKeyboard = watchMobileKeyboard(mobileKeyboardViewport);
   updateNavHighlights();
@@ -225,14 +233,22 @@ function initPage() {
     if (profileAuthenticated) profileAuthenticated.hidden = true;
     if (universityInput && !universityInput.value && selected) universityInput.value = universityLabel(selected);
     const declared = document.querySelector<HTMLInputElement>('[data-app-university-not-listed]');
+    const countryWrap = document.querySelector<HTMLElement>('[data-app-university-country-wrap]');
+    const countrySelect = document.querySelector<HTMLSelectElement>('[data-app-university-country]');
     if (declared && selected) declared.checked = selected.id === null;
+    if (countrySelect && selected?.country) countrySelect.value = selected.country === 'PE' ? 'PE' : 'ZZ';
+    if (countryWrap && declared) countryWrap.hidden = !declared.checked;
+    if (declared && countryWrap && !declared.dataset.countryBound) {
+      declared.dataset.countryBound = 'true';
+      declared.addEventListener('change', () => { countryWrap.hidden = !declared.checked; });
+    }
     if (selected) setUniversityStatus('Conservamos tu elección. Guarda para continuar.');
     if (!universityChoices.length && universitiesLoading) universitiesLoading.hidden = false;
     void loadUniversities(universityOptions).then(() => { if (universitiesLoading) universitiesLoading.hidden = true; })
       .catch(error => { if (universitiesLoading) universitiesLoading.hidden = true; setUniversityStatus(error.message); });
   }
 
-  const loginUrl = location.pathname==='/app/copilot/'?connectorLoginHref(location.search):`/api/app/auth/start?return=${encodeURIComponent(location.pathname)}`;
+  const loginUrl = location.pathname==='/app/copilot/'?connectorLoginHref(location.search):`/login/?return=${encodeURIComponent(location.pathname)}`;
   if (login) login.href = loginUrl;
 
   const renderSession = (value: CampusSession) => {
@@ -240,7 +256,7 @@ function initPage() {
     renderCopilotAccount(copilotAccount, value);
     renderProfileAccount(profileAccount, value);
     if (profileError) profileError.hidden = true;
-    if (value.authenticated && !value.universityConfirmed && !["/app/perfil/", "/app/turnitin/", "/app/asistente/", "/app/profes/"].includes(location.pathname) && !/^\/app\/(?:asistente|profes)\/c\//.test(location.pathname)) {
+    if (value.authenticated && !value.universityConfirmed && !["/app/perfil/", "/app/copilot/", "/app/turnitin/", "/app/asistente/", "/app/profes/"].includes(location.pathname) && !/^\/app\/(?:asistente|profes)\/c\//.test(location.pathname)) {
       location.assign(universitySetupHref(location.pathname, location.search));
       return;
     }
@@ -325,12 +341,22 @@ function initPage() {
     }
 
     if (profileGuest && new URLSearchParams(location.search).get("login") === "error") {
-      say("No se pudo completar el inicio de sesión. Inténtalo de nuevo.");
+      const reason = new URLSearchParams(location.search).get("reason");
+      const inApp = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Snapchat|TikTok|BytedanceWebview|musical_ly|Twitter|LinkedInApp/i.test(navigator.userAgent);
+      const hint = inApp ? " Si abriste este enlace desde Facebook o Instagram, ábrelo en Chrome o Safari." : "";
+      if (reason === "missing_cookie") {
+        say(`Tu navegador no conservó la sesión al volver de Google. Revisa que las cookies estén activas e inténtalo de nuevo.${hint}`);
+      } else if (reason === "state_invalid") {
+        say(`El intento de inicio de sesión caducó o ya fue usado. Pulsa el botón de arriba para volver a entrar.${hint}`);
+      } else if (reason === "provider_denied") {
+        say("Cancelaste el inicio de sesión. Puedes volver a intentarlo cuando quieras.");
+      } else {
+        say(`No se pudo completar el inicio de sesión. Inténtalo de nuevo.${hint}`);
+      }
     }
   };
   const updated = (event: Event) => renderSession((event as CustomEvent<CampusSession>).detail);
-  window.addEventListener("campus:session-updated", updated);
-  stopSessionDisplay = () => window.removeEventListener("campus:session-updated", updated);
+  window.addEventListener("campus:session-updated", updated, { signal });
   const showSessionError = () => {
     const preview = readUICache();
     if (preview?.authenticated) applyAccountUI({ ...preview, accessUnavailable: true, remaining: undefined });
@@ -392,7 +418,8 @@ function initPage() {
     if (universityForm.dataset.saving === 'true') return;
     const matches = universitySearchMatches(universityChoices, universityInput?.value ?? '');
     const declared = document.querySelector<HTMLInputElement>('[data-app-university-not-listed]')?.checked;
-    const choice = declared ? declaredUniversity(universityInput?.value) : matches[0];
+    const declaredCountry = document.querySelector<HTMLSelectElement>('[data-app-university-country]')?.value;
+    const choice = declared ? declaredUniversity(universityInput?.value, declaredCountry) : matches[0];
     if (!choice || !declared && matches.length !== 1) {
       setUniversityStatus(matches.length > 1 ? 'UP identifica a dos universidades. Elige Universidad de Palermo (Argentina) o Universidad del Pacífico (Perú).' : "Elige una universidad de las sugerencias.");
       universityInput?.focus();
@@ -443,7 +470,7 @@ function initPage() {
         userMenu.hidden = true;
         userTrigger.setAttribute("aria-expanded", "false");
       }
-    });
+    }, { signal });
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !userMenu.hidden) {
@@ -451,19 +478,13 @@ function initPage() {
         userTrigger.setAttribute("aria-expanded", "false");
         userTrigger.focus();
       }
-    });
+    }, { signal });
   }
 
   document.querySelectorAll<HTMLElement>("[data-app-logout], [data-app-sidebar-logout]").forEach(btn => {
     btn.addEventListener("click", async () => {
       try {
-        await removePushDevice();
-        const response = await fetch("/api/app/logout", { method: "POST", headers: analyticsHeaders() });
-        if (!response.ok) throw new Error();
-        track('campus_logout_completed');
-        clearCampusSession();
-        writeUICache(null);
-        location.assign("/app/");
+        await logout();
       } catch {
         say("No pudimos cerrar la sesión. Inténtalo otra vez.");
       }
@@ -491,14 +512,22 @@ function initPage() {
   document.querySelectorAll<HTMLAnchorElement>("[data-copy-connector-url]").forEach(link => link.addEventListener("click", () => {
     const url = link.dataset.copyConnectorUrl;
     if (!url) return;
-    const copyStatus = link.closest(".app-connector-card")?.querySelector<HTMLElement>("[data-copy-status]");
+    const card = link.closest(".app-connector-card");
+    const copyStatus = card?.querySelector<HTMLElement>("[data-connector-action-status]");
     const announceCopy = (message: string) => { if (copyStatus) copyStatus.textContent = message; else say(message); };
+    const copyFailed = () => {
+      track('campus_flow_failed', { step: 'connector', error_kind: 'clipboard' });
+      const instructions = card?.querySelector<HTMLDetailsElement>('.connector-instructions');
+      if (instructions) instructions.open = true;
+      announceCopy("No pudimos copiar la URL. Usa el botón Copiar que aparece abajo.");
+    };
     try {
-      void navigator.clipboard.writeText(url)
-        .then(() => announceCopy("URL de Campus copiada. En Gemini, abre Apps personalizadas y pégala."))
-        .catch(() => announceCopy("No se pudo copiar la URL. Usa el botón Copiar del paso 2 antes de pegarla en Gemini."));
+      void navigator.clipboard.writeText(url).then(() => {
+        track('campus_connector_copied', { copy_kind: 'url' });
+        announceCopy("URL de Campus copiada. Pégala al añadir el conector.");
+      }).catch(copyFailed);
     } catch {
-      announceCopy("No se pudo copiar la URL. Usa el botón Copiar del paso 2 antes de pegarla en Gemini.");
+      copyFailed();
     }
   }));
 }
@@ -611,5 +640,21 @@ document.addEventListener('click',event=>{
   const link=event.target instanceof Element ? event.target.closest('a[href]') as HTMLAnchorElement|null : null;
   if(!link)return;
   const url=new URL(link.href,location.href);
-  if(url.origin===location.origin && url.pathname==='/api/app/auth/start')markGuestDraftHandoff();
+  if(url.origin===location.origin && url.pathname==='/login/')markGuestDraftHandoff();
 },true);
+
+// «Regresar» vuelve a la pantalla anterior de la app. Si se entró directo, el enlace lleva al inicio.
+// En captura, para llegar antes que la navegación de Astro.
+document.addEventListener("click", event => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (!(event.target instanceof Element) || !event.target.closest("[data-app-back]")) return;
+  const navigation = (window as { navigation?: { currentEntry: { index: number } | null; entries(): { url: string | null }[] } }).navigation;
+  const previous = navigation?.currentEntry
+    ? navigation.entries()[navigation.currentEntry.index - 1]?.url
+    : history.length > 1 ? document.referrer : null;
+  if (!previous) return;
+  const url = new URL(previous, window.location.href);
+  if (url.origin !== window.location.origin || !url.pathname.startsWith("/app/")) return;
+  event.preventDefault();
+  history.back();
+}, true);

@@ -1,40 +1,28 @@
-export type PlusPricing = { monthlyPriceCents?: number; firstMonthCents?: number; promo?: { endsAt?: string } };
-
-export const formatSoles = (cents: number) => `S/${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
-const money = formatSoles;
-
-/** Milisegundos hasta el fin de la oferta para setTimeout, o null si pasan de 2^31-1 ms (unos 24 días):
- *  más allá, setTimeout se dispararía al instante. */
-export function msUntilPromoEnd(endsAt: string | undefined, now = Date.now()): number | null {
-  const left = Date.parse(endsAt ?? '') - now;
-  return Number.isFinite(left) && left <= 2 ** 31 - 1 ? Math.max(0, left) : null;
+export type PlusCurrency = 'PEN' | 'USD';
+export type PlusPricing = {
+  currency?: PlusCurrency;
+  monthlyPriceCents?: number; firstMonthCents?: number; founderPriceCents?: number;
+  founders?: { limit: number; taken: number; available: boolean };
+  manualActivation?: boolean; trialDays?: number; promo?: { endsAt?: string };
+};
+export const formatMoney = (cents: number, currency: PlusCurrency = 'PEN') =>
+  `${currency === 'USD' ? 'US$' : 'S/'}${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
+export const formatSoles = (cents: number) => formatMoney(cents, 'PEN');
+export function priceCopy(config: PlusPricing): string | null {
+  const amount = config.firstMonthCents;
+  const currency = config.currency ?? 'PEN';
+  if (!Number.isSafeInteger(amount) || amount! <= 0) return null;
+  if (config.manualActivation === false && amount! < (config.monthlyPriceCents ?? amount!)) {
+    return `${formatMoney(amount!, currency)} por tu orden pendiente; luego ${formatMoney(config.monthlyPriceCents!, currency)} por mes`;
+  }
+  const founder = currency !== 'USD' && amount! < (config.monthlyPriceCents ?? amount!);
+  return `${formatMoney(amount!, currency)} por mes${founder ? ' · Precio fundador' : ''}`;
 }
-
-/** El precio lo decide el servidor que cobra; sin respuesta o fuera de la oferta queda el texto de S/10. */
-export function priceCopy(config: PlusPricing, now = Date.now()): string | null {
-  const monthly = config.monthlyPriceCents, first = config.firstMonthCents, ends = Date.parse(config.promo?.endsAt ?? '');
-  if (!Number.isSafeInteger(monthly) || !Number.isSafeInteger(first) || !(first! > 0 && first! < monthly!) || !(ends > now)) return null;
-  // endsAt es la medianoche de Lima: el último día de la oferta es el anterior.
-  const lastDay = new Date(ends - 1).toLocaleDateString('es-PE', { day: 'numeric', month: 'long', timeZone: 'America/Lima' });
-  return `${money(first!)} tu primer mes (oferta hasta el ${lastDay}), luego ${money(monthly!)} al mes`;
-}
-
-const timers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
-/** Pone el precio en cada [data-plus-price]. La oferta es solo para la primera activación; si la página
- *  sigue abierta al terminar, vuelve sola al texto normal para no anunciar S/5 mientras el cobro es S/10. */
-export function showPlusPrice(root: HTMLElement, config: PlusPricing, firstMonth: boolean, now = Date.now()): void {
-  const offer = firstMonth ? priceCopy(config, now) : null;
-  clearTimeout(timers.get(root)); timers.delete(root);
+/** El monto de la cuenta viene del servidor y se vuelve a comprobar antes de abrir el pago. */
+export function showPlusPrice(root: HTMLElement, config: PlusPricing, _firstMonth = true): void {
+  const copy = priceCopy(config);
   root.querySelectorAll<HTMLElement>('[data-plus-price]').forEach(node => {
-    node.dataset.regular ??= node.textContent ?? '';
-    node.textContent = offer ?? node.dataset.regular;
+    node.textContent = copy ?? 'Comprueba tu precio antes de pagar.';
+    node.hidden = false;
   });
-  // Sin tope, una oferta a más de 24 días reprogramaba el temporizador al instante y en bucle.
-  const left = msUntilPromoEnd(config.promo?.endsAt, now);
-  if (offer && left !== null) timers.set(root, setTimeout(() => { if (root.isConnected) showPlusPrice(root, config, firstMonth); }, left));
-}
-
-/** La oferta de esta cuenta la decide el servidor (`state.firstMonthCents`, misma regla que el checkout). */
-export function firstMonthOffer(config: PlusPricing, state: { firstMonthCents?: number }): boolean {
-  return Number.isSafeInteger(state.firstMonthCents) && Number.isSafeInteger(config.monthlyPriceCents) && state.firstMonthCents! < config.monthlyPriceCents!;
 }

@@ -1,14 +1,15 @@
 import type { CampusSession } from './campus-session';
-import { firstMonthOffer, formatSoles, priceCopy, type PlusPricing } from './plus-pricing.ts';
+import { formatMoney, type PlusCurrency, type PlusPricing } from './plus-pricing.ts';
 
 // Reglas de la oferta del primer mes dentro de la app, sin DOM: se prueban en Node.
 
 export type PromoConfig = PlusPricing & { ordersAvailable?: boolean };
 export type PromoState = {
+  currency?: PlusCurrency;
   firstMonthCents?: number; blocked?: boolean; unavailable?: boolean; enabled?: boolean; eligible?: boolean; currentPlan?: string;
-  orders?: { status?: string; paymentMethod?: string }[];
+  orders?: { status?: string; paymentMethod?: string; manualActivation?: boolean; amountCents?: number; currency?: PlusCurrency; expiresAt?: string }[]; savedMonths?: { id: string }[];
 };
-export type PromoOffer = { copy: string; price: string; amountCents: number; endsAt: string };
+export type PromoOffer = { copy: string; price: string; amountCents: number; ctaLabel?: string; kind?: 'offer' | 'pending_checkout' };
 
 export const PROMO_DISMISS_KEY = 'campus-plus-promo-dismissed';
 export const PROMO_DISMISS_MS = 3 * 24 * 60 * 60 * 1000;
@@ -23,10 +24,32 @@ export function promoOffer(session: Pick<CampusSession, 'authenticated' | 'plan'
   if (state.eligible === false || state.currentPlan === 'plus') return null;
   // Con un pago en revisión o un QR abierto, la oferta confundiría: /app/plus/ ya le muestra ese pago.
   if ((state.orders ?? []).some(order => order.status === 'payment_review' || (order.status === 'quoted' && order.paymentMethod === 'flow'))) return null;
-  if (!firstMonthOffer(config, state)) return null;
-  const charged = { ...config, firstMonthCents: state.firstMonthCents };
-  const copy = priceCopy(charged, now);
-  return copy ? { copy, price: formatSoles(state.firstMonthCents!), amountCents: state.firstMonthCents!, endsAt: config.promo!.endsAt! } : null;
+  // Una cotización por transferencia todavía abierta se cobra a su propio precio, aunque el general haya cambiado.
+  const open = (state.orders ?? []).find(order => order.status === 'quoted' && (!order.expiresAt || Date.parse(order.expiresAt) > now));
+  const amount = open?.amountCents ?? state.firstMonthCents;
+  if (state.savedMonths?.length || !Number.isSafeInteger(amount) || amount! <= 0) return null;
+  const price = formatMoney(amount!, open?.currency ?? state.currency ?? config.currency ?? 'PEN');
+  return { copy: `Un mes de Plus por ${price}`, price, amountCents: amount! };
+}
+
+/** Recordatorio para quien ya abrió un pago en Flow y no lo terminó, sin bajar el precio ni ofrecer otro método. */
+export function pendingCheckoutReminder(session: Pick<CampusSession, 'authenticated' | 'plan' | 'accessBlocked' | 'accessUnavailable'>,
+  config: PromoConfig, state: PromoState, now = Date.now()): PromoOffer | null {
+  if (!session.authenticated || session.plan !== 'free' || session.accessBlocked || session.accessUnavailable) return null;
+  if (state.blocked || state.unavailable || state.currentPlan === 'plus') return null;
+  const open = (state.orders ?? []).find(order =>
+    order.status === 'quoted' && order.paymentMethod === 'flow'
+    && (!order.expiresAt || Date.parse(order.expiresAt) > now));
+  if (!open) return null;
+  const amount = Number.isSafeInteger(open.amountCents) && open.amountCents! > 0 ? open.amountCents! : state.firstMonthCents ?? 0;
+  const price = amount > 0 ? formatMoney(amount, open.currency ?? state.currency ?? config.currency ?? 'PEN') : '';
+  return {
+    copy: price ? `Tienes un pago pendiente de ${price}. Termínalo aquí cuando quieras` : 'Tienes un pago pendiente de Campus Plus. Termínalo aquí cuando quieras',
+    price,
+    amountCents: amount,
+    ctaLabel: 'Terminar mi pago',
+    kind: 'pending_checkout',
+  };
 }
 
 /** La pausa es por cuenta: en una compu compartida, ocultarla no se la oculta a la siguiente persona. */

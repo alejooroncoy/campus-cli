@@ -6,6 +6,7 @@ export type ReservationState = { reserved?: boolean; startsAt?: string; trialEnd
 
 export const RESERVE_KEY = 'campus-plus-reserve';
 export const asProgram = (value: string | null | undefined): ReservationProgram | null => (value === 'epe' || value === 'pregrado' ? value : null);
+export const plusReturnPath = (program: ReservationProgram | null): string => program ? `/app/plus/?reservar=${program}` : '/app/plus/';
 
 /** El programa pedido por el enlace (`?reservar=`). Se recuerda en la pestaña para que sobreviva al inicio de sesión. */
 export function requestedProgram(search: string, storage?: Pick<Storage, 'getItem' | 'setItem'>): ReservationProgram | null {
@@ -32,10 +33,15 @@ export function openProgram(program: ReservationProgram | null, config: { reserv
 
 const day = (value: string) => new Date(value).toLocaleDateString('es-PE', { day: 'numeric', month: 'long', timeZone: 'America/Lima' });
 
+export function reservationStartCopy(program: ReservationProgram, startsAt: string): string {
+  return `Inicio de tu mes de Plus para ${program === 'pregrado' ? 'Pregrado' : 'EPE'} el ${day(startsAt)}.`;
+}
+
 export function offerCopy(program: ReservationProgram, config: { reservation?: ReservationConfig }): string {
   const startsAt = config.reservation?.programs?.[program]?.startsAt;
   const trial = config.reservation?.trialDays ?? 0;
-  return `Pagas hoy tu primer mes y empieza con tus clases${startsAt ? `, el ${day(startsAt)}` : ''}. ${trial ? `En tu primera reserva tienes además ${trial} días gratis desde que se confirme el pago. ` : ''}Puedes pedir la devolución hasta que empiece. Antes de ese día, fuera de los días gratis, tu cuenta sigue en Free y no se puede comprar otro mes.`;
+  const start = startsAt ? reservationStartCopy(program, startsAt) : 'Tu mes de Plus empieza con tus clases.';
+  return `${start} ${trial ? `En tu primera reserva tienes además ${trial} días gratis desde que se confirme el pago. ` : ''}Puedes pedir la devolución hasta que empiece. Antes de ese día, fuera de los días gratis, tu cuenta sigue en Free y no se puede comprar otro mes.`;
 }
 
 export function reservedCopy(state: ReservationState): string {

@@ -22,7 +22,7 @@ export async function externalizeAppScripts(root) {
           // ClientRouter can connect an island before its external client:load
           // bootstrap runs. Give the runtime a namespace so it waits for the
           // loader's event instead of throwing while reading Astro[client].
-          const source = /customElements\.define\(\s*["']astro-island["']/.test(body)
+          const source = /customElements\.define\(\s*(["'`])astro-island\1/.test(body)
             ? `self.Astro ||= {};\n${body}` : body;
           const digest = createHash('sha256').update(source).digest('hex').slice(0, 24);
           const name = `campus-bootstrap-${digest}.js`;

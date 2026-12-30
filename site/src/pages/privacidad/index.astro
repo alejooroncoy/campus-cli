@@ -16,8 +16,8 @@ import Base from "../../layouts/Base.astro";
  */
 
 const url = "https://campuscli.com/privacidad/";
-const updated = "2026-12-02";
-const updatedLabel = "2 de diciembre de 2026";
+const updated = "2026-12-29";
+const updatedLabel = "29 de diciembre de 2026";
 
 const schemas = [
   {
@@ -123,6 +123,14 @@ const schemas = [
       <li><strong>Cuánto:</strong> mientras exista tu cuenta Campus; puedes eliminarla desde Campus Mobile.</li>
     </ul>
 
+    <h3 id="mes-gratis">Mes gratis e invitaciones</h3>
+    <ul>
+      <li><strong>Qué es:</strong> una huella criptográfica calculada con tu universidad y el identificador de tu usuario en el aula virtual, la fecha en que termina tu acceso gratis y, si llegaste invitado, qué cuenta te invitó.</li>
+      <li><strong>Para qué:</strong> entregar el mes gratis una sola vez por alumno y sumar los días por invitación.</li>
+      <li><strong>Base legal:</strong> ejecución del servicio que nos pediste e interés legítimo en evitar que la oferta se repita.</li>
+      <li><strong>Cuánto:</strong> la huella se conserva aunque elimines tu cuenta, ya sin vínculo con ella. No guardamos ese identificador, solo su huella. Puedes pedir que la borremos escribiendo a <a class="prose-link" href="mailto:info@campuscli.com">info@campuscli.com</a>.</li>
+    </ul>
+
     <h3>Cámara para códigos QR</h3>
     <ul>
       <li><strong>Qué es:</strong> acceso a la cámara únicamente mientras eliges escanear un QR de Campus Web.</li>
@@ -142,8 +150,11 @@ const schemas = [
       <li><strong>Qué es:</strong> qué secciones visitas y durante cuánto tiempo, hasta dónde te desplazas en la página, los tiempos de carga y respuesta y la estabilidad visual (Web Vitals), el dominio de procedencia, el tipo de dispositivo y el agente de usuario del navegador para distinguir tráfico automatizado, qué plan o función eliges, si completas un cálculo, copias una herramienta o recorres el formulario de una reseña, qué pasos completas y si una solicitud funciona, cuánto tarda o por qué falla. En las llamadas de IA registramos el modelo, la cantidad de tokens y el tiempo de respuesta. Las rutas se agrupan sin parámetros ni identificadores de conversaciones. No enviamos el texto de tus consultas, respuestas académicas ni los nombres o contenidos de tus archivos.</li>
       <li><strong>Para qué:</strong> detectar fallos, mejorar el servicio y medir qué sitios, conectores y campañas de Meta o de correo llevan visitas, accesos y pagos de Campus Plus.</li>
       <li><strong>Base legal:</strong> interés legítimo en mantener el servicio funcionando.</li>
-      <li><strong>Cómo:</strong> usamos un identificador aleatorio del navegador y, al entrar, el identificador técnico de tu cuenta Campus para relacionar el uso antes y después del acceso. Guardamos el origen de entrada en la pestaña durante un máximo de 24 horas y lo vinculamos con el acceso si inicias sesión. Para relacionar las visitas con acciones posteriores, conservamos también el primer origen observado y la categoría de la página de entrada durante un máximo de 30 días en el navegador, sin nombres de profesores ni parámetros de búsqueda. Este registro se borra al cerrar sesión o desactivar la analítica. Para medir campañas de Meta o de correo, recogemos únicamente un identificador numérico compartido de campaña, su fuente («meta» o «email») y la fecha de la visita, sin guardar los demás parámetros de la dirección. La última campaña observada puede asociarse a tu cuenta y a un pedido de Campus Plus durante los 30 días siguientes. El pedido conserva ese origen al confirmar el pago; no identifica al destinatario del correo ni demuestra que la campaña haya causado la compra. No enviamos tu nombre, correo, teléfono, contenido de cursos, tareas, notas ni comprobantes. No grabamos la pantalla ni el contenido de los formularios para estas métricas web.</li>
+      <li><strong>Cómo:</strong> usamos un identificador aleatorio del navegador y, al entrar, el identificador técnico de tu cuenta Campus para relacionar el uso antes y después del acceso. Guardamos el origen de entrada en la pestaña durante un máximo de 24 horas y lo vinculamos con el acceso si inicias sesión. Para relacionar las visitas con acciones posteriores, conservamos también el primer origen observado y la categoría de la página de entrada durante un máximo de 30 días en el navegador, sin nombres de profesores ni parámetros de búsqueda. Este registro se borra al cerrar sesión o desactivar la analítica. Para medir campañas de Meta o de correo, recogemos únicamente un identificador numérico compartido de campaña, su fuente («meta» o «email») y la fecha de la visita, sin guardar los demás parámetros de la dirección. La última campaña observada puede asociarse a tu cuenta y a un pedido de Campus Plus durante los 30 días siguientes. El pedido conserva ese origen al confirmar el pago; no identifica al destinatario del correo ni demuestra que la campaña haya causado la compra. No enviamos tu nombre, correo, teléfono, contenido de cursos, tareas, notas ni comprobantes. Estas métricas excluyen el contenido de los formularios.</li>
     </ul>
+
+    <h3>Reproducción de sesiones en páginas públicas</h3>
+    <p>Cuando esta función está habilitada, PostHog reconstruye cómo se presentan algunas páginas públicas de Campus y cómo se navega por ellas, incluidos clics y desplazamientos. Esto nos ayuda a detectar problemas de navegación. Enmascaramos el texto y excluimos los formularios. La grabación se limita a páginas públicas de presentación y guías de Campus y Blackboard.</p>
 
     <h3>Encuestas opcionales</h3>
     <p>Si respondes una encuesta dentro de Campus, enviamos a PostHog la opción que eliges y el comentario que decidas escribir, asociados al identificador técnico de tu cuenta. Usamos esas respuestas para entender qué mejorar. Puedes cerrar la encuesta o continuar usando Campus sin responder.</p>
@@ -152,6 +163,10 @@ const schemas = [
     <p>Puedes gestionar esta opción en <a class="prose-link" href="/app/perfil/#privacidad">Mi perfil → Privacidad</a>. Con la medición activada, enviamos a Meta tres acciones comerciales: el registro de una cuenta nueva en Campus Web, el inicio de un pago de Plus y la compra confirmada. El inicio de sesión de una cuenta existente no cuenta como registro, ni el envío de un comprobante como compra.</p>
     <p>Compartimos la fecha, un identificador de evento para evitar duplicados, un identificador de cuenta transformado con SHA-256, los identificadores técnicos del navegador o del clic publicitario y el agente de usuario del navegador. Para pagos incluimos el importe y la moneda PEN. Las direcciones se limitan a páginas generales de Campus. No enviamos nombres, correos, teléfonos, universidad, cursos, notas, conversaciones, documentos ni comprobantes.</p>
     <p>La finalidad es medir conversiones y mejorar los anuncios de Campus. Esta medición está activada inicialmente y puedes desactivarla desde tu perfil sin afectar el uso de Campus. Respetamos las desactivaciones guardadas y la señal de privacidad global (GPC) del navegador. Tu elección se conserva en la cuenta hasta que la cambies o elimines tu cuenta; los identificadores de atribución se conservan hasta 30 días. Al desactivarla se detienen los envíos pendientes a Meta. Desactivarla no elimina los eventos que Meta ya recibió. Meta trata los datos recibidos según su <a class="prose-link" href="https://www.facebook.com/privacy/policy/" rel="noopener noreferrer">política de privacidad</a>.</p>
+
+    <h3 id="pedir-universidad">Pedir mi universidad</h3>
+    <p>Si pides que conectemos tu universidad, usamos tu nombre, celular, universidad, país y la plataforma o el dominio del aula virtual para coordinar una prueba por WhatsApp con tu autorización. Si llegaste desde el enlace de TodoStudents, la solicitud también indica ese origen. Si pegas un enlace, quitamos la ruta y los parámetros antes de enviarlo.</p>
+    <p>Resend entrega la solicitud a <a class="prose-link" href="mailto:info@campuscli.com">info@campuscli.com</a>. Los datos quedan en ese buzón. Puedes escribirnos ahí para retirar tu autorización o pedir que borremos tu solicitud.</p>
 
     <h3>Formulario de acceso anticipado</h3>
     <ul>
@@ -259,7 +274,7 @@ const schemas = [
       </li>
       <li>
         <strong>PostHog</strong> (Estados Unidos) — recibe las métricas de uso
-        seudonimizadas y las respuestas a encuestas opcionales descritas arriba.
+        seudonimizadas, las reproducciones de sesiones públicas y las respuestas a encuestas opcionales descritas arriba.
       </li>
       <li><strong>Meta</strong> — recibe exclusivamente los hitos comerciales y los identificadores técnicos descritos en «Medición de anuncios con Meta» mientras la medición esté activada. La medición no envía contenido académico; el envío de documentos por WhatsApp se describe aparte.</li>
       <li>

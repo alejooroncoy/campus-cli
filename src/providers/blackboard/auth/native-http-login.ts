@@ -18,6 +18,7 @@ const SESSION_FALLBACK_MS = 2 * 3600_000;
 type NativeResponse = { status(): number; ok(): boolean; headers(): Record<string, string>; text(): Promise<string>; json(): Promise<unknown> };
 type RequestOptions = { maxRedirects?: number; timeout?: number };
 export type NativeHttp = {
+  userAgent?: string;
   get(url: string, options?: RequestOptions): Promise<NativeResponse>;
   post(url: string, options: RequestOptions & { form: Record<string, string> }): Promise<NativeResponse>;
   storageState(): Promise<{ cookies: NativeLoginCookie[] }>;
@@ -25,7 +26,7 @@ export type NativeHttp = {
 };
 export type NativeHttpFactory = () => Promise<NativeHttp>;
 export type NativeLoginCookie = { name: string; value: string; domain: string; path: string; expires: number; httpOnly: boolean; secure: boolean; sameSite: 'Strict' | 'Lax' | 'None' };
-export type NativeLoginResult = { userId: string; cookies: NativeLoginCookie[]; expiresAt: number };
+export type NativeLoginResult = { userAgent?: string; userId: string; cookies: NativeLoginCookie[]; expiresAt: number };
 
 export class NativeLoginError extends Error {
   constructor(readonly code: 'REJECTED' | 'MFA_REQUIRED' | 'INTERACTIVE_REQUIRED' | 'UNAVAILABLE' | 'CANCELLED', public passwordSubmitted = false) {
@@ -89,6 +90,7 @@ export const defaultNativeHttpFactory: NativeHttpFactory = async () => {
     return { status: () => response.status, ok: () => response.ok, headers: () => headers, text: async () => body, json: async () => JSON.parse(body) };
   };
   return {
+    userAgent: USER_AGENT,
     get: (url, options) => send(url, { method: 'GET', timeout: options?.timeout }),
     post: (url, options) => send(url, { method: 'POST', body: new URLSearchParams(options.form), timeout: options.timeout }),
     storageState: async () => ({ cookies: [...jar.values()] }),
@@ -212,7 +214,7 @@ export async function loginNativeByHttp(connection: BlackboardConnection, creden
     const cookies = sessionCookies(connection, (await client.storageState()).cookies);
     if (!cookies.some(cookie => (cookie.name === 'BbRouter' || cookie.name === 'JSESSIONID') && cookie.value)) throw failure();
     if (options.signal?.aborted) throw new NativeLoginError('CANCELLED', true);
-    return { userId: user.id, cookies, expiresAt: expiryOf(cookies, (options.now ?? Date.now)()) };
+    return { userId: user.id, cookies, expiresAt: expiryOf(cookies, (options.now ?? Date.now)()), ...(client.userAgent ? { userAgent: client.userAgent } : {}) };
   } catch (error) {
     if (error instanceof NativeLoginError) { error.passwordSubmitted ||= passwordSubmitted; throw error; }
     throw new NativeLoginError(options.signal?.aborted ? 'CANCELLED' : passwordSubmitted ? 'INTERACTIVE_REQUIRED' : 'UNAVAILABLE', passwordSubmitted);

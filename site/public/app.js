@@ -238,16 +238,16 @@ function addPageActions() {
       <a href="https://claude.ai/new?q=${ask}" target="_blank" rel="noreferrer"><span><strong>Abrir en Claude</strong>Pregunta sobre esta guía</span></a>
     </div>`;
   // Same row as the category label, pushed right — sitting above the title
-  // shoved the h1 down and read as part of the article.
-  const eyebrow = document.querySelector("main .eyebrow");
-  if (eyebrow) {
-    const row = document.createElement("div");
-    row.className = "article-head";
-    eyebrow.before(row);
-    row.append(eyebrow, actions);
-  } else {
-    heading.before(actions);
-  }
+  // shoved the h1 down and read as part of the article. Product guides have no
+  // label, so there it shares the breadcrumb's row: left loose in the page grid
+  // it stretched into a full-width empty box.
+  const anchor =
+    document.querySelector("main .eyebrow") || document.querySelector("main > .crumbs");
+  const row = document.createElement("div");
+  row.className = "article-head";
+  (anchor || heading).before(row);
+  if (anchor) row.append(anchor);
+  row.append(actions);
 
   const menu = actions.querySelector(".page-actions__menu");
   const toggle = actions.querySelector(".page-actions__toggle");

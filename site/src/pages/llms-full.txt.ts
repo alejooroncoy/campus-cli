@@ -13,7 +13,7 @@ import profesBody from "../html/profes/index.html?raw";
 import turnitinBody from "../html/turnitin/index.html?raw";
 import blackboardUpcBody from "../html/blackboard-upc/index.html?raw";
 import chatgptBody from "../html/blackboard-chatgpt/index.html?raw";
-import mcpBody from "../html/blackboard-mcp/index.html?raw";
+import { blackboardMcpBody as mcpBody } from "../lib/blackboard-mcp-page";
 import cliBody from "../html/blackboard-cli/index.html?raw";
 
 /**
@@ -57,7 +57,7 @@ export const GET: APIRoute = async () => {
     },
     {
       title: "Campus CLI: Blackboard UPC en tu asistente de IA o en la terminal",
-      description: "Conexión MCP de Campus y alternativa CLI local de código abierto.",
+      description: "Conexión MCP de Campus y alternativa CLI local con código disponible.",
       url: "https://campuscli.com/campus-cli/",
       body: campusCliBody,
     },
@@ -68,8 +68,8 @@ export const GET: APIRoute = async () => {
       body: profesBody,
     },
     {
-      title: "Blackboard UPC: tareas, notas y materiales con IA",
-      description: "Consulta tu Aula Virtual UPC desde ChatGPT o Claude con Campus.",
+      title: "Blackboard UPC: cómo iniciar sesión en el Aula Virtual",
+      description: "Acceso oficial, recuperación de clave y guía de cursos, tareas y notas.",
       url: "https://campuscli.com/blackboard-upc/",
       body: blackboardUpcBody,
     },
@@ -81,9 +81,9 @@ export const GET: APIRoute = async () => {
       body: chatgptBody,
     },
     {
-      title: "Blackboard MCP: el Aula Virtual UPC dentro de tu asistente de IA",
+      title: "Blackboard MCP para estudiantes",
       description:
-        "Qué puede consultar el conector, cómo trata la sesión de la universidad y qué límites tiene.",
+        "Cómo configurar el servidor MCP local o remoto para consultar Blackboard Learn.",
       url: "https://campuscli.com/blackboard-mcp/",
       body: mcpBody,
     },
@@ -129,7 +129,7 @@ export const GET: APIRoute = async () => {
       ...(post.data.author ? [`Autor: ${post.data.author}`] : []),
       "",
       ...summary,
-      post.body?.trim() ?? "",
+      post.body?.trim().replace(/\]\(\/(?!\/)/g, "](https://campuscli.com/") ?? "",
       ...faq,
     ].join("\n");
   });
@@ -142,7 +142,7 @@ export const GET: APIRoute = async () => {
     "Conecta cursos, tareas, materiales, notas de Mi UPC y opiniones de profesores.",
     "Calcula proyecciones para aprobar con notas y pesos oficiales publicados.",
     "Campus Plus por MCP permite guardar referencias elegidas en la cuenta personal de Mendeley autorizada por el estudiante. La lectura de fuentes es experimental: analiza texto completo accesible con evidencia de páginas o secciones; depende del proveedor y debe distinguir lectura parcial de revisión integral.",
-    "Campus CLI ofrece además una alternativa local de código abierto.",
+    "Campus CLI ofrece además una alternativa local con código disponible.",
     "La consulta de profesores se usa desde la app web de Campus; es una función de Campus.",
     "Campus no está afiliado a UPC, Blackboard ni a los profesores que se califican.",
     "",
@@ -153,7 +153,7 @@ export const GET: APIRoute = async () => {
     "## Qué contiene",
     "",
     "1. Campus: asistente web, conector MCP y opiniones de profesores, con cuenta y plan comunes.",
-    "   Campus CLI: alternativa local de código abierto." + (turnitinServiceEnabled ? " Turnitin: servicio por documento." : ""),
+    "   Campus CLI: alternativa local con código disponible." + (turnitinServiceEnabled ? " Turnitin: servicio por documento." : ""),
     "2. Conexión por asistente: Cursor, Claude Code, Claude Desktop, Codex,",
     "   GitHub Copilot, Windsurf, y la comparativa de servidores MCP.",
     "3. Herramientas gratuitas de APA 7 (formato y normas de la 7.ª edición).",

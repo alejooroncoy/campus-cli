@@ -1,17 +1,20 @@
 import CharacterGreeting from './CharacterGreeting';
 import GuestWall from './GuestWall';
 import {CHARACTER_NAME} from '../lib/character.mjs';
+import {validNewProfessorName} from '../scripts/review-professor-name';
+import ReviewRaffleChoice from './ReviewRaffleChoice';
+import {raffleConsent,raffleReviewComplete,raffleRequirement,type RaffleCampaign} from '../lib/review-raffle';
 import AgentFeedback from './AgentFeedback';
 import { consumeConversationHandoff } from '../scripts/account-onboarding';
 import { analyticsHeaders, track } from '../scripts/analytics';
-import { canRetryQuestion, questionFailure } from '../scripts/question-retry';
+import { readQuestionReply } from '../scripts/question-stream';
+import { canRetryQuestion, expectedQuestionRedirect, isExpectedQuestionOutcome, questionErrorCode, questionFailure } from '../scripts/question-retry';
 import {universitySetupHref} from "../scripts/university-onboarding";
 import GuestUniversity from './GuestUniversity';
 import { readGuestUniversity, rememberGuestUniversity, refreshGuestUniversity, guestUniversitySupported, universityLabel, universitySelectionPayload, type UniversityChoice } from '../scripts/guest-university';
 import {assistantAccountView} from "../scripts/assistant-account";
 import {assistantLoginHref} from "../scripts/assistant-handoff";
 import { createConversationDrafts, restoreConversationDrafts, markGuestDraftHandoff, persistRejectedGuestDraft } from "../scripts/conversation-drafts";
-import { createPortal } from "react-dom";
 import MiupcReconnect from "./MiupcReconnect";
 import ChatMarkdown from "./ChatMarkdown";
 import ChatActivity, { activityLabels, appendActivity } from "./ChatActivity";
@@ -24,6 +27,7 @@ import { assignGuestSampleArm, guestSampleOffered } from "../scripts/guest-sampl
 import { takePrefilledQuestion } from "../scripts/prefilled-question";
 
 import { createConversationCache } from "../scripts/conversation-cache";
+import { HOME_ICONS } from "../lib/home-icons.mjs";
 
 type Access = "checking" | "ready" | "login" | "setup" | "unavailable";
 
@@ -100,13 +104,13 @@ function formatRelativeTime(iso: string): string {
 const getLoginUrl = () => assistantLoginHref(typeof window === 'undefined' ? '/app/asistente/' : window.location.pathname, typeof window === 'undefined' ? '' : window.location.search);
 const upcHintDismissedKey = "campus-profes-upc-hint-dismissed";
 const suggestions = [
-  { id: "professor_reviews", icon: "users", prompt: "¿Qué dicen los estudiantes de Luis Vives?" },
-  { id: "course_professors", icon: "book-open", prompt: "¿Qué profesores hay para Cálculo I?" },
-  { id: "grade_workbook", icon: "file-text", prompt: "Quiero un Excel para calcular mis promedios." },
+  { id: "professor_reviews", icon: "Profes", prompt: "¿Qué dicen los estudiantes de Luis Vives?" },
+  { id: "course_professors", icon: "Mis clases", prompt: "¿Qué profesores hay para Cálculo I?" },
+  { id: "grade_workbook", icon: "Mi plan", prompt: "Quiero un Excel para calcular mis promedios." },
 ] as const;
 const studySuggestions = [
-  {id:'study_plan',icon:'book-open',prompt:'Ayúdame a organizar mi semana de estudio.'},
-  {id:'academic_work',icon:'file-text',prompt:'¿Cómo puedo estructurar un trabajo académico?'},
+  {id:'study_plan',icon:'Mis horarios',prompt:'Ayúdame a organizar mi semana de estudio.'},
+  {id:'academic_work',icon:'Biblioteca',prompt:'¿Cómo puedo estructurar un trabajo académico?'},
   suggestions[2],
 ] as const;
 
@@ -123,7 +127,7 @@ interface ProfessorData {
   summary?: string;
 }
 
-type ReviewProfessor = { id: number; name: string; university: string };
+type ReviewProfessor = { id: number|null; name: string; university: string };
 type ReviewCourse = { id: number; name: string; code: string | null };
 
 function wantsToReview(text: string) {
@@ -622,59 +626,26 @@ function profesTransport(
         // sendQuestion ya vació el campo y su borrador: se guarda la pregunta rechazada antes de pasar por el login.
         persistRejectedGuestDraft(activeConvId || null, question);
         markGuestDraftHandoff(); window.location.assign(getLoginUrl());
-        throw new Error("Inicia sesión para continuar.");
+        throw expectedQuestionRedirect("Inicia sesión para continuar.");
       }
       if (response.status === 409 && data.code === "UNIVERSITY_REQUIRED") {
         window.location.assign(universitySetupHref(window.location.pathname, window.location.search));
-        throw new Error("Elige tu universidad para continuar.");
+        throw expectedQuestionRedirect("Elige tu universidad para continuar.");
       }
       if (!response.ok) throw questionFailure(typeof data?.error === "string" ? data.error : "No pudimos completar la consulta.", data?.code);
       if (!response.body) throw new Error("Campus no devolvió una respuesta.");
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let pending = "";
-      let answer = "";
-      let usage: CampusSession["usage"];
-      let convId: string | undefined;
-      let convTitle: string | undefined;
-      let miupcReconnectRequired = false;
-      let upcReconnectRequired=false;
-      let miupcConnectionRestored=false;
-      const readEvent = (line: string) => {
-        const event = JSON.parse(line) as { type: string; activity?: string; answer?: string; usage?: CampusSession["usage"]; error?: string; conversationId?: string; title?: string; miupcReconnectRequired?: boolean; upcReconnectRequired?:boolean; miupcConnectionRestored?:boolean };
-        if (event.type === "status" && event.activity && activityLabels[event.activity]) {onActivity(event.activity);track('campus_agent_activity',{trace_id:traceId,activity:event.activity,duration_ms:Math.round(performance.now()-started)});}
-        if (event.type === "answer") {
-          answer = event.answer ?? "";
-          usage = event.usage;
-          miupcReconnectRequired = event.miupcReconnectRequired === true;
-          upcReconnectRequired=event.upcReconnectRequired===true;
-          miupcConnectionRestored=event.miupcConnectionRestored===true;
-          if (event.conversationId) {
-            convId = event.conversationId;
-            convTitle = event.title;
-          }
-        }
-        if (event.type === "error") throw questionFailure(event.error ?? "No pudimos completar la consulta.", (event as { code?: string }).code);
-      };
-      while (true) {
-        const { done, value } = await reader.read();
-        pending += decoder.decode(value, { stream: !done });
-        let newline: number;
-        while ((newline = pending.indexOf("\n")) !== -1) {
-          const line = pending.slice(0, newline).trim();
-          pending = pending.slice(newline + 1);
-          if (line) readEvent(line);
-        }
-        if (done) break;
-      }
-      if (pending.trim()) readEvent(pending.trim());
-      if (!answer.trim()) throw new Error("Campus no devolvió una respuesta.");
+      const { answer, usage, conversationId: convId, title: convTitle, miupcReconnectRequired,
+        upcReconnectRequired, miupcConnectionRestored } = await readQuestionReply(response.body, question, activity => {
+        if (!activityLabels[activity]) return;
+        onActivity(activity);
+        track('campus_agent_activity', { trace_id: traceId, activity, duration_ms: Math.round(performance.now() - started) });
+      }, abortSignal);
       track('campus_answer_displayed', { trace_id:traceId,remaining: usage?.remaining, limit: usage?.limit,duration_ms:Math.round(performance.now()-started) });
       if(traceId)onTurn(traceId);
       if(usage)onUsage(usage);
       if (convId) onConversationCreated(convId, convTitle);
-      if (miupcReconnectRequired || upcReconnectRequired) onMiupcReconnect(convId ?? activeConvId,upcReconnectRequired);
-      else if(miupcConnectionRestored)onMiupcRestored();
+      if (miupcReconnectRequired === true || upcReconnectRequired === true) onMiupcReconnect(convId ?? activeConvId, upcReconnectRequired === true);
+      else if (miupcConnectionRestored === true) onMiupcRestored();
 
       // The existing Profes API returns one completed answer; adapt it to AI SDK UI's
       // message protocol without pretending that the agent streams partial tokens.
@@ -692,6 +663,13 @@ function profesTransport(
     },
     async reconnectToStream() { return null; },
   };
+}
+
+/** Server code (closed list) so a real failure can be told apart in Error tracking. */
+function questionErrorCodeLabel(failure: unknown): 'AI_FAILED' | 'APP_UNAVAILABLE' | 'NO_ANSWER' | 'OTHER' {
+  const code = questionErrorCode(failure);
+  if (code === 'AI_FAILED' || code === 'APP_UNAVAILABLE') return code;
+  return (failure as Error)?.message === 'Campus no devolvió una respuesta.' ? 'NO_ANSWER' : 'OTHER';
 }
 
 export default function ProfesChat() {
@@ -725,7 +703,9 @@ export default function ProfesChat() {
       const result = await response.json();
       if (!response.ok) throw Error(result.error ?? 'No pudimos guardar tu universidad.');
       const verified = await getCampusSession(true);
-      if (!verified.authenticated || !verified.universityConfirmed || verified.university?.id !== value.id || verified.university?.name !== value.name) throw Error('No pudimos comprobar tu universidad. Inténtalo otra vez.');
+      const savedUniversity=verified.university,expectedId=value.id??result.university?.id;
+      if (!verified.authenticated || !verified.universityConfirmed || !savedUniversity || typeof expectedId!=='number' || !Number.isSafeInteger(expectedId) || expectedId<=0 || savedUniversity.id!==expectedId) throw Error('No pudimos comprobar tu universidad. Inténtalo otra vez.');
+      value={id:expectedId,name:savedUniversity.name,shortName:savedUniversity.shortName??null,coverage:verified.profesAvailable===true};
       if (session.university && (session.university.id !== value.id || session.university.name !== value.name)) startNewConversation();
       applyAccessSession(verified);
     } else if (guestUniversity && (guestUniversity.id !== value.id || guestUniversity.name !== value.name)) startNewConversation();
@@ -765,6 +745,7 @@ export default function ProfesChat() {
   const [reviewSending, setReviewSending] = useState(false);
   const [reviewError, setReviewError] = useState("");
   const [reviewResult, setReviewResult] = useState("");
+  const [reviewRaffle,setReviewRaffle]=useState<RaffleCampaign|null>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -774,7 +755,6 @@ export default function ProfesChat() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historySearch, setHistorySearch] = useState("");
   const [historySearchOpen, setHistorySearchOpen] = useState(false);
-  const [sidebarHosts, setSidebarHosts] = useState<{ actions: HTMLElement; history: HTMLElement } | null>(null);
   const mobileHistoryDialog = useRef<HTMLDialogElement>(null);
   const conversationDrafts = useRef(createConversationDrafts());
   const draftEditedBeforeSession = useRef(false);
@@ -782,6 +762,9 @@ export default function ProfesChat() {
   const pageCache = useRef(createConversationCache(fetchConversationPage));
   const conversationSnapshots = useRef(new Map<string, { messages: UIMessage[]; hasMore: boolean; cursor: string | null; top: number }>());
   const navigationVersion = useRef(0);
+  // Atrás y Adelante ya cambiaron la URL. Conserva el último destino mientras
+  // termina la consulta, sin cancelar ni repetir una petición que puede consumir saldo.
+  const pendingHistory = useRef<string | null | undefined>(undefined);
   const [loadingConversation, setLoadingConversation] = useState(() => Boolean(conversationIdFromPath()));
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
@@ -799,12 +782,6 @@ export default function ProfesChat() {
     }
   };
   const activityHandler = useRef((value: string) => setActivitySteps(steps => appendActivity(steps, value)));
-
-  useEffect(() => {
-    const actions = document.getElementById("profes-sidebar-actions");
-    const history = document.getElementById("profes-sidebar-history");
-    if (actions && history) setSidebarHosts({ actions, history });
-  }, []);
 
   useEffect(() => {
     const dialog = mobileHistoryDialog.current;
@@ -834,7 +811,7 @@ export default function ProfesChat() {
     setCurrentConversationId(id);
     const search = window.location.search;
     const targetPath = `/app/asistente/c/${id}/`;
-    if (window.location.pathname !== targetPath) {
+    if (pendingHistory.current === undefined && window.location.pathname !== targetPath) {
       window.history.pushState({ ...window.history.state, campusConversation: id }, "", `${targetPath}${search}`);
     }
     setConversations(prev => {
@@ -878,10 +855,34 @@ export default function ProfesChat() {
     ()=>{clearMiupcReconnectNotices();setMiupcReconnectRequired(false);setUpcReconnectRequired(false);},
     traceId=>setFeedbackTrace(traceId),
   ), [handleConversationCreated,handleMiupcReconnect]);
-  const { messages, setMessages, sendMessage, regenerate, status, error, stop } = useChat({ transport, onError: () => track('campus_flow_failed', { step: 'question', error_kind: 'rejected' }) });
+  const { messages, setMessages, sendMessage, regenerate, clearError, status, error, stop } = useChat({ transport, onError: failure => { if (!isExpectedQuestionOutcome(failure)) track('campus_flow_failed', { step: 'question', error_kind: questionErrorCode(failure) === 'APP_UNAVAILABLE' ? 'unavailable' : 'rejected', error_code: questionErrorCodeLabel(failure) }); } });
   const messagesHandler = useRef(setMessages);
   messagesHandler.current = setMessages;
   const busy = status === "submitted" || status === "streaming";
+  // El SDK comparte el error entre chats. Un reintento solo corresponde al
+  // mensaje que falló, incluso si el usuario navega antes del próximo render.
+  const lastMessage = messages.at(-1);
+  const retryMessageId = canRetryQuestion(error) && lastMessage?.role === 'user'
+    && access === 'ready' && (usage?.remaining ?? 0) > 0 && !busy && !loadingConversation ? lastMessage.id : null;
+  const retryVersion = navigationVersion.current;
+  async function retryQuestion() {
+    if (!retryMessageId || sendingQuestion.current || retryVersion !== navigationVersion.current) return;
+    sendingQuestion.current = true;
+    try {
+      track('campus_question_retried', { step: 'question' });
+      setActivitySteps(['connecting']);
+      setActivityExpanded(false);
+      await regenerate({ messageId: retryMessageId });
+    } catch {
+      // regenerate puede rechazar antes de ejecutar el transporte y su onError.
+      if (retryVersion === navigationVersion.current) {
+        clearError();
+        setActivitySteps([]);
+        setHistoryError("No pudimos reintentar la consulta. Vuelve a abrir la conversación.");
+        track('campus_flow_failed', { step: 'question', error_kind: 'rejected', error_code: 'OTHER' });
+      }
+    } finally { sendingQuestion.current = false; }
+  }
   const conversationEndRef = useRef<HTMLDivElement>(null);
   const scrollToLatestAfterLoad = useRef(false);
   const restoreScrollAfterLoad = useRef<number | null>(null);
@@ -1061,7 +1062,7 @@ export default function ProfesChat() {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { cancelAnimationFrame(frame); document.body.style.overflow = previousOverflow; };
-  }, [reviewOpen]);
+  }, [reviewOpen,guestNeedsUniversity,session?.authenticated]);
 
   useEffect(() => {
     if (reviewOpen && reviewStep === "edit") reviewExperience.current?.focus();
@@ -1189,19 +1190,22 @@ export default function ProfesChat() {
 
   async function sendReview() {
     if (!reviewProfessor || reviewSending) return;
+    if(reviewRaffle&&!raffleReviewComplete(reviewText,Boolean(reviewCourse||reviewCourseName),reviewTerm)){setReviewError(raffleRequirement);setReviewStep('edit');return;}
     setReviewSending(true); setReviewError("");
     try {
       const response = await fetch("/api/app/profes/reviews", {
         method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", ...analyticsHeaders() },
-        body: JSON.stringify({ professorId: reviewProfessor.id, text: reviewText.trim(),
-          ...(reviewCourse ? { courseId: reviewCourse.id } : {}),
+        body: JSON.stringify({ ...(reviewProfessor.id===null?{newProfessorName:reviewProfessor.name}:{professorId:reviewProfessor.id}), text: reviewText.trim(),
+          ...(reviewCourse ? reviewProfessor.id===null?{courseName:reviewCourse.name}:{ courseId: reviewCourse.id } : {}),
           ...(reviewCourseName ? { courseName: reviewCourseName } : {}),
           ...(reviewRating ? { rating: Number(reviewRating) } : {}),
-          ...(reviewTerm ? { term: reviewTerm.trim() } : {}) }),
+          ...(reviewTerm ? { term: reviewTerm.trim() } : {}),
+          ...(reviewRaffle?{raffle:raffleConsent(reviewRaffle)}:{}) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "No pudimos enviar la reseña.");
-      setReviewResult(data.message ?? "Recibimos tu reseña.");
+      setReviewResult([data.message??'Recibimos tu reseña.',data.raffle?.message,data.raffle?.code?`Tu código de participación: ${data.raffle.code}`:data.raffle?.ticket?'Consulta tu código en Mis participaciones.':null].filter(Boolean).join(' '));
+      setReviewRaffle(null);
       setReviewStep("done");
       try { sessionStorage.removeItem("campus-profes-review-draft"); } catch { /* Sent successfully. */ }
     } catch (error) { setReviewError(error instanceof Error ? error.message : "No pudimos enviar la reseña."); }
@@ -1222,6 +1226,7 @@ export default function ProfesChat() {
     setFeedbackTrace(null);
     if (busy) return;
     navigationVersion.current++;
+    clearError();
     saveCurrentConversation();
     setLoadingConversation(false);
     setLoadingOlderMessages(false);
@@ -1258,6 +1263,7 @@ export default function ProfesChat() {
     try {
       const page = snapshot ? null : cached ?? await pageCache.current.get(id);
       if (navigationVersion.current !== version) return;
+      clearError();
       setInput(conversationDrafts.current.get(id));
       setCurrentConversationId(id);
       setHasOlderMessages(snapshot?.hasMore ?? page!.hasMore);
@@ -1273,7 +1279,15 @@ export default function ProfesChat() {
       setHistoryOpen(false);
       if (!snapshot && page?.hasMore && page.nextBeforeId) void pageCache.current.get(id, page.nextBeforeId).catch(() => {});
     } catch {
-      if (navigationVersion.current === version) setHistoryError("No pudimos cargar la conversación seleccionada. Inténtalo de nuevo.");
+      if (navigationVersion.current !== version) return;
+      // Atrás/Adelante ya cambió la URL, pero la vista y su borrador siguen en
+      // el chat anterior. Restablece esa dirección sin añadir otra entrada.
+      if (conversationIdFromPath() !== currentConversationId) {
+        const path = currentConversationId ? `/app/asistente/c/${currentConversationId}/` : "/app/asistente/";
+        window.history.replaceState({ ...window.history.state, campusConversation: currentConversationId },
+          "", path + window.location.search + window.location.hash);
+      }
+      setHistoryError("No pudimos cargar la conversación seleccionada. Inténtalo de nuevo.");
     } finally {
       if (navigationVersion.current === version) {
         setLoadingConversation(false);
@@ -1281,11 +1295,17 @@ export default function ProfesChat() {
     }
   }
   navigateConversation.current = id => {
-    if (id !== currentConversationIdRef.current) {
+    pendingHistory.current = undefined;
+    // Volver al chat visible también invalida una carga intermedia pendiente.
+    if (id !== currentConversationIdRef.current || loadingConversation) {
+      if (busy) { pendingHistory.current = id; return; }
       if (id) void selectConversation(id, false);
       else startNewConversation(false);
     }
   };
+  useLayoutEffect(() => {
+    if (!busy && pendingHistory.current !== undefined) navigateConversation.current(pendingHistory.current);
+  }, [busy]);
 
   async function loadOlderMessages() {
     const id = currentConversationId;
@@ -1373,6 +1393,8 @@ export default function ProfesChat() {
       conversationSnapshots.current.delete(id);
       setConversations(prev => prev.filter(c => c.id !== id));
       if (currentConversationIdRef.current === id) {
+        navigationVersion.current++;
+        clearError();
         setCurrentConversationId(null);
         setMessages([]);
         setHasOlderMessages(false);
@@ -1422,7 +1444,7 @@ export default function ProfesChat() {
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M16 3l5 5M10 14l3-1 9-9-4-4-9 9-1 5Z" /></svg>
         <span>Nueva consulta</span>
       </button>
-      <button type="button" className="app-profes-sidebar-search" aria-label="Buscar consultas" onClick={() => { if (historySearchOpen) setHistorySearch(""); setHistorySearchOpen(open => !open); requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".sidebar--profes .app-profes-history__search")?.focus()); }}>
+      <button type="button" className="app-profes-sidebar-search" aria-label="Buscar consultas" onClick={() => { if (historySearchOpen) setHistorySearch(""); setHistorySearchOpen(open => !open); requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#profes-history .app-profes-history__search")?.focus()); }}>
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5" /><path d="m16 16 5 5" /></svg>
       </button>
     </div>
@@ -1470,8 +1492,6 @@ export default function ProfesChat() {
 
   return (
     <div className="app-profes-layout">
-      {sidebarHosts ? createPortal(sidebarActions, sidebarHosts.actions) : null}
-      {sidebarHosts ? createPortal(historyContent, sidebarHosts.history) : null}
         <dialog ref={mobileHistoryDialog} id="profes-history" className="app-profes-history-dialog" aria-labelledby="profes-history-title" onCancel={event => { event.preventDefault(); closeHistory(); }} onClick={event => { if (event.target === event.currentTarget) closeHistory(); }}>
           <div className="app-profes-history-dialog__panel">
             <div className="app-profes-history__header">
@@ -1486,11 +1506,12 @@ export default function ProfesChat() {
 
       {/* Top Toolbar for Profes */}
       <div className="app-profes-toolbar">
-        {session?.authenticated && session.universityConfirmed && session.university ? <button type="button" className="app-university-context" onClick={() => setChangingUniversity(true)}><span className="app-university-context__target"><small>Tu universidad</small>{universityLabel(session.university)}</span><span className="app-university-context__change">Cambiar universidad</span></button>
-          : null}
         <div className={`app-assistant-account${["free", "plus"].includes(account.state) && !account.retry ? " app-assistant-account--in-sidebar" : ""}`} data-state={account.state} aria-label="Tu plan y consultas">
           <div className="app-assistant-account__summary">
+            <div className="app-assistant-account__identity">
+              {session?.authenticated && session.universityConfirmed && session.university ? <button type="button" className="app-university-context" onClick={() => setChangingUniversity(true)} aria-label={`Cambiar universidad: ${universityLabel(session.university)}`} title={universityLabel(session.university)}>{session.university.shortName === "UP" ? universityLabel(session.university) : session.university.shortName || session.university.name}</button> : null}
             <strong className="app-assistant-account__label"><span className="app-assistant-account__dot" aria-hidden="true" />{account.state === "loading" ? <><span className="app-sr-only">{account.label}</span><span className="app-skeleton app-skeleton--short" aria-hidden="true" /></> : account.label}</strong>
+            </div>
             <span className="app-assistant-account__balance" aria-live="polite">{account.state === "loading" ? <><span className="app-sr-only">{account.available}</span><span className="app-skeleton app-skeleton--line" aria-hidden="true" /></> : account.available}</span>
           </div>
           {account.retry ? <button type="button" className="app-assistant-account__retry" onClick={() => { void retryAccess(); }} disabled={busy || balanceRetrying} aria-busy={balanceRetrying}>{balanceRetrying ? <><span className="app-sr-only">Comprobando…</span><span className="app-skeleton app-skeleton--short" aria-hidden="true" /></> : "Reintentar"}</button>
@@ -1525,7 +1546,7 @@ export default function ProfesChat() {
             </span>
           ) : null}
         </div>
-        <div className="app-profes-toolbar__right">
+        {messages.length || currentConversationId ? <div className="app-profes-toolbar__right">
           <button
             type="button"
             className="app-profes-toolbar__btn app-profes-toolbar__new-btn"
@@ -1540,7 +1561,7 @@ export default function ProfesChat() {
             </svg>
             <span>Nueva consulta</span>
           </button>
-        </div>
+        </div> : null}
       </div>
 
       {messages.length === 0 && loadingConversation && currentConversationId ? (
@@ -1549,7 +1570,7 @@ export default function ProfesChat() {
         </div>
       ) : messages.length === 0 ? (
         <div className="app-profes-ai__welcome">
-          <div className="app-profes-ai__campu-intro"><CharacterGreeting size={64} /><p><strong>Soy {CHARACTER_NAME}</strong><span>Tu agente de Campus</span></p></div>
+          <div className="app-profes-ai__campu-intro"><CharacterGreeting size={64} /><p><strong>{CHARACTER_NAME}</strong><span>Tu agente de Campus</span></p></div>
           <h1>{studentFirstName ? `Hola, ${studentFirstName}. ¿En qué te ayudo?` : "¿En qué te ayudo hoy?"}</h1>
         </div>
       ) : messages.length > 0 ? (
@@ -1567,7 +1588,6 @@ export default function ProfesChat() {
           </div>
           {messages.map(message => (
             <article className={`app-profes-ai__message app-profes-ai__message--${message.role}`} key={message.id}>
-              {!busy && message.role === "assistant" && message.id === messages.at(-1)?.id && activitySteps.length > 0 ? <ChatActivity steps={activitySteps} busy={false} expanded={activityExpanded} onExpandedChange={setActivityExpanded} /> : null}
               {message.role === "assistant" ? <span className="app-profes-ai__speaker">{CHARACTER_NAME}</span> : null}
               {message.role === "assistant" ? (
                 <AssistantMessageContent
@@ -1578,11 +1598,11 @@ export default function ProfesChat() {
               ) : (
                 <p>{messageText(message)}</p>
               )}
+              {!busy && message.role === "assistant" && message.id === messages.at(-1)?.id && activitySteps.length > 0 ? <ChatActivity steps={activitySteps} busy={false} expanded={activityExpanded} onExpandedChange={setActivityExpanded} /> : null}
             </article>
           ))}
           {authenticated && miupcReconnectRequired && miupcReconnectConversationId===currentConversationId ? <MiupcReconnect key={currentConversationId} freshNotice={freshMiupcNotice.current===currentConversationId} onNoticeSeen={()=>{freshMiupcNotice.current=null;}} conversationId={currentConversationId} noticeRevision={miupcReconnectRevision} upcRequired={upcReconnectRequired} disabled={busy} onConnected={clearMiupcReconnectNotices} onUpcAccessRestored={()=>{clearMiupcReconnectNotices("upc");setUpcReconnectRequired(false);}} onDismiss={()=>setMiupcReconnectRequired(false)} /> : null}
           {busy || (activitySteps.length > 0 && messages.at(-1)?.role === "user") ? <ChatActivity steps={activitySteps} busy={busy} interrupted={!busy} expanded={activityExpanded} onExpandedChange={setActivityExpanded} /> : null}
-          {busy && messages.at(-1)?.role === "user" ? <div className="app-chat-response-skeleton" aria-hidden="true"><span className="app-skeleton app-skeleton--line" /><span className="app-skeleton app-skeleton--line" /><span className="app-skeleton app-skeleton--short" /></div> : null}
           {showUpcHint ? (
             <aside className="app-profes-upc-hint" aria-label="Sugerencia para estudiantes de la UPC">
               <button type="button" className="app-profes-upc-hint__close" aria-label="Cerrar sugerencia" onClick={dismissUpcHint}>×</button>
@@ -1608,7 +1628,7 @@ export default function ProfesChat() {
             <button type="button" className="app-profes-review__close" onClick={closeReview} disabled={reviewSending} aria-label="Cerrar reseña">×</button>
           </header>
           <div className="app-profes-review__body">
-            {reviewStep === "done" ? <p role="status">{reviewResult}</p>
+            {reviewStep === "done" ? <><p role="status">{reviewResult}</p>{session?.universityConfirmed?<a className="app-profes-review__secondary" href="/escribir-mi-resena/#participaciones">Consultar mis participaciones y los sorteos</a>:null}</>
               : reviewStep === "confirm" ? (
                 <div className="app-profes-review__preview">
                   <strong>{reviewProfessor?.name}</strong>
@@ -1646,8 +1666,9 @@ export default function ProfesChat() {
                         </div>
                       ) : !reviewError ? <p role="status">{reviewCourse && reviewSearchMode === "course" ? "No tenemos docentes asociados a este curso todavía. Puedes buscar al tuyo por nombre." : reviewQuery.trim().length >= 2 ? "Sin resultados. Prueba con otro nombre o código." : "Escribe al menos dos letras para buscar."}</p> : null}
                     </div>
+                    {reviewSearchMode==='professor'&&!reviewSearching&&validNewProfessorName(reviewQuery)?<button type="button" className="app-profes-review__secondary app-profes-review__add" onClick={()=>{setReviewProfessor({id:null,name:reviewQuery.trim(),university:session?.university?.shortName??session?.university?.name??'Tu universidad'});setReviewStep('edit');setReviewError('');}}>No aparece: añadir «{reviewQuery.trim()}» como profesor nuevo</button>:null}
                     {reviewSearchMode === "course" && !reviewCourse && reviewQuery.trim().length >= 2 && !reviewSearching && reviewCourses.length === 0 ? <button type="button" className="app-profes-review__secondary" onClick={() => { setReviewCourseName(reviewQuery.trim()); setReviewCourse(null); setReviewProfessor(null); setReviewSearchMode("professor"); setReviewQuery(""); setReviewCourses([]); setReviewProfessors([]); setReviewError(""); }}>No aparece: añadir “{reviewQuery.trim()}”</button> : null}
-                    {reviewCourse && reviewSearchMode === "course" ? <button type="button" className="app-profes-review__secondary" onClick={() => changeReviewSearchMode("professor")}>¿No aparece tu docente? Búscalo por nombre</button> : null}
+                    {reviewCourse && reviewSearchMode === "course" ? <button type="button" className="app-profes-review__secondary" onClick={() => {setReviewSearchMode("professor");setReviewQuery("");setReviewProfessors([]);setReviewError("");}}>¿No aparece tu docente? Búscalo por nombre</button> : null}
                   </> : <p>{!authenticated ? "Inicia sesión para elegir al docente y compartir tu experiencia." : "Elige tu universidad en Mi perfil para encontrar tus cursos y docentes."}</p>}
                 </>
               ) : (
@@ -1656,9 +1677,11 @@ export default function ProfesChat() {
                     <div><strong>{reviewProfessor?.name}</strong><span>{(reviewCourse?.name ?? reviewCourseName) || reviewProfessor?.university}</span></div>
                     <button type="button" className="app-profes-review__secondary" onClick={() => setReviewStep("select")}>Cambiar</button>
                   </div>
+                  {reviewProfessor?.id===null?<p className="app-profes-review__draft-note">Revisaremos el nombre del profesor antes de publicarlo. Si participas en el sorteo, tu oportunidad quedará pendiente de esa revisión.</p>:null}
                   <label htmlFor="review-text">Tu experiencia</label>
                   <textarea ref={reviewExperience} id="review-text" value={reviewText} onChange={event => setReviewText(event.target.value)} minLength={10} maxLength={1500} placeholder="¿Cómo explica, evalúa y acompaña a sus estudiantes?" />
                   <div className="app-profes-review__text-meta"><span>Tu nombre no se mostrará públicamente.</span><span>{reviewText.length}/1500</span></div>
+                  {!reviewCourse?<label htmlFor="review-course-name">Curso <small>(opcional)</small><input id="review-course-name" value={reviewCourseName} onChange={event=>setReviewCourseName(event.target.value)} minLength={2} maxLength={120} placeholder="Nombre del curso que llevaste"/></label>:null}
                   <div className="app-profes-review__two">
                     <label htmlFor="review-rating">Calificación <small>(opcional)</small>
                       <input id="review-rating" type="number" min="0" max="10" step="0.5" value={reviewRating} onChange={event => setReviewRating(event.target.value)} placeholder="De 0 a 10" />
@@ -1669,6 +1692,8 @@ export default function ProfesChat() {
                   </div>
                 </>
               )}
+            <ReviewRaffleChoice enabled={reviewOpen&&(reviewStep==='edit'||reviewStep==='confirm')&&session?.universityConfirmed===true} universityId={session?.university?.id} selected={Boolean(reviewRaffle)} onChange={setReviewRaffle}/>
+            {reviewRaffle&&!raffleReviewComplete(reviewText,Boolean(reviewCourse||reviewCourseName),reviewTerm)?<p className="review-raffle-choice__help">{raffleRequirement}</p>:null}
             {reviewError ? <>
               <p className="app-profes-review__error" role="alert">{reviewError}</p>
               {reviewStep === "select" ? <button type="button" className="app-profes-review__secondary" onClick={() => setReviewLookupAttempt(attempt => attempt + 1)}>Reintentar búsqueda</button> : null}
@@ -1717,7 +1742,12 @@ export default function ProfesChat() {
             />
             <div className="app-profes-ai__composer-footer">
               {busy ? (
-                <button type="button" onClick={()=>{track('campus_agent_interrupted',{step:'question'});stop();}} aria-label="Detener respuesta" title="Detener respuesta" className="app-profes-ai__send app-profes-ai__send--stop"><span aria-hidden="true" /></button>
+                <button type="button" onClick={event=>{
+                  // React puede convertir este botón en Enviar antes de que termine el clic.
+                  event.preventDefault();
+                  track('campus_agent_interrupted',{step:'question'});
+                  void stop();
+                }} aria-label="Detener respuesta" title="Detener respuesta" className="app-profes-ai__send app-profes-ai__send--stop"><span aria-hidden="true" /></button>
               ) : (
                 <button
                   type="submit"
@@ -1736,26 +1766,26 @@ export default function ProfesChat() {
         </div>
 
       {(error || (historyError && !historyOpen)) ? <div className="app-profes-ai__recovery">
+        <img src="/assets/campu/campu-wave-v2-192.webp" alt="" width="64" height="64" />
         <p className="app-profes-ai__error" role="alert">{error?.message ?? historyError}</p>
-        <a href="https://wa.me/51946189585" className="app-text-link" target="_blank" rel="noopener noreferrer">Escribir a soporte por WhatsApp</a>
-        {canRetryQuestion(error) && messages.at(-1)?.role === 'user' && access === 'ready' && (usage?.remaining ?? 0) > 0 && !busy ? <button type="button" className="app-profes-ai__retry" onClick={() => {
-          track('campus_question_retried', { step: 'question' });
-          setActivitySteps(['connecting']); setActivityExpanded(false);
-          void regenerate();
-        }}>Reintentar consulta</button> : null}
+        <div className="app-profes-ai__recovery-actions">
+          {retryMessageId ? <button type="button" className="app-profes-ai__retry" onClick={retryQuestion}>Reintentar consulta</button>
+            : error && !input && lastUserMessage ? <button type="button" className="app-profes-ai__retry" onClick={() => { setInput(messageText(lastUserMessage)); document.getElementById("profes-message")?.focus(); }}>Escribirla otra vez</button> : null}
+          <a href="https://wa.me/51946189585" target="_blank" rel="noopener noreferrer">Pedir ayuda por WhatsApp</a>
+        </div>
       </div> : null}
       {showStarters ? (
         <div className="app-profes-ai__starters">
-          <p>{sampleMode ? "Tienes una pregunta de muestra sin cuenta. Elige una sobre profesores o cursos." : "Toca una pregunta para enviarla."}</p>
+          <p>{sampleMode ? "Tienes una pregunta de muestra sin cuenta. Elige una sobre profesores o cursos." : "Toca una para preguntar"}</p>
           <div className="app-profes-ai__suggestions" role="group" aria-label="Ideas para empezar">
             {(sampleMode ? suggestions.slice(0, 2) : hasCatalogCoverage ? suggestions : studySuggestions).map(item => (
               <button type="button" onClick={() => { void sendQuestion(item.prompt, item.id); }} key={item.id}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><use href={`/assets/lucide.svg#${item.icon}`} /></svg>
+                <svg viewBox="0 0 48 49" aria-hidden="true" dangerouslySetInnerHTML={{ __html: HOME_ICONS[item.icon] }} />
                 <span>{item.prompt}</span>
               </button>
             ))}
           </div>
-          {hasCatalogCoverage && !sampleMode ? <button type="button" className="app-profes-ai__review-start" onClick={openReview}>Dejar una reseña</button> : null}
+          {(hasCatalogCoverage||session?.authenticated&&session.universityConfirmed) && !sampleMode ? <button type="button" className="app-profes-ai__review-start" onClick={openReview}>Dejar una reseña</button> : null}
         </div>
       ) : null}
 

@@ -1,6 +1,7 @@
 // Armador de horario de la página de verano. Traído del sistema de matrícula de
 // campus-profes (MatriculaApp): mismos bloques por día, misma regla de cruce
 // (mismo día y los rangos se pisan) y el resumen «A ↔ B» arriba del calendario.
+import { track } from './analytics';
 import { initSummerInterest } from './verano-interest';
 type Bloque = { dia: number; ini: number; fin: number };
 // creditos es opcional: los horarios guardados antes de mostrar créditos no lo traen.
@@ -8,6 +9,7 @@ type Elegida = { crn: string; codigo: string; titulo: string; creditos?: number;
 
 // EPE es otro ciclo con NRC propios (algunos iguales a los de Pregrado): su horario se guarda aparte.
 const EPE = document.querySelector<HTMLElement>('[data-verano-programa]')?.dataset.veranoPrograma === 'epe';
+const PROGRAMA = EPE ? 'epe' : 'pregrado';
 const SUFIJO = EPE ? '-epe' : '';
 const ETIQUETA = EPE ? 'Verano 2027 EPE' : 'Verano 2027';
 const CLAVE = `campus-verano-2027${SUFIJO}-horario`;
@@ -21,6 +23,32 @@ const hora = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, 
 
 const filas = new Map<string, HTMLElement>();
 document.querySelectorAll<HTMLElement>('[data-seccion][data-crn]').forEach((li) => filas.set(li.dataset.crn!, li));
+
+// Keep each NRC readable without JavaScript. Copy/add buttons and conflict
+// messages share one template instead of repeating it for hundreds of sections.
+function iniciarCurso(curso: HTMLDetailsElement) {
+  const template = document.querySelector<HTMLTemplateElement>('[data-verano-acciones]');
+  if (!template) return;
+  curso.querySelectorAll<HTMLElement>('[data-seccion]').forEach(li => {
+    const pending = li.querySelector('[data-acciones-pendientes]');
+    if (!pending) return;
+    const controls = template.content.cloneNode(true) as DocumentFragment;
+    const crn = li.dataset.crn ?? '';
+    const copy = controls.querySelector<HTMLButtonElement>('[data-nrc]')!;
+    copy.dataset.nrc = crn;
+    copy.setAttribute('aria-label', `Copiar NRC ${crn}`);
+    copy.querySelector('b')!.textContent = crn;
+    const add = controls.querySelector<HTMLButtonElement>('[data-agregar]')!;
+    add.dataset.agregar = crn;
+    add.setAttribute('aria-label', `Agregar ${li.dataset.titulo}, NRC ${crn}, a mi horario`);
+    pending.replaceWith(controls);
+  });
+  pintar();
+}
+document.addEventListener('toggle', event => {
+  const curso = event.target;
+  if (curso instanceof HTMLDetailsElement && curso.open && curso.matches('[data-curso]')) iniciarCurso(curso);
+}, true);
 
 // Créditos válidos: entero positivo. Lo demás (texto, NaN, negativos) cuenta como desconocido.
 const creditosValidos = (x: unknown) => (typeof x === 'number' && Number.isInteger(x) && x > 0 ? x : undefined);
@@ -77,6 +105,14 @@ const vacio = document.querySelector<HTMLElement>('[data-horario-vacio]');
 const marcoCalendario = document.querySelector<HTMLElement>('[data-horario-calendario]');
 const lista = document.querySelector<HTMLElement>('[data-horario-lista]');
 const pie = document.querySelector<HTMLElement>('[data-horario-pie]');
+const barra = document.querySelector<HTMLElement>('[data-horario-barra]');
+const barraTexto = document.querySelector<HTMLElement>('[data-horario-barra-texto]');
+const barraBoton = document.querySelector<HTMLElement>('[data-horario-barra-boton]');
+// NRC que ya quedaron en la cuenta: con la misma selección, la barra deja de pedir que la guarde.
+const GUARDADAS = `campus-verano-2027${SUFIJO}-guardadas`;
+let guardadas = '';
+try { guardadas = localStorage.getItem(GUARDADAS) ?? ''; } catch { /* nada */ }
+const huella = (lista: Elegida[]) => lista.map((e) => e.crn).sort().join(',');
 
 const texto = (tag: string, clase: string, contenido: string) => { const el = document.createElement(tag); el.className = clase; el.textContent = contenido; return el; };
 
@@ -93,6 +129,10 @@ function pintar() {
   if (vacio) vacio.hidden = n > 0;
   if (marcoCalendario) marcoCalendario.hidden = n === 0;
   if (pie) pie.hidden = n === 0;
+  if (barra) barra.hidden = n === 0;
+  document.documentElement.classList.toggle('v-con-barra', n > 0);
+  if (barraTexto) barraTexto.textContent = n ? `${n} ${n === 1 ? 'sección' : 'secciones'} en tu horario${mapa.size ? ' · hay cruces' : ''}` : '';
+  if (barraBoton) barraBoton.textContent = n && huella(elegidas) === guardadas ? 'Ver mi horario' : 'Guardar mi horario';
   document.querySelectorAll<HTMLButtonElement>('[data-horario-cuenta]').forEach(button => { button.disabled = guardando || n === 0; });
   document.querySelectorAll<HTMLElement>('[data-horario-cuenta-texto]').forEach(node => { node.textContent = guardando ? 'Guardando…' : autenticado ? 'Guardar horario en mi cuenta' : 'Crear cuenta y guardar horario'; });
   document.querySelectorAll<HTMLElement>('[data-cuenta-ayuda]').forEach(node => { node.textContent = n ? 'Tu horario se guardará en tu cuenta Campus.' : 'Agrega al menos una sección para guardar tu horario.'; });
@@ -209,7 +249,8 @@ function alternar(crn: string) {
     // Una sección por curso: elegir otra del mismo curso la reemplaza.
     const nueva = desdeFila(li);
     elegidas = [...elegidas.filter((e) => e.codigo !== nueva.codigo), nueva];
-    const abrir = document.querySelector<HTMLElement>('[data-horario-abrir]');
+    track('campus_verano_section_added', { verano_program: PROGRAMA });
+    const abrir = document.querySelector<HTMLElement>('.vh-abrir');
     abrir?.classList.remove('latido'); void abrir?.offsetWidth; abrir?.classList.add('latido');
   }
   guardar();
@@ -222,7 +263,12 @@ document.addEventListener('click', (e) => {
   if (agregar) { alternar(agregar.dataset.agregar!); return; }
   const quitar = objetivo.closest<HTMLElement>('[data-quitar]');
   if (quitar) { elegidas = elegidas.filter((x) => x.crn !== quitar.dataset.quitar); guardar(); pintar(); return; }
-  if (objetivo.closest('[data-horario-abrir]')) { dialogo?.showModal(); return; }
+  const abrir = objetivo.closest<HTMLElement>('[data-horario-abrir]');
+  if (abrir) {
+    dialogo?.showModal();
+    track('campus_verano_schedule_opened', { verano_program: PROGRAMA, schedule_source: abrir.dataset.horarioAbrir === 'barra' ? 'bar' : 'button' });
+    return;
+  }
   if (objetivo.closest('[data-horario-cerrar]') || objetivo === dialogo) cerrarDialogo();
 });
 
@@ -279,7 +325,7 @@ async function guardarEnCuenta() {
         avisar('No pudimos conservar el horario para iniciar sesión. Permite el almacenamiento de este sitio e inténtalo de nuevo.');
         return;
       }
-      location.href = `/api/app/auth/start?return=${encodeURIComponent('/upc/verano-2027/matricula/')}`;
+      location.href = `/login/?return=${encodeURIComponent('/upc/verano-2027/matricula/')}`;
       return;
     }
     contacto.authenticated(true);
@@ -292,6 +338,8 @@ async function guardarEnCuenta() {
     });
     if (!r.ok) throw new Error(String(r.status));
     const data = await r.json().catch(() => ({}));
+    guardadas = huella(seleccion);
+    try { localStorage.setItem(GUARDADAS, guardadas); } catch { /* nada */ }
     try { if (data?.token) localStorage.setItem(TOKEN, data.token); localStorage.removeItem(PENDIENTE); } catch { /* nada */ }
     estadosCuenta.forEach(estadoCuenta => {
       estadoCuenta.hidden = false;
@@ -299,7 +347,7 @@ async function guardarEnCuenta() {
         ? `Listo: tu horario «${ETIQUETA}» quedó en tu cuenta Campus. `
         : 'Guardamos tu selección anterior. Hay cambios nuevos pendientes de guardar. ';
       const ver = document.createElement('a');
-      ver.href = 'https://profes.campuscli.com/matricula';
+      ver.href = '/app/horarios/';
       ver.textContent = 'Ver mis horarios guardados';
       estadoCuenta.append(ver);
     });
@@ -310,7 +358,10 @@ async function guardarEnCuenta() {
     guardando = false; pintar();
   }
 }
-botonesCuenta.forEach(button => button.addEventListener('click', () => void guardarEnCuenta()));
+botonesCuenta.forEach(button => button.addEventListener('click', () => {
+  track('campus_verano_schedule_save_clicked', { verano_program: PROGRAMA });
+  void guardarEnCuenta();
+}));
 
 // De vuelta del login con un guardado pendiente: se guarda y se muestra el horario.
 if (pendiente && elegidas.length) {
@@ -321,5 +372,6 @@ if (pendiente && elegidas.length) {
   }).catch(() => avisar('No pudimos comprobar tu sesión. Tu selección sigue aquí; vuelve a pulsar Guardar.'));
 }
 
+document.querySelectorAll<HTMLDetailsElement>('[data-curso][open]').forEach(iniciarCurso);
 pintar();
 export {};
