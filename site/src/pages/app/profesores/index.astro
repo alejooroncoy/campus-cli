@@ -1,0 +1,354 @@
+---
+// Buscar un profe, ver qué dicen y dejar tu reseña, sin salir de la app.
+import AppShell from '../../../layouts/AppShell.astro';
+---
+<AppShell title="Profes" active="docentes">
+  <section class="pf" data-pf>
+    <div class="pf-lista" data-pf-lista>
+      <h1>Profes</h1>
+      <div class="pf-uni">
+        <input class="pf-buscar" type="text" data-pf-uni maxlength="160" placeholder="Tu universidad" aria-label="Universidad" autocomplete="off">
+        <ul class="pf-unis" data-pf-unis hidden></ul>
+      </div>
+      <div class="pf-busqueda">
+        <input class="pf-buscar" type="search" data-pf-buscar maxlength="100" placeholder="Nombre del profe o curso" aria-label="Buscar profe o curso" autocomplete="off">
+        <ul class="pf-unis" data-pf-sugerencias hidden></ul>
+      </div>
+      <a class="app-button" href="/app/profesores/resena/" data-pf-escribir>Escribir una reseña</a>
+    </div>
+    <p class="pf-estado" data-pf-estado role="status">Buscando profes…</p>
+    <ul class="pf-filas" data-pf-filas></ul>
+    <button class="app-button app-button--secondary" type="button" data-pf-mas hidden>Ver más</button>
+    <button class="app-button app-button--secondary" type="button" data-pf-reintentar hidden>Volver a intentar</button>
+    <article class="pf-ficha" data-pf-ficha hidden></article>
+  </section>
+</AppShell>
+
+<style is:global>
+  .pf{max-width:640px;margin:0 auto;padding:8px 16px 40px;display:grid;gap:14px}
+  .pf [hidden]{display:none!important}
+  .pf h1,.pf h2{margin:0;font-size:32px;line-height:1.15;overflow-wrap:anywhere}
+  .pf-lista{display:grid;gap:14px}
+  .pf-uni,.pf-busqueda{position:relative}
+  .pf-unis{position:absolute;z-index:6;left:0;right:0;top:100%;max-height:min(440px,60vh);overflow-y:auto;display:grid;gap:2px;margin:8px 0 0;padding:6px;list-style:none;background:var(--app-paper);border-radius:18px;box-shadow:0 0 0 1px var(--app-sky-pale),0 18px 44px rgb(9 30 60/.24)}
+  .pf-unis li{min-width:0}
+  .pf-unis li+li{border-top:1px solid var(--app-sky-pale)}
+  .pf-unis button{width:100%;min-height:48px;padding:10px 12px;border:0;border-radius:12px;background:none;color:var(--app-ink);font:inherit;text-align:left;cursor:pointer}
+  .pf-unis small{display:block;margin-top:2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--app-muted);font-size:13px}
+  .pf-unis mark{background:none;color:inherit;font-weight:800}
+  .pf-unis button:hover,.pf-unis button:focus-visible{background:var(--app-sky-pale)}
+  .pf-buscar{min-height:54px;border:0;border-radius:18px;background:var(--app-paper);color:var(--app-ink);box-shadow:var(--app-card-shadow);padding:0 16px;font:inherit;font-size:17px}
+  .pf-buscar{width:100%;box-sizing:border-box}
+  .pf-estado{margin:0;color:var(--app-muted)}
+  .pf-estado:empty{display:none}
+  .pf-filas{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+  .pf-filas:empty{display:none}
+  .pf-filas button,.pf-tarjeta{display:block;width:100%;box-sizing:border-box;text-align:left;background:var(--app-paper);color:var(--app-ink);border:0;border-radius:24px;padding:16px;box-shadow:var(--app-card-shadow);font:inherit}
+  .pf-filas button{cursor:pointer}
+  .pf-filas b,.pf-tarjeta b{display:block;font-size:18px;line-height:1.3;overflow-wrap:anywhere}
+  .pf-filas span,.pf-tarjeta p,.pf-tarjeta small{display:block;margin:6px 0 0;color:var(--app-muted);font-size:14px;line-height:1.55}
+  .pf-tarjeta p.pf-texto{color:var(--app-ink);font-size:16px;white-space:pre-line;overflow-wrap:anywhere}
+  .pf-ficha{display:grid;gap:12px}
+  .pf-hueco{display:grid;gap:10px;min-height:116px}
+  .pf-hueco .app-skeleton{margin:0}
+  .pf-volver{justify-self:start;border:0;background:none;padding:0;min-height:44px;color:inherit;font:600 16px/1.2 inherit;font-family:inherit;text-decoration:underline;cursor:pointer}
+  .pf .app-button{justify-content:center;text-align:center}
+</style>
+
+<script>
+  import { PROFESSOR_UNIVERSITIES } from '../../../lib/professor-universities.mjs';
+  import { reviewProfessorMatchesUniversity, reviewUniversityMatches, reviewUniversitySearchMatches, validReviewUniversityChoice, type ReviewUniversityChoice } from '../../../scripts/review-university-choice';
+  type Row = { slug: string; name: string; courses?: string[]; reviewCount?: number; catalogReviewCount?: number; publicAverageRating?: number | null };
+  type Review = { rating?: number | null; course?: string | null; term?: string | null; text: string };
+  type Profile = { professor: { name: string }; courses: { name: string; code?: string }[]; reviews: Review[]; stats?: { averageRating?: number | null } };
+
+  function mount() {
+    const root = document.querySelector<HTMLElement>('[data-pf]');
+    if (!root || root.dataset.mounted) return;
+    root.dataset.mounted = 'true';
+    const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const list = $('[data-pf-lista]'), rows = $('[data-pf-filas]'), card = $('[data-pf-ficha]'), status = $('[data-pf-estado]');
+    const more = $<HTMLButtonElement>('[data-pf-mas]'), retry = $<HTMLButtonElement>('[data-pf-reintentar]');
+    const uni = $<HTMLInputElement>('[data-pf-uni]'), unis = $('[data-pf-unis]'), search = $<HTMLInputElement>('[data-pf-buscar]'), write = $<HTMLAnchorElement>('[data-pf-escribir]');
+    let page = 1, pages = 1, turn = 0, timer = 0, again = () => {};
+    // Cualquier universidad vale. Solo las del catálogo público tienen lista de profes.
+    let chosen: ReviewUniversityChoice = PROFESSOR_UNIVERSITIES[0];
+    let catalog: ReviewUniversityChoice[] | null = null;
+    const slug = () => PROFESSOR_UNIVERSITIES.find((u: { slug: string }) => reviewProfessorMatchesUniversity({ universitySlug: u.slug }, chosen))?.slug;
+    const label = () => chosen.shortName || chosen.name;
+    const universities = async () => catalog ??= ((await (await fetch('/api/app/universities/', { credentials: 'same-origin', signal: AbortSignal.timeout(10000) })).json()).universities as unknown[]).filter(validReviewUniversityChoice);
+
+    const suggestions = $('[data-pf-sugerencias]');
+    const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+    // Cada curso llega una vez por código y sección: para leer basta el nombre, una sola vez.
+    const courseNames = (courses: string[] = []) => [...new Map(courses.map(course => {
+      const name = course.replace(/\s·\s[A-Z0-9]+$/, '');
+      const shown = name === name.toUpperCase() ? name.charAt(0) + name.slice(1).toLowerCase() : name;
+      return [plain(name), shown];
+    })).values()];
+    const coursesLine = (courses?: string[]) => {
+      const names = courseNames(courses);
+      return names.slice(0, 2).join(' · ') + (names.length > 2 ? ` · +${names.length - 2}` : '');
+    };
+
+    const el = (tag: string, text = '', className = '') => {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      if (className) node.className = className;
+      return node;
+    };
+    const universityParams = (): Record<string, string> => {
+      const known = slug();
+      return known ? { university: known } : { uni: chosen.name, ...(chosen.id ? { uni_id: String(chosen.id) } : {}) };
+    };
+    const reviewLink = (name?: string) => {
+      const params = new URLSearchParams(universityParams());
+      if (name) params.set('q', name);
+      return `/app/profesores/resena/?${params}`;
+    };
+    const get = async (params: Record<string, string>) => {
+      const response = await fetch(`/api/app/profes/public/?${new URLSearchParams({ ...params, university: slug()! })}`, { cache: 'no-store', signal: AbortSignal.timeout(12000) });
+      // Una página más allá del final responde 404 con la lista vacía: no es un fallo.
+      if (!response.ok && !(response.status === 404 && params.page)) throw Error(String(response.status));
+      return response.json();
+    };
+
+    // Tarjetas vacías del mismo alto que las reales mientras llegan los datos.
+    const waiting = (count: number) => Array.from({ length: count }, () => {
+      const box = el('div', '', 'pf-tarjeta pf-hueco');
+      box.setAttribute('aria-hidden', 'true');
+      box.append(...['app-skeleton--title', 'app-skeleton--line', 'app-skeleton--short'].map(size => el('span', '', `app-skeleton ${size}`)));
+      return box;
+    });
+
+    // Marca lo que coincide, sin distinguir tildes. Cada letra sin tilde ocupa el sitio de la original.
+    const highlight = (node: Element, words: string[]) => {
+      const text = (node.textContent ?? '').normalize('NFC');
+      const flat = [...text].map(letter => letter.normalize('NFD')[0].toLowerCase()).join('');
+      const marked = new Set<number>();
+      for (const word of words) for (let at = flat.indexOf(word); word && at >= 0; at = flat.indexOf(word, at + word.length)) {
+        for (let i = at; i < at + word.length; i++) marked.add(i);
+      }
+      const parts: Node[] = [];
+      for (let start = 0, end = 1; end <= text.length; end++) {
+        if (end < text.length && marked.has(end) === marked.has(start)) continue;
+        const piece = text.slice(start, end);
+        parts.push(marked.has(start) ? el('mark', piece) : document.createTextNode(piece));
+        start = end;
+      }
+      node.replaceChildren(...parts);
+    };
+
+    const option = (text: string, pick: () => void, hint = '') => {
+      const button = el('button') as HTMLButtonElement;
+      button.type = 'button';
+      button.append(el('span', text));
+      if (hint) button.append(el('small', hint));
+      button.addEventListener('click', pick);
+      const item = el('li');
+      item.append(button);
+      return item;
+    };
+    // Flechas para moverse, Escape para cerrar. El clic no le quita el foco al campo antes de elegir.
+    const autocomplete = (input: HTMLInputElement, list: HTMLElement) => {
+      list.addEventListener('mousedown', (event) => event.preventDefault());
+      input.parentElement!.addEventListener('keydown', (event) => {
+        if (list.hidden) return;
+        const options = [...list.querySelectorAll('button')];
+        const at = options.indexOf(document.activeElement as HTMLButtonElement);
+        if (event.key === 'Escape') { event.preventDefault(); input.focus(); list.hidden = true; }
+        else if (event.key === 'ArrowDown') { event.preventDefault(); options[Math.min(at + 1, options.length - 1)]?.focus(); }
+        else if (event.key === 'ArrowUp' && at >= 0) { event.preventDefault(); (at ? options[at - 1] : input).focus(); }
+        else if (event.key === 'Enter' && at < 0) { event.preventDefault(); options[0]?.click(); }
+      });
+    };
+    const visit = (professor: string) => {
+      suggestions.hidden = true;
+      history.pushState({ pf: true }, '', `?${new URLSearchParams({ u: slug()!, p: professor })}`);
+      void open(professor);
+    };
+    // Cursos y profes que calzan con lo escrito, sacados de la misma búsqueda.
+    const suggestSearch = (professors: Row[]) => {
+      const typed = plain(search.value);
+      if (typed.length < 2 || !search.parentElement!.contains(document.activeElement)) return void (suggestions.hidden = true);
+      const words = typed.split(/\s+/);
+      const matches = (text: string) => words.every(word => plain(text).includes(word));
+      // Se filtra con el texto completo: así escribir un código sigue sugiriendo su curso.
+      const courses = courseNames(professors.flatMap(p => p.courses ?? []).filter(matches)).filter(name => plain(name) !== typed).slice(0, 3);
+      // Primero quienes se llaman así, luego quienes lo llevan en otro nombre o apellido.
+      const rank = ({ name }: Row) => plain(name).startsWith(typed) ? 0 : ` ${plain(name)}`.includes(` ${typed}`) ? 1 : 2;
+      suggestions.replaceChildren(
+        ...courses.map(name => option(name, () => { search.value = name; suggestions.hidden = true; search.focus(); void load(1); }, 'Curso')),
+        ...[...professors].sort((a, b) => rank(a) - rank(b)).slice(0, 5).map(p => option(p.name, () => visit(p.slug), coursesLine(p.courses) || 'Profe')),
+      );
+      for (const title of suggestions.querySelectorAll('button > span')) highlight(title, words);
+      suggestions.hidden = !suggestions.children.length;
+    };
+
+    async function load(next: number) {
+      const current = ++turn;
+      status.textContent = 'Buscando profes…';
+      retry.hidden = more.hidden = true;
+      status.className = 'app-sr-only';
+      if (next === 1) rows.replaceChildren(...waiting(4));
+      if (!slug()) {
+        rows.replaceChildren();
+        status.className = 'pf-estado';
+        status.textContent = `Todavía no tenemos la lista de profes de ${label()}. Escribe una reseña y agrega al tuyo.`;
+        return;
+      }
+      try {
+        const data: { professors: Row[]; pages: number } = await get({ q: search.value.trim(), page: String(next) });
+        if (current !== turn) return;
+        page = next; pages = data.pages;
+        if (next === 1) rows.replaceChildren();
+        for (const professor of data.professors) {
+          const button = el('button') as HTMLButtonElement;
+          button.type = 'button';
+          const count = (professor.reviewCount ?? 0) + (professor.catalogReviewCount ?? 0);
+          const rating = professor.publicAverageRating;
+          button.append(el('b', professor.name), el('span', coursesLine(professor.courses)),
+            el('span', count ? `${count} ${count === 1 ? 'reseña' : 'reseñas'}${rating == null ? '' : ` · ${rating} de 10`}` : 'Sin reseñas todavía'));
+          button.addEventListener('click', () => visit(professor.slug));
+          const item = el('li');
+          item.append(button);
+          rows.append(item);
+        }
+        if (next === 1) suggestSearch(data.professors);
+        status.className = 'pf-estado';
+        status.textContent = rows.children.length ? '' : 'No encontramos a nadie con esa búsqueda. Puedes agregarlo al dejar tu reseña.';
+        write.href = reviewLink(rows.children.length ? undefined : search.value.trim());
+        more.hidden = page >= pages;
+      } catch {
+        if (current !== turn) return;
+        if (next === 1) rows.replaceChildren();
+        status.className = 'pf-estado';
+        status.textContent = 'No pudimos cargar los profes.';
+        again = () => void load(next);
+        retry.hidden = false;
+      }
+    }
+
+    async function open(professor: string) {
+      // Una búsqueda que aún esperaba no debe dejar a medias la ficha.
+      window.clearTimeout(timer);
+      const current = ++turn;
+      list.hidden = rows.hidden = more.hidden = retry.hidden = true;
+      card.replaceChildren(...waiting(3));
+      card.hidden = false;
+      status.className = 'app-sr-only';
+      status.textContent = 'Abriendo su ficha…';
+      try {
+        const data: Profile = await get({ slug: professor });
+        if (current !== turn) return;
+        const back = el('button', '‹ Todos los profes', 'pf-volver') as HTMLButtonElement;
+        back.type = 'button';
+        back.addEventListener('click', () => {
+          if (history.state?.pf) history.back();
+          else { history.replaceState(null, '', location.pathname); route(); }
+        });
+        const about = el('div', '', 'pf-tarjeta');
+        const average = data.stats?.averageRating;
+        about.append(el('b', average == null ? 'Sin nota todavía' : `Nota: ${average} de 10`),
+          el('p', data.courses.map(c => c.name).join(' · ') || 'Sin cursos registrados'));
+        const action = el('a', 'Dejar mi reseña', 'app-button') as HTMLAnchorElement;
+        action.href = reviewLink(data.professor.name);
+        const reviews = data.reviews.map(review => {
+          const box = el('div', '', 'pf-tarjeta');
+          const detail = [review.course, review.term && `Ciclo ${review.term}`, review.rating != null && `${review.rating} de 10`].filter(Boolean).join(' · ');
+          box.append(el('p', review.text, 'pf-texto'), el('small', detail));
+          return box;
+        });
+        const full = el('a', 'Ver la ficha completa en la web', 'pf-volver') as HTMLAnchorElement;
+        full.href = `/profes/${slug()}/${professor}/`;
+        card.replaceChildren(back, el('h2', data.professor.name), about, action,
+          ...(reviews.length ? reviews : [el('p', 'Todavía no hay reseñas en Campus. La tuya puede ser la primera.', 'pf-estado')]), full);
+        card.hidden = false;
+        status.textContent = '';
+        window.scrollTo(0, 0);
+      } catch {
+        if (current !== turn) return;
+        card.hidden = true;
+        status.className = 'pf-estado';
+        status.textContent = 'No pudimos abrir su ficha.';
+        again = () => void open(professor);
+        retry.hidden = false;
+      }
+    }
+
+    // La dirección manda: con ?p= se ve una ficha, sin él la lista (así funciona el botón atrás).
+    function route() {
+      if (!root!.isConnected) return;
+      const params = new URLSearchParams(location.search);
+      const fromAddress = PROFESSOR_UNIVERSITIES.find((u: { slug: string }) => u.slug === params.get('u'));
+      if (fromAddress) chosen = fromAddress;
+      uni.value = label();
+      write.href = reviewLink();
+      const professor = params.get('p');
+      if (professor) return void open(professor);
+      card.hidden = true;
+      list.hidden = rows.hidden = false;
+      if (rows.querySelector('button')) { turn++; status.textContent = ''; more.hidden = page >= pages; retry.hidden = true; }
+      else void load(1);
+    }
+
+    const choose = (choice: ReviewUniversityChoice) => {
+      chosen = choice;
+      uni.value = label();
+      unis.hidden = true;
+      suggestions.hidden = true;
+      write.href = reviewLink();
+      void load(1);
+    };
+    const suggest = async (typed: string) => {
+      // Sin escribir nada ya se ofrecen las que tienen lista de profes.
+      const found = typed.length < 2 ? ([...PROFESSOR_UNIVERSITIES] as ReviewUniversityChoice[])
+        : (await universities().catch(() => [])).filter((u) => reviewUniversitySearchMatches(u, typed)).slice(0, 6);
+      if (document.activeElement !== uni || (typed && typed !== uni.value.replace(/\s+/g, ' ').trim())) return;
+      const options = found.map((u) => option(u.shortName && u.shortName !== u.name ? `${u.name} (${u.shortName})` : u.name, () => choose(u)));
+      if (typed.length >= 2 && validReviewUniversityChoice({ name: typed }) && !found.some((u) => reviewUniversitySearchMatches(u, typed, true))) {
+        options.push(option(`Usar «${typed}»`, () => choose({ name: typed })));
+      }
+      unis.replaceChildren(...options);
+      unis.hidden = !options.length;
+    };
+    uni.addEventListener('input', () => void suggest(uni.value.replace(/\s+/g, ' ').trim()));
+    uni.addEventListener('focus', () => { uni.select(); void suggest(''); });
+    uni.addEventListener('click', () => { if (unis.hidden) void suggest(''); });
+    // Safari deshace la selección al soltar el clic; así lo que se escribe reemplaza a la universidad.
+    uni.addEventListener('mouseup', (event) => event.preventDefault());
+    // Salir sin elegir deja la universidad que estaba.
+    $('.pf-uni').addEventListener('focusout', (event) => {
+      if ((event.currentTarget as HTMLElement).contains(event.relatedTarget as Node)) return;
+      unis.hidden = true;
+      uni.value = label();
+    });
+    $('.pf-busqueda').addEventListener('focusout', (event) => {
+      if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node)) suggestions.hidden = true;
+    });
+    autocomplete(uni, unis);
+    autocomplete(search, suggestions);
+    search.addEventListener('input', () => {
+      window.clearTimeout(timer);
+      suggestions.hidden = true;
+      timer = window.setTimeout(() => void load(1), 300);
+    });
+    more.addEventListener('click', () => void load(page + 1));
+    retry.addEventListener('click', () => again());
+    window.addEventListener('popstate', route);
+
+    // La lista empieza en la universidad de la cuenta, si está en el catálogo.
+    if (!new URLSearchParams(location.search).get('p')) { rows.replaceChildren(...waiting(4)); status.className = 'app-sr-only'; }
+    void (async () => {
+      try {
+        const session = await (await fetch('/api/app/session/', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(6000) })).json();
+        const mine = session.university;
+        if (mine && validReviewUniversityChoice(mine)) chosen = PROFESSOR_UNIVERSITIES.find((u: ReviewUniversityChoice) => reviewUniversityMatches(u, mine)) ?? mine;
+      } catch { /* sin cuenta legible se queda la primera */ }
+      route();
+    })();
+  }
+  document.addEventListener('astro:page-load', mount);
+  mount();
+</script>

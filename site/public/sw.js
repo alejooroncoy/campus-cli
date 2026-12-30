@@ -6,7 +6,7 @@
 const CACHE_NAME = "campus-shell-v17";
 const STATIC_ASSETS = [
   "/app-dashboard.css?v=30",
-  "/profes-chat.css?v=39",
+  "/profes-chat.css?v=40",
   "/assets/fonts/GoogleSansFlex-Regular.woff2",
   "/assets/fonts/GoogleSansFlex-SemiBold.woff2",
   "/assets/campus-logo.webp",
@@ -129,6 +129,9 @@ self.addEventListener("fetch", (event) => {
   // <img> through this worker applies connect-src (rather than img-src), which
   // blocks GitHub README images. External responses never belong in our shell.
   if (url.origin !== self.location.origin) return;
+
+  // El login termina en campus://auth y Brave rechaza esa redirección dentro de fetch().
+  if (url.pathname.startsWith("/api/app/auth/")) return;
 
   // 1. REGLA DE SEGURIDAD ESTRICTA:
   // Cualquier ruta de API (/api/*) es NETWORK-ONLY.

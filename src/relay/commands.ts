@@ -1,3 +1,5 @@
+import { moodleCommands } from '../providers/moodle/commands.js';
+import { usesMoodle } from '../local-connection.js';
 import { deleteAllNativeCredentials } from './native-credentials.js';
 import { Command } from 'commander';
 import { Readable } from 'node:stream';
@@ -72,16 +74,13 @@ export function relayCommands(program: Command, run: RelayRunner = callRelayTool
   };
   const configureLogin = (command: Command) => command.option('--university <id>', 'Código de tu universidad (por ejemplo upc-pe, upn-pe, palermo-ar, ulima-pe o ucv-pe; también las del catálogo de Campus)')
     .option('--hosted', 'Completar el acceso universitario en el relay (SSO MyUP de Palermo)')
-    .option('--consent-session-upload', 'Autorizar el envío de la sesión al relay y su renovación automática durante 30 días').action(login);
+    .option('--consent-session-upload', 'Autorizar el envío de la sesión al relay y su renovación automática cuando esté disponible').action(login);
   configureLogin(program.command('login').description('Autorizar Campus y conectar tu universidad con Playwright local'));
   program.command('logout').description('Eliminar las credenciales del relay y el acceso guardado de tu universidad en este equipo').action(logout);
   const account = program.command('account').description('Cuenta conectada al relay de Campus');
   configureLogin(account.command('login').description('Alias de campus login'));
   account.command('logout').description('Alias de campus logout').action(logout);
   account.command('whoami').description('Comprobar la cuenta y conexión en el relay').action(async () => print(await run('campus_check_connection')));
-  program.command('whoami').description('Perfil de estudiante a través del relay').action(async () => print(await run('blackboard_whoami')));
-  program.command('status').description('Comprobar la conexión a través del relay').option('--json').action(async () => print(await run('campus_check_connection')));
-
   const tools = program.command('tools').description('Herramientas disponibles para tu cuenta en el relay');
   tools.command('list').description('Descubrir herramientas publicadas por el relay').action(async () => {
     console.log(JSON.stringify(await withRelayClient(async client => {
@@ -97,6 +96,13 @@ export function relayCommands(program: Command, run: RelayRunner = callRelayTool
       console.log(JSON.stringify(result, null, 2));
       if (result.isError) process.exitCode = 1;
     });
+
+  if (usesMoodle()) {
+    moodleCommands(program, async (tool, args) => print(await run(tool, args)));
+    return;
+  }
+  program.command('whoami').description('Perfil de estudiante a través del relay').action(async () => print(await run('blackboard_whoami')));
+  program.command('status').description('Comprobar la conexión a través del relay').option('--json').action(async () => print(await run('campus_check_connection')));
 
   program.command('api <method> <path>').description('Consultar la API pública mediante el relay (solo GET)')
     .option('-q, --query <params>', 'Query string').option('-b, --body <json>', 'No disponible en el relay')

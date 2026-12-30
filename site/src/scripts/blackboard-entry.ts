@@ -4,7 +4,7 @@ export const BLACKBOARD_LINK_COOKIE = 'campus_blackboard_link';
 export const BLACKBOARD_ENTRY_KEY = 'campus_blackboard_entry';
 const tenant = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.blackboard\.com$/;
 
-/** A suggestion only. The relay verifies Blackboard and the student's identity. */
+/** A public sign-in hint only. Never carry query parameters, private course paths or grants. */
 export function blackboardEntryOrigin(value: string): string | null {
   const raw = value.trim();
   if (!raw || raw.length > 2048 || /[\s\p{Cc}]/u.test(raw)) return null;
@@ -12,13 +12,15 @@ export function blackboardEntryOrigin(value: string): string | null {
     const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`);
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.port
       || !tenant.test(url.hostname) && !isPublicCustomHost(url.hostname)) return null;
-    return `https://${url.hostname}`;
+    const loginPath = !tenant.test(url.hostname) && url.pathname.length <= 271
+      && /^\/(?:[a-zA-Z0-9_-]+\/)*login\/index\.php$/.test(url.pathname) ? url.pathname : '';
+    return 'https://' + url.hostname + loginPath;
   } catch { return null; }
 }
 
 export function blackboardEntryCookie(origin: string, hostname: string, secure: boolean): string {
   if (blackboardEntryOrigin(origin) !== origin) throw new Error('Invalid Blackboard origin');
-  // Public origin only: course paths, query strings and identity cookies never travel here.
+  // Public sign-in address only: course paths, query strings and identity cookies never travel here.
   const domain = ['campuscli.com', 'www.campuscli.com'].includes(hostname) ? '; Domain=campuscli.com' : '';
   return `${BLACKBOARD_LINK_COOKIE}=${encodeURIComponent(origin)}; Path=/; Max-Age=1800; SameSite=Lax${domain}${secure ? '; Secure' : ''}`;
 }

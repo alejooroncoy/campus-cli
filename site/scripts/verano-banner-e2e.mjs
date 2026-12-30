@@ -24,56 +24,41 @@ const eventosBoton = () => JSON.parse(sessionStorage.getItem('campus-analytics-d
   .filter(item => item.properties.location === 'verano_banner');
 try {
   for (const [ruta, programa] of [['/upc/verano-2027/', 'pregrado'], ['/upc/verano-2027/epe/', 'epe']]) {
-    for (const { variante, width, cents, remaining } of [
-      { variante: 'control', width: 390, cents: 1500, remaining: 18 },
-      { variante: 'test', width: 320, cents: 1500, remaining: 1 },
-      { variante: 'test', width: 390, cents: 1500, remaining: 0 },
-      { variante: 'test', width: 1280, cents: 1000 },
-      { variante: 'test', width: 320 },
-    ]) {
-      const context = await browser.newContext({viewport:{width,height:844}, serviceWorkers:'block'});
+    for (const width of [320,390,1280]) {
+      // En 390 la pantalla es baja para que el botón empiece fuera de ella y se pueda medir cuándo entra.
+      const context = await browser.newContext({viewport:{width,height:width === 390 ? 600 : 844}, serviceWorkers:'block'});
       const page = await context.newPage(), errores = [];
       page.on('pageerror', error => errores.push(error.message));
       await page.route(url => !url.href.startsWith(base), route => route.abort());
-      const configPath = '/api/app/plus/config/';
-      await page.route(base + configPath, route => cents === undefined
-        ? route.fulfill({ status: 503 })
-        : route.fulfill({ json: { enabled: true, firstMonthCents: cents, monthlyPriceCents: 1500,
-            ...(remaining === undefined ? {} : { founderSlots: { limit: 25, remaining } }) } }));
-      const configResponse = page.waitForResponse(base + configPath);
-      await page.goto(`${base}${ruta}?variante=${variante}`);
-      await configResponse;
-      const precio = page.locator('[data-reserva-precio]');
-      if (cents === undefined) {
-        assert.ok(await precio.getByText('Precio al continuar').isVisible());
-        assert.equal(await precio.locator('strong:visible').count(), 0);
-      } else {
-        const monto = precio.locator('strong:visible');
-        await monto.waitFor();
-        assert.equal(await precio.locator('[data-reserva-precio-vigente]').textContent(), `S/${cents / 100} al mes`);
-      }
-      const contador = page.locator('[data-reserva-cuenta]');
-      assert.equal(await contador.isVisible(), false);
+      await page.goto(`${base}${ruta}`);
       const boton = page.locator('[data-reserva-boton]');
-      if (variante === 'test') await boton.scrollIntoViewIfNeeded();
-      const texto = width < 761 && variante === 'test' ? 'Repasa con IA · Plus' : 'Comprar mi mes de Plus';
-      await page.waitForFunction(esperado => document.querySelector('[data-reserva-boton]')?.textContent?.trim() === esperado, texto);
-      assert.equal((await page.locator('[data-reserva-gancho]').textContent()).trim(), '«Esto entra en el parcial». ¿Lo escuchaste?');
-      assert.equal((await page.locator('[data-reserva-pregunta]').textContent()).trim(), '¿Qué dijo el profe que entra en el parcial?');
-      assert.match(await page.locator('[data-reserva-boton]').getAttribute('href'), /^\/app\/plus\/\?utm_source=/);
+      assert.equal(await boton.innerText(), 'Probar un mes gratis');
+      assert.match(await page.locator('[data-reserva-gancho]').innerText(), /aprobar tu próximo ciclo[\s\S]*junto a Campito/);
+      assert.equal(await page.locator('.v-demo-yo').innerText(), 'Ayúdame con mi proyecto final');
+      assert.equal(await page.locator('[data-reserva] a, [data-reserva] button').count(), 1);
+      assert.match(await page.locator('[data-reserva-boton]').getAttribute('href'), /^\/empezar\/\?utm_source=/);
       const layout = await boton.evaluate(element => {
         const bounds = element.getBoundingClientRect();
-        const priceElement = document.querySelector('[data-reserva-precio]');
-        const price = priceElement.getBoundingClientRect();
         const example = document.querySelector('.v-demo').getBoundingClientRect();
         return { height:bounds.height, fits:bounds.right <= innerWidth,
-          priceFits:priceElement.scrollWidth <= priceElement.clientWidth + 1,
-          nextToPrice:bounds.left >= price.right && bounds.top < price.bottom, beforeExample:bounds.bottom <= example.top };
+          exampleHidden:example.height === 0, exampleBeside:example.left >= bounds.right && example.right <= innerWidth };
       });
-      assert.ok(layout.height >= 48 && layout.fits && layout.priceFits, JSON.stringify(layout));
-      if (width < 761) assert.ok(layout.nextToPrice && layout.beforeExample, JSON.stringify(layout));
+      assert.ok(layout.height >= 48 && layout.fits, JSON.stringify(layout));
+      if (width < 861) {
+        // En el celular solo quedan la promesa, una línea, el botón y la nota del mes gratis.
+        assert.ok(layout.exampleHidden, JSON.stringify(layout));
+        assert.equal(await page.locator('[data-reserva-cuerpo]').innerText(), 'Campito conecta tus tareas, notas y clases con tu IA.');
+        assert.ok(await page.locator('[data-reserva-nota]').isVisible());
+        // El botón fijo de WhatsApp no comparte columna con la nota, así que no la tapa en ningún punto del scroll.
+        const franja = await page.evaluate(() => {
+          const texto = document.createRange();
+          texto.selectNodeContents(document.querySelector('[data-reserva-nota]'));
+          return {nota:texto.getBoundingClientRect().right, whatsapp:document.querySelector('.whatsapp-support').getBoundingClientRect().left};
+        });
+        assert.ok(franja.nota <= franja.whatsapp, JSON.stringify(franja));
+      } else assert.ok(layout.exampleBeside, JSON.stringify(layout));
 
-      if (variante === 'control') {
+      if (width === 390) {
         // Diez píxeles del botón no cuentan como una vista, aunque se deje ahí.
         await boton.evaluate(element => window.scrollBy({top:element.getBoundingClientRect().top - innerHeight + 10, behavior:'instant'}));
         await page.waitForTimeout(1000);
@@ -89,14 +74,14 @@ try {
       assert.deepEqual((await page.evaluate(eventosBoton)).map(({event, properties}) => [
         event, properties.verano_program, properties.target,
       ]), [
-        ['campus_cta_viewed', programa, 'plus'],
-        ['campus_cta_clicked', programa, 'plus'],
+        ['campus_cta_viewed', programa, 'start'],
+        ['campus_cta_clicked', programa, 'start'],
       ]);
       assert.deepEqual(errores, []);
       await context.close();
     }
   }
-  console.log('verano-banner-e2e: precio, cupos, variantes, diseño móvil y vista → clic en Pregrado y EPE, OK');
+  console.log('verano-banner-e2e: oferta gratuita, diseño móvil y vista → clic en Pregrado y EPE, OK');
 } finally {
   await browser.close();
   server.close();

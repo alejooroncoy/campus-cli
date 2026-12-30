@@ -1,5 +1,6 @@
+import AlertChannels, { AlertTopics } from "./AlertChannels";
 import { track } from "../scripts/analytics";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cachedReportOwner, forgetReport, readReport, writeReport } from "../lib/campu-report-cache";
 import {
@@ -18,7 +19,7 @@ import "./campu-updates.css";
  * de este componente (novedades/index.astro). En celular, su propia franja debajo de esa; en
  * escritorio, debajo de la tarjeta en la columna derecha. Sin WhatsApp a la vista,
  * null: se queda en su lugar, debajo de las entregas. */
-function useCalendarSlot(active: boolean, attribute = "cal-slot") {
+function useCalendarSlot(active: boolean, attribute: string) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     if (!active) return setSlot(null);
@@ -27,7 +28,7 @@ function useCalendarSlot(active: boolean, attribute = "cal-slot") {
     const aside = card?.closest<HTMLElement>(".novedades-extra");
     const shown = (el?: HTMLElement | null) => Boolean(el && el.getClientRects().length);
     const pick = () => {
-      const name = shown(strip) ? "main" : card && !card.hidden && shown(aside) ? "side" : null;
+      const name = strip && !strip.hidden && shown(strip.parentElement) ? "main" : card && !card.hidden && shown(aside) ? "side" : null;
       setSlot(name ? document.querySelector<HTMLElement>(`[data-${attribute}="${name}"]`) : null);
     };
     pick();
@@ -89,6 +90,40 @@ const sourceNames: Record<string, string> = {
   "miupc:procedureRequests": "Trámites de Mi UPC",
   "miupc:legacyRequests": "Mis Trámites (Mi UPC)",
   "outlook:important": "Correos importantes de la UPC",
+  courses: "Tu lista de cursos",
+};
+type Coverage = { complete: boolean; failedSources?: string[] } | null | undefined;
+/** Lo que falló de verdad en la última revisión. Entre ciclos los materiales se dejan para
+ * después a propósito (deferredSources): eso no es algo que falte revisar. */
+const isIncomplete = (c: Coverage) =>
+  Boolean(c && !c.complete && (!c.failedSources || c.failedSources.length));
+/** Las claves traen el curso delante ("_12_1:assignments"): se dicen una vez, con su nombre. */
+const missingNames = (c: Coverage) => [
+  ...new Set(
+    (c?.failedSources ?? [])
+      .map((key) =>
+        /^_\d+_\d+:/.test(key)
+          ? "blackboard:" + key.split(":")[1]
+          : key.startsWith("miupc:grades")
+            ? "miupc:grades"
+            : key,
+      )
+      // Una fuente sin nombre conocido también cuenta: la lista no se da por completa.
+      .map((key) => sourceNames[key] ?? "otras fuentes"),
+  ),
+];
+/** Dónde se renueva lo que venció: cada fuente tiene su propio lugar. */
+const reconnectHref = (sources?: Source[]) => {
+  const expired = (sources ?? [])
+    .filter((s) => !s.complete && s.errors?.includes("reconnect_required"))
+    .map((s) => s.source);
+  return expired.some((s) => s.startsWith("blackboard:"))
+    ? "/app/copilot/"
+    : expired.some((s) => s.startsWith("miupc:"))
+      ? "/app/perfil/"
+      : expired.includes("outlook:important")
+        ? "/app/novedades/?ver=avisos"
+        : null;
 };
 const gradeStatus: Record<string, string> = {
   not_published: "Sin nota publicada",
@@ -218,7 +253,7 @@ const message = (code: string) =>
     OUTLOOK_POLICY_CHANGED:
       "El texto del permiso cambió. Recarga la página para leerlo antes de activarlo.",
     OUTLOOK_UNAVAILABLE: "Los correos importantes no están disponibles en este momento.",
-    UNIVERSITY_UNSUPPORTED: "Por ahora esto funciona solo con cuentas de la UPC.",
+    UNIVERSITY_UNSUPPORTED: "Todavía no puedo revisar el Aula Virtual de tu universidad.",
     DELETION_PENDING:
       "La eliminación de la memoria está en curso. Podrás activar de nuevo cuando termine.",
   })[code] ??
@@ -256,9 +291,19 @@ async function requestApi(path: string, method = "GET", body?: unknown) {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(25000),
       }).then(async (r) => ({ ok: r.ok, data: await r.json() }));
-  if (!ok) throw Error(message(data.error));
+  if (!ok) throw Object.assign(Error(message(data.error)), { code: data.error });
   return data;
 }
+/** Lo que no se arregla esperando (conexión o plan) no se cuenta como un fallo pasajero. */
+const weekFailure = (e: unknown): WeekState =>
+  (
+    ({
+      CONTEXT_NOT_READY: "not_ready",
+      CONTEXT_CONNECTION_CHANGED: "not_ready",
+      CONNECTION_REQUIRED: "connection_required",
+      PLAN_REQUIRED: "access_required",
+    }) as Record<string, WeekState>
+  )[(e as { code?: string })?.code ?? ""] ?? "failed";
 const shortDay = (v: string) =>
   new Intl.DateTimeFormat("es-PE", {
     day: "numeric",
@@ -287,15 +332,6 @@ const cellOf = (u: Upcoming, i: UpcomingItem) => {
   );
   return Math.min(Math.max(offset, 0), CELLS - 1);
 };
-const cellLabel = (u: Upcoming, n: number) =>
-  n === 0
-    ? "Esta"
-    : n === 1
-      ? "Próxima"
-      : n === CELLS - 1
-        ? "Sig. semanas"
-        : `Sem ${u.week + n}`;
-
 /** Títulos y nombres que vienen de Blackboard, del sílabo o de un aviso se muestran
  * como texto limpio: sin etiquetas HTML ni entidades. React ya impide que se
  * ejecuten; esto evita que se vean "<b>" o "&amp;" en pantalla. */
@@ -387,130 +423,6 @@ function UncoveredNote({ list }: { list: NonNullable<Upcoming["uncovered"]> }) {
         ))}
       </ul>
     </div>
-  );
-}
-
-/** Las entregas de un mismo curso juntas; los cursos van por la entrega más próxima de cada uno.
- * Varios cursos traen una evaluación con el mismo nombre (cada sílabo tiene su "Evaluación de Desempeño 1"):
- * sin el curso al frente parecen repetidas. */
-function byCourse(items: UpcomingItem[]) {
-  const groups = new Map<string, { courseId: string; course: string; items: UpcomingItem[] }>();
-  for (const i of items) {
-    const g = groups.get(i.courseId) ?? { courseId: i.courseId, course: i.course, items: [] };
-    g.items.push(i);
-    groups.set(i.courseId, g);
-  }
-  return [...groups.values()];
-}
-
-/** Lo que el cronograma de tus cursos programa, aunque Blackboard todavía no lo
- * tenga como tarea. Las fechas las calcula el servidor con el calendario de Mi UPC. */
-/** En la vista simple (Home) va sin tarjeta propia (bare), sin la frase de Campito
- * cuando el titular ya la dice (quiet), y cada entrega usa la tarjeta que muestra
- * de dónde sale la fecha (renderItem). */
-function UpcomingView({
-  upcoming: u,
-  bare,
-  quiet,
-  renderItem,
-}: {
-  upcoming: Upcoming;
-  bare?: boolean;
-  quiet?: boolean;
-  renderItem?: (i: UpcomingItem) => ReactNode;
-}) {
-  const items = u.items.filter((i) => i.studentAction && !i.done);
-  const counts = Array.from(
-    { length: CELLS },
-    (_, n) => items.filter((i) => cellOf(u, i) === n).length,
-  );
-  const undated = items.filter((i) => cellOf(u, i) < 0);
-  const uncovered = u.uncovered ?? [];
-  const [picked, setPicked] = useState<number | null>(null);
-  if (!items.length && !uncovered.length) return null;
-  // Si el resumen cambió y la celda elegida quedó vacía, vuelve a la primera con algo.
-  const active =
-    picked !== null && counts[picked] > 0
-      ? picked
-      : Math.max(
-          counts.findIndex((c) => c > 0),
-          0,
-        );
-  return (
-    <section className={bare ? "campu-upcoming campu-upcoming--bare" : "campu-card campu-upcoming"}>
-      {!quiet && (
-        <div className="campu-says">
-          <img
-            src="/assets/campu/campu-wave-v2-192.webp"
-            width="72"
-            height="72"
-            alt=""
-            aria-hidden="true"
-          />
-          <p>{sentence(items, u)}</p>
-        </div>
-      )}
-      {counts.some(Boolean) && (
-        <>
-          <div className="campu-weeks" role="tablist" aria-label="Tu calendario">
-            {counts.map((count, n) => (
-              <button
-                key={n}
-                type="button"
-                role="tab"
-                aria-selected={n === active}
-                aria-label={`${cellLabel(u, n)}, ${count} ${count === 1 ? "cosa" : "cosas"}`}
-                disabled={!count}
-                onClick={() => setPicked(n)}
-              >
-                <span>{cellLabel(u, n)}</span>
-                <span className="campu-pips" aria-hidden="true">
-                  {Array.from({ length: Math.min(count, 3) }, (_, k) => (
-                    <i key={k} />
-                  ))}
-                </span>
-              </button>
-            ))}
-          </div>
-          {renderItem ? (
-            <ul className="campu-week-list" role="tabpanel">
-              {byCourse(items.filter((i) => cellOf(u, i) === active)).map((group) => (
-                <Fragment key={group.courseId}>
-                  {/* Oculto a lectores de pantalla: cada tarjeta ya dice su curso. */}
-                  <li className="campu-course-head" aria-hidden="true">
-                    {plain(group.course)}
-                  </li>
-                  {group.items.map(renderItem)}
-                </Fragment>
-              ))}
-            </ul>
-          ) : (
-          <ul className="campu-upcoming-list" role="tabpanel">
-              {items
-                .filter((i) => cellOf(u, i) === active)
-                .map((i, n) => (
-                  <li key={`${i.courseId}|${i.title}|${n}`}>
-                    <div>
-                      <strong>{plain(i.title)}</strong>
-                      <small>
-                        {plain(i.course)}
-                        {!i.inBlackboard && <em>Aún no está en Blackboard</em>}
-                      </small>
-                    </div>
-                    <span className="campu-date">{rangeLabel(i.from, i.to)}</span>
-                  </li>
-                ))}
-            </ul>
-          )}
-        </>
-      )}
-      {!!undated.length && (
-        <p className="campu-undated">
-          Sin fecha confirmada: {undated.map((i) => plain(i.title)).join(", ")}
-        </p>
-      )}
-      <UncoveredNote list={uncovered} />
-    </section>
   );
 }
 
@@ -610,7 +522,9 @@ const daysBetween = (a: string, b: string) =>
   );
 const clock = (v: string) =>
   new Intl.DateTimeFormat("es-PE", {
-    timeStyle: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
     timeZone: "America/Lima",
   }).format(new Date(v));
 /** La hora que escribe el cronograma ("11:30 p.m.") en 24 horas; sin hora legible, vacío. */
@@ -619,43 +533,39 @@ const timeInText = (value?: string) => {
   if (!m || Number(m[1]) > 12 || Number(m[2]) > 59) return "";
   return `${String((Number(m[1]) % 12) + (m[3].toLowerCase() === "p" ? 12 : 0)).padStart(2, "0")}:${m[2]}`;
 };
-const GROUPS = ["Hoy", "Esta semana", "Antes"];
+const dayDate = (v: string) => new Date(v + "T00:00:00Z");
+const addDays = (v: string, n: number) => new Date(dayDate(v).getTime() + n * 86400_000).toISOString().slice(0, 10);
+const mondayOf = (v: string) => addDays(v, -((dayDate(v).getUTCDay() + 6) % 7));
+const dayName = (v: string, options: Intl.DateTimeFormatOptions) => {
+  const text = new Intl.DateTimeFormat("es-PE", { ...options, timeZone: "UTC" }).format(dayDate(v));
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+const COURSE_COLORS = ["#f0a500", "#1d8fc9", "#1d9e75", "#8b6fd6", "#e2674a", "#d4537e"];
 
-/** Una entrega. Se abre para ver de dónde sale: cuándo es con todas sus letras, qué dice
- * la fuente y si Blackboard ya la tiene. Un solo botón por tarjeta, accesible con teclado. */
+/** Una entrega en una fila: curso con su color, nombre y hora. Se abre para ver de dónde
+ * sale: cuándo es con todas sus letras, qué dice la fuente y si Blackboard ya la tiene. */
 function DeliveryCard({
   i,
-  when,
+  color,
   evidence,
 }: {
   i: UpcomingItem;
-  when: string;
+  color: string;
   evidence: Context["evidence"];
 }) {
   const [open, setOpen] = useState(false);
   const panel = "campu-more-" + (i.courseId + i.title + i.from).replace(/\W+/g, "");
-  const hour = i.dueAt
-    ? clock(i.dueAt)
-    : i.from === i.to
-      ? timeInText(i.when.text)
-      : "";
-  const day = i.from ? new Date(i.from + "T00:00:00Z") : null;
-  // Fin del rango cuando la fuente solo da la semana; null si es un día exacto.
-  const last = i.from && i.to && i.to !== i.from ? new Date(i.to + "T00:00:00Z") : null;
-  const month = (d: Date) =>
-    new Intl.DateTimeFormat("es-PE", { month: "short", timeZone: "UTC" }).format(d).replace(".", "");
-  const proof = (i.evidenceIds ?? [])
-    .map((id) => evidence.find((e) => e.id === id))
-    .find(Boolean);
+  const hour = i.dueAt ? clock(i.dueAt) : i.from === i.to ? timeInText(i.when.text) : "";
+  const day = i.from ? dayDate(i.from) : null;
+  const proof = (i.evidenceIds ?? []).map((id) => evidence.find((e) => e.id === id)).find(Boolean);
   const origin =
     i.source === "blackboard"
       ? "Publicado en Blackboard"
       : proof
         ? `${plain(proof.title)} · ${plain(proof.locator)}`
         : "El cronograma o el sílabo de tu curso";
-  const soon = when === "Hoy" || when === "Mañana";
   return (
-    <li className={"campu-item" + (soon ? " soon" : "") + (open ? " open" : "")}>
+    <li className={"campu-item" + (open ? " open" : "")} style={{ "--course": color } as React.CSSProperties}>
       <button
         type="button"
         className="campu-item-head"
@@ -663,26 +573,14 @@ function DeliveryCard({
         aria-controls={panel}
         onClick={() => setOpen((v) => !v)}
       >
-        {/* Una semana no es un día: con solo el lunes parece vencido desde el lunes. */}
-        <span
-          className={"campu-chip" + (last ? " range" : "") + (last && day && month(last) !== month(day) ? " two-months" : "")}
-          aria-hidden="true"
-        >
-          <b>{day ? (last ? `${day.getUTCDate()}–${last.getUTCDate()}` : day.getUTCDate()) : "?"}</b>
-          <small>
-            {day ? (last && month(last) !== month(day) ? `${month(day)}–${month(last)}` : month(day)) : ""}
-          </small>
-        </span>
+        <span className="campu-bar" aria-hidden="true" />
         <span className="campu-item-main">
           <strong>{plain(i.title)}</strong>
           <small>{plain(i.course)}</small>
-          <em>
-            {when} · {rangeLabel(i.from, i.to)}
-            {hour ? ` · ${hour}` : ""}
-          </em>
           {!i.inBlackboard && <span className="campu-tag">Aún sin publicar</span>}
         </span>
-        <i className="campu-chev" aria-hidden="true" />
+        {/* Una semana no es un día: se dice el rango y no se inventa una hora. */}
+        <em className="campu-time">{i.from !== i.to ? rangeLabel(i.from, i.to) : hour}</em>
       </button>
       {open && (
         <div id={panel} className="campu-item-more">
@@ -721,6 +619,141 @@ function DeliveryCard({
         </div>
       )}
     </li>
+  );
+}
+
+/** Cambia solo cuando cambian las entregas: la vista vuelve entonces a esta semana. */
+const weekKey = (u: Upcoming) => u.items.map((i) => i.courseId + i.title + i.from).join("|");
+
+/** La semana en una tira y, debajo, una sola lista por día. Lo que la fuente solo ubica en
+ * una semana va primero, sin inventarle un día. */
+function WeekView({
+  upcoming: u,
+  today,
+  evidence,
+  calendar,
+}: {
+  upcoming: Upcoming;
+  today: string;
+  evidence: Context["evidence"];
+  calendar?: ReactNode;
+}) {
+  const [week, setWeek] = useState(0);
+  const [picked, setPicked] = useState<string | null>(null);
+  const items = u.items.filter((i) => i.studentAction && !i.done);
+  const uncovered = u.uncovered ?? [];
+  if (!items.length && !uncovered.length) return <>{calendar}</>;
+  const end = (i: UpcomingItem) => i.to ?? i.from!;
+  const dated = items.filter((i) => i.from).sort((a, b) => a.from!.localeCompare(b.from!));
+  const undated = items.filter((i) => !i.from);
+  const courses = [...new Set(items.map((i) => i.courseId))].sort();
+  const row = (i: UpcomingItem) => (
+    <DeliveryCard
+      key={i.courseId + i.title + i.from}
+      i={i}
+      color={COURSE_COLORS[courses.indexOf(i.courseId) % COURSE_COLORS.length]}
+      evidence={evidence}
+    />
+  );
+  const monday = mondayOf(today);
+  const weekOf = (day: string) => Math.round(daysBetween(monday, mondayOf(day)) / 7);
+  const min = Math.min(0, ...dated.map((i) => weekOf(end(i))));
+  const max = Math.max(1, ...dated.map((i) => weekOf(i.from!)));
+  const shown = Math.min(Math.max(week, min), max);
+  const days = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(monday, shown * 7 + n));
+  const exact = (day: string) => dated.filter((i) => i.from === day && end(i) === day);
+  const selected = picked && days.includes(picked) ? picked : shown === 0 ? today : days[0];
+  // Lo que ya pasó sin entregarse no se pierde al cambiar de semana: queda arriba.
+  const late = shown === 0 ? dated.filter((i) => end(i) < today && end(i) >= addDays(today, -7)) : [];
+  const ranged = dated.filter((i) => i.from !== end(i) && i.from! <= days[6] && end(i) >= (shown === 0 ? today : days[0]));
+  const busy = days.filter((d) => exact(d).length && (shown !== 0 || d >= today));
+  const move = (to: number) => {
+    setWeek(to);
+    setPicked(null);
+  };
+  const block = (key: string, name: string, list: UpcomingItem[], extra = "") => (
+    <section key={key} className={"campu-moment" + extra} data-moment={key} aria-label={name}>
+      <h2>{name}</h2>
+      <ul className="campu-week-list">{list.map(row)}</ul>
+    </section>
+  );
+  return (
+    <div className="campu-upcoming">
+      <section className="campu-week" aria-label="Semana">
+        <header>
+          <button type="button" aria-label="Semana anterior" disabled={shown <= min} onClick={() => move(shown - 1)}>
+            ‹
+          </button>
+          <h2 aria-live="polite">
+            {shown === -1
+              ? "Semana pasada"
+              : shown === 0
+                ? "Esta semana"
+                : shown === 1
+                  ? "Próxima semana"
+                  : rangeLabel(days[0], days[6])}
+          </h2>
+          <button type="button" aria-label="Semana siguiente" disabled={shown >= max} onClick={() => move(shown + 1)}>
+            ›
+          </button>
+        </header>
+        <div className="campu-strip">
+          {days.map((day, n) => {
+            const count = exact(day).length;
+            return (
+              <button
+                key={day}
+                type="button"
+                data-day={day}
+                className={(count ? "due" : "") + (day === today ? " today" : "")}
+                aria-pressed={day === selected}
+                aria-label={
+                  dayName(day, { weekday: "long", day: "numeric", month: "long" }) +
+                  (count ? `, ${count} ${count === 1 ? "entrega" : "entregas"}` : "")
+                }
+                onClick={(event) => {
+                  setPicked(day);
+                  const next = busy.find((d) => d >= day);
+                  if (next)
+                    event.currentTarget
+                      .closest(".campu-upcoming")
+                      ?.querySelector(`[data-moment="${next}"]`)
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+              >
+                <span aria-hidden="true">{"LMMJVSD"[n]}</span>
+                <b>{dayDate(day).getUTCDate()}</b>
+                <i aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+      </section>
+      {calendar}
+      {!!late.length && block("late", "Ya pasó", late, " campu-late")}
+      {!!ranged.length && block("week", "Durante la semana", ranged)}
+      {busy.map((d) =>
+        block(
+          d,
+          d === today || d === addDays(today, 1)
+            ? (d === today ? "Hoy · " : "Mañana · ") + dayName(d, { weekday: "long", day: "numeric" }).toLowerCase()
+            : dayName(d, { weekday: "long", day: "numeric" }),
+          exact(d),
+        ),
+      )}
+      {!late.length && !ranged.length && !busy.length && (
+        <p className="campu-free">{shown === 0 ? "Nada más por entregar esta semana." : "Semana libre."}</p>
+      )}
+      {shown !== 0 && (
+        <button type="button" className="campu-cal-mode" onClick={() => move(0)}>
+          Volver a esta semana
+        </button>
+      )}
+      {!!undated.length && (
+        <p className="campu-undated">Sin fecha confirmada: {undated.map((i) => plain(i.title)).join(", ")}</p>
+      )}
+      <UncoveredNote list={uncovered} />
+    </div>
   );
 }
 
@@ -805,62 +838,186 @@ function changeSentence(events: any[]) {
   return `${what} ${factTitle(f.title) || "algo"} en ${plain(f.course)}.`;
 }
 
+/** Qué se sabe de la semana mientras no hay una que mostrar. */
+type WeekState = "loading" | "not_ready" | "failed" | "connection_required" | "access_required";
+/** Qué quedó sin revisar. Revisar es trabajo de Campito: nunca se manda a la persona a
+ * mirar su aula. Solo se le pide algo cuando depende de ella, como renovar la conexión. */
+function MissingNote({ missing, reconnect }: { missing: string[]; reconnect: string | null }) {
+  return (
+    <p className="campu-partial">
+      <b>{missing.length ? "Todavía me falta revisar:" : "Todavía me falta revisar una parte."}</b>
+      {missing.length ? ` ${missing.join(", ")}.` : ""}{" "}
+      {reconnect ? (
+        <>
+          Para terminar necesito que <a href={reconnect}>renueves tu conexión</a>.
+        </>
+      ) : (
+        "Lo intento de nuevo en mi próxima revisión y lo que encuentre aparecerá aquí."
+      )}
+    </p>
+  );
+}
+/** Sin semana que mostrar: se dice por qué y qué se puede hacer, en vez de dejar la página vacía. */
+function NoWeek({
+  state,
+  facts,
+  checkedAt,
+  nextAt,
+  incomplete,
+  missing,
+  reconnect,
+  busy,
+  onRetry,
+}: {
+  /** "empty": hay revisión, pero sin semana que armar. Pasa antes de que empiece el ciclo y
+   * también si nadie publicó fechas: el servidor no dice cuál, así que no se afirma. */
+  state: "loading" | "not_ready" | "failed" | "empty";
+  facts: Fact[];
+  checkedAt?: string;
+  nextAt?: number | null;
+  incomplete: boolean;
+  missing: string[];
+  reconnect: string | null;
+  busy: boolean;
+  onRetry: () => void;
+}) {
+  // Aunque no haya semana de ciclo, una tarea abierta con fecha no se calla.
+  const open = facts.filter(
+    (f) => f.kind === "assignment" && !f.submitted && f.dueAt && Date.parse(f.dueAt) > Date.now(),
+  );
+  const later = nextAt && nextAt > Date.now() ? timestamp(new Date(nextAt).toISOString()) : null;
+  const [title, text] = {
+    loading: ["Revisando tus cursos…", "Dame un momento."],
+    empty: open.length
+      ? ["Esto es lo que ya tiene fecha", "Lo nuevo que publiquen aparecerá aquí."]
+      : [
+          "No encontré entregas próximas con fecha",
+          "Si no tienes clases en curso, es normal. Lo nuevo aparecerá aquí.",
+        ],
+    not_ready: [
+      "Todavía no tengo lista tu semana",
+      later
+        ? `Mi próxima revisión: ${later}`
+        : "La verás aquí después de mi próxima revisión.",
+    ],
+    failed: ["No pude cargar tu semana", "Sigo intentándolo. Aparecerá aquí apenas responda."],
+  }[state];
+  const wide = { width: "100%", justifyContent: "center" } as const;
+  return (
+    <>
+      <h1 className="campu-notice-title">Tus entregas</h1>
+      <div className="campu-card campu-signed-out" aria-live="polite" data-kind={state}>
+        {state === "loading" ? <Jumping /> : <Detective />}
+        <h2>{title}</h2>
+        <p>{text}</p>
+        {state === "empty" && !!open.length && (
+          <div className="campu-open-facts">
+            {open.map((f) => (
+              <FactView key={f.id} fact={f} />
+            ))}
+          </div>
+        )}
+        {state !== "loading" && (
+          <>
+            {incomplete && <MissingNote missing={missing} reconnect={reconnect} />}
+            {(state === "not_ready" || state === "failed") && (
+              <button type="button" className="app-button" style={wide} aria-disabled={busy} onClick={() => !busy && onRetry()}>
+                {busy ? "Buscando tu semana…" : "Volver a intentar"}
+              </button>
+            )}
+            <a className="campu-second" href="/app/novedades/?ver=avisos">Ver mis avisos</a>
+            {checkedAt && <p className="campu-muted">Última revisión completa: {timestamp(checkedAt)}</p>}
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
 /** Lo primero que se ve: una frase, lo próximo y lo nuevo. Todo lo demás está en
  * "Ajustes y detalle". Pocas palabras, una cosa por línea. */
 function Home({
   context,
   events,
   notices,
+  onEmail,
+  push,
+  onPush,
+  topics,
   emailOn,
   checkedAt,
   incomplete,
+  missing,
+  weekState,
+  nextAt,
+  onRetryWeek,
+  retrying,
   more,
   onMore,
+  onNext,
+  busy,
   calendarSync,
   calendarConnected = false,
+  view,
 }: {
+  /** "entregas": solo lo que hay que entregar. "avisos": la lista tras la campana.
+   * "aviso": uno abierto desde su enlace, con su semana y los demás debajo. */
+  view: "entregas" | "avisos" | "aviso";
   calendarSync?: ReactNode;
   calendarConnected?: boolean;
   context: Context | null;
   events: any[];
   notices: Notice[];
   emailOn: boolean;
+  onEmail: () => void;
+  push: boolean;
+  onPush?: () => void;
+  topics: ReactNode;
   checkedAt?: string;
   incomplete: boolean;
+  missing: string[];
+  weekState: WeekState;
+  nextAt?: number | null;
+  onRetryWeek: () => void;
+  retrying: boolean;
   more: boolean;
   onMore: () => void;
+  onNext?: () => void;
+  busy: boolean;
 }) {
   const today = limaDay(Date.now());
   const changed = events.filter((e) => !tidied(e));
   const u = context?.upcoming ?? null;
-  const slot = useCalendarSlot(Boolean(u && calendarSync));
   const pending = u ? u.items.filter((i) => i.studentAction && !i.done) : [];
-  // Cuándo es, en palabras: hoy, mañana, en N días o esta semana.
-  const whenOf = (i: UpcomingItem) =>
-    i.from! <= today && today <= i.to!
-      ? i.from === i.to
-        ? "Hoy"
-        : "Esta semana"
-      : (() => {
-          const d = daysBetween(today, i.from!);
-          return d === 1 ? "Mañana" : `En ${d} días`;
-        })();
-  const item = (i: UpcomingItem) => (
-    <DeliveryCard
-      key={i.courseId + i.title + i.from}
-      i={i}
-      when={whenOf(i)}
-      evidence={context?.evidence ?? []}
-    />
-  );
-  const shown = notices.slice(0, 5);
-  const bucket = (n: Notice) => {
-    const d = daysBetween(limaDay(n.createdAt), today);
-    return d <= 0 ? 0 : d < 7 ? 1 : 2;
-  };
+  // Tras la campana se empieza por los últimos cinco; el resto se va pidiendo.
+  const [all, setAll] = useState(false);
+  const shown = view === "avisos" && all ? notices : notices.slice(0, 5);
+  const reconnect = reconnectHref(context?.coverage?.sources);
+  // Sin nada por entregar (fin de ciclo, vacaciones) se dice claro, en vez de dejar la pantalla vacía.
+  const rest = view === "entregas" && !!u && !pending.length && !changed.length;
+  if (view === "entregas" && !u && !events.length)
+    return (
+      <section className="campu-home" data-view={view}>
+        <NoWeek
+          state={context ? "empty" : weekState === "not_ready" || weekState === "loading" ? weekState : "failed"}
+          facts={context?.facts ?? []}
+          checkedAt={checkedAt}
+          nextAt={nextAt}
+          // Si no se llegó a leer todo lo publicado, no se da por revisado.
+          incomplete={incomplete || Boolean(context?.nextCursor)}
+          missing={missing}
+          reconnect={reconnect}
+          busy={retrying}
+          onRetry={onRetryWeek}
+        />
+      </section>
+    );
   return (
-    <section className="campu-home">
-      <div className="campu-home-top">
+    <section className="campu-home" data-view={view}>
+      {view === "avisos" ? (
+        <h1 className="campu-notice-title">Tus avisos</h1>
+      ) : (
+      <div className={changed.length || rest ? "campu-home-top campu-hero" : "app-sr-only"}>
         <img
           src="/assets/campu/campu-wave-v2-192.webp"
           width="64"
@@ -869,75 +1026,272 @@ function Home({
           aria-hidden="true"
         />
         <div>
-          <h1>{changed.length ? changeSentence(changed) : u ? sentence(pending, u) : "Reviso tus cursos por ti."}</h1>
+          <h1 tabIndex={-1}>{rest ? "No encontré entregas pendientes" : changed.length ? changeSentence(changed) : u ? sentence(pending, u) : "Reviso tus cursos por ti."}</h1>
+          {rest && <p className="campu-next-line">Si ya terminaste exámenes y clases, es normal. Lo nuevo aparecerá aquí.</p>}
+          {u && !!changed.length && <p className="campu-next-line">{sentence(pending, u)}</p>}
           <p>Última revisión: {timestamp(checkedAt)}</p>
         </div>
       </div>
+      )}
       <ChangesCard events={events} />
       {/* Con cambios, el titular habla de ellos: la frase de lo que viene va en el calendario. */}
-      {u && <UpcomingView upcoming={u} bare quiet={!changed.length} renderItem={item} />}
-      {u &&
-        calendarSync &&
-        (slot
-          ? createPortal(
-              <div className="campu-updates campu-cal-slot">
-                {/* En celular, franja con hoja como la de WhatsApp; en escritorio, la tarjeta. */}
-                {slot.dataset.calSlot === "main" ? (
-                  <CalendarStrip connected={calendarConnected}>{calendarSync}</CalendarStrip>
-                ) : (
-                  calendarSync
-                )}
-              </div>,
-              slot,
-            )
-          : calendarSync)}
-      <h2 className="campu-home-label">Avisos que te mandé</h2>
-      {shown.length ? (
-        GROUPS.map((name, g) => {
-          const list = shown.filter((n) => bucket(n) === g);
-          return (
-            !!list.length && (
-              <div key={name} className="campu-day">
-                <h2>{name}</h2>
-                <ul>
-                  {list.map((n) => (
-                    <li key={n.id}>
-                      <a href={"/app/novedades/" + n.id + "/"}>
-                        <i className={n.read ? "campu-dot off" : "campu-dot"} />
-                        <span>{plain(n.title)}</span>
-                        <small>
-                          {g === 0
-                            ? clock(n.createdAt)
-                            : shortDay(limaDay(n.createdAt))}
-                        </small>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
+      {view !== "avisos" && u && (
+        <WeekView
+          key={weekKey(u)}
+          upcoming={u}
+          today={today}
+          evidence={context?.evidence ?? []}
+          calendar={
+            calendarSync && (
+              <div className="campu-cal-slot campu-cal-inline">
+                <CalendarStrip connected={calendarConnected}>{calendarSync}</CalendarStrip>
               </div>
             )
-          );
-        })
+          }
+        />
+      )}
+      {view !== "entregas" && (
+        <>
+          {view === "aviso" && <h2 className="campu-home-label">Avisos que te mandé</h2>}
+          {shown.length ? (
+            <ul className="campu-notice-list">
+              {shown.map((n) => (
+                <li key={n.id}>
+                  <a href={"/app/novedades/" + n.id + "/"}>
+                    <i className={n.read ? "campu-dot off" : "campu-dot"} />
+                    <span>{plain(n.title)}</span>
+                    <small>{limaDay(n.createdAt) === today ? clock(n.createdAt) : shortDay(limaDay(n.createdAt))}</small>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="campu-free">Todavía no hay avisos.</p>
+          )}
+          {view === "avisos" && ((!all && notices.length > 5) || onNext) && (
+            <button
+              type="button"
+              className="campu-link"
+              disabled={busy}
+              onClick={() => {
+                if (!all && notices.length > 5) return setAll(true);
+                setAll(true);
+                onNext?.();
+              }}
+            >
+              Ver más avisos
+            </button>
+          )}
+        </>
+      )}
+      {incomplete && <MissingNote missing={missing} reconnect={reconnect} />}
+      {view !== "entregas" && (<>
+      <AlertChannels email={emailOn} onEmail={onEmail} push={push} onPush={onPush} />
+      {topics}
+      <button
+        type="button"
+        className="campu-link campu-channels-more"
+        aria-expanded={more}
+        onClick={onMore}
+      >
+        {more ? "Ocultar ajustes" : "Más ajustes ›"}
+      </button>
+      </>)}
+    </section>
+  );
+}
+const DETECTIVE = "/assets/campu/campito-detective-loop.v1";
+const LOADING = "/assets/campu/campito-espera-loop.v1";
+/** Campito 3D jugando con sus cuadernos: es el cargador. Quien pide menos movimiento ve la foto. */
+function Jumping() {
+  const ref = useRef<HTMLVideoElement>(null);
+  // El HTML del servidor no lleva `muted`, y sin él el navegador no lo reproduce solo.
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    const play = () => void video.play()?.catch(() => {});
+    video.muted = true;
+    video.addEventListener("canplay", play);
+    play();
+    return () => video.removeEventListener("canplay", play);
+  }, []);
+  return (
+    <div className="campu-buddy campu-jumping" aria-hidden="true">
+      <video
+        ref={ref}
+        autoPlay
+        muted
+        loop
+        playsInline
+        poster={LOADING + ".webp"}
+        width="200"
+        height="200"
+      >
+        <source src={LOADING + ".mov"} type='video/quicktime; codecs="hvc1"' />
+        <source src={LOADING + ".webm"} type="video/webm" />
+      </video>
+      <img src={LOADING + ".webp"} alt="" width="200" height="200" />
+    </div>
+  );
+}
+/** Campito buscando con su lupa. Quien pide menos movimiento ve la foto. */
+function Detective() {
+  const [still] = useState(
+    () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  return (
+    <div className="campu-buddy" aria-hidden="true">
+      {still ? (
+        <img src={DETECTIVE + ".webp"} alt="" width="260" height="150" />
       ) : (
-        <p className="campu-muted">Todavía no hay novedades.</p>
+        <video autoPlay muted loop playsInline poster={DETECTIVE + ".webp"} width="260" height="150">
+          <source src={DETECTIVE + ".mov"} type='video/quicktime; codecs="hvc1"' />
+          <source src={DETECTIVE + ".webm"} type="video/webm" />
+        </video>
       )}
-      {incomplete && (
-        <p className="campu-muted">
-          Me faltan fuentes por revisar: esto no confirma que no tengas nada
-          pendiente.
-        </p>
-      )}
-      <div className="campu-home-foot">
-        <span>{emailOn ? "Te aviso por correo" : "Sin avisos por correo"}</span>
-        <button
-          type="button"
-          className="campu-link"
-          aria-expanded={more}
-          onClick={onMore}
-        >
-          {more ? "Ocultar ajustes" : "Ajustes de avisos ›"}
-        </button>
+    </div>
+  );
+}
+/** Lo que se ve cuando no se puede revisar. No es lo mismo no haber conectado (se
+ * invita a hacerlo) que un aula que hoy no responde (no hay nada que pedirle). */
+function Paused({
+  view,
+  state,
+  university,
+  notices,
+  hasPlus,
+}: {
+  /** Con Plus nunca se le pide activarlo: si no se puede revisar, es otra cosa. */
+  hasPlus: boolean;
+  view: "entregas" | "avisos" | "aviso";
+  /** null: el servidor no puede revisar y no dice por qué. */
+  state: string | null;
+  university?: string;
+  notices: Notice[];
+}) {
+  const uni = university ?? "tu universidad";
+  const [connection, setConnection] = useState("");
+  useEffect(() => {
+    let mounted = true;
+    fetch("/api/app/blackboard/connection/", {
+      credentials: "same-origin",
+      cache: "no-store",
+      signal: AbortSignal.timeout(20000),
+    })
+      .then(async (r) => (r.ok ? (await r.json()).status : "unavailable"))
+      .catch(() => "unavailable")
+      .then((value) => mounted && setConnection(value));
+    return () => {
+      mounted = false;
+    };
+  }, []);
+  const kind =
+    state === "connection_required"
+      ? "renew"
+      : connection === "connection_required"
+        ? "connect"
+        : connection === "connected"
+          ? state === "access_required" || (!state && !hasPlus)
+            ? "plus"
+            : "later"
+          : connection
+            ? "later"
+            : "";
+  // "later" es el video del detective. El 3D solo se descarga cuando ya se sabe que no.
+  const calm = kind !== "later";
+  const live = kind !== "" && calm;
+  const [still] = useState(
+    () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  // La foto queda hasta que carga el 3D, y para quien pide menos movimiento.
+  const buddy = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const slot = buddy.current;
+    if (!slot || !live || still) return;
+    let stop: (() => void) | undefined;
+    let gone = false;
+    void import("../scripts/campito-watching")
+      .then(({ watch }) => watch(slot))
+      .then((cleanup) => (gone ? cleanup() : (stop = cleanup)))
+      .catch(() => {});
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }, [live, still]);
+  const copy = {
+    "": ["Revisando tus cursos…", "Dame un momento."],
+    connect: [
+      "Conéctame tu Aula Virtual",
+      "Así reviso tus cursos por ti y te aviso de entregas, notas y materiales nuevos.",
+    ],
+    renew: [
+      "Vuelve a conectar tu Aula Virtual",
+      `Tu sesión de ${uni} venció. Renuévala y sigo revisando tus cursos.`,
+    ],
+    plus: ["Tu aula ya está conectada", "Para que revise tus cursos por ti necesitas Campus Plus."],
+    later: [
+      "Ahora no puedo revisar tus cursos",
+      `Puede ser algo temporal de ${uni}. No tienes que hacer nada: inténtalo más tarde.`,
+    ],
+  }[kind] as string[];
+  const wide = { width: "100%", justifyContent: "center" } as const;
+  return (
+    <section className="campu-home" data-view={view}>
+      <h1 className="campu-notice-title">{view === "avisos" ? "Tus avisos" : "Tus entregas"}</h1>
+      <div className="campu-card campu-signed-out" aria-live="polite" data-kind={kind || "checking"}>
+        {!kind ? (
+          <Jumping key="loading" />
+        ) : calm ? (
+          <div key="3d" className="campu-buddy" ref={buddy} data-mood={kind} aria-hidden="true">
+            <img src="/assets/campu/campu-wave-v2-192.webp" alt="" width="96" height="96" />
+          </div>
+        ) : (
+          <Detective key="video" />
+        )}
+        <h2>{copy[0]}</h2>
+        <p>{copy[1]}</p>
+        {(kind === "connect" || kind === "renew") && (
+          <>
+            <a className="app-button" style={wide} href="/app/copilot/">
+              {kind === "connect" ? "Conectar mi Aula Virtual" : "Renovar la conexión"}
+            </a>
+            <p className="campu-muted">
+              Si la página de {uni} no abre, es algo temporal: vuelve a intentarlo más tarde.
+            </p>
+          </>
+        )}
+        {kind === "plus" && (
+          <a className="app-button" style={wide} href="/app/plus/">Ver Campus Plus</a>
+        )}
+        {kind === "later" && (
+          <a className="campu-second" href="/app/copilot/">Ver mi conexión</a>
+        )}
       </div>
+      {!!notices.length && (
+        <ul className="campu-notice-list">
+          {notices.slice(0, 5).map((n) => (
+            <li key={n.id}>
+              <a href={"/app/novedades/" + n.id + "/"}>
+                <i className={n.read ? "campu-dot off" : "campu-dot"} />
+                <span>{plain(n.title)}</span>
+                <small>{shortDay(limaDay(n.createdAt))}</small>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      {view === "avisos" && (
+        <AlertChannels
+          emailLocked={
+            kind === "connect" || kind === "renew"
+              ? { note: "Se activa al conectar tu aula", href: "/app/copilot/" }
+              : kind === "plus"
+                ? { note: "Se activa con Campus Plus", href: "/app/plus/" }
+                : { note: "Vuelve cuando pueda revisar tus cursos" }
+          }
+        />
+      )}
     </section>
   );
 }
@@ -950,6 +1304,8 @@ export default function CampuUpdates() {
     [notices, setNotices] = useState<Notice[]>([]),
     [next, setNext] = useState<string | null>(null),
     [context, setContext] = useState<Context | null>(null),
+    [weekState, setWeekState] = useState<WeekState>("loading"),
+    [retrying, setRetrying] = useState(false),
     [events, setEvents] = useState<any[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -961,6 +1317,8 @@ export default function CampuUpdates() {
     // Se está mostrando el último reporte guardado mientras llega el actual.
     [fromCache, setFromCache] = useState(false),
     [nick, setNick] = useState("");
+  const saving = useRef<Promise<unknown>>(Promise.resolve()),
+    latest = useRef<Preferences | null>(null);
   const generation = useRef(0),
     // Tras pausar o borrar, ninguna carga en vuelo vuelve a guardar el reporte.
     noCache = useRef(false),
@@ -977,7 +1335,7 @@ export default function CampuUpdates() {
     weekPending = useRef(false),
     // Generación que tiene un /week en vuelo: una lectura de una generación
     // anterior se descarta, así que no debe impedir la de la actual.
-    weekLoading = useRef<number | null>(null);
+    weekLoading = useRef<{ version: number; work: Promise<Context | undefined> } | null>(null);
   const api = async (path: string, method = "GET", body?: unknown) => {
     const version = generation.current;
     const value = await requestApi(path, method, body);
@@ -985,6 +1343,67 @@ export default function CampuUpdates() {
       throw Error("La cuenta cambió. Recarga para consultar sus novedades.");
     return value;
   };
+  // Única carga de la semana: el botón y el reintento de cada 15 s comparten la que esté en
+  // curso, así una respuesta vieja no pisa a la nueva. Al salir de la página o cambiar de
+  // cuenta sube la generación y lo que llegue tarde se descarta.
+  function loadWeek(version: number): Promise<Context | undefined> {
+    if (weekLoading.current?.version === version) return weekLoading.current.work;
+    const work = (async () => {
+      try {
+        const c: Context = await withAllFacts(await api("/week"));
+        if (version !== generation.current) return;
+        // La semana llegó después de una espera: lo que faltaba revisar pudo cambiar.
+        if (weekPending.current)
+          void api("/status")
+            .then(({ coverage, lastSuccessAt, review }) => {
+              if (version === generation.current)
+                setStatus((s: any) => s && { ...s, coverage, lastSuccessAt, review });
+            })
+            .catch(() => {});
+        setContext(c);
+        weekPending.current = false;
+        return c;
+      } catch (e) {
+        // Aún sin contexto preparado o fallo pasajero: se reintenta después.
+        if (version !== generation.current) return;
+        weekPending.current = true;
+        const failure = weekFailure(e);
+        setWeekState(failure);
+        // El servidor dice que la de esta semana no está: la guardada es de una anterior.
+        if (failure === "not_ready") {
+          setContext(null);
+          forgetReport();
+        }
+      } finally {
+        if (weekLoading.current?.version === version) weekLoading.current = null;
+      }
+    })();
+    weekLoading.current = { version, work };
+    return work;
+  }
+  /** Sin semana armada, la página muestra lo publicado con fecha: se lee entero, porque
+   * llega de 20 en 20 y una entrega puede venir después. */
+  async function withAllFacts(c: Context): Promise<Context> {
+    let full = c;
+    for (let i = 0; !full.upcoming && full.nextCursor && i < 10; i++) {
+      const more = await api("/contexts/" + c.id + "?cursor=" + full.nextCursor).catch(() => null);
+      if (!more) break;
+      full = { ...full, facts: [...full.facts, ...more.facts], nextCursor: more.nextCursor };
+    }
+    return full;
+  }
+  async function retryWeek() {
+    const version = generation.current;
+    setRetrying(true);
+    const c = await loadWeek(version);
+    if (version !== generation.current) return;
+    setRetrying(false);
+    // La tarjeta con el botón desaparece: el foco pasa al título de la semana.
+    if (c) requestAnimationFrame(() => document.querySelector<HTMLElement>(".campu-home h1")?.focus());
+  }
+  useEffect(() => {
+    latest.current = status?.preferences ?? null;
+  }, [status?.preferences]);
   const guarded = async (work: () => Promise<void>) => {
     const version = generation.current;
     setBusy(true);
@@ -1024,23 +1443,6 @@ export default function CampuUpdates() {
       setOpened(saved.opened);
       setFromCache(true);
     }
-    async function loadWeek(version: number) {
-      if (weekLoading.current === version) return;
-      weekLoading.current = version;
-      try {
-        const c = await api("/week");
-        if (mounted && version === generation.current) {
-          setContext(c);
-          weekPending.current = false;
-        }
-        return c;
-      } catch {
-        // Aún sin contexto preparado o fallo pasajero: se reintenta después.
-        if (version === generation.current) weekPending.current = true;
-      } finally {
-        if (weekLoading.current === version) weekLoading.current = null;
-      }
-    }
     async function refresh(value: CampusSession) {
       if (!mounted) return;
       const identity = value.authenticated
@@ -1066,16 +1468,19 @@ export default function CampuUpdates() {
       loaded.current = false;
       weekPending.current = false;
       const version = ++generation.current;
+      setRetrying(false);
       if (!keepSaved) {
         if (saved) forgetReport(identity);
         setFromCache(false);
         setStatus(null);
         setContext(null);
+        setWeekState("loading");
         setEvents([]);
         setOpened(false);
         setNotices([]);
       }
-      setError("");
+      // Al reintentar con la misma cuenta se deja lo que se ve hasta tener respuesta.
+      if (!keepSaved) setError("");
       if (!identity) return;
       loading.current = identity;
       try {
@@ -1103,6 +1508,7 @@ export default function CampuUpdates() {
               id ? api("/notices/" + id).catch(failed) : null,
             ]);
         if (!mounted || version !== generation.current) return;
+        setError("");
         setStatus(s);
         setPrefs(s.preferences);
         if (!s.available) {
@@ -1142,11 +1548,13 @@ export default function CampuUpdates() {
           keep(result.events ?? [], c, true);
           await api("/notices/" + id, "POST", {});
         } else if (s.preferences.enabled) {
-          if (whole?.context) {
-            setContext(whole.context);
+          const ready = whole?.context ? await withAllFacts(whole.context) : null;
+          if (!mounted || version !== generation.current) return;
+          if (ready) {
+            setContext(ready);
             weekPending.current = false;
           }
-          const c = whole?.context ?? (await loadWeek(version));
+          const c = ready ?? (await loadWeek(version));
           if (mounted && version === generation.current) {
             setFromCache(false);
             if (c) keep([], c, false);
@@ -1252,6 +1660,38 @@ export default function CampuUpdates() {
         : "Seguimiento pausado. Puedes conservar o eliminar lo que ya preparó Campito.",
     );
   }
+  // Desde los interruptores solo cambia lo que se tocó: el estado del seguimiento que
+  // responde el guardado ("preparando") no se toma, o la vista saltaría a la de ajustes.
+  // Cada guardado manda todas las preferencias, así que van de uno en uno sobre lo último guardado:
+  // dos interruptores seguidos no se pisan.
+  function savePart(patch: Partial<Preferences>) {
+    const run = saving.current.then(() => saveOne(patch));
+    saving.current = run.catch(() => {});
+    return run;
+  }
+  async function saveOne(patch: Partial<Preferences>) {
+    const result = await api("/preferences", "POST", { ...(latest.current ?? status.preferences), ...patch });
+    latest.current = result.preferences;
+    track("campus_proactive_preferences_saved", {
+      proactive_enabled: result.preferences.enabled,
+      email_enabled: result.preferences.email,
+      push_enabled: result.preferences.push,
+    });
+    const saved = Object.fromEntries(Object.keys(patch).map((k) => [k, result.preferences[k]]));
+    setPrefs((p) => ({ ...p, ...saved }));
+    setStatus((s: any) => ({ ...s, preferences: result.preferences }));
+  }
+  // Encender en este equipo pide el permiso del navegador antes de guardar.
+  async function togglePush() {
+    const on = !status.preferences.push;
+    if (on) await enablePushDevice(status.pushPublicKey, session?.analyticsId ?? session?.email ?? "");
+    else await removePushDevice();
+    await savePart({ push: on });
+  }
+  function setCourses(courses: string[]) {
+    update("courses", courses);
+    if (quiet) void guarded(() => savePart({ courses }));
+  }
   const update = <K extends keyof Preferences>(key: K, value: Preferences[K]) =>
     setPrefs((p) => ({ ...p, [key]: value }));
   // Vista simple solo con el seguimiento activo. Un aviso sin cambios concretos
@@ -1266,7 +1706,46 @@ export default function CampuUpdates() {
       ["active", "partial"].includes(status.status) &&
       (!onNotice || opened),
   );
+  const view = onNotice
+    ? "aviso"
+    : typeof location !== "undefined" && new URLSearchParams(location.search).get("ver") === "avisos"
+      ? "avisos"
+      : "entregas";
+  // Sin Plus, sin conexión o en pausa: la misma vista limpia, diciendo qué falta.
+  const locked = Boolean(
+    status &&
+      view !== "aviso" &&
+      (!status.available ||
+        (prefs.enabled && ["paused", "connection_required", "access_required"].includes(status.status))),
+  );
+  // La semana no carga por la conexión o el plan: se pide eso, no que siga esperando.
+  const weekBlocked =
+    simple &&
+    view === "entregas" &&
+    !context &&
+    (weekState === "connection_required" || weekState === "access_required");
+  // El estado no llegó (el aula no responde): la misma vista limpia, no el aviso genérico.
+  const down = Boolean(
+    session?.authenticated &&
+      !status &&
+      view !== "aviso" &&
+      error &&
+      ![
+        "PROACTIVE_DISABLED",
+        "PILOT_NOT_ENABLED",
+        "UNIVERSITY_UNSUPPORTED",
+        "DELETION_PENDING",
+        "LOGIN_REQUIRED",
+      ].some((code) => error === message(code)),
+  );
+  // El título sale de la dirección, que el servidor no conoce al dibujar la carga.
+  const [heading, setHeading] = useState("\u00a0");
+  useEffect(() => {
+    if (view !== "aviso") setHeading(view === "avisos" ? "Tus avisos" : "Tus entregas");
+  }, [view]);
   const showDetail = !simple || more;
+  // Tras la campana solo queda lo que un alumno usa; el resto sigue al abrir un aviso.
+  const quiet = locked || (simple && view === "avisos");
   // Mientras no se sabe qué toca mostrar, se ve el hueco del reporte: ni el
   // encabezado de bienvenida ni los ajustes, que aparecían un momento antes del
   // reporte. Con el aviso abierto por su enlace, se espera hasta tenerlo entero.
@@ -1284,7 +1763,7 @@ export default function CampuUpdates() {
             ["active", "partial"].includes(status.status)))));
   return (
     <div className="campu-updates">
-      {!simple && !loadingReport && (
+      {!simple && !locked && !down && !loadingReport && (
       <header className="campu-heading">
         <img
           src="/assets/campu/campu-wave-v2-192.webp"
@@ -1302,7 +1781,7 @@ export default function CampuUpdates() {
         </div>
       </header>
       )}
-      {error && (
+      {error && !down && (
         <p role="alert" className="campu-alert">
           {error}
         </p>
@@ -1333,22 +1812,16 @@ export default function CampuUpdates() {
       ) : (
         <>
           {loadingReport && (
-            <section className="campu-loading" role="status" aria-busy="true">
-              <span className="app-sr-only">Abriendo tu reporte…</span>
-              <div className="campu-home-top" aria-hidden="true">
-                <img
-                  src="/assets/campu/campu-wave-v2-192.webp"
-                  width="64"
-                  height="64"
-                  alt=""
-                />
-                <div>
-                  <i className="campu-bone campu-bone-title" />
-                  <i className="campu-bone campu-bone-line" />
-                </div>
+            <section className="campu-loading campu-home" role="status" aria-busy="true">
+              <h1 className="campu-notice-title">{heading}</h1>
+              <div className="campu-card campu-loading-card">
+                <Jumping />
+                <h2>
+                  Revisando tus cursos
+                  <span className="campu-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
+                </h2>
+                <p>Dame un momento.</p>
               </div>
-              <i className="campu-bone campu-bone-card" aria-hidden="true" />
-              <i className="campu-bone campu-bone-card" aria-hidden="true" />
             </section>
           )}
           {session && !session.authenticated && (
@@ -1359,7 +1832,7 @@ export default function CampuUpdates() {
                 className="app-button"
                 style={{ width: "100%", justifyContent: "center" }}
                 href={
-                  "/api/app/auth/start?return=" +
+                  "/login/?return=" +
                   encodeURIComponent(
                     typeof location === "undefined"
                       ? "/app/novedades/"
@@ -1371,10 +1844,19 @@ export default function CampuUpdates() {
               </a>
             </section>
           )}
+          {down && !loadingReport && (
+            <Paused
+              view={view}
+              hasPlus={session?.plan === "plus"}
+              state={null}
+              university={session?.university?.shortName ?? undefined}
+              notices={notices}
+            />
+          )}
           {status && !loadingReport && (
             <>
               <OutlookSlot
-                available={Boolean(status.outlook?.available)}
+                available={Boolean(status.outlook?.available) && !(simple && view === "entregas")}
                 render={(mode) => (
                   <OutlookImportant
                     api={api}
@@ -1383,38 +1865,81 @@ export default function CampuUpdates() {
                     onStatus={(next) => setStatus((st: any) => ({ ...st, outlook: next }))}
                     local={outlookLocal}
                     onLocal={setOutlookLocal}
+                    university={session?.university?.shortName ?? undefined}
                   />
                 )}
               />
-              {simple && (
+              {weekBlocked && (
+                <Paused
+                  view={view}
+                  hasPlus={session?.plan === "plus"}
+                  state={weekState}
+                  university={session?.university?.shortName ?? undefined}
+                  notices={notices}
+                />
+              )}
+              {simple && !weekBlocked && (
                 <Home
+                  view={view}
+                  busy={busy}
+                  onNext={
+                    next
+                      ? () =>
+                          void guarded(async () => {
+                            const n = await api("/notices?cursor=" + next);
+                            setNotices((v) => [...v, ...n.notices]);
+                            setNext(n.nextCursor);
+                          })
+                      : undefined
+                  }
                   context={context}
                   events={events}
                   notices={notices}
-                  emailOn={prefs.email}
+                  emailOn={status.preferences.email}
+                  push={status.preferences.push}
+                  onPush={status.pushPublicKey ? () => void guarded(togglePush) : undefined}
+                  topics={
+                    <AlertTopics
+                      categories={status.preferences.categories}
+                      procedures={status.preferences.procedures}
+                      busy={busy}
+                      onChange={(patch) => void guarded(() => savePart(patch))}
+                    />
+                  }
+                  onEmail={() =>
+                    void guarded(() => savePart({ email: !status.preferences.email }))
+                  }
                   checkedAt={status.lastSuccessAt}
-                  incomplete={Boolean(
-                    status.coverage && !status.coverage.complete,
-                  )}
+                  incomplete={isIncomplete(status.coverage)}
+                  missing={missingNames(status.coverage)}
+                  // Si la carga se cortó antes de pedir la semana, no se queda "revisando".
+                  weekState={error && weekState === "loading" ? "failed" : weekState}
+                  nextAt={status.review?.nextAt}
+                  onRetryWeek={() => void retryWeek()}
+                  retrying={retrying}
                   more={more}
                   onMore={() => setMore((v) => !v)}
                   calendarSync={calendarSync}
                   calendarConnected={Boolean(status.calendarUrl)}
                 />
               )}
+              {locked && (
+                <Paused
+                  view={view}
+                  hasPlus={session?.plan === "plus"}
+                  state={status.available ? status.status : null}
+                  university={session?.university?.shortName ?? undefined}
+                  notices={notices}
+                />
+              )}
               {showDetail && (
               <>
-              {!status.available && (
-                <p className="campu-alert">
-                  Tu calendario necesita Campus Plus y tu conexión UPC
-                  activa.
-                </p>
+              {!simple && context?.upcoming && (!locked || view === "entregas") && (
+                <WeekView key={weekKey(context.upcoming)} upcoming={context.upcoming} today={limaDay(Date.now())} evidence={context.evidence ?? []} />
               )}
-              {!simple && context?.upcoming && (
-                <UpcomingView upcoming={context.upcoming} />
-              )}
-              {!simple && context?.upcoming && calendarSync}
-              {!simple && <ChangesCard events={events} />}
+              {!simple && !locked && context?.upcoming && calendarSync}
+              {!simple && !locked && <ChangesCard events={events} />}
+                {!(quiet) && (
                 <section className="campu-card">
                   {/* Arriba ya están los últimos: aquí va el historial completo. */}
                   <h2>{simple ? "Todos tus avisos" : "Avisos que te mandé"}</h2>
@@ -1470,6 +1995,7 @@ export default function CampuUpdates() {
                     Ver mi resumen de esta semana
                   </button>
                 </section>
+                )}
                 {/* Plegados en el detalle: están a mano sin ocupar la página. Se
                     abren solos si el seguimiento está apagado, en la vista simple
                     (ahí se piden con su botón) o al llegar por #avisos. */}
@@ -1481,13 +2007,14 @@ export default function CampuUpdates() {
                 >
                   <summary>
                     <h2>Ajustes de avisos</h2>
-                    <span>Ajustes</span>
+                    {!quiet && <span>Ajustes</span>}
                   </summary>
+                  {!quiet && (
                   <p>
-                    Reviso tus cursos a las 8, 12, 16 y 20 h y cada lunes te
-                    armo el resumen de la semana. Si cambia algo importante te
-                    aviso, máximo dos veces al día.
+                    Reviso tus cursos a las 8, 12, 16 y 20 h y cada lunes te armo el resumen de la
+                    semana. Si cambia algo importante te aviso, máximo dos veces al día.
                   </p>
+                  )}
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -1495,16 +2022,20 @@ export default function CampuUpdates() {
                     }}
                   >
                     <fieldset disabled={busy}>
-                      <legend>Dónde te aviso</legend>
+                      {!quiet && <legend>Dónde te aviso</legend>}
                       <label>
                         <input
                           type="checkbox"
                           disabled={!status.available && !prefs.enabled}
                           checked={prefs.enabled}
-                          onChange={(e) => update("enabled", e.target.checked)}
+                          onChange={(e) => {
+                          update("enabled", e.target.checked);
+                          if (quiet) void guarded(() => save({ ...status.preferences, enabled: e.target.checked }));
+                        }}
                         />
                         Revisar mis cursos por mí
                       </label>
+                      {!(quiet) && (<>
                       <label>
                         <input
                           type="checkbox"
@@ -1521,7 +2052,9 @@ export default function CampuUpdates() {
                         />
                         Notificaciones en mis dispositivos
                       </label>
+                      </>)}
                     </fieldset>
+                    {!(quiet) && (<>
                     <p className="campu-muted">
                       Elige de qué quieres enterarte. Tus trámites de Mi UPC solo
                       los reviso si los marcas.
@@ -1556,6 +2089,7 @@ export default function CampuUpdates() {
                         Mis trámites de Mi UPC
                       </label>
                     </fieldset>
+                    </>)}
                     {!!status.courses?.length && (
                       <fieldset disabled={busy}>
                         <legend>Cursos</legend>
@@ -1564,8 +2098,7 @@ export default function CampuUpdates() {
                             type="checkbox"
                             checked={!prefs.courses.length}
                             onChange={(e) =>
-                              update(
-                                "courses",
+                              setCourses(
                                 e.target.checked
                                   ? []
                                   : status.courses.map((c: any) => c.id),
@@ -1595,9 +2128,7 @@ export default function CampuUpdates() {
                                   );
                                   return;
                                 }
-                                update("courses", [
-                                  ...new Set(selected),
-                                ] as string[]);
+                                setCourses([...new Set(selected)] as string[]);
                               }}
                             />
                             {plain(c.name)}
@@ -1605,6 +2136,7 @@ export default function CampuUpdates() {
                         ))}
                       </fieldset>
                     )}
+                    {!quiet && (<>
                     <label>
                       Zona horaria
                       <select
@@ -1617,16 +2149,19 @@ export default function CampuUpdates() {
                         <option>Europe/Madrid</option>
                       </select>
                     </label>
+                    {!(quiet) && (
                     <p className="campu-muted">
                       No te escribo entre las 22 y las 8 h. Puedes pausarlo o
                       borrar lo que preparé cuando quieras.
                     </p>
+                    )}
                     <button
                       disabled={busy || (!status.available && prefs.enabled)}
                       type="submit"
                     >
                       {busy ? "Guardando…" : "Guardar ajustes"}
                     </button>
+                    </>)}
                   </form>
                   {status.suggestedNickname !== undefined && (
                     <form
@@ -1659,6 +2194,7 @@ export default function CampuUpdates() {
                       </fieldset>
                     </form>
                   )}
+                  {!quiet && (
                   <div className="campu-device">
                     <h3>Este dispositivo</h3>
                     <p>
@@ -1700,7 +2236,9 @@ export default function CampuUpdates() {
                       Desactivar en este dispositivo
                     </button>
                   </div>
+                  )}
                 </details>
+              {(!quiet || status.lastError) && (
               <section className="campu-card campu-status">
                 <div>
                   <h2>{labels[status.status] ?? "Revisando tu conexión"}</h2>
@@ -1708,7 +2246,7 @@ export default function CampuUpdates() {
                     Última revisión completa: {timestamp(status.lastSuccessAt)}
                   </p>
                   {status.lastError && <p>{status.lastError}</p>}
-                  {status.coverage && !status.coverage.complete && (
+                  {isIncomplete(status.coverage) && (
                     <p>
                       Hay fuentes pendientes. Esto no confirma que no tengas
                       novedades o entregas.
@@ -1717,7 +2255,8 @@ export default function CampuUpdates() {
                 </div>
                 <a href="/app/copilot/">Revisar conexión con mi IA →</a>
               </section>
-              {context && (
+              )}
+              {context && !quiet && (
                 // Plegado: a la vista queda la frase de lo revisado; las fuentes, el
                 // pedido para la IA y la evidencia se abren cuando se quieren.
                 <details className="campu-card campu-fold campu-context">
@@ -1910,33 +2449,50 @@ export default function CampuUpdates() {
                 </details>
               )}
               <section className="campu-card campu-privacy">
+                {quiet ? (
+                  <details>
+                    <summary>Cómo uso tus datos</summary>
+                <ul className="campu-data-list">
+                  <li>Miro tus cursos para avisarte lo nuevo.</li>
+                  <li>Lo que preparo lo guardo 90 días como máximo.</li>
+                  <li>Tu IA solo lo ve cuando tú le preguntas.</li>
+                  <li>Nada se entrega ni se tramita sin que tú lo decidas.</li>
+                </ul>
+                <p className="campu-muted">
+                  Para prepararlo y comprobarlo uso los servicios Luna, TypeSafe y AtomicMemory.
+                </p>
+                  </details>
+                ) : (
+                  <>
                 <h2>Tú controlas lo que preparo.</h2>
-                <p>
-                  Campito revisa tus fuentes autorizadas y prepara avisos y
-                  contexto. El contenido preparado se procesa con Luna y
-                  TypeSafe para preparar y verificar indicaciones, y con
-                  AtomicMemory para recuperar preparaciones. Se conserva hasta
-                  90 días. Tu IA lo recibe cuando lo consultas con el MCP.
+                <ul className="campu-data-list">
+                  <li>Miro tus cursos para avisarte lo nuevo.</li>
+                  <li>Lo que preparo lo guardo 90 días como máximo.</li>
+                  <li>Tu IA solo lo ve cuando tú le preguntas.</li>
+                  <li>Nada se entrega ni se tramita sin que tú lo decidas.</li>
+                </ul>
+                <p className="campu-muted">
+                  Para prepararlo y comprobarlo uso los servicios Luna, TypeSafe y AtomicMemory.
                 </p>
-                <p>
-                  Antes de enviar una entrega o realizar un trámite, tú decides
-                  el siguiente paso.
-                </p>
+                  </>
+                )}
                 {!deleteOpen ? (
                   <button
                     className="campu-link"
                     onClick={() => setDeleteOpen(true)}
                   >
-                    Eliminar mis preparaciones y pausar
+                    {quiet ? "Borrar mis datos" : "Eliminar mis preparaciones y pausar"}
                   </button>
                 ) : (
-                  <div>
+                  <div className="campu-confirm">
+                    <h3>¿Borrar tus datos?</h3>
                     <p>
-                      Se borrarán el historial, el contexto y los dispositivos
-                      de Campito proactivo. La eliminación de memoria externa
-                      puede quedar pendiente hasta que el proveedor responda.
+                      Se borran tus avisos, lo que preparé y tus equipos registrados, y dejo de revisar
+                      tus cursos. No se puede deshacer.
                     </p>
+                    <small>En los servicios externos puede tardar un poco más.</small>
                     <button
+                      className="campu-danger"
                       disabled={busy}
                       onClick={() =>
                         void guarded(async () => {
@@ -1963,7 +2519,7 @@ export default function CampuUpdates() {
                         })
                       }
                     >
-                      Confirmar eliminación
+                      Sí, borrar
                     </button>
                     <button
                       className="campu-link"

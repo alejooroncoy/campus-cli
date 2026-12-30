@@ -75,6 +75,7 @@ export function SheetStrip({
   kind,
   logo,
   text,
+  hint,
   action,
   quiet,
   label,
@@ -83,6 +84,7 @@ export function SheetStrip({
   kind: "calendar" | "mail";
   logo: ReactNode;
   text: string;
+  hint?: string;
   action: string;
   quiet: boolean;
   label: string;
@@ -102,7 +104,7 @@ export function SheetStrip({
         <span className="campu-cal-strip-logo" aria-hidden="true">
           {logo}
         </span>
-        <span className="campu-cal-strip-text">{text}</span>
+        <span className="campu-cal-strip-text">{text}{hint && <small>{hint}</small>}</span>
         <span className="campu-cal-strip-action">{action}</span>
         <span className="campu-cal-strip-chev" aria-hidden="true" />
       </button>

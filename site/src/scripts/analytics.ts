@@ -88,11 +88,11 @@ const visibleHeadings = new Set<HTMLElement>();
 function clearSectionTimers(): void {
   sectionTimers.forEach(timer => clearTimeout(timer)); sectionTimers.clear();
 }
-function trackVeranoCtaView(programa: string): void {
+function trackVeranoCtaView(programa: string, target: string): void {
   const key = 'section:verano_banner';
   if (seen.has(key)) return;
   seen.add(key);
-  track('campus_cta_viewed', { location: 'verano_banner', target: 'plus', verano_program: programa });
+  track('campus_cta_viewed', { location: 'verano_banner', target, verano_program: programa });
 }
 function scheduleSectionView(element: HTMLElement): void {
   const section = element.dataset.analyticsSection;
@@ -101,7 +101,8 @@ function scheduleSectionView(element: HTMLElement): void {
     sectionTimers.delete(element);
     if (!visibleHeadings.has(element) || document.visibilityState === 'hidden' || seen.has(`section:${section}`)) return;
     if (element.dataset.veranoPrograma) {
-      trackVeranoCtaView(element.dataset.veranoPrograma);
+      const href = (element as HTMLAnchorElement).href;
+      trackVeranoCtaView(element.dataset.veranoPrograma, analyticsPage(new URL(href).pathname));
       return;
     }
     seen.add(`section:${section}`);
@@ -342,9 +343,10 @@ function locationFor(element: Element): string {
   // En la home nueva la clase gratis de Campito vive dentro de la tarjeta Gratis.
   if (element.closest('.cp-plan-trial, .home-v2 .plan--free a[href="/campito/"]')) return 'trial';
   if (element.closest('.cp-plan--free, .home-v2 .plan--free')) return 'free';
-  if (element.closest('.cp-hero, .hv-hero')) return 'hero';
+  // El botón fijo de la portada es el mismo llamado de arriba, siempre a la vista.
+  if (element.closest('.cp-hero, .hv-hero, [data-cta="hero"], [data-cta="fijo"]')) return 'hero';
   if (element.closest('#investigacion')) return 'research';
-  if (element.closest('.cp-final')) return 'closing';
+  if (element.closest('.cp-final, [data-cta="final"]')) return 'closing';
   if (element.closest('[data-pass-cta]')) return 'professor_profile_cta';
   if (element.closest('.prof-public__ask')) return 'professor_profile';
   if (element.closest('[data-plus-promo]')) return 'plus_promo';
@@ -430,6 +432,8 @@ export function setupAnalytics(): void {
     if (!anchor) return;
     const url = new URL(anchor.href, location.origin);
     const loc = locationFor(anchor);
+    // /login/?return=... es el mismo paso de cuenta que ir a Google: la página de origen conserva el registro.
+    const startsAuth = (to: URL) => { const path = to.pathname.replace(/\/$/, ''); return path === '/api/app/auth/start' || (path === '/login' && to.searchParams.has('return')); };
     const support = url.origin === 'https://wa.me' && url.pathname === '/51946189585';
     const provider = ({ 'chatgpt.com': 'chatgpt', 'claude.ai': 'claude', 'gemini.google.com': 'gemini' } as Record<string, string>)[url.hostname];
     // La ficha de Campito en la Chrome Web Store: es la instalación, aunque salga del sitio.
@@ -438,10 +442,10 @@ export function setupAnalytics(): void {
     // Saltos dentro de la misma página (índice de momentos, «Pedir Campus»): no son clics a un destino.
     if (url.origin === location.origin && url.pathname === location.pathname && url.hash && !['#planes', '#incluye'].includes(url.hash)) return;
     const plan = ['free', 'plus', 'trial'].includes(loc) ? loc : undefined;
-    const target = support ? 'whatsapp' : store ? 'campito_install' : provider ? 'connect' : url.pathname === '/api/app/auth/start' ? 'auth'
+    const target = support ? 'whatsapp' : store ? 'campito_install' : provider ? 'connect' : startsAuth(url) ? 'auth'
       : url.hash === '#planes' ? 'plans' : url.hash === '#incluye' ? 'features' : analyticsPage(url.pathname);
     const managingPlus = anchor.hasAttribute('data-profile-manage') || currentPlan === 'plus';
-    const intent = support ? 'support' : store ? 'install' : loc === 'professor_profile' && target === 'assistant' ? 'ask' : target === 'plus' ? managingPlus ? 'navigate' : 'plus' : plan ?? (target === 'auth' ? 'signup' : target === 'connect' ? 'connect' : ['turnitin_app', 'turnitin'].includes(target) ? 'turnitin' : target === 'app' && loc !== 'app' ? 'trial' : 'navigate');
+    const intent = support ? 'support' : store ? 'install' : loc === 'professor_profile' && target === 'assistant' ? 'ask' : target === 'plus' ? managingPlus ? 'navigate' : 'plus' : plan ?? (target === 'auth' ? 'signup' : target === 'connect' ? 'connect' : ['turnitin_app', 'turnitin'].includes(target) ? 'turnitin' : (target === 'app' && loc !== 'app') || (target === 'start' && loc === 'verano_banner') ? 'trial' : 'navigate');
     if (['trial', 'free', 'plus'].includes(intent)) {
       try { sessionStorage.setItem('campus-selected-plan', intent); } catch { /* Optional. */ }
     }
@@ -458,7 +462,7 @@ export function setupAnalytics(): void {
     }
     const veranoPrograma = loc === 'verano_banner' ? anchor.dataset.veranoPrograma : undefined;
     // Un toque también confirma la vista si ocurre antes de los 800 ms.
-    if (veranoPrograma && event.isTrusted) trackVeranoCtaView(veranoPrograma);
+    if (veranoPrograma && event.isTrusted) trackVeranoCtaView(veranoPrograma, target);
     track('campus_cta_clicked', { location: loc, target, intent, provider, verano_program: veranoPrograma });
   });
   document.addEventListener('toggle', event => {

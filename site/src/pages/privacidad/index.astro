@@ -16,8 +16,8 @@ import Base from "../../layouts/Base.astro";
  */
 
 const url = "https://campuscli.com/privacidad/";
-const updated = "2026-12-21";
-const updatedLabel = "21 de diciembre de 2026";
+const updated = "2026-12-30";
+const updatedLabel = "30 de diciembre de 2026";
 
 const schemas = [
   {
@@ -123,6 +123,14 @@ const schemas = [
       <li><strong>Cuánto:</strong> mientras exista tu cuenta Campus; puedes eliminarla desde Campus Mobile.</li>
     </ul>
 
+    <h3 id="mes-gratis">Mes gratis e invitaciones</h3>
+    <ul>
+      <li><strong>Qué es:</strong> una huella criptográfica calculada con tu universidad y el identificador de tu usuario en el aula virtual, la fecha en que termina tu acceso gratis y, si llegaste invitado, qué cuenta te invitó.</li>
+      <li><strong>Para qué:</strong> entregar el mes gratis una sola vez por alumno y sumar los días por invitación.</li>
+      <li><strong>Base legal:</strong> ejecución del servicio que nos pediste e interés legítimo en evitar que la oferta se repita.</li>
+      <li><strong>Cuánto:</strong> la huella se conserva aunque elimines tu cuenta, ya sin vínculo con ella. No guardamos ese identificador, solo su huella. Puedes pedir que la borremos escribiendo a <a class="prose-link" href="mailto:info@campuscli.com">info@campuscli.com</a>.</li>
+    </ul>
+
     <h3>Cámara para códigos QR</h3>
     <ul>
       <li><strong>Qué es:</strong> acceso a la cámara únicamente mientras eliges escanear un QR de Campus Web.</li>
@@ -155,6 +163,10 @@ const schemas = [
     <p>Puedes gestionar esta opción en <a class="prose-link" href="/app/perfil/#privacidad">Mi perfil → Privacidad</a>. Con la medición activada, enviamos a Meta tres acciones comerciales: el registro de una cuenta nueva en Campus Web, el inicio de un pago de Plus y la compra confirmada. El inicio de sesión de una cuenta existente no cuenta como registro, ni el envío de un comprobante como compra.</p>
     <p>Compartimos la fecha, un identificador de evento para evitar duplicados, un identificador de cuenta transformado con SHA-256, los identificadores técnicos del navegador o del clic publicitario y el agente de usuario del navegador. Para pagos incluimos el importe y la moneda PEN. Las direcciones se limitan a páginas generales de Campus. No enviamos nombres, correos, teléfonos, universidad, cursos, notas, conversaciones, documentos ni comprobantes.</p>
     <p>La finalidad es medir conversiones y mejorar los anuncios de Campus. Esta medición está activada inicialmente y puedes desactivarla desde tu perfil sin afectar el uso de Campus. Respetamos las desactivaciones guardadas y la señal de privacidad global (GPC) del navegador. Tu elección se conserva en la cuenta hasta que la cambies o elimines tu cuenta; los identificadores de atribución se conservan hasta 30 días. Al desactivarla se detienen los envíos pendientes a Meta. Desactivarla no elimina los eventos que Meta ya recibió. Meta trata los datos recibidos según su <a class="prose-link" href="https://www.facebook.com/privacy/policy/" rel="noopener noreferrer">política de privacidad</a>.</p>
+
+    <h3 id="pedir-universidad">Pedir mi universidad</h3>
+    <p>Si pides que conectemos tu universidad, usamos tu nombre, celular, universidad, país y la plataforma o el dominio del aula virtual para coordinar una prueba por WhatsApp con tu autorización. Si llegaste desde el enlace de TodoStudents, la solicitud también indica ese origen. Si pegas un enlace, quitamos la ruta y los parámetros antes de enviarlo.</p>
+    <p>Resend entrega la solicitud a <a class="prose-link" href="mailto:info@campuscli.com">info@campuscli.com</a>. Los datos quedan en ese buzón. Puedes escribirnos ahí para retirar tu autorización o pedir que borremos tu solicitud.</p>
 
     <h3>Formulario de acceso anticipado</h3>
     <ul>
@@ -195,7 +207,7 @@ const schemas = [
     <p>Registramos decisiones de moderación y consultas concedidas para evitar recompensas duplicadas. Conservamos huellas criptográficas de los archivos premiados después de retirarlos o eliminar la cuenta para impedir premios repetidos; estas huellas no contienen el archivo ni permiten reconstruirlo. No se publican tu correo, identificadores de cuenta ni notas internas de revisión.</p>
 
     <h3 id="campu-en-clase">Campito en clase (extensión de Chrome)</h3>
-    <p>Campito en clase es una extensión de Chrome que transcribe tus clases virtuales mientras las escuchas, para que luego puedas consultar apuntes y hacerle preguntas sobre la clase. Funciona con la clase virtual de UClass y, en prueba, con Zoom desde el navegador y con UClass de la UPN. Escucha la clase solo cuando tú la activas en la pestaña de la clase y con tu cuenta Campus conectada. Aun sin activarla, con tu cuenta conectada consulta a qué curso pertenece la página que abres (ver «Dirección y título de la pestaña»).</p>
+    <p>Campito en clase es una extensión de Chrome que transcribe tus clases virtuales mientras las escuchas, para que luego puedas consultar apuntes y hacerle preguntas sobre la clase. La versión 0.3.44 funciona con UClass de la UPC. A partir de la versión 0.3.45 se incorporan, en prueba, Zoom desde el navegador y UClass de la UPN. Los permisos adicionales, la selección de curso por sala y la detección de Meet y Teams que explicamos abajo corresponden a esa nueva versión. Escucha la clase solo cuando tú la activas en la pestaña de la clase y con tu cuenta Campus conectada. Aun sin activarla, con tu cuenta conectada consulta a qué curso pertenece la página que abres (ver «Dirección y título de la pestaña»).</p>
     <ul>
       <li><strong>Qué captura:</strong> el audio de la pestaña de la clase donde la activas y, solo si lo autorizas, el de tu micrófono; los mensajes del chat de la clase con el nombre de quien los escribió, incluido el chat que ya estaba en la clase cuando la activaste; los nombres de quienes hablan según la plataforma; en UClass, el nombre de la sala de grupo; y el curso y el horario de la clase. En Zoom, el chat y quién habla son solo lo que Zoom muestra en pantalla: el panel de chat si lo tienes abierto y el recuadro que Zoom marca como activo. No captura otras pestañas ni nada fuera de la pestaña donde la activas.</li>
       <li><strong>Para qué:</strong> convertir el audio en texto, identificar quién habla, armar notas por bloques de diez minutos y un resumen de la clase, y responder tus preguntas sobre lo que se dijo.</li>
@@ -203,7 +215,7 @@ const schemas = [
       <li><strong>Texto:</strong> la transcripción, el chat, las notas y el resumen se guardan cifrados con AES-256-GCM y asociados a tu cuenta, para que puedas volver a consultarlos. Solo tú puedes verlos, salvo que compartas una clase.</li>
       <li><strong>Permisos adicionales:</strong> la extensión se instala con acceso a campuscli.com y a UClass (upc.class.com). Para Zoom (zoom.us) y para UClass de la UPN (upn.class.com), ambos en prueba, necesita un permiso adicional: si tocas el ícono de Campito en esa página, abre su página de opciones, donde decides permitirlo y Chrome te pide confirmar. Sin tu permiso, la extensión no lee esas páginas. Puedes quitarlo cuando quieras desde las opciones de la extensión en Chrome.</li>
       <li><strong>Curso elegido por sala:</strong> cuando Campito no puede saber a qué curso pertenece la clase, como en Zoom (que no lo indica), el panel te lo pregunta. Tu elección se recuerda en tu navegador, por sala o número de reunión, para las 30 salas más recientes y en cualquier plataforma. Desconectar la extensión no borra esa lista; desinstalarla sí. Además, el curso elegido se envía a Campus y queda asociado a esa clase en tu cuenta.</li>
-      <li><strong>Dirección y título de la pestaña:</strong> con tu cuenta conectada, al abrir una página de la clase, y de nuevo al volver a ella si aún no se reconoció el curso, la extensión envía a nuestro servidor el título de la pestaña y una versión recortada de su dirección para intentar reconocerlo, aunque todavía no hayas tocado el ícono (si ya elegiste el curso de esa sala, no se envían). De la dirección solo viaja el sitio (por ejemplo, zoom.us) y, en una sala de UClass de la UPC, su identificador (class_uuid), que sirve para emparejar la escucha con la grabación publicada. No viaja el resto: ni tu nombre completo, que la dirección de UClass incluye, ni el código de acceso ni el número de una reunión de Zoom. No guardamos ni el título ni la dirección; de la sala conservamos solo su identificador.</li>
+      <li><strong>Dirección y título de la pestaña:</strong> con tu cuenta conectada, Campito envía a Campus el título de la pestaña y datos de la dirección al intentar reconocer el curso y al iniciar la escucha. Puede consultar el curso cuando abres la clase o vuelves a ella, incluso antes de activar la escucha. En la versión 0.3.44 se envía la dirección completa de UClass, que puede incluir tu nombre. Desde la 0.3.45 se envía solo el sitio y, en UClass de la UPC, el identificador de la sala (class_uuid) para vincular la clase con la grabación. El recorte se aplica a la dirección, no al título.</li>
       <li><strong>Avisos de «te están llamando» y toma de lista:</strong> vienen activados y los apagas desde el panel de Campito. Para avisarte usamos tu nombre (en UClass lo trae la dirección de la sala) y la lista de nombres de tu curso. El servidor los usa solo en memoria mientras dura la clase: no se guardan ni se registran.</li>
       <li><strong>Google Meet y Microsoft Teams:</strong> todavía no los escuchamos. Si tocas el ícono de Campito en esas páginas, la extensión no captura audio ni contenido de la página: reconoce la plataforma por la dirección de la pestaña, solo en tu navegador, y abre una página de campuscli.com con el nombre de la plataforma, para que puedas pedirnos que la implementemos. La dirección de tu reunión no se envía.</li>
       <li><strong>Compartir una clase:</strong> es opcional y lo decides tú, clase por clase. «Compartir» crea un enlace con el resumen y la transcripción de esa clase, incluidos los nombres que muestra la plataforma y los mensajes del chat; quien tenga el enlace los ve al entrar con su cuenta Campus; sin cuenta solo ve el curso, la fecha y cuánto contiene. Antes de crearlo aceptas un aviso: tú decides a quién se lo mandas y respondes por ese uso, y guardamos qué aviso aceptaste y cuándo. No incluye los tramos que te completó un compañero de la sala ni tus preguntas a Campito. El enlace no aparece en buscadores, y «Dejar de compartir» o eliminar la clase lo desactiva de inmediato. Contamos cuántas veces se abre; a quien lo compartió no le decimos quién lo abrió.</li>
@@ -212,15 +224,13 @@ const schemas = [
       <li><strong>Conservación:</strong> el texto de cada clase permanece en tu cuenta hasta que lo borras. «Eliminar esta clase» borra su texto, su chat, sus notas y su resumen. La eliminación de la cuenta borra todas sus clases.</li>
     </ul>
 
-    <h3 id="campu-formulario-plataformas">Formulario «Cuéntanos qué usas» (Campito)</h3>
-    <p>En la página de Campito puedes decirnos qué plataforma usa tu clase virtual, para que decidamos cuáles implementar primero. No necesitas cuenta Campus para responderlo.</p>
+    <h3 id="campu-formulario-plataformas">Cuéntanos qué usas en clase</h3>
+    <p>Cuando esté disponible el formulario de Campito, podrás responder en Campus sin iniciar sesión. Participar es opcional.</p>
     <ul>
-      <li><strong>Qué recibimos:</strong> las plataformas que marcas, tu universidad o instituto, cómo entras a tus clases y, si quieres, un comentario y tu correo. También recibimos, sin tu nombre ni tu cuenta, de dónde viene el enlace (la página de Campito o el ícono de la extensión) y, si llegas desde el ícono en Google Meet o Microsoft Teams, el nombre de esa plataforma.</li>
-      <li><strong>Para qué:</strong> medir qué plataformas piden más alumnos y, solo si dejaste tu correo, avisarte cuando Campito funcione en la tuya. No lo usamos para otra cosa.</li>
-      <li><strong>Base legal:</strong> tu consentimiento al enviar el formulario.</li>
-      <li><strong>Cuánto:</strong> hasta que nos pidas borrarlo o, si dejaste tu correo, hasta avisarte que Campito funciona en tu plataforma.</li>
-      <li><strong>Quién lo aloja:</strong> el formulario lo aloja Tally (ver la lista de proveedores).</li>
-      <li><strong>Cómo pedir el borrado:</strong> no necesitas cuenta. Escribe a info@campuscli.com desde el correo que dejaste en el formulario e indícanos qué plataformas marcaste y cuándo lo enviaste. Sin correo no podremos ubicar tu respuesta. El plazo es el de <a class="prose-link" href="#derechos">Tus derechos</a>.</li>
+      <li><strong>Qué recibimos:</strong> las plataformas que elijas, tu universidad o instituto y cómo entras a clase. Si el enlace indica que vienes de Google Meet o Microsoft Teams, guardamos esa referencia, sin la dirección de la reunión. También guardamos la fecha, un código de solicitud y la versión del consentimiento.</li>
+      <li><strong>Para qué:</strong> con tu consentimiento contamos las solicitudes para decidir qué plataformas incorporar. Si dejas tu correo, lo guardamos cifrado y lo usamos solo para avisarte cuando haya compatibilidad. Puedes enviar el formulario sin correo.</li>
+      <li><strong>Prevención de abuso:</strong> limitamos los envíos con una huella de la dirección IP que cambia cada día. No guardamos la IP en la solicitud.</li>
+      <li><strong>Conservación y borrado:</strong> guardamos la solicitud hasta que nos pidas borrarla o hasta que atendamos tu pedido. Guarda el código que aparece al enviar el formulario. Puedes retirar tu consentimiento y pedir el borrado escribiendo a info@campuscli.com con ese código, incluso si no dejaste correo. Consulta <a class="prose-link" href="#derechos">Tus derechos</a>.</li>
     </ul>
 
     <h2 id="que-no">3. Datos que no guardamos mediante la conexión de Blackboard</h2>
@@ -285,9 +295,6 @@ const schemas = [
         <strong>Cloudflare Turnstile</strong> (Estados Unidos) — verifica que
         quien envía el formulario de acceso anticipado es una persona y no un
         bot.
-      </li>
-      <li>
-        <strong>Tally</strong> (Bélgica) — aloja el formulario opcional «Cuéntanos qué usas» de la página de Campito. Actúa como encargado: guarda lo que escribas en él por cuenta de Campus, que decide qué se recoge y cuánto tiempo se conserva. Para los datos de su propio sitio, aplican sus condiciones.
       </li>
       <li>
         <strong>Google</strong> — autentica tu cuenta Campus cuando eliges
