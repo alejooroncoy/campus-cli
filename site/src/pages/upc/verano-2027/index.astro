@@ -42,10 +42,14 @@ const schemas = [
       El buscador de Banner esconde las secciones llenas o cerradas; aquí también aparecen, marcadas con 0 cupos. La programación puede cambiar hasta la matrícula. Si un curso no aparece aquí, no significa que no se vaya a dictar: revisa Banner o pregunta en tu facultad. Los cupos son de la fecha de actualización. Campus no está afiliado a la UPC. Los datos vienen de la programación pública de Banner y de las mallas oficiales publicadas.
     </VeranoAvisos>
 
+    <div class="v-hero-acciones">
+      <a class="v-boton-matricula" href="#buscar-cursos" data-verano-buscar>Buscar cursos y horarios</a>
+    </div>
+
     <VeranoCampito origen="verano-2027" />
 
     <div class="v-layout">
-      <aside class="v-lado">
+      <aside class="v-lado" id="buscar-cursos" tabindex="-1">
         <VeranoFiltros carreras={carreras} />
         <VeranoHorario />
         <a class="v-enlace-carrera" data-enlace-carrera hidden href="#"></a>
@@ -87,5 +91,29 @@ const schemas = [
   </main>
   <VeranoBarra />
   <VeranoInteracciones />
-  <script>import '../../../scripts/verano.ts'; import '../../../scripts/verano-horario.ts'; import '../../../scripts/verano-profes.ts';</script>
+  <script>
+    import { track } from '../../../scripts/analytics';
+    import '../../../scripts/verano.ts';
+    import '../../../scripts/verano-horario.ts';
+    import '../../../scripts/verano-profes.ts';
+
+    document.querySelector('[data-verano-buscar]')?.addEventListener('click', () => {
+      track('campus_cta_clicked', { location: 'hero', target: 'verano', activity: 'search', intent: 'navigate', verano_program: 'pregrado' });
+    });
+    document.querySelector<HTMLInputElement>('#buscar-cursos input[name="q"]')?.addEventListener('input', function trackSearch() {
+      if (!this.value.trim()) return;
+      track('campus_verano_search_used', { verano_program: 'pregrado' });
+      this.removeEventListener('input', trackSearch);
+    });
+  </script>
+  <style>
+    .v-hero-acciones [data-verano-buscar] {
+      width: fit-content;
+      max-width: 100%;
+    }
+
+    #buscar-cursos {
+      scroll-margin-block-start: 96px;
+    }
+  </style>
 </Base>
