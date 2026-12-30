@@ -22,6 +22,7 @@ export const events = new Set([
   'campus_agent_response_received','campus_agent_activity','campus_agent_interrupted',
   'campus_memory_viewed', 'campus_plus_checkout_viewed', 'campus_plus_receipt_selected', 'campus_plus_submit_started', 'campus_plus_status_viewed', 'campus_plus_payment_copied',
   'campus_page_viewed', 'campus_section_viewed', 'campus_cta_viewed', 'campus_cta_clicked', 'campus_verano_demo_clicked',
+  'campus_verano_search_used',
   // Horario de verano: agregar una sección, abrir el horario y tocar guardar (nunca el curso ni el NRC).
   'campus_verano_section_added', 'campus_verano_schedule_opened', 'campus_verano_schedule_save_clicked',
   'campus_tool_started', 'campus_tool_completed', 'campus_tool_result_invalid', 'campus_tool_copied',
