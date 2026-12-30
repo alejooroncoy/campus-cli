@@ -1,6 +1,7 @@
 ---
 // Todo /app es con cuenta, sin modo invitado: sin sesión se va a /empezar/ a crearla. Solo el enlace de baja de un correo
 // funciona sin entrar. Un fallo del servidor no saca a nadie. Los datos los protege la API; esto solo lleva al alta.
+// Sin cookie ya salta el servidor (site/proxy.ts); esto cubre la sesión vencida y el desarrollo local.
 // Quien ya entró en este navegador ve la pantalla al instante y la sesión se comprueba por detrás; el resto espera,
 // para no enseñarle una app de la que va a salir.
 import LoadingScreen from "./LoadingScreen.astro";
