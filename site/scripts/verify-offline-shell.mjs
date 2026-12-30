@@ -91,6 +91,9 @@ vm.runInNewContext(click, { window: { location } });
 assert.equal(retries, 1);
 assert.equal(new URL(location.href).pathname, path);
 
+for (const path of ['/api/app/auth/start/?native=abc', '/api/app/auth/callback/?code=abc&state=abc', '/api/app/auth/native/?ticket=abc']) {
+  assert.equal(await request(path, 'navigate'), undefined, 'Login redirects use native navigation without worker fetch');
+}
 const apiFailure = await request('/api/app/session', 'cors');
 assert.equal(apiFailure.status, 503);
 assert.match(apiFailure.headers.get('content-type'), /application\/json/);

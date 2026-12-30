@@ -1832,7 +1832,7 @@ export default function CampuUpdates() {
                 className="app-button"
                 style={{ width: "100%", justifyContent: "center" }}
                 href={
-                  "/api/app/auth/start?return=" +
+                  "/login/?return=" +
                   encodeURIComponent(
                     typeof location === "undefined"
                       ? "/app/novedades/"

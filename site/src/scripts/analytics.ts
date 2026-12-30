@@ -432,6 +432,8 @@ export function setupAnalytics(): void {
     if (!anchor) return;
     const url = new URL(anchor.href, location.origin);
     const loc = locationFor(anchor);
+    // /login/?return=... es el mismo paso de cuenta que ir a Google: la página de origen conserva el registro.
+    const startsAuth = (to: URL) => { const path = to.pathname.replace(/\/$/, ''); return path === '/api/app/auth/start' || (path === '/login' && to.searchParams.has('return')); };
     const support = url.origin === 'https://wa.me' && url.pathname === '/51946189585';
     const provider = ({ 'chatgpt.com': 'chatgpt', 'claude.ai': 'claude', 'gemini.google.com': 'gemini' } as Record<string, string>)[url.hostname];
     // La ficha de Campito en la Chrome Web Store: es la instalación, aunque salga del sitio.
@@ -440,7 +442,7 @@ export function setupAnalytics(): void {
     // Saltos dentro de la misma página (índice de momentos, «Pedir Campus»): no son clics a un destino.
     if (url.origin === location.origin && url.pathname === location.pathname && url.hash && !['#planes', '#incluye'].includes(url.hash)) return;
     const plan = ['free', 'plus', 'trial'].includes(loc) ? loc : undefined;
-    const target = support ? 'whatsapp' : store ? 'campito_install' : provider ? 'connect' : url.pathname.replace(/\/$/, '') === '/api/app/auth/start' ? 'auth'
+    const target = support ? 'whatsapp' : store ? 'campito_install' : provider ? 'connect' : startsAuth(url) ? 'auth'
       : url.hash === '#planes' ? 'plans' : url.hash === '#incluye' ? 'features' : analyticsPage(url.pathname);
     const managingPlus = anchor.hasAttribute('data-profile-manage') || currentPlan === 'plus';
     const intent = support ? 'support' : store ? 'install' : loc === 'professor_profile' && target === 'assistant' ? 'ask' : target === 'plus' ? managingPlus ? 'navigate' : 'plus' : plan ?? (target === 'auth' ? 'signup' : target === 'connect' ? 'connect' : ['turnitin_app', 'turnitin'].includes(target) ? 'turnitin' : (target === 'app' && loc !== 'app') || (target === 'start' && loc === 'verano_banner') ? 'trial' : 'navigate');

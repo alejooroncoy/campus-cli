@@ -76,7 +76,7 @@ try {
     await page.goto(base + '/empezar/'); await google(page); await inAccount(page);
   });
   await scenario('vuelve con Inicia sesión', {freePending: false, status: 'connected'}, async page => {
-    await page.goto(base + '/empezar/'); await page.getByRole('link', {name: 'Inicia sesión'}).click(); await inAccount(page);
+    await page.goto(base + '/empezar/'); await page.getByRole('link', {name: 'Inicia sesión'}).click(); await google(page); await inAccount(page);
   });
   await scenario('sesión abierta y universidad caída', {authenticated: true, freePending: false, status: 'unavailable'}, async (page, state) => {
     await page.goto(base + '/empezar/'); await inAccount(page); assert.equal(state.checks ?? 0, 0);

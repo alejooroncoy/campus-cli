@@ -130,6 +130,9 @@ self.addEventListener("fetch", (event) => {
   // blocks GitHub README images. External responses never belong in our shell.
   if (url.origin !== self.location.origin) return;
 
+  // El login termina en campus://auth y Brave rechaza esa redirección dentro de fetch().
+  if (url.pathname.startsWith("/api/app/auth/")) return;
+
   // 1. REGLA DE SEGURIDAD ESTRICTA:
   // Cualquier ruta de API (/api/*) es NETWORK-ONLY.
   // Jamás se guarda en caché respuestas académicas, perfiles, historial ni IA.
