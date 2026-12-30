@@ -2,7 +2,6 @@
   <div class="wa-card__copy">
     <h2 id="whatsapp-reminders-title">Tu semana, en tu WhatsApp</h2>
     <p class="wa-card__lead">Un mensaje a la semana con lo que viene en tus cursos.</p>
-    <p class="wa-card__status" data-wa-summary role="status" aria-live="polite">Comprobando tus avisos…</p>
 
     <div class="wa-card__step" data-wa-upsell hidden>
       <a class="app-button" href="/app/plus/">Activar Plus</a>
@@ -14,9 +13,14 @@
       <p class="wa-card__fine">Estamos activando WhatsApp. Mientras tanto, te llega a tu correo.</p>
     </div>
 
+    <label class="wa-card__switch" data-wa-optin hidden>
+      <input type="checkbox" role="switch" data-wa-enabled />
+      <span>Recibir mis avisos por WhatsApp</span>
+    </label>
+
     <p class="wa-card__number" data-wa-number hidden>
       <span>Te llega a <strong data-wa-phone></strong></span>
-      <button type="button" class="app-text-link wa-card__change" data-wa-change>Cambiar número</button>
+      <button type="button" class="app-text-link wa-card__change" data-wa-change>Cambiar</button>
     </p>
 
     <!-- El número se escribe aquí mismo, sin pasar por WhatsApp. Solo decide a dónde llegan los avisos. -->
@@ -30,18 +34,15 @@
       <button type="button" class="app-text-link wa-card__change" data-wa-phone-cancel hidden>Cancelar</button>
     </form>
 
-    <label class="wa-card__switch" data-wa-optin hidden>
-      <input type="checkbox" role="switch" data-wa-enabled />
-      <span>Quiero recibir mi resumen y mis avisos en mi WhatsApp. Lo apago aquí cuando quiera.</span>
-    </label>
+    <p class="wa-card__status" data-wa-summary role="status" aria-live="polite">Comprobando tus avisos…</p>
 
     <details class="wa-card__extra" data-wa-pack-wrap hidden>
-      <summary>Avisos al momento: 20 por S/5 al mes</summary>
+      <summary>Extra opcional: avisos al momento por S/5</summary>
       <form data-wa-pack>
-        <p>Te avisamos apenas cambia algo importante, como una nota nueva o una fecha que se adelanta, y antes de que venza una entrega.</p>
+        <p>Te escribimos apenas sale una nota o se adelanta una fecha, y antes de que venza una entrega. Son hasta 20 avisos en el mes, máximo uno al día.</p>
         <p class="wa-card__fine" data-wa-reset></p>
-        <label class="wa-card__consent"><input type="checkbox" required name="consent" /><span>Acepto pagar S/5 por este mes. Sin renovación automática. <a class="app-text-link" href="/cancelaciones-y-devoluciones/#precios-y-entrega">Condiciones</a></span></label>
         <button class="app-button" type="submit">Activar por S/5</button>
+        <p class="wa-card__fine">Pago único por este mes, sin renovación automática. <a class="app-text-link" href="/cancelaciones-y-devoluciones/#precios-y-entrega">Condiciones</a></p>
       </form>
     </details>
   </div>
@@ -170,9 +171,10 @@
   }
   .wa-card__switch {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 12px;
-    font-size: 14px;
+    font-size: 15px;
+    font-weight: 600;
     line-height: 1.5;
     cursor: pointer;
     max-width: 52ch;
@@ -212,7 +214,6 @@
     cursor: wait;
   }
   .wa-card__switch input:focus-visible,
-  .wa-card__consent input:focus-visible,
   .wa-card__extra summary:focus-visible {
     outline: 3px solid var(--app-accent);
     outline-offset: 3px;
@@ -237,20 +238,6 @@
     padding-top: 8px;
     font-size: 14px;
     line-height: 1.55;
-  }
-  .wa-card__consent {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    font-size: 13px;
-    line-height: 1.5;
-  }
-  .wa-card__consent input {
-    accent-color: var(--app-link);
-    width: 18px;
-    height: 18px;
-    flex: none;
-    margin: 1px 0 0;
   }
   .wa-card__preview {
     margin: 0;

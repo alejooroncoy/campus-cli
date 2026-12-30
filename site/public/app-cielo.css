@@ -176,3 +176,33 @@ body.campus-app-body .app-main .app-profes-toolbar__new-btn{width:44px;min-heigh
 html.night body.campus-app-body .app-main :is(h1,h2,h3,p){text-shadow:none}
 /* En las pantallas con cabecera la luna se queda arriba, en el hueco entre los botones: nunca detrás de un título. */
 html.sky-live.night body.campus-app-body .sky__moon{left:50%;top:46px}
+
+/* Chat: Campito piensa mientras responde y contesta en una tarjeta, como el resto del cielo. */
+body.campus-app-body .app-main .app-profes-ai__message--assistant{justify-self:start;box-sizing:border-box;width:fit-content;max-width:min(100%,760px);padding:18px 22px;border-radius:8px 24px 24px 24px;background:var(--app-paper);box-shadow:var(--app-card-shadow)}
+body.campus-app-body .app-main .app-profes-ai__message--assistant:has(table,pre){width:100%;max-width:100%}
+body.campus-app-body .app-main .app-profes-ai__message--assistant .app-profes-ai__speaker{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
+body.campus-app-body .app-main .app-profes-ai__message--assistant .app-profes-ai__speaker::before{content:"";width:30px;height:30px;background:url(/assets/campu-avatar-90.png) center/contain no-repeat}
+body.campus-app-body .app-main .app-profes-ai__message--assistant>:last-child,body.campus-app-body .app-main .app-profes-ai__message--assistant .app-chat-markdown>:last-child{margin-bottom:0}
+body.campus-app-body .app-main .app-profes-ai__message--user{background:var(--app-paper);border-radius:24px 24px 8px 24px;padding:12px 20px;box-shadow:var(--app-card-shadow)}
+body.campus-app-body .app-main .app-profes-ai__message--user p{margin:0}
+body.campus-app-body .app-main .app-profes-ai__message .app-chat-activity{margin:12px 0 0;padding-top:6px;border-top:1px solid var(--app-line)}
+body.campus-app-body .app-main .app-chat-activity[data-busy]{margin:0}
+body.campus-app-body .app-main .app-chat-activity[data-busy] summary{gap:8px}
+body.campus-app-body .app-main .app-chat-activity[data-busy] ol{margin-left:104px}
+.app-chat-activity__label{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.app-chat-activity[data-busy] .app-chat-activity__label{padding:12px 18px;border-radius:999px;background:var(--app-paper);box-shadow:var(--app-card-shadow);color:var(--app-ink);font-size:15px;font-weight:600}
+.app-chat-activity__campito{flex:none;display:block;width:88px;height:88px}
+.app-chat-activity__campito :is(video,img){display:block;width:100%;height:100%;object-fit:contain}
+.app-chat-activity__campito img{display:none}
+.app-chat-activity__dots{display:inline-flex;gap:4px;flex:none}
+.app-chat-activity__dots i{width:6px;height:6px;border-radius:50%;background:var(--app-accent);animation:app-chat-dot 1.2s ease-in-out infinite}
+.app-chat-activity__dots i:nth-child(2){animation-delay:.15s}
+.app-chat-activity__dots i:nth-child(3){animation-delay:.3s}
+@keyframes app-chat-dot{0%,60%,100%{opacity:.35;transform:none}30%{opacity:1;transform:translateY(-4px)}}
+@media(max-width:620px){.app-chat-activity__campito{width:68px;height:68px}body.campus-app-body .app-main .app-chat-activity[data-busy] ol{margin-left:20px}body.campus-app-body .app-main .app-profes-ai__message--assistant{padding:14px 16px}}
+@media(prefers-reduced-motion:reduce){.app-chat-activity__campito video{display:none}.app-chat-activity__campito img{display:block}.app-chat-activity__dots i{animation:none;opacity:.7}}
+/* Lectura en celular: el paso actual va en una línea y el texto no deja palabras colgando. */
+body.campus-app-body .app-main .app-profes-ai__message p{line-height:1.55;text-wrap:pretty}
+body.campus-app-body .app-main .app-chat-activity[data-busy] .app-chat-activity__label{font-size:14px;font-weight:500}
+body.campus-app-body .app-main .app-chat-activity[data-busy] .app-chat-activity__chevron{display:none}
+@media(max-width:620px){body.campus-app-body .app-main .app-chat-activity[data-busy] .app-chat-activity__label{padding:10px 14px}.app-chat-activity__campito{width:56px;height:56px}body.campus-app-body .app-main .app-profes-ai__message p{font-size:15px}}

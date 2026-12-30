@@ -27,7 +27,7 @@ const browser = await chromium.launch({headless:true});
 // Un pago observado (comprobante rechazado): la persona puede haber pagado ya, así que reintentar nunca salta a Flow sin mostrar el monto.
 const rejected = {id:'22222222-2222-4222-8222-222222222222', accountId:1, kind:'activation', cohort:'founder', status:'rejected', amountCents:1000, renewalCents:1000,
   expiresAt:new Date().toISOString(), createdAt:new Date().toISOString(), activeUntil:null, note:'El monto no coincide.'};
-async function scenario(width, orders, interrupt = '') {
+async function scenario(width, orders, interrupt = '', discount = false) {
   const context = await browser.newContext({viewport:{width, height:900}, serviceWorkers:'block'});
   const page = await context.newPage(), errors = [], result = {flowOpened:false, checkouts:0, attempts:0, configs:0};
   page.on('pageerror', error => errors.push(error.message));
@@ -44,9 +44,21 @@ async function scenario(width, orders, interrupt = '') {
       university:{id:1, name:'Universidad Peruana de Ciencias Aplicadas', shortName:'UPC'}, profesAvailable:true, usage:{remaining:10, limit:10, period:'trial'}});
     if (path === '/api/app/plus/config') return json({enabled:true, ordersAvailable:true, monthlyPriceCents:1000});
     if (path === '/api/app/plus/state') return json({orders, currentPlan:'free', subscription:null, subscriptionState:'none', renewableFrom:null, planByRole:false,
-      blocked:false, eligible:true, admin:false, enabled:true, flowAvailable:true});
+      blocked:false, eligible:true, admin:false, enabled:true, flowAvailable:true,
+      ...(discount ? {discountAvailable:true,currency:'PEN',firstMonthCents:1500,monthlyPriceCents:1500} : {})});
+    if (path === '/api/app/plus/discount' && method === 'POST' && discount) {
+      return route.request().postDataJSON().code === 'TS-ABCD-EFGH-JKLM-NPQR'
+        ? json({currency:'PEN',amountCents:750,renewalCents:1500,percentOff:50,partner:'Marca Demo'})
+        : route.request().postDataJSON().code==='ANA20' ? json({currency:'PEN',amountCents:1200,renewalCents:1500,percentOff:20,partner:'@Ana'})
+        : json({error:'Código no disponible.'},422);
+    }
     if (path === '/api/app/plus/checkout' && method === 'POST') {
       result.checkouts++;
+      if(discount) {
+        result.body=route.request().postDataJSON();
+        return json({order:{...rejected,cohort:'standard',status:'quoted',currency:'PEN',discountPercent:50,discountPartner:'Marca Demo',amountCents:750,
+          renewalCents:1500,note:'',paymentMethod:'flow',expiresAt:new Date(Date.now()+1800000).toISOString()},checkoutUrl:flowUrl});
+      }
       return json({order:{id:'11111111-1111-4111-8111-111111111111', accountId:1, kind:'activation', cohort:'founder', status:'quoted', amountCents:1000, renewalCents:1000,
         expiresAt:new Date(Date.now() + 1800000).toISOString(), createdAt:new Date().toISOString(), activeUntil:null, note:'', paymentMethod:'flow'}, checkoutUrl:flowUrl});
     }
@@ -101,7 +113,41 @@ try {
       assert.deepEqual(errors, []);
       await context.close();
     }
-    console.log(`${width}px: oferta → Flow directo; pago observado → monto primero y Flow solo con el enlace, pasó.`);
+    {
+      const {context,page,errors,result}=await scenario(width,[],'',true);
+      const input=page.getByLabel('Código de descuento',{exact:true});
+      const apply=page.getByRole('button',{name:'Aplicar',exact:true});
+      const full=page.getByRole('button',{name:'Pagar S/15 con Yape o Plin'});
+      const half=page.getByRole('button',{name:'Pagar S/7.50 con Yape o Plin'});
+      await page.locator('[data-plus-code-details] summary').click();
+      await input.fill('ANA20');
+      await apply.click();
+      await page.getByRole('button',{name:'Pagar S/12 con Yape o Plin'}).waitFor();
+      assert.match(await page.locator('[data-plus-discount-result]').innerText(),/20% de descuento con @Ana/);
+      await page.getByRole('button',{name:'Quitar descuento'}).click();
+      await input.fill('INVÁLIDO');
+      await apply.click();
+      await page.getByText('Código no disponible.').waitFor();
+      await full.click();
+      assert.equal(result.checkouts,0,'Un código sin aplicar no debe iniciar un cobro normal');
+      await input.fill('TS-ABCD-EFGH-JKLM-NPQR');
+      await input.press('Enter');
+      await half.waitFor();
+      assert.match(await page.locator('[data-plus-discount-result]').innerText(),/50% de descuento con Marca Demo\s+Luego, S\/15/);
+      assert.equal(await page.locator('[data-plus-card-amount]').innerText(),'S/7.50');
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      await page.getByRole('button',{name:'Quitar descuento'}).click();
+      await full.waitFor();
+      await input.fill('TS-ABCD-EFGH-JKLM-NPQR');
+      await apply.click();
+      await half.click();
+      await page.waitForURL(url=>url.hostname==='sandbox.flow.cl');
+      assert.equal(result.checkouts,1);
+      assert.deepEqual(result.body,{discountCode:'TS-ABCD-EFGH-JKLM-NPQR',expectedCents:750});
+      assert.deepEqual(errors,[]);
+      await context.close();
+    }
+    console.log(`${width}px: oferta → Flow directo; pago observado → monto primero y Flow solo con el enlace; descuento con nombre del socio, pasó.`);
   }
 } finally {
   await browser.close();

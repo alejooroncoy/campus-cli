@@ -1,3 +1,5 @@
+import { MOODLE_SESSION_MS, moodleSite, validSitePath, isMoodleCookie, parseMoodleUniversity, type MoodleConnection } from '../providers/moodle/connection.js';
+import { isMoodleLogin } from '../providers/moodle/pages.js';
 import { publicFetch } from '../security/public-network.js';
 import { createClient } from '../providers/blackboard/api/client.js';
 import { saveVerifiedLocalCapture, type VerifiedLocalCapture } from './local-session.js';
@@ -13,7 +15,7 @@ import { loginToRelay, RelayCredentialStore, type SessionUpload } from './auth.j
 import { relayFetch, relayUrl } from './config.js';
 import { launchPersistentContextSafe } from '../browser-install.js';
 import {
-  BLACKBOARD_UNIVERSITIES, acceptsCookieDomain, connectionLoginUrl, isBlackboardTenantHost, isBuiltInUniversity, isUniversityCode, parseCatalogUniversity,
+  BLACKBOARD_UNIVERSITIES, acceptsCookieDomain, connectionLoginUrl, isBlackboardTenantHost, isPublicCustomHost, isBuiltInUniversity, isUniversityCode, parseCatalogUniversity,
   storedConnection, type BlackboardConnection, type BlackboardUniversityId,
 } from '../providers/blackboard/universities.js';
 import { clearLoginProfiles, loginProfileDir, UNSUPPORTED_UNIVERSITY as UNSUPPORTED } from '../providers/blackboard/auth/profile-dir.js';
@@ -64,8 +66,8 @@ export function loginTarget(connection: BlackboardConnection): LoginTarget {
  */
 export async function resolveLoginConnection(
   code: string, url: URL, request: (input: URL) => Promise<Response>, confirmLearn: (origin: string) => Promise<void> = confirmCustomDomain,
-  lookup = false,
-): Promise<BlackboardConnection> {
+  lookup = false, confirmMoodle: (connection: MoodleConnection) => Promise<void> = confirmMoodleDomain,
+): Promise<BlackboardConnection | MoodleConnection> {
   if (isBuiltInUniversity(code)) return BLACKBOARD_UNIVERSITIES[code];
   assertUniversityCode(code);
   const response = await request(new URL('/v1/universities', url));
@@ -78,6 +80,12 @@ export async function resolveLoginConnection(
     else if (found.status !== 404) throw new Error('No se pudo consultar esta universidad en el relay.');
   }
   if (!entry || (entry as { code?: unknown }).code !== code) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
+  if ((entry as { provider?: unknown }).provider === 'moodle') {
+    const connection = parseMoodleUniversity(entry);
+    if (!(entry as { local: boolean }).local) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
+    await confirmMoodle(connection);
+    return connection;
+  }
   let connection: ReturnType<typeof parseCatalogUniversity>;
   try { connection = parseCatalogUniversity(entry); } catch {
     throw new Error('El relay publicó una conexión no válida para esta universidad; no se abrirá su login.');
@@ -87,6 +95,15 @@ export async function resolveLoginConnection(
     await confirmLearn(connection.origin);
   }
   return connection;
+}
+
+export async function confirmMoodleDomain(connection: MoodleConnection, fetcher = publicFetch, ask = askCustomDomain) {
+  const site = moodleSite(connection);
+  if (!await ask(site.slice('https://'.length, -1))) throw new Error('Login cancelado: no confirmaste la dirección de tu aula virtual.');
+  const response = await fetcher(new URL('login/index.php', site));
+  if (!response.ok || !isMoodleLogin(await response.text(), site)) {
+    throw new Error('No se pudo confirmar el login de Moodle en esa dirección.');
+  }
 }
 
 /**
@@ -142,7 +159,14 @@ export function isNativeLogin(target: LoginTarget): boolean {
   return loginConnection(target).loginKind === 'native';
 }
 
-export function capturePayload(cookies: LoginCapture['cookies'], target: LoginTarget, now = Date.now()): LoginCapture {
+export function capturePayload(cookies: LoginCapture['cookies'], target: LoginTarget | MoodleConnection, now = Date.now()): LoginCapture {
+  if (typeof target !== 'string' && target.loginKind === 'moodle') {
+    const matches = cookies.filter(cookie => isMoodleCookie(cookie, target, now));
+    if (matches.length !== 1) throw new Error('Se requiere una sesión de Moodle.');
+    const { name, value, domain, path, expires, httpOnly, secure, sameSite } = matches[0];
+    return { cookies: [{ name, value, domain, path, expires, httpOnly, secure, sameSite }],
+      expiresAt: Math.min(now + MOODLE_SESSION_MS, expires > 0 ? expires * 1000 : Infinity) };
+  }
   const connection = loginConnection(target);
   const filtered = cookies.filter(cookie => acceptsCookieDomain(connection, cookie.domain, 'upload') && (cookie.expires <= 0 || cookie.expires * 1000 > now))
     .map(({ name, value, domain, path, expires, httpOnly, secure, sameSite }) => ({ name, value, domain, path, expires, httpOnly, secure, sameSite }));
@@ -279,21 +303,31 @@ export class NativeCredentialObserver {
 
 /** Browser state exists only in this temporary context. Never reads courses,
  * grades or materials and never saves a legacy university session to disk. */
-export async function captureLocalLogin(target: LoginTarget, signal: AbortSignal, launch = launchLoginBrowser, observer?: NativeCredentialObserver): Promise<LoginCapture> {
+export async function captureLocalLogin(target: LoginTarget | MoodleConnection, signal: AbortSignal, launch = launchLoginBrowser, observer?: NativeCredentialObserver): Promise<LoginCapture> {
   signal.throwIfAborted();
-  const university = loginConnection(target);
+  const university = typeof target === 'string' ? loginConnection(target) : target;
   const browser = await launch();
   const onAbort = () => { void browser.close(); };
   signal.addEventListener('abort', onAbort, { once: true });
   try {
     signal.throwIfAborted();
     const context = await browser.newContext();
+    if (university.loginKind === 'moodle') {
+      const site = moodleSite(university);
+      // Login pages also have a session cookie. Wait until Moodle offers logout.
+      const page = await context.newPage();
+      await page.goto(site + 'login/index.php', { waitUntil: 'commit', timeout: 60_000 });
+      await page.locator(`a[href^="${site}login/logout.php?"]`).first().waitFor({ state: 'attached', timeout: 180_000 });
+      signal.throwIfAborted();
+      if (!page.url().startsWith(site)) throw new Error('Origen de Moodle no válido.');
+      return capturePayload(await context.cookies(site), university);
+    }
     observer?.attach(context);
     return await awaitUniversityCookies(context, await context.newPage(), university, signal, 180_000);
   } catch (error) {
     if (signal.aborted) throw signal.reason;
     if (error instanceof UniversityLoginPolicyError) throw error;
-    throw new Error(`No se completó el login local de ${loginLabel(university)}. Vuelve a ejecutar campus login.`);
+    throw new Error(`No se completó el login local de ${university.loginKind === 'moodle' ? university.origin : loginLabel(university)}. Vuelve a ejecutar campus login.`);
   } finally {
     signal.removeEventListener('abort', onAbort);
     await browser.close();
@@ -369,10 +403,10 @@ export async function captureWithProfile(target: LoginTarget, signal: AbortSigna
   }
 }
 
-async function confirmSessionUpload(native = false): Promise<boolean> {
+async function confirmSessionUpload(native = false, moodle = false): Promise<boolean> {
   if (!process.stdin.isTTY || !process.stderr.isTTY) throw new Error('El login requiere una terminal interactiva o --consent-session-upload.');
   const prompt = createInterface({ input: process.stdin, output: process.stderr });
-  const renewal = native
+  const renewal = moodle ? 'La sesión de Moodle dura como máximo dos horas y se renueva manualmente.' : native
     ? 'Tu universidad no usa SSO: este equipo no guarda la sesión del navegador. Mientras uses Campus al menos una vez cada 30 días, el relay consultará tu Blackboard cada hora para intentar mantener la sesión activa; si aun así vence, vuelve a ejecutar campus login. campus logout no detiene esa renovación: para cortarla usa campus tools call campus_revoke_persistent_access.'
     : 'Mientras uses el MCP se renovará sola, reenviando solo cookies de tu universidad con el acceso que queda guardado en este equipo, hasta 30 días o hasta campus logout.';
   try { return /^(s|si|sí|y|yes)$/i.test((await prompt.question(`¿Autorizas enviar tu sesión universitaria al relay para consultar tu campus? ${renewal} [s/N] `)).trim()); }
@@ -415,16 +449,37 @@ export async function relayRejection(response: Pick<Response, 'status' | 'json'>
   return `El relay no aceptó la sesión universitaria (${response.status}${reason ? `: ${reason}` : ''}). No se guardó una autorización nueva.`;
 }
 
+/** Only send the public origin or canonical login page to the catalog, never links to private resources. */
+function universityProposal(url: string | undefined, country: string | undefined, code?: string) {
+  if (url === undefined && country === undefined) return;
+  if (!url || !country || !/^[a-z]{2}$/i.test(country) || code !== undefined) {
+    throw new Error('Usa --university-url junto con --country de dos letras, sin --university.');
+  }
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { throw new Error('Ingresa la URL HTTPS de tu aula virtual.'); }
+  const { origin, hostname, pathname } = parsed;
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port
+    || (!isBlackboardTenantHost(hostname) && !isPublicCustomHost(hostname))) throw new Error('Ingresa la URL HTTPS pública de tu aula virtual.');
+  const login = 'login/index.php';
+  if (pathname !== '/' && !(pathname.endsWith(login) && validSitePath(pathname.slice(0, -login.length)))) {
+    throw new Error('Usa el dominio del aula o la dirección completa de Moodle que termina en /login/index.php.');
+  }
+  return { url: origin + pathname, country: country.toUpperCase() };
+}
+
 export async function loginLocally(options: {
+  universityUrl?: string; country?: string;
   universityId?: string; consent?: boolean; url?: URL; store?: RelayCredentialStore;
-  openBrowser?: (url: URL) => Promise<void>; capture?: (target: LoginTarget, signal: AbortSignal) => Promise<LoginCapture>; confirm?: () => Promise<boolean>;
+  openBrowser?: (url: URL) => Promise<void>; capture?: (target: LoginTarget | MoodleConnection, signal: AbortSignal) => Promise<LoginCapture>; confirm?: () => Promise<boolean>;
   localExecution?: boolean; saveLocal?: (capture: VerifiedLocalCapture) => void;
+  confirmMoodle?: (connection: MoodleConnection) => Promise<void>;
   /** Guardar credenciales de una universidad sin SSO: true/false de los flags; sin definir, se pregunta. */
   saveCredentials?: boolean; confirmCredentials?: (label: string) => Promise<boolean>;
   verifyUser?: (connection: BlackboardConnection, cookies: LoginCapture['cookies'], userAgent?: string) => Promise<string | undefined>;
 } = {}): Promise<void> {
   const url = options.url ?? relayUrl();
   if (options.universityId) assertUniversityCode(options.universityId);
+  const proposal = universityProposal(options.universityUrl, options.country, options.universityId);
   const request = relayFetch(url, undefined, 20_000);
   let uploaded: SessionUpload | undefined;
   let uploadedConnection: BlackboardConnection | undefined;
@@ -437,13 +492,19 @@ export async function loginLocally(options: {
   if (supported.localLogin !== true || !Array.isArray(supported.universities)) throw new Error('El relay no anunció un contrato válido de login local.');
   // Una que agregó un alumno no está en la lista: si el relay permite buscar por código, se busca.
   const lookup = supported.universityLookup === true;
+  if (proposal && (!lookup || supported.universityProposal !== true)) throw new Error('Este relay todavía no admite agregar universidades desde la CLI.');
   const offered = (code: string) => supported.universities.includes(code) || (lookup && !isBuiltInUniversity(code));
   if (options.universityId && !offered(options.universityId)) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
   // Una universidad del catálogo se valida antes de pedir consentimiento o abrir un navegador.
-  const requested = options.universityId ? await resolveLoginConnection(options.universityId, url, request, undefined, lookup) : undefined;
+  const requested = options.universityId ? await resolveLoginConnection(options.universityId, url, request, undefined, lookup, options.confirmMoodle) : undefined;
   console.error('Campus enviará al relay solo las cookies de tu campus universitario para comprobar la sesión y guardarla cifrada. La contraseña y las cookies de Microsoft/Google no se transfieren.');
-  const nativeRequested = requested?.loginKind === 'native';
-  if (options.consent !== true && !await (options.confirm ?? (() => confirmSessionUpload(nativeRequested)))()) throw new Error('Login cancelado: no se autorizó transferir la sesión.');
+  const authorize = async (connection?: BlackboardConnection | MoodleConnection) => {
+    if (options.consent !== true && !await (options.confirm ?? (() => confirmSessionUpload(connection?.loginKind === 'native', connection?.loginKind === 'moodle')))()) {
+      throw new Error('Login cancelado: no se autorizó transferir la sesión.');
+    }
+  };
+  if (proposal) console.error('Campus buscará ' + proposal.url + ' y, si es compatible, la agregará al catálogo sin publicarla.');
+  else await authorize(requested);
   await loginToRelay({ url, store: options.store, openBrowser: options.openBrowser, scope: 'campus.identity',
     finalize: async (tokens: OAuthTokens, signal) => {
       const fetcher = relayFetch(url, signal, 30_000);
@@ -452,36 +513,76 @@ export async function loginLocally(options: {
       if (!profile.ok) throw new Error('El relay no pudo verificar la cuenta Campus.');
       const { account } = await profile.json();
       if (typeof account?.id !== 'string' || !account.id) throw new Error('Campus no devolvió una cuenta válida.');
-      const accountUniversity: unknown = options.universityId ?? account?.universityId ?? 'upc-pe';
+      let addedCode: string | undefined;
+      if (proposal) {
+        const addition = await fetcher(new URL('/v1/cli/university', url), { method: 'POST', headers, body: JSON.stringify(proposal) });
+        if (!addition.ok) throw new Error('No se pudo agregar tu universidad. Comprueba el país y la dirección pública de acceso.');
+        const { universityId } = await addition.json();
+        if (typeof universityId !== 'string') throw new Error(UNSUPPORTED);
+        addedCode = assertUniversityCode(universityId);
+      }
+      const accountUniversity: unknown = addedCode ?? options.universityId ?? account?.universityId ?? 'upc-pe';
       if (typeof accountUniversity !== 'string') throw new Error(UNSUPPORTED);
       const code = assertUniversityCode(accountUniversity);
       if (!offered(code)) throw new Error('Esta universidad todavía no admite login local en el relay configurado.');
-      const university = requested ?? await resolveLoginConnection(code, url, fetcher, undefined, lookup);
-      const universityId = university.id;
-      // Una universidad del catálogo muestra el host: el nombre lo publica el relay, el host es lo que se abre.
-      console.error(`Completa el login de ${loginLabel(university)} y su MFA en el navegador local.`);
-      // Sin SSO, el modo local puede volver a iniciar sesión por el alumno con credenciales que él
-      // autorizó guardar en el llavero de su PC. Se pregunta antes de abrir el navegador.
-      const native = isNativeLogin(university);
-      const storeCredentials = options.localExecution === true && native && options.saveCredentials !== false
-        && await nativeCredentialStorageAvailable()
-        && (options.saveCredentials === true || await (options.confirmCredentials ?? confirmCredentialStorage)(loginLabel(university)));
-      const observer = storeCredentials ? new NativeCredentialObserver(new URL(university.origin).origin) : undefined;
-      // Sin SSO el perfil persistente no renovaría nada y solo dejaría en disco una sesión viva de Blackboard.
-      const captured = await (options.capture ?? (native ? (target: LoginTarget, abort: AbortSignal) => captureLocalLogin(target, abort, launchLoginBrowser, observer) : captureWithProfile))(loginTarget(university), signal);
-      signal.throwIfAborted();
-      const payload = { ...capturePayload(captured.cookies, university),
-        ...(captured.userId ? { userId: captured.userId } : {}), ...(captured.userAgent ? { userAgent: captured.userAgent } : {}) };
+      const universityId = code;
+      const university = requested ?? await resolveLoginConnection(code, url, fetcher, undefined, lookup, options.confirmMoodle);
+      if (proposal) {
+        if (university.loginKind === 'moodle' && (university.origin !== new URL(proposal.url).origin
+          || (new URL(proposal.url).pathname !== '/' && moodleSite(university) + 'login/index.php' !== proposal.url))) {
+          throw new Error('El sitio de Moodle del catálogo no coincide con tu dirección.');
+        }
+        console.error('Código de universidad para próximos accesos: ' + code);
+        await authorize(university);
+      }
+      let payload: LoginCapture;
+      let observer: NativeCredentialObserver | undefined;
+      if (university.loginKind === 'moodle') {
+        if (account.universityId && account.universityId !== code) throw new Error('Desconecta la universidad anterior antes de cambiar de universidad.');
+        console.error('Inicia sesión en Moodle en ' + moodleSite(university) + '. Campus no guarda tu contraseña.');
+        const captured = await (options.capture ?? captureLocalLogin)(university, signal);
+        signal.throwIfAborted();
+        payload = capturePayload(captured.cookies, university);
+        payload.expiresAt = Math.min(payload.expiresAt, captured.expiresAt);
+      } else {
+        // Una universidad del catálogo muestra el host: el nombre lo publica el relay, el host es lo que se abre.
+        console.error(`Completa el login de ${loginLabel(university)} y su MFA en el navegador local.`);
+        // Sin SSO, el modo local puede volver a iniciar sesión por el alumno con credenciales que él
+        // autorizó guardar en el llavero de su PC. Se pregunta antes de abrir el navegador.
+        const native = isNativeLogin(university);
+        const storeCredentials = options.localExecution === true && native && options.saveCredentials !== false
+          && await nativeCredentialStorageAvailable()
+          && (options.saveCredentials === true || await (options.confirmCredentials ?? confirmCredentialStorage)(loginLabel(university)));
+        observer = storeCredentials ? new NativeCredentialObserver(new URL(university.origin).origin) : undefined;
+        // Sin SSO el perfil persistente no renovaría nada y solo dejaría en disco una sesión viva de Blackboard.
+        const captured = await (options.capture ?? (native ? (target: LoginTarget, abort: AbortSignal) => captureLocalLogin(target, abort, launchLoginBrowser, observer) : captureWithProfile))(loginTarget(university), signal);
+        signal.throwIfAborted();
+        payload = { ...capturePayload(captured.cookies, university),
+          ...(captured.userId ? { userId: captured.userId } : {}), ...(captured.userAgent ? { userAgent: captured.userAgent } : {}) };
+        payload.expiresAt = Math.min(payload.expiresAt, captured.expiresAt);
+      }
       const response = await fetcher(new URL('/v1/cli/login', url), { method: 'POST', headers,
-        body: JSON.stringify({ universityId, consent: true, cookies: payload.cookies, expiresAt: Math.min(payload.expiresAt, captured.expiresAt),
+        body: JSON.stringify({ universityId, consent: true, cookies: payload.cookies, expiresAt: payload.expiresAt,
           ...(payload.userAgent ? { userAgent: payload.userAgent } : {}) }),
       });
       if (!response.ok) throw new Error(await relayRejection(response));
       const result = await response.json();
-      uploaded = { universityId, connection: storedConnection(university), expiresAt: Math.min(payload.expiresAt, captured.expiresAt), authorizedAt: Date.now(), ...(options.localExecution ? { localExecution: true, accountId: account.id } : {}) };
-      uploadedConnection = university;
-      if (options.localExecution) localCapture = { ...payload, expiresAt: uploaded.expiresAt, universityId, connection: storedConnection(university), accountId: account.id, relay: url.href };
-      if (options.localExecution) pendingCredentials = { connection: university, accountId: account.id, cookies: payload.cookies, userAgent: payload.userAgent, observer };
+      uploaded = { universityId, expiresAt: payload.expiresAt, authorizedAt: Date.now(),
+        ...(options.localExecution ? { localExecution: true, accountId: account.id } : {}) };
+      if (university.loginKind !== 'moodle') {
+        uploaded.connection = storedConnection(university);
+        uploadedConnection = university;
+        if (options.localExecution) {
+          localCapture = { ...payload, universityId, connection: uploaded.connection, accountId: account.id, relay: url.href };
+          pendingCredentials = { connection: university, accountId: account.id, cookies: payload.cookies, userAgent: payload.userAgent, observer };
+        }
+      } else {
+        if (result.universityId !== code || typeof result.userId !== 'string' || !/^[1-9]\d*$/.test(result.userId)) {
+          throw new Error('El relay no verificó la identidad de Moodle.');
+        }
+        uploaded.moodle = { connection: university,
+          ...(options.localExecution ? { userId: result.userId, cookie: payload.cookies[0] } : {}) };
+      }
       const upgraded = OAuthTokensSchema.parse(result.tokens);
       if (upgraded.scope?.split(/\s+/).includes('campus.read') !== true) throw new Error('El relay no habilitó el acceso MCP de esta cuenta.');
       return { ...upgraded, issuer: tokens.issuer };
@@ -491,7 +592,9 @@ export async function loginLocally(options: {
   const store = options.store ?? new RelayCredentialStore(url);
   const saved = store.load();
   // Sin SSO este equipo no tiene nada que reproducir: la sesión nativa la renueva el relay, así que no se inscribe aquí.
-  if (saved && uploaded && uploadedConnection && (options.localExecution || !isNativeLogin(uploadedConnection))) store.save({ ...saved, sessionUpload: uploaded });
+  if (saved && uploaded && (uploaded.moodle || (uploadedConnection && (options.localExecution || !isNativeLogin(uploadedConnection))))) {
+    store.save({ ...saved, sessionUpload: uploaded });
+  }
   if (localCapture) (options.saveLocal ?? saveVerifiedLocalCapture)(localCapture);
   if (pendingCredentials) await settleNativeCredentials(pendingCredentials, url, options.verifyUser ?? blackboardUserId);
 }

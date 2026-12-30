@@ -3,6 +3,8 @@
  * video, diálogo de universidades y botón fijo. Sin JavaScript la página se lee entera.
  */
 
+import { universityRequest } from './university-request';
+
 const SVG = 'http://www.w3.org/2000/svg';
 
 /** Posición de un elemento dentro del flujo según el layout, sin transformaciones: los rebotes de entrada no la mueven. */
@@ -166,7 +168,8 @@ function dialog(root: HTMLElement): void {
   const box = root.querySelector<HTMLDialogElement>('[data-unis]');
   if (!box) return;
   root.querySelectorAll<HTMLButtonElement>('[data-see]').forEach((b) => b.addEventListener('click', () => box.showModal()));
-  box.querySelector('[data-close]')?.addEventListener('click', () => box.close());
+  universityRequest(box);
+  box.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => box.close()));
   // Un clic en el fondo llega al propio <dialog>, no a su contenido.
   box.addEventListener('click', (event) => { if (event.target === box) box.close(); });
 }

@@ -49,10 +49,9 @@ function mount(){
       if(typeof s.phone==='string')find('[data-wa-phone]').textContent=/\d/.test(s.phone)?s.phone:'tu WhatsApp vinculado';
       toggle.checked=s.enabled;toggle.disabled=false;
       find('[data-wa-pack-wrap]').hidden=!s.available||!s.paymentsAvailable||!s.subscribed||!s.linked||!s.enabled||s.pack;
-      const sent=s.weeklySent?` · ${s.weeklySent} resumen${s.weeklySent===1?'':'es'} este mes`:'';
       const until=new Date(s.resetsAt).toLocaleDateString('es-PE',{timeZone:'America/Lima',day:'numeric',month:'long'});
-      say(!s.subscribed||!s.available||!s.linked||!s.enabled?'':
-        s.pack?`Activo${sent} · Avisos al momento: te quedan ${s.remaining} de ${s.quota} hasta el ${until}`:`Activo${sent}`);
+      // El interruptor ya dice si está activo: aquí solo se cuenta lo que queda del extra pagado.
+      say(s.subscribed&&s.available&&s.linked&&s.enabled&&s.pack?`Avisos al momento: te quedan ${s.remaining} de ${s.quota} hasta el ${until}`:'');
       find('[data-wa-reset]').textContent=`Valen hasta el ${until}; los que no uses no se acumulan. Si se acaban, el resumen semanal sigue llegando.`;
     }catch(e){if(!disposed){say(e instanceof Error?e.message:'No pudimos comprobar tus avisos.',true);toggle.disabled=true;find('[data-wa-pack-wrap]').hidden=true;}}
   }

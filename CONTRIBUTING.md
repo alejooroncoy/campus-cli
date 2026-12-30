@@ -12,6 +12,8 @@ Los issues y PR son públicos. No incluyas contraseñas, cookies, tokens, archiv
 
 ## Enviar un PR
 
+Al enviar un PR confirmas que puedes aportar ese código y autorizas a Alejandro Oroncoy a distribuirlo bajo [PolyForm Shield 1.0.0](LICENSE) y a cambiar su licencia en el futuro, incluida una licencia comercial. No cedes tu autoría.
+
 1. Haz un fork del repositorio y crea una rama para tu cambio.
 2. Instala las dependencias y compila:
 

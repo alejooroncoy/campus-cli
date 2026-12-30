@@ -1,5 +1,6 @@
 // Reglas de notas por universidad. Cada dato sale del reglamento oficial enlazado en `sources`:
-// si un reglamento no confirma la nota mínima, el redondeo y la ponderación por créditos, la universidad no entra aquí.
+// si un reglamento no confirma la nota mínima y el redondeo, la universidad no entra aquí. Si no publica la fórmula
+// de la ponderación por créditos, la página lo dice en `caution`.
 export type CreditCourse = { name: string; grade: number; credits: number };
 export type WeightedPart = { name: string; grade: number; weight: number };
 export type AverageUniversity = {
@@ -8,9 +9,16 @@ export type AverageUniversity = {
   name: string;
   /** Con artículo, para usarlo dentro de una frase. */
   label: string;
+  /** Reemplaza el título de la página cuando el nombre corto no es el que se busca. */
+  seoTitle?: string;
+  /** Escala de notas; sin este dato es la peruana, de 0 a 20. */
+  scale?: '0-5';
+  country?: string;
   passing: number;
   /** Desde qué nota del curso se aprueba al redondear. */
   roundsFrom: number;
+  /** A qué paso redondea el reglamento cada evaluación: 1 es a enteros y 0.1, a décimas. */
+  roundsEachGrade?: number;
   hint: string;
   description: string;
   /** Campus puede leer sus notas en Blackboard. */
@@ -163,7 +171,7 @@ export const averageUniversities: AverageUniversity[] = [
   },
   {
     slug: 'usil', shortName: 'USIL', name: 'Universidad San Ignacio de Loyola', label: 'la USIL',
-    passing: 11, roundsFrom: 10.5, blackboard: false,
+    passing: 11, roundsFrom: 10.5, roundsEachGrade: 1, blackboard: false,
     hint: 'En la USIL es 11. El 10,5 ya sube a 11.',
     description: 'Calcula tu promedio ponderado del periodo (PPP) o acumulado (PPA) de la USIL con tus notas y créditos. Se aprueba con 11 y los desaprobados cuentan. Gratis y sin registrarte.',
     sources: [{
@@ -231,6 +239,153 @@ export const averageUniversities: AverageUniversity[] = [
       { question: '¿Un 10,5 aprueba en la USMP?', answer: 'Según la regla general de 2015, sí: el medio punto cuenta a favor del alumno al promediar la nota final, y 10,5 llega a 11. Tu facultad puede aplicarlo con otras condiciones, por eso conviene confirmarlo antes.' },
       { question: '¿Qué cursos entran en el promedio ponderado semestral de la USMP?', answer: 'Los que aprobaste y los que desaprobaste en el semestre. El artículo 9 del Reglamento de Registros Académicos deja fuera los retiros, abandonos, convalidaciones, cursos de nivelación, aplazados y subsanaciones.' },
       { question: '¿Con cuántos decimales se expresa el promedio en la USMP?', answer: 'El artículo 9 no lo indica. La calculadora muestra dos decimales, así que compara el resultado con el que figura en tu récord académico.' },
+    ],
+  },
+  {
+    slug: 'upao', shortName: 'UPAO', name: 'Universidad Privada Antenor Orrego', label: 'la UPAO',
+    passing: 11, roundsFrom: 10.5, blackboard: false,
+    hint: 'En la UPAO es 11. El 10,5 ya sube a 11.',
+    description: 'Calcula tu promedio ponderado de la UPAO con tus notas y créditos, y cuánto necesitas en la evaluación final para aprobar con 11. Gratis y sin registrarte.',
+    sources: [{
+      url: 'https://static.upao.edu.pe/upload/riu/2026/000005104-8675786-20260108100119.pdf',
+      title: 'Reglamento de Estudios de Pregrado de la UPAO', version: 'versión 4.3, vigente desde el 30 de diciembre de 2025',
+    }],
+    caution: 'El reglamento de la UPAO habla del promedio ponderado, pero no publica la fórmula. Aquí multiplicamos cada nota por sus créditos, que es la forma habitual. Compara el resultado con el de tu Campus Virtual.',
+    rules: [
+      { label: 'Nota mínima para aprobar', value: '11 sobre 20', article: 'Artículo 95' },
+      { label: 'Redondeo', value: 'La nota promocional es un entero: desde 0,5 sube', article: 'Artículo 94' },
+      { label: 'Pesos', value: 'EP1 20 %, parcial 30 %, EP2 20 % y final 30 %. Tesis II tiene otros pesos', article: 'Anexo 04' },
+      { label: 'Examen sustitutorio', value: 'Desde una nota promocional de 7. Reemplaza la más baja entre el parcial y el final, si te favorece', article: 'Artículos 106 y 107' },
+      { label: 'Cursos con inhabilitación', value: 'No cuentan en el promedio semestral ni en el acumulativo', article: 'Artículo 100' },
+    ],
+    credits: {
+      title: 'Los cursos con más créditos pesan más.',
+      intro: 'Usa la nota promocional de cada curso, que ya es un entero, y sus créditos.',
+      caption: 'Ejemplo ilustrativo de un ciclo con tres cursos',
+      courses: [{ name: 'Curso A', grade: 11, credits: 4 }, { name: 'Curso B', grade: 15, credits: 3 }, { name: 'Curso C', grade: 13, credits: 3 }],
+      note: 'No agregues los cursos en los que quedaste inhabilitado: el artículo 100 los deja fuera del promedio.',
+    },
+    needed: {
+      parts: [{ name: 'Evaluación de proceso 1 (EP1)', grade: 12, weight: 20 }, { name: 'Evaluación parcial', grade: 8, weight: 30 }, { name: 'Evaluación de proceso 2 (EP2)', grade: 13, weight: 20 }],
+      note: 'Son los pesos generales del anexo 04. Las notas son un ejemplo.',
+    },
+    faqs: [
+      { question: '¿Cuál es la nota mínima para aprobar en la UPAO?', answer: 'Es 11 sobre 20, según el artículo 95. La nota promocional se redondea a un entero, así que un 10,5 sube a 11 y un 10,49 queda en 10 (artículo 94).' },
+      { question: '¿Cuánto valen el parcial y el final en la UPAO?', answer: 'Cada uno vale 30 %. Las evaluaciones de proceso EP1 y EP2 valen 20 % cada una. En Tesis II los pesos son 15 %, 20 %, 30 % y 35 %, en el orden EP1, parcial, EP2 y final (anexo 04).' },
+      { question: '¿Quién puede dar el examen sustitutorio en la UPAO?', answer: 'Quien tenga una nota promocional de 7 o más y pague el derecho. No se aplica en cursos que terminan en un producto, como tesis o proyectos, ni en los de salud con rotaciones en campos clínicos (artículos 107 y 109).' },
+      { question: '¿Con cuántas faltas quedo inhabilitado en la UPAO?', answer: 'Con 30 % o más de inasistencias, y pierdes el derecho al sustitutorio (artículo 75). Ese curso no entra en tu promedio ponderado (artículo 100).' },
+    ],
+  },
+  {
+    slug: 'unsa', shortName: 'UNSA', name: 'Universidad Nacional de San Agustín de Arequipa', label: 'la UNSA',
+    passing: 11, roundsFrom: 10.5, blackboard: false,
+    hint: 'En la UNSA es 11. Los sílabos que revisamos aprueban desde 10,5.',
+    description: 'Calcula tu promedio ponderado de la UNSA con tus notas y créditos, y cuánto necesitas en el último parcial para aprobar con 11. Gratis y sin registrarte.',
+    sources: [{
+      url: 'https://transparencia.unsa.edu.pe/bitstream/handle/123456789/571/RCU-0161-2021.pdf?sequence=1&isAllowed=y',
+      title: 'Reglamento de Evaluación del Proceso Enseñanza Aprendizaje por Competencias de la UNSA', version: 'Resolución de Consejo Universitario 0161-2021',
+    }, {
+      url: 'https://fec.unsa.edu.pe/wp-content/uploads/2025/10/SILABO-470-CIUDADANIA-E-INTERCULTURALIDAD-Ano-2025-Ciclo-B.pdf',
+      title: 'Sílabo de Ciudadanía e Interculturalidad', version: 'ciclo 2025-B',
+    }],
+    caution: 'El reglamento de la UNSA fija el 11, pero no dice cómo se redondea ni cómo se calcula el promedio ponderado. El 10,5 sale de sílabos oficiales y cada facultad puede tener reglas propias, así que revisa el tuyo. Para el promedio multiplicamos cada nota por sus créditos, que es la forma habitual.',
+    rules: [
+      { label: 'Nota mínima para aprobar', value: '11 sobre 20', article: 'Artículo 8' },
+      { label: 'Redondeo', value: 'Se aprueba desde 10,5 y solo se redondea el promedio final, no las notas parciales', article: 'Sílabo 2025-B' },
+      { label: 'Pesos', value: 'Los que indique el sílabo de cada curso', article: 'Artículos 10 y 14' },
+      { label: 'Abandono', value: 'Si no asistes al menos al 80 % de las actividades programadas', article: 'Artículo 17' },
+      { label: 'Reglas de tu facultad', value: 'Cada facultad o escuela puede tener su propio reglamento de evaluación', article: 'Primera disposición final' },
+    ],
+    credits: {
+      title: 'Los cursos con más créditos pesan más.',
+      intro: 'Usa la nota final de cada curso y sus créditos.',
+      caption: 'Ejemplo ilustrativo de un semestre con tres cursos',
+      courses: [{ name: 'Curso A', grade: 14, credits: 4 }, { name: 'Curso B', grade: 11, credits: 3 }, { name: 'Curso C', grade: 16, credits: 3 }],
+      note: 'Es un ejemplo. Compara tu resultado con el que publica el sistema académico de la UNSA.',
+    },
+    needed: {
+      parts: [{ name: 'Primera evaluación parcial', grade: 9, weight: 30 }, { name: 'Segunda evaluación parcial', grade: 10, weight: 30 }],
+      note: 'Las notas y los porcentajes son un ejemplo. Usa los pesos de tu sílabo.',
+    },
+    faqs: [
+      { question: '¿Cuál es la nota mínima para aprobar en la UNSA?', answer: 'La nota aprobatoria final es 11 sobre 20, según el artículo 8 del reglamento de evaluación. Los sílabos que revisamos aprueban desde 10,5 en el promedio final.' },
+      { question: '¿Con 10,5 apruebo en la UNSA?', answer: 'Según los sílabos que revisamos, sí, porque el promedio final se redondea. El reglamento general no lo dice, así que confírmalo en el sílabo de tu curso. Las notas parciales no se redondean por separado.' },
+      { question: '¿Cuántas faltas puedo tener en la UNSA?', answer: 'Hasta el 20 % de las actividades del curso, con razones justificadas. Si no llegas al 80 % de asistencia quedas en abandono y no te evalúan, salvo casos excepcionales que revisa tu escuela (artículos 17 y 18).' },
+      { question: '¿Cuánto tiempo tengo para reclamar una nota en la UNSA?', answer: 'Hasta 48 horas desde que recibes el resultado, según los artículos 21 y 22.' },
+    ],
+  },
+  {
+    slug: 'upsjb', shortName: 'UPSJB', name: 'Universidad Privada San Juan Bautista', label: 'la UPSJB',
+    passing: 11, roundsFrom: 10.5, blackboard: false,
+    hint: 'En la UPSJB es 11 en pregrado. El 10,5 ya sube a 11.',
+    description: 'Calcula tu promedio ponderado de la UPSJB con tus notas y créditos, y cuánto necesitas en el examen final para aprobar con 11. Gratis y sin registrarte.',
+    sources: [{
+      url: 'https://www.upsjb.edu.pe/wp-content/uploads/2025/08/RCU-Reglamento-de-Actividades-Academicas-version-13.8.pdf',
+      title: 'Reglamento de Actividades Académicas de la UPSJB', version: 'versión 13.8, del 1 de agosto de 2025',
+    }, {
+      url: 'https://www.upsjb.edu.pe/doc/Directiva_Academicas.pdf',
+      title: 'Directiva de Actividades Académicas', version: 'Resolución Rectoral 191-2009',
+    }],
+    caution: 'El reglamento actual de la UPSJB dice que el promedio final se redondea, pero no desde qué decimal. El 0,5 sale de una directiva de 2009, así que confírmalo con tu escuela. Tampoco publica la fórmula del promedio ponderado: aquí multiplicamos cada nota por sus créditos, que es la forma habitual.',
+    rules: [
+      { label: 'Nota mínima para aprobar', value: '11 sobre 20 en pregrado', article: 'Artículo 27.3' },
+      { label: 'Redondeo del promedio final', value: 'Va a un número entero. La directiva de 2009 precisa que sube desde 0,5', article: 'Artículo 27.3 y directiva, 5.5.8' },
+      { label: 'Notas de cada evaluación', value: 'Llevan hasta dos decimales', article: 'Artículo 27.6' },
+      { label: 'Examen de aplazado', value: 'Desde un promedio final de 7. La nota máxima es 12', article: 'Artículo 29' },
+      { label: 'Ampliación de créditos', value: 'Hasta cinco más, con promedio ponderado de 14 y todo aprobado el semestre anterior', article: 'Artículo 14' },
+    ],
+    credits: {
+      title: 'Los cursos con más créditos pesan más.',
+      intro: 'Usa el promedio final de cada asignatura y sus créditos.',
+      caption: 'Ejemplo ilustrativo de un semestre con tres asignaturas',
+      courses: [{ name: 'Asignatura A', grade: 12, credits: 5 }, { name: 'Asignatura B', grade: 15, credits: 4 }, { name: 'Asignatura C', grade: 13, credits: 3 }],
+      note: 'Con ese 13,25 no alcanzarías el 14 que pide el artículo 14 para ampliar créditos.',
+    },
+    needed: {
+      parts: [{ name: 'Evaluaciones del curso', grade: 11, weight: 25 }, { name: 'Examen parcial', grade: 8, weight: 25 }],
+      note: 'Las notas y los porcentajes son un ejemplo. La metodología de evaluación está en el sílabo de cada asignatura (artículo 27.11).',
+    },
+    faqs: [
+      { question: '¿Cuál es la nota mínima para aprobar en la UPSJB?', answer: 'En pregrado es 11 sobre 20, según el artículo 27.3. En maestrías y segundas especialidades es 14, y en el residentado médico, 13.' },
+      { question: '¿Quién puede dar el examen de aplazado en la UPSJB?', answer: 'Quien desaprobó con un promedio final de 7 o más. No se aplica en cursos vacacionales ni si llegaste al límite de inasistencias (artículo 29).' },
+      { question: '¿Cuál es la nota máxima del aplazado en la UPSJB?', answer: 'Es 12, según el artículo 29.9.' },
+      { question: '¿Cuánto vale una evaluación que no rendí en la UPSJB?', answer: 'Se registra como NSP, que equivale a cero (artículo 27.8). Para el examen parcial y la práctica calificada puedes pedir el examen de rezagado, pero no para el examen final (artículo 28).' },
+    ],
+  },
+  {
+    slug: 'unicesar', shortName: 'Unicesar', name: 'Universidad Popular del Cesar', label: 'la Unicesar',
+    seoTitle: 'Calculadora de notas Universidad Popular del Cesar (UPC) | Campus',
+    scale: '0-5', country: 'Colombia', passing: 3, roundsFrom: 2.95, roundsEachGrade: 0.1, blackboard: false,
+    hint: 'En la Unicesar es 3. El 2,95 ya sube a 3.',
+    description: 'Calcula tus notas de la Universidad Popular del Cesar, de 0 a 5: tu promedio por créditos y cuánto necesitas en el último corte para pasar con 3. Gratis y sin registrarte.',
+    sources: [{
+      url: 'https://www.unicesar.edu.co/transparencia/reglamento-estudiantil/',
+      title: 'Reglamento Estudiantil de la Universidad Popular del Cesar', version: 'Acuerdo 009 de 1994 con las modificaciones que publica la universidad',
+    }],
+    caution: 'El reglamento habla del promedio ponderado y de los créditos, pero no publica la fórmula. Aquí multiplicamos cada nota por sus créditos, que es la forma habitual. Compara el resultado con el de tu sistema académico.',
+    rules: [
+      { label: 'Nota mínima para aprobar', value: '3 sobre 5', article: 'Artículo 48' },
+      { label: 'Redondeo', value: 'Las notas parciales y definitivas llevan una décima: desde cinco centésimas suben', article: 'Artículo 48' },
+      { label: 'Habilitación', value: 'Para asignaturas teóricas perdidas con 2,0 o más. La nota de ese examen pasa a ser la final', article: 'Artículo 38' },
+      { label: 'Perder por inasistencia', value: 'La nota definitiva queda en 0,0', article: 'Artículo 31' },
+      { label: 'Créditos adicionales', value: 'Hasta cuatro más por semestre con un promedio ponderado acumulado de 4,0 o más', article: 'Artículo 16' },
+    ],
+    credits: {
+      title: 'Las asignaturas con más créditos pesan más.',
+      intro: 'Usa la nota definitiva de cada asignatura, con una décima, y sus créditos.',
+      caption: 'Ejemplo ilustrativo de un semestre con una asignatura perdida',
+      courses: [{ name: 'Cálculo', grade: 2.8, credits: 4 }, { name: 'Química', grade: 3.5, credits: 3 }, { name: 'Inglés', grade: 4, credits: 2 }],
+      note: 'Si habilitas Cálculo y sacas 3,4, esa pasa a ser su nota final (artículo 38). Cambia el 2,8 por 3,4 para ver cómo quedaría.',
+    },
+    needed: {
+      parts: [{ name: 'Primer corte', grade: 2.5, weight: 30 }, { name: 'Segundo corte', grade: 3, weight: 30 }],
+      note: 'Los porcentajes son un ejemplo: el reglamento deja que los fije el Consejo Académico (artículo 50). Usa los que te dio tu docente.',
+    },
+    faqs: [
+      { question: '¿Con cuánto se pasa una asignatura en la Universidad Popular del Cesar?', answer: 'Con 3 sobre 5, según el artículo 48 del Reglamento Estudiantil. Como las centésimas suben a la décima siguiente desde cinco, un 2,95 queda en 3,0 y un 2,94 queda en 2,9.' },
+      { question: '¿Puedo habilitar si perdí una asignatura en la Unicesar?', answer: 'Si es teórica y tu nota no baja de 2,0, sí. También debes haber aprobado al menos el 60 % de los créditos que matriculaste ese semestre. Lo indican los artículos 38 y 39.' },
+      { question: '¿Cuántas fallas hacen perder una asignatura en la Unicesar?', answer: 'Más del 10 % de las horas con docente en los cursos teórico-prácticos o más del 20 % en los teóricos. En ese caso la nota definitiva es 0,0 (artículo 31).' },
+      { question: '¿Esta calculadora es para la UPC de Colombia o la del Perú?', answer: 'Es para la Universidad Popular del Cesar, en Colombia, con notas de 0 a 5. La Universidad Peruana de Ciencias Aplicadas también se llama UPC, pero califica de 0 a 20 y tiene su propia calculadora.' },
     ],
   },
 ];

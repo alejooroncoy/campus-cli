@@ -127,13 +127,10 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     assert.equal(await editor.getByLabel('Mensaje').inputValue(), 'Un ciclo de mucho aprendizaje.');
     await editor.getByRole('button', { name: 'Cerrar' }).click();
     assert.equal(await page.locator('[data-tool-result-cta]').isVisible(), true);
-    const gradesLink = page.getByRole('link', { name: 'Consultar mis notas con Campus' });
-    const gradesDestination = new URL(await gradesLink.getAttribute('href'), origin);
-    assert.equal(gradesDestination.pathname, '/app/asistente/');
-    assert.deepEqual([...gradesDestination.searchParams], [
-      ['pregunta', '¿Qué notas tengo publicadas en mis cursos de Blackboard?'],
-    ]);
-    assert.equal(await gradesLink.getAttribute('rel'), 'nofollow');
+    const summerLink = page.getByRole('link', { name: 'Ver profesores y cursos de verano 2027' });
+    assert.equal(await summerLink.isVisible(), true);
+    assert.equal(await summerLink.getAttribute('href'), '/upc/verano-2027/');
+    assert.equal(await page.getByRole('link', { name: 'Consultar mis notas con Campus' }).count(), 0, 'The main calculator does not depend on Blackboard after the result');
     await inputs.nth(0).locator('input').nth(1).fill('0');
     assert.equal(await campitoTip.isVisible(), false);
     assert.equal(await share.isVisible(), false);
@@ -255,6 +252,35 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
       if (expected === '1-7') await calculator.screenshot({ path: resolve(neededEvidence, 'escala-chile-390.png'), fullPage: true, clip: { x: 0, y: 0, width: 390, height: 1500 } });
       await abroad.close();
     }
+    // La UPC de Colombia tiene su escala, su redondeo a décimas y un aviso en la calculadora principal.
+    for (const [timezoneId, shown] of [['America/Bogota', true], ['America/Lima', false]]) {
+      const visit = await browser.newContext({ timezoneId, viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+      await visit.route('**/*', route => route.request().url().startsWith(origin) ? route.continue() : route.abort());
+      const tool = await visit.newPage(); tool.on('pageerror', error => errors.push(error.message));
+      await tool.goto(`${origin}/herramientas/promedio-ponderado/`); await tool.locator('.calc-row').first().waitFor();
+      assert.equal(await tool.locator('[data-local-university]').isVisible(), shown, timezoneId);
+      if (shown) { await tool.locator('[data-calculator]').screenshot({ path: resolve(neededEvidence, 'aviso-unicesar-390.png') }); await tool.locator('[data-local-university] a').click(); }
+      else await tool.goto(`${origin}/herramientas/promedio-ponderado/unicesar/`);
+      await tool.waitForURL('**/unicesar/'); const row = tool.locator('.calc-row'); await row.first().waitFor();
+      assert.equal(await tool.getByLabel('Escala de notas').inputValue(), '0-5');
+      await tool.getByRole('button', { name: 'Calcular cuánto necesito para aprobar' }).click();
+      assert.equal(await tool.getByLabel('Nota para aprobar').inputValue(), '3');
+      for (const [index, grade] of [[0, '2.5'], [1, '3']]) { await row.nth(index).locator('input').nth(1).fill(grade); await row.nth(index).locator('input').nth(2).fill('30'); }
+      await tool.locator('[data-calculate]').click();
+      const output = tool.locator('[data-result]');
+      assert.equal(await output.locator('strong').innerText(), '3.25');
+      assert.match(await output.innerText(), /que la Unicesar sube a 3\. .*al menos 3\.25, que cuenta como 3\.3\./);
+      await tool.getByLabel('Escala de notas').selectOption('0-20');
+      await tool.locator('[data-calculate]').click();
+      assert.doesNotMatch(await output.innerText(), /Unicesar/, 'Another scale drops the university rules');
+      await tool.getByLabel('Escala de notas').selectOption('0-5');
+      for (const width of [320, 390, 1280]) {
+        await tool.setViewportSize({ width, height: 844 });
+        assert.equal(await tool.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `unicesar fits ${width}px`);
+        if (shown && width !== 320) await tool.screenshot({ path: resolve(neededEvidence, `unicesar-${width}.png`), fullPage: true });
+      }
+      await visit.close();
+    }
     // En la página de una universidad manda su reglamento, aunque el navegador esté en otro país.
     for (const [slug, passing, answer, rounding] of [['utp', '12', '12.25', /llegar a 11\.5, que la UTP sube a 12\./], ['upn', '12', '12.25', /que la UPN sube a 12\./], ['cientifica', '13', '14.75', /llegar a 12\.5, que la Científica sube a 13\./], ['continental', '10.5', '9.75', null], ['usil', '11', '9.75', /llegar a 10\.5, que la USIL sube a 11\./], ['usmp', '11', '9.75', /que la USMP sube a 11\./]]) {
       const local = await browser.newContext({ timezoneId: 'America/Santiago', viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
@@ -271,7 +297,13 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
       await tool.locator('[data-calculate]').click();
       const output = tool.locator('[data-result]');
       assert.equal(await output.locator('strong').innerText(), answer, slug);
+      assert.equal(await tool.getByRole('link', { name: 'Ver profesores y cursos de verano 2027' }).count(), 0, `${slug} does not point to UPC courses`);
+      assert.equal(await tool.getByRole('link', { name: 'Consultar mis notas con Campus' }).count(), slug === 'upn' ? 1 : 0, slug);
       if (rounding) assert.match(await output.innerText(), rounding); else assert.doesNotMatch(await output.innerText(), /redondea|sube/);
+      if (slug === 'usil') {
+        assert.match(await output.innerText(), /necesitas al menos 9\.5, que cuenta como 10\./);
+        await tool.locator('[data-calculator]').screenshot({ path: resolve(neededEvidence, 'usil-redondeo-390.png') });
+      } else assert.doesNotMatch(await output.innerText(), /cada evaluación/, slug);
       if (slug === 'utp') {
         // Con otra nota para aprobar, el redondeo de la universidad deja de aplicarse.
         await tool.getByLabel('Nota para aprobar').fill('14');

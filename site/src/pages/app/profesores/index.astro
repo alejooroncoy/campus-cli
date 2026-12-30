@@ -30,9 +30,12 @@ import AppShell from '../../../layouts/AppShell.astro';
   .pf h1,.pf h2{margin:0;font-size:32px;line-height:1.15;overflow-wrap:anywhere}
   .pf-lista{display:grid;gap:14px}
   .pf-uni,.pf-busqueda{position:relative}
-  .pf-unis{position:absolute;z-index:6;left:0;right:0;top:100%;max-height:min(360px,50vh);overflow-y:auto;display:grid;gap:2px;margin:8px 0 0;padding:6px;list-style:none;background:var(--app-paper);border-radius:18px;box-shadow:var(--app-card-shadow)}
+  .pf-unis{position:absolute;z-index:6;left:0;right:0;top:100%;max-height:min(440px,60vh);overflow-y:auto;display:grid;gap:2px;margin:8px 0 0;padding:6px;list-style:none;background:var(--app-paper);border-radius:18px;box-shadow:0 0 0 1px var(--app-sky-pale),0 18px 44px rgb(9 30 60/.24)}
+  .pf-unis li{min-width:0}
+  .pf-unis li+li{border-top:1px solid var(--app-sky-pale)}
   .pf-unis button{width:100%;min-height:48px;padding:10px 12px;border:0;border-radius:12px;background:none;color:var(--app-ink);font:inherit;text-align:left;cursor:pointer}
-  .pf-unis small{display:block;color:var(--app-muted);font-size:13px}
+  .pf-unis small{display:block;margin-top:2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--app-muted);font-size:13px}
+  .pf-unis mark{background:none;color:inherit;font-weight:800}
   .pf-unis button:hover,.pf-unis button:focus-visible{background:var(--app-sky-pale)}
   .pf-buscar{min-height:54px;border:0;border-radius:18px;background:var(--app-paper);color:var(--app-ink);box-shadow:var(--app-card-shadow);padding:0 16px;font:inherit;font-size:17px}
   .pf-buscar{width:100%;box-sizing:border-box}
@@ -78,6 +81,17 @@ import AppShell from '../../../layouts/AppShell.astro';
     const suggestions = $('[data-pf-sugerencias]');
     const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
+    // Cada curso llega una vez por código y sección: para leer basta el nombre, una sola vez.
+    const courseNames = (courses: string[] = []) => [...new Map(courses.map(course => {
+      const name = course.replace(/\s·\s[A-Z0-9]+$/, '');
+      const shown = name === name.toUpperCase() ? name.charAt(0) + name.slice(1).toLowerCase() : name;
+      return [plain(name), shown];
+    })).values()];
+    const coursesLine = (courses?: string[]) => {
+      const names = courseNames(courses);
+      return names.slice(0, 2).join(' · ') + (names.length > 2 ? ` · +${names.length - 2}` : '');
+    };
+
     const el = (tag: string, text = '', className = '') => {
       const node = document.createElement(tag);
       node.textContent = text;
@@ -108,9 +122,28 @@ import AppShell from '../../../layouts/AppShell.astro';
       return box;
     });
 
+    // Marca lo que coincide, sin distinguir tildes. Cada letra sin tilde ocupa el sitio de la original.
+    const highlight = (node: Element, words: string[]) => {
+      const text = (node.textContent ?? '').normalize('NFC');
+      const flat = [...text].map(letter => letter.normalize('NFD')[0].toLowerCase()).join('');
+      const marked = new Set<number>();
+      for (const word of words) for (let at = flat.indexOf(word); word && at >= 0; at = flat.indexOf(word, at + word.length)) {
+        for (let i = at; i < at + word.length; i++) marked.add(i);
+      }
+      const parts: Node[] = [];
+      for (let start = 0, end = 1; end <= text.length; end++) {
+        if (end < text.length && marked.has(end) === marked.has(start)) continue;
+        const piece = text.slice(start, end);
+        parts.push(marked.has(start) ? el('mark', piece) : document.createTextNode(piece));
+        start = end;
+      }
+      node.replaceChildren(...parts);
+    };
+
     const option = (text: string, pick: () => void, hint = '') => {
-      const button = el('button', text) as HTMLButtonElement;
+      const button = el('button') as HTMLButtonElement;
       button.type = 'button';
+      button.append(el('span', text));
       if (hint) button.append(el('small', hint));
       button.addEventListener('click', pick);
       const item = el('li');
@@ -141,11 +174,15 @@ import AppShell from '../../../layouts/AppShell.astro';
       if (typed.length < 2 || !search.parentElement!.contains(document.activeElement)) return void (suggestions.hidden = true);
       const words = typed.split(/\s+/);
       const matches = (text: string) => words.every(word => plain(text).includes(word));
-      const courses = [...new Set(professors.flatMap(p => p.courses ?? []))].filter(name => matches(name) && plain(name) !== typed).slice(0, 3);
+      // Se filtra con el texto completo: así escribir un código sigue sugiriendo su curso.
+      const courses = courseNames(professors.flatMap(p => p.courses ?? []).filter(matches)).filter(name => plain(name) !== typed).slice(0, 3);
+      // Primero quienes se llaman así, luego quienes lo llevan en otro nombre o apellido.
+      const rank = ({ name }: Row) => plain(name).startsWith(typed) ? 0 : ` ${plain(name)}`.includes(` ${typed}`) ? 1 : 2;
       suggestions.replaceChildren(
         ...courses.map(name => option(name, () => { search.value = name; suggestions.hidden = true; search.focus(); void load(1); }, 'Curso')),
-        ...professors.slice(0, 5).map(p => option(p.name, () => visit(p.slug), (p.courses ?? []).slice(0, 2).join(' · ') || 'Profe')),
+        ...[...professors].sort((a, b) => rank(a) - rank(b)).slice(0, 5).map(p => option(p.name, () => visit(p.slug), coursesLine(p.courses) || 'Profe')),
       );
+      for (const title of suggestions.querySelectorAll('button > span')) highlight(title, words);
       suggestions.hidden = !suggestions.children.length;
     };
 
@@ -171,7 +208,7 @@ import AppShell from '../../../layouts/AppShell.astro';
           button.type = 'button';
           const count = (professor.reviewCount ?? 0) + (professor.catalogReviewCount ?? 0);
           const rating = professor.publicAverageRating;
-          button.append(el('b', professor.name), el('span', (professor.courses ?? []).slice(0, 2).join(' · ')),
+          button.append(el('b', professor.name), el('span', coursesLine(professor.courses)),
             el('span', count ? `${count} ${count === 1 ? 'reseña' : 'reseñas'}${rating == null ? '' : ` · ${rating} de 10`}` : 'Sin reseñas todavía'));
           button.addEventListener('click', () => visit(professor.slug));
           const item = el('li');

@@ -103,7 +103,7 @@ export function SignedOutClasses({ message }: { message?: string }) {
       <ul className="classes-signedout__benefits">
         {SIGNED_OUT_BENEFITS.map(b => <li key={b.icon}><span className="classes-signedout__icon"><BenefitIcon name={b.icon} /></span><span><strong>{b.title}</strong><small>{b.text}</small></span></li>)}
       </ul>
-      <div className="classes-signedout__cta-bar"><a className="app-button classes-signedout__cta" href="/api/app/auth/start?return=/app/clases/" aria-busy={opening} data-opening={opening} onClick={() => setOpening(true)}>{opening ? <><span className="classes-signedout__spinner" aria-hidden="true" />Abriendo inicio de sesión…</> : 'Iniciar sesión'}</a></div>
+      <div className="classes-signedout__cta-bar"><a className="app-button classes-signedout__cta" href="/login/?return=/app/clases/" aria-busy={opening} data-opening={opening} onClick={() => setOpening(true)}>{opening ? <><span className="classes-signedout__spinner" aria-hidden="true" />Abriendo inicio de sesión…</> : 'Iniciar sesión'}</a></div>
     </div>
   </section>;
 }

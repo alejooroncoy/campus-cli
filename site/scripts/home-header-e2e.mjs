@@ -93,10 +93,71 @@ try {
         check(await page.getByRole('link', {name: /soporte por WhatsApp/i}).isVisible(), `[${label}] El botón de soporte se mantiene.`);
         await page.locator('.hero .see').click();
         check(await page.locator('.unis').evaluate(d => d.open), `[${label}] «Ver universidades disponibles» abre la lista.`);
+        await page.getByRole('button', {name:'Pedir mi universidad'}).click();
+        const dialog = page.locator('.unis');
+        const form = dialog.locator('form');
+        check(await form.isVisible(), '['+label+'] El formulario se abre dentro de Campus.');
+        check(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth), '['+label+'] El formulario cabe a lo ancho.');
+        await form.locator('[name=university]').fill('Mi universidad nueva');
+        await dialog.getByRole('button', {name:/Volver a universidades/}).click();
+        await page.getByRole('button', {name:'Pedir mi universidad'}).click();
+        assert.equal(await form.locator('[name=university]').inputValue(), 'Mi universidad nueva');
         await page.getByRole('button', {name: 'Cerrar'}).click();
         await page.locator('.says').scrollIntoViewIfNeeded();
         await page.locator('.dock.on').waitFor();
         await page.screenshot({path: `${shots}/${engine}-${width}.png`});
+        if (width === 390 || width === 1440) {
+          const submissions = [];
+          await page.route('**/api/university-request/', async route => {
+            submissions.push(route.request().postDataJSON());
+            const ok = submissions.length === 2;
+            await route.fulfill({status: ok ? 200 : 503, json:{ok}});
+          });
+          const partner = width === 390;
+          await page.goto(base + '/?pedir-universidad=' + (partner ? 'todostudents' : '1'));
+          await form.waitFor({timeout: 5000});
+          assert.equal(submissions.length, 0);
+          for (const [name, value] of Object.entries({
+            university:'Universidad de Prueba', country:'Perú', student:'Prueba', phone:'999 000 001',
+          })) await form.locator('[name='+name+']').fill(value);
+          const send = form.getByRole('button', {name:'Enviar solicitud'});
+          const alert = form.getByRole('alert');
+          await send.click();
+          assert.equal(submissions.length, 0);
+          await form.getByRole('checkbox').check();
+          await send.click();
+          await alert.waitFor({timeout: 3000});
+          assert.equal(submissions.length, 0);
+          if (partner) {
+            await form.locator('[name=portal]').fill('aulavirtual.example.org/moodle?sesion=privado');
+          } else {
+            await form.getByRole('combobox').selectOption('Otra');
+            await form.locator('[name=otherPlatform]').fill('Mi plataforma');
+            await form.getByRole('combobox').selectOption('Moodle');
+            assert.equal(await form.locator('[name=otherPlatform]').isVisible(), false);
+          }
+          await send.click();
+          await alert.filter({hasText:'Tus datos siguen aquí'}).waitFor({timeout: 5000});
+          assert.equal(await form.locator('[name=phone]').inputValue(), '999 000 001');
+          await send.click();
+          await dialog.getByRole('heading', {name: 'Solicitud enviada'}).waitFor({timeout: 5000});
+          assert.equal(submissions.length, 2);
+          assert.equal(submissions[1].portal, partner ? 'https://aulavirtual.example.org' : '');
+          assert.equal(submissions[1].source, partner ? 'todostudents' : 'campus');
+          assert.equal(submissions[1].platform, partner ? 'No sé' : 'Moodle');
+          assert.equal(submissions[1].phone, '+51999000001');
+          assert.doesNotMatch(JSON.stringify(submissions), /privado|Mi plataforma/);
+          await dialog.getByRole('button',{name:'Listo'}).click();
+          await page.locator('.hero .see').click();
+          await page.getByRole('button',{name:'Pedir mi universidad'}).click();
+          assert.equal(await form.locator('[name=phone]').inputValue(), '');
+          assert.equal(await form.getByRole('checkbox').isChecked(), false);
+          await page.keyboard.press('Escape');
+          await dialog.waitFor({state:'hidden'});
+          await page.goto(base + '/?pedir-universidad=otra');
+          await page.locator('.home-campito[data-home-ready=true]').waitFor();
+          check(!await dialog.isVisible(), '['+label+'] Un parámetro desconocido no abre el formulario.');
+        }
         check(errors.length === 0, `[${label}] Sin errores de JavaScript: ${errors.join(' | ')}`);
         await context.close();
       }
@@ -139,6 +200,24 @@ try {
     await page.locator('[data-blackboard-onboarding][data-state="conflict"]').waitFor();
     check(await page.locator('[data-onboarding-account]').getAttribute('href')==='/app/perfil/',`[${label}] Otra conexión se revisa sin sustituirla.`);
     check(!await page.locator('[data-onboarding-choose]').isVisible(),`[${label}] Una universidad distinta nunca aparece como conectada.`);
+    const moodle='https://aula.example.edu/virtual/login/index.php';
+    await context.addCookies([{name:'campus_blackboard_link',value:encodeURIComponent(moodle),url:base}]);
+    await page.route(url=>url.pathname==='/v1/university-preview',route=>{
+      check(route.request().postDataJSON().url===moodle,'La detección conserva la ruta de Moodle.');
+      return route.fulfill({json:{status:'found',provider:'moodle',origin:'https://aula.example.edu',sitePath:'/virtual/',loginMethod:'browser'}});
+    });
+    await page.route('**/api/app/blackboard/connection/',route=>route.fulfill({json:connectionOrigin?{status:'connected',origin:connectionOrigin}:{status:'connection_required'}}));
+    connectionOrigin=null;
+    await page.goto(base+'/app/copilot/');
+    await page.locator('[data-blackboard-onboarding][data-state="found"]').waitFor();
+    check(await page.locator('[data-onboarding-title]').innerText()==='Encontramos tu Moodle.',label+' detecta Moodle.');
+    check((await page.locator('[data-onboarding-account]').getAttribute('href')).startsWith('/api/app/auth/start/?connect=blackboard'),label+' reutiliza el acceso web de Campus.');
+    check(!(await page.locator('[data-blackboard-onboarding]').innerText()).includes('campus login'),label+' no exige la terminal.');
+    connectionOrigin='https://aula.example.edu';
+    await page.goto(base+'/app/copilot/');
+    await page.locator('[data-blackboard-onboarding][data-state="connected"]').waitFor();
+    await page.getByRole('button',{name:'Elegir mi IA'}).click();
+    check(await page.getByRole('link',{name:'Copiar URL y abrir ChatGPT'}).isVisible(),label+' permite elegir ChatGPT tras conectar Moodle.');
     await context.close();
   }
   console.log(`Portada y alta de universidad: ${checks} comprobaciones pasaron. Capturas en .test-results/home-header/`);

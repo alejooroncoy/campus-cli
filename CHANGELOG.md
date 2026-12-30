@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.7.0] — 2026-12-29
+
+### Added
+- Usa `campus login --university-url <URL> --country <ISO>` para buscar o agregar un aula virtual. El catálogo reconoce instalaciones compatibles de Moodle, incluida UPB Virtual. La CLI y MCP consultan perfil, cursos, secciones, tareas y calificaciones con una sesión verificada.
+
+---
+
+## [3.6.4] — 2026-12-28
+
+### Changed
+- La licencia pasa de ISC a PolyForm Shield 1.0.0. Las versiones hasta la 3.6.3 conservan ISC.
+- Los nombres, logotipos y el personaje Campito quedan fuera de la licencia del código, con todos los derechos reservados (`TRADEMARKS.md`).
+
+---
+
 ## [3.6.3] — 2026-12-13
 
 ### Fixed

@@ -137,7 +137,7 @@ function LockedClass({ data }: { data: Locked }) {
     data.durationMs >= 60_000 && `${duration(data.durationMs)} de transcripción`,
   ].filter(Boolean) as string[];
   const has = parts.length ? `Tiene ${parts.length > 1 ? parts.slice(0, -1).join(', ') + ' y ' + parts.at(-1) : parts[0]}.` : '';
-  const signup = `/api/app/auth/start?return=${encodeURIComponent(location.pathname)}`;
+  const signup = `/login/?return=${encodeURIComponent(location.pathname)}`;
   const go = () => track('campus_class_shared_signup_started');
   return <section className="classes-card campu-notes shared-class-card" aria-labelledby="shared-class-title">
     <div className="campu-head">

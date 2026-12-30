@@ -76,7 +76,7 @@ try {
     await page.goto(base + '/empezar/'); await google(page); await inAccount(page);
   });
   await scenario('vuelve con Inicia sesión', {freePending: false, status: 'connected'}, async page => {
-    await page.goto(base + '/empezar/'); await page.getByRole('link', {name: 'Inicia sesión'}).click(); await inAccount(page);
+    await page.goto(base + '/empezar/'); await page.getByRole('link', {name: 'Inicia sesión'}).click(); await google(page); await inAccount(page);
   });
   await scenario('sesión abierta y universidad caída', {authenticated: true, freePending: false, status: 'unavailable'}, async (page, state) => {
     await page.goto(base + '/empezar/'); await inAccount(page); assert.equal(state.checks ?? 0, 0);
@@ -106,6 +106,30 @@ try {
       assert.equal(await page.locator('a[href="/login/"]').count(), 0);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sin desborde');
       await page.screenshot({path: `${shots}/portada-sesion-${width}.png`});
+    }, width);
+  }
+  for (const width of [320, 390, 1280]) {
+    await scenario(`guía pública desde la IA ${width}`, {}, async page => {
+      await page.goto(base + '/');
+      const guide = page.locator('.connect-guide a');
+      assert.equal(await guide.getAttribute('href'), '/conectar/');
+      await guide.click();
+      await inStep(page, 'Conecta tu aula virtual a tu IA');
+      assert.match(await page.locator('main').innerText(), /Moodle \(beta pública\)/);
+      assert.match(await page.locator('main').innerText(), /login\/index\.php/);
+      assert.equal(await page.locator('.copy span').first().textContent(), 'https://mcp.campuscli.com/mcp');
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+      await page.locator('.copy button').first().click();
+      await page.getByText('Copiado', { exact: true }).waitFor();
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'https://mcp.campuscli.com/mcp');
+      for (const [name, host] of [['ChatGPT', 'chatgpt.com'], ['Claude', 'claude.ai'], ['Gemini', 'gemini.google.com']]) {
+        await page.locator('main summary').filter({hasText:name}).click();
+        const url = new URL(await page.getByRole('link', {name: 'Abrir ' + name}).getAttribute('href'));
+        assert.equal(url.hostname, host);
+        if (name !== 'ChatGPT') assert.equal(url.searchParams.get(name === 'Claude' ? 'connectorUrl' : 'mcp_url'), 'https://mcp.campuscli.com/mcp');
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        if (name === 'Claude') await page.screenshot({path: `${shots}/guia-${width}.png`, fullPage:true});
+      }
     }, width);
   }
   console.log(`Alta y reingreso: ${count} recorridos correctos. Capturas en .test-results/empezar/`);

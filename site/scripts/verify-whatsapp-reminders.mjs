@@ -54,10 +54,9 @@ try{
   await page.locator('[data-wa-enabled]').check();await saved;assert.deepEqual(writes[0],{enabled:true,consent:true});
   await page.locator('[data-whatsapp-reminders][data-state="on"]').waitFor({state:'attached'});
   await page.waitForFunction(()=>!document.querySelector('[data-wa-enabled]').disabled);
-  assert.equal(await summary.textContent(),'Activo · 1 resumen este mes');
-  await pack.locator('summary').click();assert.match(await pack.textContent(),/20 por S\/5 al mes/);
-  await page.locator('[data-wa-pack] button').click();assert.equal(writes.length,1,'purchase requires explicit consent');
-  await page.locator('[data-wa-pack] [name=consent]').check();await page.locator('[data-wa-pack] button').click();
+  assert.equal(await summary.textContent(),'','el interruptor ya dice que está activo');
+  await pack.locator('summary').click();assert.match(await pack.textContent(),/por S\/5[\s\S]*hasta 20 avisos en el mes, máximo uno al día/);
+  await page.locator('[data-wa-pack] button').click();
   await summary.filter({hasText:'Pago de prueba sin cobro'}).waitFor();assert.deepEqual(writes[1],{consent:true});assert.equal(await summary.getAttribute('data-error'),'true');
   if(process.argv[2])await page.screenshot({path:process.argv[2]+'/whatsapp-'+width+'.png',fullPage:true});
   state={...initial,enabled:true,pack:true,quota:20,used:20,remaining:0};await load('on');
@@ -74,8 +73,12 @@ try{
   state={...initial,available:false};await load('unavailable');assert.equal(await page.locator('[data-wa-unavailable]').isVisible(),true);assert.equal(await page.locator('[data-wa-unavailable] a').getAttribute('href'),'/app/novedades/?ver=avisos#avisos');assert.equal(await pack.isVisible(),false);
   // Sin Plus: en Mi suscripción el pago ya está arriba; en Tu calendario la tarjeta lleva a Plus.
   state={...initial,subscribed:false,linked:false,enabled:false};await load('free');assert.equal(await page.locator('[data-whatsapp-reminders]').isVisible(),false);
-  await load('free','/app/novedades/');assert.equal(await page.locator('[data-wa-upsell]').isVisible(),true);assert.equal(await page.locator('[data-wa-upsell] a').getAttribute('href'),'/app/plus/');assert.equal(await page.locator('[data-wa-unavailable]').isVisible(),false);
+  // En Tu calendario la tarjeta se abre desde la fila de WhatsApp de los avisos, en una hoja.
+  await load('free','/app/novedades/?ver=avisos#avisos');
+  await page.locator('.campu-channel[data-channel="whatsapp"]').click();
+  const upsell=page.locator('[data-wa-sheet] [data-wa-upsell]');await upsell.waitFor();
+  assert.equal(await upsell.locator('a').getAttribute('href'),'/app/plus/');assert.equal(await page.locator('[data-wa-unavailable]').isVisible(),false);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);
-  console.log('ok whatsapp quota, opt-in, purchase consent, unavailable, linked identity',width);await context.close();
+  console.log('ok whatsapp quota, opt-in, one-click purchase, unavailable, linked identity',width);await context.close();
  }
 }finally{await browser.close();server.close();}

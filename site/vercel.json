@@ -419,6 +419,7 @@
   "proxy": {
     "entrypoint": "proxy.ts",
     "matcher": [
+      "/app/:path*",
       "/",
       "/blackboard-cli/",
       "/blackboard-mcp/",

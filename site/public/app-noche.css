@@ -218,10 +218,7 @@ html.night body.campus-app-body .plus-example__q{color:var(--app-ink)}
 html.night body.campus-app-body .plus-example__a{color:var(--app-muted)}
 html.night body.campus-app-body .plus-benefits ul{color:var(--app-ink)}
 html.night body.campus-app-body .plus-check{background:var(--app-sky-pale);color:var(--app-green)}
-html.night body.campus-app-body .plus-ready-price{color:var(--app-muted)}
-html.night body.campus-app-body .plus-ready-price strong{color:var(--app-ink)}
 html.night body.campus-app-body .plus-pill{background:var(--app-sky-pale);color:var(--app-green)}
-html.night body.campus-app-body .plus-ready-title{color:var(--app-ink)}
 html.night body.campus-app-body .plus-alt-actions{color:var(--app-muted)}
 html.night body.campus-app-body .plus-alt-label{color:var(--app-muted)}
 html.night body.campus-app-body .plus-alt-link{color:var(--app-link)}

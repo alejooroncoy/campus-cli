@@ -90,6 +90,40 @@ const sourceNames: Record<string, string> = {
   "miupc:procedureRequests": "Trámites de Mi UPC",
   "miupc:legacyRequests": "Mis Trámites (Mi UPC)",
   "outlook:important": "Correos importantes de la UPC",
+  courses: "Tu lista de cursos",
+};
+type Coverage = { complete: boolean; failedSources?: string[] } | null | undefined;
+/** Lo que falló de verdad en la última revisión. Entre ciclos los materiales se dejan para
+ * después a propósito (deferredSources): eso no es algo que falte revisar. */
+const isIncomplete = (c: Coverage) =>
+  Boolean(c && !c.complete && (!c.failedSources || c.failedSources.length));
+/** Las claves traen el curso delante ("_12_1:assignments"): se dicen una vez, con su nombre. */
+const missingNames = (c: Coverage) => [
+  ...new Set(
+    (c?.failedSources ?? [])
+      .map((key) =>
+        /^_\d+_\d+:/.test(key)
+          ? "blackboard:" + key.split(":")[1]
+          : key.startsWith("miupc:grades")
+            ? "miupc:grades"
+            : key,
+      )
+      // Una fuente sin nombre conocido también cuenta: la lista no se da por completa.
+      .map((key) => sourceNames[key] ?? "otras fuentes"),
+  ),
+];
+/** Dónde se renueva lo que venció: cada fuente tiene su propio lugar. */
+const reconnectHref = (sources?: Source[]) => {
+  const expired = (sources ?? [])
+    .filter((s) => !s.complete && s.errors?.includes("reconnect_required"))
+    .map((s) => s.source);
+  return expired.some((s) => s.startsWith("blackboard:"))
+    ? "/app/copilot/"
+    : expired.some((s) => s.startsWith("miupc:"))
+      ? "/app/perfil/"
+      : expired.includes("outlook:important")
+        ? "/app/novedades/?ver=avisos"
+        : null;
 };
 const gradeStatus: Record<string, string> = {
   not_published: "Sin nota publicada",
@@ -257,9 +291,19 @@ async function requestApi(path: string, method = "GET", body?: unknown) {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(25000),
       }).then(async (r) => ({ ok: r.ok, data: await r.json() }));
-  if (!ok) throw Error(message(data.error));
+  if (!ok) throw Object.assign(Error(message(data.error)), { code: data.error });
   return data;
 }
+/** Lo que no se arregla esperando (conexión o plan) no se cuenta como un fallo pasajero. */
+const weekFailure = (e: unknown): WeekState =>
+  (
+    ({
+      CONTEXT_NOT_READY: "not_ready",
+      CONTEXT_CONNECTION_CHANGED: "not_ready",
+      CONNECTION_REQUIRED: "connection_required",
+      PLAN_REQUIRED: "access_required",
+    }) as Record<string, WeekState>
+  )[(e as { code?: string })?.code ?? ""] ?? "failed";
 const shortDay = (v: string) =>
   new Intl.DateTimeFormat("es-PE", {
     day: "numeric",
@@ -794,6 +838,102 @@ function changeSentence(events: any[]) {
   return `${what} ${factTitle(f.title) || "algo"} en ${plain(f.course)}.`;
 }
 
+/** Qué se sabe de la semana mientras no hay una que mostrar. */
+type WeekState = "loading" | "not_ready" | "failed" | "connection_required" | "access_required";
+/** Qué quedó sin revisar. Revisar es trabajo de Campito: nunca se manda a la persona a
+ * mirar su aula. Solo se le pide algo cuando depende de ella, como renovar la conexión. */
+function MissingNote({ missing, reconnect }: { missing: string[]; reconnect: string | null }) {
+  return (
+    <p className="campu-partial">
+      <b>{missing.length ? "Todavía me falta revisar:" : "Todavía me falta revisar una parte."}</b>
+      {missing.length ? ` ${missing.join(", ")}.` : ""}{" "}
+      {reconnect ? (
+        <>
+          Para terminar necesito que <a href={reconnect}>renueves tu conexión</a>.
+        </>
+      ) : (
+        "Lo intento de nuevo en mi próxima revisión y lo que encuentre aparecerá aquí."
+      )}
+    </p>
+  );
+}
+/** Sin semana que mostrar: se dice por qué y qué se puede hacer, en vez de dejar la página vacía. */
+function NoWeek({
+  state,
+  facts,
+  checkedAt,
+  nextAt,
+  incomplete,
+  missing,
+  reconnect,
+  busy,
+  onRetry,
+}: {
+  /** "empty": hay revisión, pero sin semana que armar. Pasa antes de que empiece el ciclo y
+   * también si nadie publicó fechas: el servidor no dice cuál, así que no se afirma. */
+  state: "loading" | "not_ready" | "failed" | "empty";
+  facts: Fact[];
+  checkedAt?: string;
+  nextAt?: number | null;
+  incomplete: boolean;
+  missing: string[];
+  reconnect: string | null;
+  busy: boolean;
+  onRetry: () => void;
+}) {
+  // Aunque no haya semana de ciclo, una tarea abierta con fecha no se calla.
+  const open = facts.filter(
+    (f) => f.kind === "assignment" && !f.submitted && f.dueAt && Date.parse(f.dueAt) > Date.now(),
+  );
+  const later = nextAt && nextAt > Date.now() ? timestamp(new Date(nextAt).toISOString()) : null;
+  const [title, text] = {
+    loading: ["Revisando tus cursos…", "Dame un momento."],
+    empty: open.length
+      ? ["Esto es lo que ya tiene fecha", "Lo nuevo que publiquen aparecerá aquí."]
+      : [
+          "No encontré entregas próximas con fecha",
+          "Si no tienes clases en curso, es normal. Lo nuevo aparecerá aquí.",
+        ],
+    not_ready: [
+      "Todavía no tengo lista tu semana",
+      later
+        ? `Mi próxima revisión: ${later}`
+        : "La verás aquí después de mi próxima revisión.",
+    ],
+    failed: ["No pude cargar tu semana", "Sigo intentándolo. Aparecerá aquí apenas responda."],
+  }[state];
+  const wide = { width: "100%", justifyContent: "center" } as const;
+  return (
+    <>
+      <h1 className="campu-notice-title">Tus entregas</h1>
+      <div className="campu-card campu-signed-out" aria-live="polite" data-kind={state}>
+        {state === "loading" ? <Jumping /> : <Detective />}
+        <h2>{title}</h2>
+        <p>{text}</p>
+        {state === "empty" && !!open.length && (
+          <div className="campu-open-facts">
+            {open.map((f) => (
+              <FactView key={f.id} fact={f} />
+            ))}
+          </div>
+        )}
+        {state !== "loading" && (
+          <>
+            {incomplete && <MissingNote missing={missing} reconnect={reconnect} />}
+            {(state === "not_ready" || state === "failed") && (
+              <button type="button" className="app-button" style={wide} aria-disabled={busy} onClick={() => !busy && onRetry()}>
+                {busy ? "Buscando tu semana…" : "Volver a intentar"}
+              </button>
+            )}
+            <a className="campu-second" href="/app/novedades/?ver=avisos">Ver mis avisos</a>
+            {checkedAt && <p className="campu-muted">Última revisión completa: {timestamp(checkedAt)}</p>}
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
 /** Lo primero que se ve: una frase, lo próximo y lo nuevo. Todo lo demás está en
  * "Ajustes y detalle". Pocas palabras, una cosa por línea. */
 function Home({
@@ -807,6 +947,11 @@ function Home({
   emailOn,
   checkedAt,
   incomplete,
+  missing,
+  weekState,
+  nextAt,
+  onRetryWeek,
+  retrying,
   more,
   onMore,
   onNext,
@@ -830,6 +975,11 @@ function Home({
   topics: ReactNode;
   checkedAt?: string;
   incomplete: boolean;
+  missing: string[];
+  weekState: WeekState;
+  nextAt?: number | null;
+  onRetryWeek: () => void;
+  retrying: boolean;
   more: boolean;
   onMore: () => void;
   onNext?: () => void;
@@ -842,8 +992,26 @@ function Home({
   // Tras la campana se empieza por los últimos cinco; el resto se va pidiendo.
   const [all, setAll] = useState(false);
   const shown = view === "avisos" && all ? notices : notices.slice(0, 5);
+  const reconnect = reconnectHref(context?.coverage?.sources);
   // Sin nada por entregar (fin de ciclo, vacaciones) se dice claro, en vez de dejar la pantalla vacía.
   const rest = view === "entregas" && !!u && !pending.length && !changed.length;
+  if (view === "entregas" && !u && !events.length)
+    return (
+      <section className="campu-home" data-view={view}>
+        <NoWeek
+          state={context ? "empty" : weekState === "not_ready" || weekState === "loading" ? weekState : "failed"}
+          facts={context?.facts ?? []}
+          checkedAt={checkedAt}
+          nextAt={nextAt}
+          // Si no se llegó a leer todo lo publicado, no se da por revisado.
+          incomplete={incomplete || Boolean(context?.nextCursor)}
+          missing={missing}
+          reconnect={reconnect}
+          busy={retrying}
+          onRetry={onRetryWeek}
+        />
+      </section>
+    );
   return (
     <section className="campu-home" data-view={view}>
       {view === "avisos" ? (
@@ -858,7 +1026,7 @@ function Home({
           aria-hidden="true"
         />
         <div>
-          <h1>{rest ? "No encontré entregas pendientes" : changed.length ? changeSentence(changed) : u ? sentence(pending, u) : "Reviso tus cursos por ti."}</h1>
+          <h1 tabIndex={-1}>{rest ? "No encontré entregas pendientes" : changed.length ? changeSentence(changed) : u ? sentence(pending, u) : "Reviso tus cursos por ti."}</h1>
           {rest && <p className="campu-next-line">Si ya terminaste exámenes y clases, es normal. Lo nuevo aparecerá aquí.</p>}
           {u && !!changed.length && <p className="campu-next-line">{sentence(pending, u)}</p>}
           <p>Última revisión: {timestamp(checkedAt)}</p>
@@ -916,13 +1084,7 @@ function Home({
           )}
         </>
       )}
-      {incomplete && (
-        <p className="campu-muted">
-          {rest
-            ? "No pude revisar todo. Si esperabas algo, míralo en tu aula."
-            : "Me faltan fuentes por revisar: esto no confirma que no tengas nada pendiente."}
-        </p>
-      )}
+      {incomplete && <MissingNote missing={missing} reconnect={reconnect} />}
       {view !== "entregas" && (<>
       <AlertChannels email={emailOn} onEmail={onEmail} push={push} onPush={onPush} />
       {topics}
@@ -939,6 +1101,57 @@ function Home({
   );
 }
 const DETECTIVE = "/assets/campu/campito-detective-loop.v1";
+const LOADING = "/assets/campu/campito-espera-loop.v1";
+/** Campito 3D jugando con sus cuadernos: es el cargador. Quien pide menos movimiento ve la foto. */
+function Jumping() {
+  const ref = useRef<HTMLVideoElement>(null);
+  // El HTML del servidor no lleva `muted`, y sin él el navegador no lo reproduce solo.
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    const play = () => void video.play()?.catch(() => {});
+    video.muted = true;
+    video.addEventListener("canplay", play);
+    play();
+    return () => video.removeEventListener("canplay", play);
+  }, []);
+  return (
+    <div className="campu-buddy campu-jumping" aria-hidden="true">
+      <video
+        ref={ref}
+        autoPlay
+        muted
+        loop
+        playsInline
+        poster={LOADING + ".webp"}
+        width="200"
+        height="200"
+      >
+        <source src={LOADING + ".mov"} type='video/quicktime; codecs="hvc1"' />
+        <source src={LOADING + ".webm"} type="video/webm" />
+      </video>
+      <img src={LOADING + ".webp"} alt="" width="200" height="200" />
+    </div>
+  );
+}
+/** Campito buscando con su lupa. Quien pide menos movimiento ve la foto. */
+function Detective() {
+  const [still] = useState(
+    () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  return (
+    <div className="campu-buddy" aria-hidden="true">
+      {still ? (
+        <img src={DETECTIVE + ".webp"} alt="" width="260" height="150" />
+      ) : (
+        <video autoPlay muted loop playsInline poster={DETECTIVE + ".webp"} width="260" height="150">
+          <source src={DETECTIVE + ".mov"} type='video/quicktime; codecs="hvc1"' />
+          <source src={DETECTIVE + ".webm"} type="video/webm" />
+        </video>
+      )}
+    </div>
+  );
+}
 /** Lo que se ve cuando no se puede revisar. No es lo mismo no haber conectado (se
  * invita a hacerlo) que un aula que hoy no responde (no hay nada que pedirle). */
 function Paused({
@@ -1007,7 +1220,7 @@ function Paused({
     };
   }, [live, still]);
   const copy = {
-    "": ["Revisando tu conexión…", "Dame un momento."],
+    "": ["Revisando tus cursos…", "Dame un momento."],
     connect: [
       "Conéctame tu Aula Virtual",
       "Así reviso tus cursos por ti y te aviso de entregas, notas y materiales nuevos.",
@@ -1027,21 +1240,14 @@ function Paused({
     <section className="campu-home" data-view={view}>
       <h1 className="campu-notice-title">{view === "avisos" ? "Tus avisos" : "Tus entregas"}</h1>
       <div className="campu-card campu-signed-out" aria-live="polite" data-kind={kind || "checking"}>
-        {calm ? (
+        {!kind ? (
+          <Jumping key="loading" />
+        ) : calm ? (
           <div key="3d" className="campu-buddy" ref={buddy} data-mood={kind} aria-hidden="true">
             <img src="/assets/campu/campu-wave-v2-192.webp" alt="" width="96" height="96" />
           </div>
         ) : (
-          <div key="video" className="campu-buddy" aria-hidden="true">
-            {still ? (
-              <img src={DETECTIVE + ".webp"} alt="" width="260" height="150" />
-            ) : (
-              <video autoPlay muted loop playsInline poster={DETECTIVE + ".webp"} width="260" height="150">
-                <source src={DETECTIVE + ".mov"} type='video/quicktime; codecs="hvc1"' />
-                <source src={DETECTIVE + ".webm"} type="video/webm" />
-              </video>
-            )}
-          </div>
+          <Detective key="video" />
         )}
         <h2>{copy[0]}</h2>
         <p>{copy[1]}</p>
@@ -1098,6 +1304,8 @@ export default function CampuUpdates() {
     [notices, setNotices] = useState<Notice[]>([]),
     [next, setNext] = useState<string | null>(null),
     [context, setContext] = useState<Context | null>(null),
+    [weekState, setWeekState] = useState<WeekState>("loading"),
+    [retrying, setRetrying] = useState(false),
     [events, setEvents] = useState<any[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -1127,7 +1335,7 @@ export default function CampuUpdates() {
     weekPending = useRef(false),
     // Generación que tiene un /week en vuelo: una lectura de una generación
     // anterior se descarta, así que no debe impedir la de la actual.
-    weekLoading = useRef<number | null>(null);
+    weekLoading = useRef<{ version: number; work: Promise<Context | undefined> } | null>(null);
   const api = async (path: string, method = "GET", body?: unknown) => {
     const version = generation.current;
     const value = await requestApi(path, method, body);
@@ -1135,6 +1343,64 @@ export default function CampuUpdates() {
       throw Error("La cuenta cambió. Recarga para consultar sus novedades.");
     return value;
   };
+  // Única carga de la semana: el botón y el reintento de cada 15 s comparten la que esté en
+  // curso, así una respuesta vieja no pisa a la nueva. Al salir de la página o cambiar de
+  // cuenta sube la generación y lo que llegue tarde se descarta.
+  function loadWeek(version: number): Promise<Context | undefined> {
+    if (weekLoading.current?.version === version) return weekLoading.current.work;
+    const work = (async () => {
+      try {
+        const c: Context = await withAllFacts(await api("/week"));
+        if (version !== generation.current) return;
+        // La semana llegó después de una espera: lo que faltaba revisar pudo cambiar.
+        if (weekPending.current)
+          void api("/status")
+            .then(({ coverage, lastSuccessAt, review }) => {
+              if (version === generation.current)
+                setStatus((s: any) => s && { ...s, coverage, lastSuccessAt, review });
+            })
+            .catch(() => {});
+        setContext(c);
+        weekPending.current = false;
+        return c;
+      } catch (e) {
+        // Aún sin contexto preparado o fallo pasajero: se reintenta después.
+        if (version !== generation.current) return;
+        weekPending.current = true;
+        const failure = weekFailure(e);
+        setWeekState(failure);
+        // El servidor dice que la de esta semana no está: la guardada es de una anterior.
+        if (failure === "not_ready") {
+          setContext(null);
+          forgetReport();
+        }
+      } finally {
+        if (weekLoading.current?.version === version) weekLoading.current = null;
+      }
+    })();
+    weekLoading.current = { version, work };
+    return work;
+  }
+  /** Sin semana armada, la página muestra lo publicado con fecha: se lee entero, porque
+   * llega de 20 en 20 y una entrega puede venir después. */
+  async function withAllFacts(c: Context): Promise<Context> {
+    let full = c;
+    for (let i = 0; !full.upcoming && full.nextCursor && i < 10; i++) {
+      const more = await api("/contexts/" + c.id + "?cursor=" + full.nextCursor).catch(() => null);
+      if (!more) break;
+      full = { ...full, facts: [...full.facts, ...more.facts], nextCursor: more.nextCursor };
+    }
+    return full;
+  }
+  async function retryWeek() {
+    const version = generation.current;
+    setRetrying(true);
+    const c = await loadWeek(version);
+    if (version !== generation.current) return;
+    setRetrying(false);
+    // La tarjeta con el botón desaparece: el foco pasa al título de la semana.
+    if (c) requestAnimationFrame(() => document.querySelector<HTMLElement>(".campu-home h1")?.focus());
+  }
   useEffect(() => {
     latest.current = status?.preferences ?? null;
   }, [status?.preferences]);
@@ -1177,23 +1443,6 @@ export default function CampuUpdates() {
       setOpened(saved.opened);
       setFromCache(true);
     }
-    async function loadWeek(version: number) {
-      if (weekLoading.current === version) return;
-      weekLoading.current = version;
-      try {
-        const c = await api("/week");
-        if (mounted && version === generation.current) {
-          setContext(c);
-          weekPending.current = false;
-        }
-        return c;
-      } catch {
-        // Aún sin contexto preparado o fallo pasajero: se reintenta después.
-        if (version === generation.current) weekPending.current = true;
-      } finally {
-        if (weekLoading.current === version) weekLoading.current = null;
-      }
-    }
     async function refresh(value: CampusSession) {
       if (!mounted) return;
       const identity = value.authenticated
@@ -1219,16 +1468,19 @@ export default function CampuUpdates() {
       loaded.current = false;
       weekPending.current = false;
       const version = ++generation.current;
+      setRetrying(false);
       if (!keepSaved) {
         if (saved) forgetReport(identity);
         setFromCache(false);
         setStatus(null);
         setContext(null);
+        setWeekState("loading");
         setEvents([]);
         setOpened(false);
         setNotices([]);
       }
-      setError("");
+      // Al reintentar con la misma cuenta se deja lo que se ve hasta tener respuesta.
+      if (!keepSaved) setError("");
       if (!identity) return;
       loading.current = identity;
       try {
@@ -1256,6 +1508,7 @@ export default function CampuUpdates() {
               id ? api("/notices/" + id).catch(failed) : null,
             ]);
         if (!mounted || version !== generation.current) return;
+        setError("");
         setStatus(s);
         setPrefs(s.preferences);
         if (!s.available) {
@@ -1295,11 +1548,13 @@ export default function CampuUpdates() {
           keep(result.events ?? [], c, true);
           await api("/notices/" + id, "POST", {});
         } else if (s.preferences.enabled) {
-          if (whole?.context) {
-            setContext(whole.context);
+          const ready = whole?.context ? await withAllFacts(whole.context) : null;
+          if (!mounted || version !== generation.current) return;
+          if (ready) {
+            setContext(ready);
             weekPending.current = false;
           }
-          const c = whole?.context ?? (await loadWeek(version));
+          const c = ready ?? (await loadWeek(version));
           if (mounted && version === generation.current) {
             setFromCache(false);
             if (c) keep([], c, false);
@@ -1463,6 +1718,31 @@ export default function CampuUpdates() {
       (!status.available ||
         (prefs.enabled && ["paused", "connection_required", "access_required"].includes(status.status))),
   );
+  // La semana no carga por la conexión o el plan: se pide eso, no que siga esperando.
+  const weekBlocked =
+    simple &&
+    view === "entregas" &&
+    !context &&
+    (weekState === "connection_required" || weekState === "access_required");
+  // El estado no llegó (el aula no responde): la misma vista limpia, no el aviso genérico.
+  const down = Boolean(
+    session?.authenticated &&
+      !status &&
+      view !== "aviso" &&
+      error &&
+      ![
+        "PROACTIVE_DISABLED",
+        "PILOT_NOT_ENABLED",
+        "UNIVERSITY_UNSUPPORTED",
+        "DELETION_PENDING",
+        "LOGIN_REQUIRED",
+      ].some((code) => error === message(code)),
+  );
+  // El título sale de la dirección, que el servidor no conoce al dibujar la carga.
+  const [heading, setHeading] = useState("\u00a0");
+  useEffect(() => {
+    if (view !== "aviso") setHeading(view === "avisos" ? "Tus avisos" : "Tus entregas");
+  }, [view]);
   const showDetail = !simple || more;
   // Tras la campana solo queda lo que un alumno usa; el resto sigue al abrir un aviso.
   const quiet = locked || (simple && view === "avisos");
@@ -1483,7 +1763,7 @@ export default function CampuUpdates() {
             ["active", "partial"].includes(status.status)))));
   return (
     <div className="campu-updates">
-      {!simple && !locked && !loadingReport && (
+      {!simple && !locked && !down && !loadingReport && (
       <header className="campu-heading">
         <img
           src="/assets/campu/campu-wave-v2-192.webp"
@@ -1501,7 +1781,7 @@ export default function CampuUpdates() {
         </div>
       </header>
       )}
-      {error && (
+      {error && !down && (
         <p role="alert" className="campu-alert">
           {error}
         </p>
@@ -1532,22 +1812,16 @@ export default function CampuUpdates() {
       ) : (
         <>
           {loadingReport && (
-            <section className="campu-loading" role="status" aria-busy="true">
-              <span className="app-sr-only">Abriendo tu reporte…</span>
-              <div className="campu-home-top" aria-hidden="true">
-                <img
-                  src="/assets/campu/campu-wave-v2-192.webp"
-                  width="64"
-                  height="64"
-                  alt=""
-                />
-                <div>
-                  <i className="campu-bone campu-bone-title" />
-                  <i className="campu-bone campu-bone-line" />
-                </div>
+            <section className="campu-loading campu-home" role="status" aria-busy="true">
+              <h1 className="campu-notice-title">{heading}</h1>
+              <div className="campu-card campu-loading-card">
+                <Jumping />
+                <h2>
+                  Revisando tus cursos
+                  <span className="campu-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
+                </h2>
+                <p>Dame un momento.</p>
               </div>
-              <i className="campu-bone campu-bone-card" aria-hidden="true" />
-              <i className="campu-bone campu-bone-card" aria-hidden="true" />
             </section>
           )}
           {session && !session.authenticated && (
@@ -1558,7 +1832,7 @@ export default function CampuUpdates() {
                 className="app-button"
                 style={{ width: "100%", justifyContent: "center" }}
                 href={
-                  "/api/app/auth/start?return=" +
+                  "/login/?return=" +
                   encodeURIComponent(
                     typeof location === "undefined"
                       ? "/app/novedades/"
@@ -1569,6 +1843,15 @@ export default function CampuUpdates() {
                 Continuar con Google
               </a>
             </section>
+          )}
+          {down && !loadingReport && (
+            <Paused
+              view={view}
+              hasPlus={session?.plan === "plus"}
+              state={null}
+              university={session?.university?.shortName ?? undefined}
+              notices={notices}
+            />
           )}
           {status && !loadingReport && (
             <>
@@ -1586,7 +1869,16 @@ export default function CampuUpdates() {
                   />
                 )}
               />
-              {simple && (
+              {weekBlocked && (
+                <Paused
+                  view={view}
+                  hasPlus={session?.plan === "plus"}
+                  state={weekState}
+                  university={session?.university?.shortName ?? undefined}
+                  notices={notices}
+                />
+              )}
+              {simple && !weekBlocked && (
                 <Home
                   view={view}
                   busy={busy}
@@ -1618,9 +1910,13 @@ export default function CampuUpdates() {
                     void guarded(() => savePart({ email: !status.preferences.email }))
                   }
                   checkedAt={status.lastSuccessAt}
-                  incomplete={Boolean(
-                    status.coverage && !status.coverage.complete,
-                  )}
+                  incomplete={isIncomplete(status.coverage)}
+                  missing={missingNames(status.coverage)}
+                  // Si la carga se cortó antes de pedir la semana, no se queda "revisando".
+                  weekState={error && weekState === "loading" ? "failed" : weekState}
+                  nextAt={status.review?.nextAt}
+                  onRetryWeek={() => void retryWeek()}
+                  retrying={retrying}
                   more={more}
                   onMore={() => setMore((v) => !v)}
                   calendarSync={calendarSync}
@@ -1950,7 +2246,7 @@ export default function CampuUpdates() {
                     Última revisión completa: {timestamp(status.lastSuccessAt)}
                   </p>
                   {status.lastError && <p>{status.lastError}</p>}
-                  {status.coverage && !status.coverage.complete && (
+                  {isIncomplete(status.coverage) && (
                     <p>
                       Hay fuentes pendientes. Esto no confirma que no tengas
                       novedades o entregas.
