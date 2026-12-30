@@ -40,7 +40,7 @@ function initReviewForm(){
     const title=document.createElement('h2');title.textContent='Tu reseña es anónima y la cuenta es gratis';
     const list=document.createElement('ul');list.className='prof-public__gate-points';
     for(const text of ['Publicamos tu experiencia sin tu nombre, correo ni teléfono.','Pedimos una cuenta para evitar reseñas falsas o repetidas.','Con la misma cuenta le preguntas a Campus por cualquier profesor o curso.']){const li=document.createElement('li');li.textContent=text;list.append(li);}
-    const login=document.createElement('a');login.className='button';login.href=`/api/app/auth/start?return=${encodeURIComponent(location.pathname)}`;login.textContent='Crear cuenta gratis y escribir';
+    const login=document.createElement('a');login.className='button';login.href=`/login/?return=${encodeURIComponent(location.pathname)}`;login.textContent='Crear cuenta gratis y escribir';
     const note=document.createElement('p');note.className='prof-public__help';note.textContent='¿Ya tienes cuenta? Entra con el mismo botón. Después vuelves a este profesor.';
     gate.append(title,list,login,note);step(1);return;
    }

@@ -325,7 +325,7 @@ async function guardarEnCuenta() {
         avisar('No pudimos conservar el horario para iniciar sesión. Permite el almacenamiento de este sitio e inténtalo de nuevo.');
         return;
       }
-      location.href = `/api/app/auth/start?return=${encodeURIComponent('/upc/verano-2027/matricula/')}`;
+      location.href = `/login/?return=${encodeURIComponent('/upc/verano-2027/matricula/')}`;
       return;
     }
     contacto.authenticated(true);

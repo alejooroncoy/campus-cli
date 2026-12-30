@@ -57,24 +57,24 @@ function getLoginUrlMock(pathname, search) {
   const modalParam = params.get("modal") === "review" ? "?modal=review" : "";
   const conversationMatch = pathname.match(/^\/app\/(?:profes|asistente)\/c\/([0-9a-f-]{36})\/?$/i);
   const path = conversationMatch ? `/app/asistente/c/${conversationMatch[1]}/` : "/app/asistente/";
-  return `/api/app/auth/start?return=${encodeURIComponent(`${path}${modalParam}`)}`;
+  return `/login/?return=${encodeURIComponent(`${path}${modalParam}`)}`;
 }
 
 assert.equal(
   getLoginUrlMock("/app/asistente/", "?modal=review"),
-  "/api/app/auth/start?return=%2Fapp%2Fasistente%2F%3Fmodal%3Dreview",
+  "/login/?return=%2Fapp%2Fasistente%2F%3Fmodal%3Dreview",
   "Login URL retains /app/asistente/ and ?modal=review"
 );
 
 assert.equal(
   getLoginUrlMock("/app/profes/", "?modal=review"),
-  "/api/app/auth/start?return=%2Fapp%2Fasistente%2F%3Fmodal%3Dreview",
+  "/login/?return=%2Fapp%2Fasistente%2F%3Fmodal%3Dreview",
   "Legacy /app/profes/ maps to /app/asistente/ with ?modal=review"
 );
 
 assert.equal(
   getLoginUrlMock("/app/asistente/c/118adac7-9134-4f9e-b751-a145605de41c/", "?modal=review"),
-  "/api/app/auth/start?return=%2Fapp%2Fasistente%2Fc%2F118adac7-9134-4f9e-b751-a145605de41c%2F%3Fmodal%3Dreview",
+  "/login/?return=%2Fapp%2Fasistente%2Fc%2F118adac7-9134-4f9e-b751-a145605de41c%2F%3Fmodal%3Dreview",
   "Login URL retains conversation ID with ?modal=review"
 );
 
