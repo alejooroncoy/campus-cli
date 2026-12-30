@@ -24,7 +24,7 @@ jobs:
     # downloads (the Ubuntu mirror repeatedly timed out). Keep the version in
     # sync with site/package-lock.json: https://playwright.dev/docs/docker
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
       options: --ipc=host
     # Install each lockfile's browser builds after the non-browser checks.
     # Tests use local fixtures; university SSO and production secrets are not needed.
