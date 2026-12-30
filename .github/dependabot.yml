@@ -4,6 +4,12 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Sus versiones mayores exigen un Node posterior al 22.13 que promete la CLI.
+    ignore:
+      - dependency-name: undici
+        update-types: ['version-update:semver-major']
+      - dependency-name: inquirer
+        update-types: ['version-update:semver-major']
     groups:
       npm-security-and-maintenance:
         patterns: ['*']
