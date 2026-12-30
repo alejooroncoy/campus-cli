@@ -11,7 +11,8 @@ const request = (path: string, accept: string, method = 'GET') =>
 const isRewriteTo = (response: Response, path: string) => response.headers.get('x-middleware-rewrite') === `${ORIGIN}${path}`;
 const passesThrough = (response: Response) => response.headers.get('x-middleware-next') === '1' && !response.headers.has('x-middleware-rewrite');
 const config = JSON.parse(readFileSync(new URL('../site/vercel.json', import.meta.url), 'utf8'));
-const matcher: string[] = config.proxy.matcher;
+const APP_MATCHER = '/app/:path*';
+const matcher: string[] = config.proxy.matcher.filter((entry: string) => entry !== APP_MATCHER);
 
 test('Accept parsing honours q values and never serves Markdown that was refused or ranked below HTML', () => {
   for (const accept of ['text/markdown', 'text/markdown;q=1', 'text/markdown ;q=1', 'TEXT/Markdown; q=0.9', 'text/html;q=0.5, text/markdown', 'text/markdown, text/html;q=0.5']) {
@@ -85,4 +86,34 @@ test('a function-built page gets its HTML function for browsers and its Markdown
   assert.ok(isRewriteTo(browser, '/api/blackboard-chatgpt?page=2'));
   assert.ok(isRewriteTo(proxy(request('/blackboard-chatgpt/', 'text/markdown')), '/blackboard-chatgpt/index.md'));
   assert.ok(passesThrough(proxy(request('/blog/', 'text/html'))));
+});
+
+const visit = (path: string, cookie?: string, method = 'GET') =>
+  proxy(new Request(`${ORIGIN}${path}`, { method, headers: { accept: 'text/html', ...(cookie ? { cookie } : {}) } }));
+
+test('without a session cookie the app redirects to sign-up on the server, keeping campaign parameters', () => {
+  assert.ok(config.proxy.matcher.includes(APP_MATCHER));
+  for (const path of ['/app', '/app/', '/app/asistente/', '/app/asistente/c/abc/']) {
+    for (const cookie of [undefined, 'otra=1', 'campus_matricula=', 'xcampus_matricula=1']) {
+      const response = visit(path, cookie);
+      assert.equal(response.status, 307, `${path} ${cookie}`);
+      assert.equal(response.headers.get('location'), `${ORIGIN}/empezar/`);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+    }
+  }
+  assert.equal(visit('/app/asistente/?utm_source=ig&utm_medium=bio').headers.get('location'), `${ORIGIN}/empezar/?utm_source=ig&utm_medium=bio`);
+});
+
+test('a session cookie, parameters the page must read, other methods and look-alike paths are not redirected', () => {
+  for (const [path, cookie, method] of [
+    ['/app/asistente/', 'a=1; campus_matricula=token', 'GET'],
+    ['/app/novedades/?baja=abc', undefined, 'GET'],
+    ['/app/turnitin/?source=mcp&ai_client=claude', undefined, 'GET'],
+    ['/app/?ref=formato-apa-7-arriba', undefined, 'GET'],
+    ['/app/asistente/?utm_source=ig&pregunta=hola', undefined, 'GET'],
+    ['/app/', undefined, 'POST'],
+    ['/apple/', undefined, 'GET'],
+  ] as const) {
+    assert.ok(passesThrough(visit(path, cookie, method)), `${method} ${path}`);
+  }
 });
