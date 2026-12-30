@@ -109,6 +109,24 @@ try{
   await page.reload();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   const mobileCourse=page.locator('[data-curso]').filter({has:page.locator(`[data-seccion][data-crn="${expected.crn}"]`)});
+  const searchLink=page.getByRole('link',{name:'Buscar cursos y horarios',exact:true});
+  await page.evaluate(()=>scrollTo(0,0));
+  assert.equal(await searchLink.count(),1);
+  await searchLink.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForURL(url=>url.hash==='#buscar-cursos');
+  await page.waitForFunction(()=>{
+    const input=document.querySelector('input[name=q]');
+    const box=input.getBoundingClientRect();
+    return document.elementFromPoint((box.left+box.right)/2,(box.top+box.bottom)/2)===input;
+  });
+  const searchEvents=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('campus-analytics-debug')??'[]')
+    .filter(({event,properties})=>event==='campus_cta_clicked' && properties.page==='verano' &&
+      properties.location==='hero' && properties.target==='verano' && properties.activity==='search'));
+  assert.equal(searchEvents.length,1,'The search shortcut records one click');
+  await page.locator('input[name=q]').fill(expected.crn);
+  await mobileCourse.waitFor({state:'visible'});
+  await page.locator('input[name=q]').fill('');
   await mobileCourse.locator(':scope > summary').click();
   await mobileCourse.locator('[data-agregar]').first().waitFor();
   await mobileCourse.locator(':scope > summary').scrollIntoViewIfNeeded();
