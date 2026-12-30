@@ -42,7 +42,7 @@ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://campus.analytics.test:${server.address().port}`;
 const browser = await chromium.launch({ headless: true, args: ['--host-resolver-rules=MAP campus.analytics.test 127.0.0.1', '--no-proxy-server'] });
 try {
-  const page = await browser.newPage({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' });
+  const page = await browser.newPage({ userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/1]' });
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'webdriver', { get: () => false });
@@ -51,7 +51,13 @@ try {
     crypto.randomUUID ??= () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g,
       c => (Number(c) ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> Number(c) / 4).toString(16));
   });
-  await page.goto(origin + '/?code=private-unload', { waitUntil: 'networkidle' });
+  await page.goto(origin + '/upc/verano-2027/?code=private-unload', { waitUntil: 'networkidle' });
+  // Simulate a location-less WebView error inside a real navigation, after Campus handles pagehide.
+  await page.evaluate(() => window.addEventListener('pagehide', () => {
+    const error = new Error('private-unload');
+    error.stack = 'Error: private-unload\n    at <anonymous>:1:1';
+    window.dispatchEvent(new ErrorEvent('error', { error }));
+  }));
   // Ensure Event Timing records an interaction even on a fast CI machine.
   await page.evaluate(() => document.querySelector('button').addEventListener('click', () => {
     const until = performance.now() + 80;
@@ -63,7 +69,8 @@ try {
   await page.goto(origin + '/exit/');
   const deadline = Date.now() + 10000;
   const values = () => Object.assign({}, ...events.filter(event => event.event === '$web_vitals').map(event => event.properties));
-  while (!events.some(event => event.event === '$pageleave') || !['CLS', 'FCP', 'INP', 'LCP'].every(name => Number.isFinite(values()[`$web_vitals_${name}_value`]))) {
+  while (!events.some(event => event.event === '$pageleave') || !events.some(event => event.event === 'campus_meta_webview_exit_error')
+    || !['CLS', 'FCP', 'INP', 'LCP'].every(name => Number.isFinite(values()[`$web_vitals_${name}_value`]))) {
     if (Date.now() > deadline) throw Error('Native navigation lost final pageleave or Web Vitals events: ' + JSON.stringify({
       events: events.map(event => event.event),
       metrics: Object.fromEntries(['CLS', 'FCP', 'INP', 'LCP'].map(name => [name, values()[`$web_vitals_${name}_value`]])), errors,
@@ -72,6 +79,11 @@ try {
   }
   const view = events.find(event => event.event === '$pageview');
   const leave = events.find(event => event.event === '$pageleave');
+  const diagnostics = events.filter(event => event.event === 'campus_meta_webview_exit_error');
+  assert.equal(diagnostics.length, 1);
+  assert.equal(diagnostics[0].properties.page, 'verano');
+  assert.equal(diagnostics[0].properties.$exception_list, undefined);
+  assert.equal(events.some(event => event.event === '$exception'), false);
   assert.equal(leave.properties.$prev_pageview_id, view.properties.$pageview_id);
   assert.equal(leave.properties.$prev_pageview_max_content_percentage, 1);
   assert.ok(events.every(event => event.properties.$lib_custom_api_host === origin + '/c-events'));

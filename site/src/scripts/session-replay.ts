@@ -8,7 +8,11 @@ interface ReplaySession {
   windowId: string;
 }
 
-const recordedAttributes = new Set(['class', 'id', 'rel', 'type', 'width', 'height', 'colspan', 'rowspan']);
+const recordedAttributes = new Set([
+  'class', 'id', 'rel', 'type', 'width', 'height', 'colspan', 'rowspan', 'crossorigin',
+  'viewBox', 'xmlns', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin',
+  'd', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'points', 'transform', 'preserveAspectRatio',
+]);
 const snapshotProperties = new Set([
   'token', 'distinct_id', '$session_id', '$window_id', '$snapshot_host', '$snapshot_data', '$snapshot_bytes', '$lib', '$lib_version',
 ]);
@@ -22,6 +26,9 @@ function maskAttribute(name: string, value: string): string {
       const url = new URL(value, location.origin);
       const publicAsset = /^\/(?:assets|_astro)\//.test(url.pathname) || /^\/[\w.-]+\.css$/.test(url.pathname);
       if (url.origin === location.origin && publicAsset) {
+        if (name === 'href' && /^\/assets\/[\w-]+\.svg$/.test(url.pathname) && /^#[a-z0-9-]+$/i.test(url.hash)) {
+          return url.origin + url.pathname + url.hash;
+        }
         return url.origin + url.pathname;
       }
     } catch { /* Omit attributes that do not contain an eligible URL. */ }

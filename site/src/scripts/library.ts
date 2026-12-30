@@ -1205,7 +1205,7 @@ export function initLibrary(root: HTMLElement) {
   }
   async function downloadWorkFiles(work: Work): Promise<File[]> {
     return Promise.all(work.files.map(async file => {
-      const response = await fetch(`/api/app/library/works/${work.id}/files/${file.id}`, { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(60000) });
+      const response = await fetch(`/api/app/library/works/${work.id}/files/${file.id}?original=1`, { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(60000) });
       if (!response.ok) throw new Error('No pudimos guardar los archivos para usarlos sin conexión. Reintenta antes de cerrar.');
       const bytes = await response.blob();
       if (bytes.size !== file.size) throw new Error('La copia local del archivo está incompleta.');

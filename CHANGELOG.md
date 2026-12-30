@@ -1,5 +1,37 @@
 # Changelog
 
+## [3.7.0] — 2026-12-29
+
+### Added
+- Usa `campus login --university-url <URL> --country <ISO>` para buscar o agregar un aula virtual. El catálogo reconoce instalaciones compatibles de Moodle, incluida UPB Virtual. La CLI y MCP consultan perfil, cursos, secciones, tareas y calificaciones con una sesión verificada.
+
+---
+
+## [3.6.4] — 2026-12-28
+
+### Changed
+- La licencia pasa de ISC a PolyForm Shield 1.0.0. Las versiones hasta la 3.6.3 conservan ISC.
+- Los nombres, logotipos y el personaje Campito quedan fuera de la licencia del código, con todos los derechos reservados (`TRADEMARKS.md`).
+
+---
+
+## [3.6.3] — 2026-12-13
+
+### Fixed
+- Volver a autorizar el acceso hospedado conserva el permiso de ejecución local cuando Campus verifica la misma cuenta y universidad. Se mantienen los vencimientos originales y las renovaciones concurrentes.
+- Un cierre de sesión, una autorización nueva o un cambio de cuenta o universidad impiden reutilizar ese permiso local.
+
+---
+
+## [3.6.2] — 2026-12-12
+
+### Fixed
+- Mi UPC reconoce el código de alumno cuando Blackboard solo lo devuelve en el correo institucional. Se comprueba que los identificadores coincidan y se mantiene la verificación de Microsoft.
+- Una renovación simultánea ya no invalida la sesión que otro proceso acaba de guardar. Los fallos temporales al consultar el perfil dejan de pedir un nuevo inicio de sesión.
+- Cuando Mi UPC indica que la malla o la situación académica están temporalmente indisponibles, Campus lo informa y evita repetir la consulta o mostrar registros vacíos.
+
+---
+
 ## [3.6.1] — 2026-12-07
 
 ### Fixed

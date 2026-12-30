@@ -78,11 +78,11 @@ test('cursos: agrupados por código, ordenados y secciones por NRC numérico', (
 
 test('fusión: una sección oculta se conserva salvo NRC inexistente confirmado', () => {
   const previous = {
-    A: course('A', [section('1', { profesores: ['B, b', 'A, a'] }), section('2'), section('3'), section('4')]),
+    A: course('A', [section('1', { profesores: ['P, p', 'B, b', 'A, a'] }), section('2'), section('3'), section('4'), section('6', { profesores: ['B, b', 'A, a'] })]),
     B: course('B', [section('7', { cupos: 30 })]),
     C: course('C', [section('8')]),
   };
-  const fresh = { A: course('A', [section('1', { profesores: ['A, a', 'B, b'] }), section('5')]) };
+  const fresh = { A: course('A', [section('1', { profesores: ['P, p', 'A, a', 'B, b'] }), section('5'), section('6', { profesores: ['A, a', 'B, b'] })]) };
   const checks = new Map([
     ['2', { status: 'exists', cupos: 0 }],
     ['3', { status: 'unknown' }],
@@ -91,11 +91,12 @@ test('fusión: una sección oculta se conserva salvo NRC inexistente confirmado'
     ['8', { status: 'missing' }],
   ]);
   const { courses, kept, retired } = mergeOffering(previous, fresh, checks);
-  assert.deepEqual(courses.A.sections.map((s) => s.crn), ['1', '2', '3', '5']);
+  assert.deepEqual(courses.A.sections.map((s) => s.crn), ['1', '2', '3', '5', '6']);
   assert.equal(courses.A.sections[1].cupos, 0, 'la llena trae sus cupos reales');
   assert.equal(courses.A.sections[2].cupos, null, 'la inconclusa se conserva, pero sin los cupos de cuando tenía');
   assert.equal(courses.A.sections[2].bloques.length, 0);
-  assert.deepEqual(courses.A.sections[0].profesores, ['B, b', 'A, a'], 'mismos docentes en otro orden no ensucia el diff');
+  assert.deepEqual(courses.A.sections[0].profesores, ['P, p', 'B, b', 'A, a'], 'mismos docentes secundarios en otro orden no ensucia el diff');
+  assert.deepEqual(courses.A.sections[4].profesores, ['A, a', 'B, b'], 'si cambia el docente principal (posición 0), sí se actualiza');
   assert.deepEqual(courses.B.sections.map((s) => [s.crn, s.cupos]), [['7', 0]], 'un curso con todas sus secciones llenas no desaparece');
   assert.equal(courses.C, undefined);
   assert.deepEqual(retired, [{ code: 'A', crn: '4' }, { code: 'C', crn: '8' }]);

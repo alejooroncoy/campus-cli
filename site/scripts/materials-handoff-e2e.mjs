@@ -38,6 +38,11 @@ try{
    await page.goto(base+'/app/copilot/?return='+encodeURIComponent(back));
    const card=page.locator('[data-materials-handoff]');
    await card.waitFor();assert.equal(await card.locator('textarea').inputValue(),request);
+   const copyButton=page.locator('[data-copy-value][data-copy-label="URL"]').first();
+   const connectorUrl=await copyButton.getAttribute('data-copy-value');
+   await copyButton.evaluate(button=>button.click());
+   assert.deepEqual(await page.evaluate(()=>window.handoffCopies.splice(0)),[connectorUrl],
+     'A single click must request the clipboard only once');
    assert.equal(await page.evaluate(()=>Boolean(window.handoffInjected)),false);
    await card.getByRole('button',{name:'Copiar pedido para mi IA'}).click();
    await card.getByRole('status').filter({hasText:'Pedido copiado'}).waitFor();

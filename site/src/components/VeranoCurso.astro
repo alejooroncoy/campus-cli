@@ -1,8 +1,8 @@
 ---
-import { BASE, EXPLORA_URL, areaLegible, carrerasDeCurso, creditos, dias, estadoSeccion, fechaExplora, horario, listadoEnExplora, modalidad, resumenCurso, sede, sinCuposEnCurso, type Curso } from '../lib/verano';
+import { BASE, REFERENCIA_UPC_URL, areaLegible, carrerasDeCurso, creditos, dias, estadoSeccion, horario, listadoEnReferenciaUPC, modalidad, resumenCurso, sede, sinCuposEnCurso, type Curso, type ProgramaReferencia } from '../lib/verano';
 import VeranoProfesor from './VeranoProfesor.astro';
-interface Props { curso: Curso; etiqueta?: string; carreras?: string[]; abierto?: boolean }
-const { curso, etiqueta, carreras = [], abierto = false } = Astro.props;
+interface Props { curso: Curso; etiqueta?: string; carreras?: string[]; abierto?: boolean; programa?: ProgramaReferencia }
+const { curso, etiqueta, carreras = [], abierto = false, programa = 'pregrado' } = Astro.props;
 const r = resumenCurso(curso);
 const plano = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const deCarreras = carrerasDeCurso(curso.code);
@@ -14,7 +14,7 @@ const visibles = deCarreras.slice(0, 2);
 const resto = deCarreras.length - visibles.length;
 const area = areaLegible(curso.area);
 const sinCupos = sinCuposEnCurso(curso);
-const sinExplora = !listadoEnExplora(curso.code);
+const sinReferencia = !listadoEnReferenciaUPC(curso.code, programa);
 ---
 <details class="vc" data-curso data-q={buscar} data-carreras={carreras.join(' ')} open={abierto}>
   <summary>
@@ -25,7 +25,7 @@ const sinExplora = !listadoEnExplora(curso.code);
       <small>{curso.code}</small>
       <span class="vc-creditos">{creditos(curso.creditos)}</span>
       {sinCupos && <span class="vc-sin-cupos" title="Banner publica este curso, pero hoy ninguna sección tiene vacantes. Puede abrirlas hasta la matrícula.">0 cupos por ahora</span>}
-      {sinExplora && <span class="vc-explora" title="Banner lo publica, pero la lista oficial de Explora todavía no lo incluye">Aún no en Explora</span>}
+      {sinReferencia && <span class="vc-explora" title="Este código figura en Banner, pero no en la lista referencial de la UPC">No figura en lista UPC</span>}
       <span class="vc-carreras">
         {deCarreras.length
           ? <>{visibles.map((c) => <span>{c.nombre} <em>· ciclo {c.ciclo}</em></span>)}{resto > 0 && <span class="vc-mas">+{resto} {resto === 1 ? 'carrera' : 'carreras'}</span>}</>
@@ -43,9 +43,9 @@ const sinExplora = !listadoEnExplora(curso.code);
       {area && <>Área en Banner: <b>{area}</b>.</>}
     </p>
   )}
-  {sinExplora && (
+  {sinReferencia && (
     <p class="vc-todas vc-todas--explora">
-      Este curso figura en Banner, pero todavía no aparece en la <a href={EXPLORA_URL} rel="noopener" target="_blank">lista oficial de Explora UPC</a> (actualizada el {fechaExplora()}). Confirma con tu facultad antes de matricularte.
+      Figura en Banner, no en la <a href={REFERENCIA_UPC_URL}>lista referencial de {programa === 'epe' ? 'EPE' : 'Pregrado'}</a>. Confirma tu sección en Mi UPC.
     </p>
   )}
   <ul class="vc-secciones" aria-label={`Secciones de ${curso.title}`}>
@@ -60,7 +60,7 @@ const sinExplora = !listadoEnExplora(curso.code);
         </div>
         <div class="vs-datos">
           <span>{modalidad(s.modalidad)}{s.sedes.length ? ` · ${s.sedes.map(sede).join(', ')}` : ''}</span>
-          <div class="vs-profesores" aria-label="Profesores y opiniones">{s.profesores.length ? s.profesores.map(name => <VeranoProfesor name={name} />) : <span>Profesor por asignar</span>}</div>
+          <div class="vs-profesores" aria-label="Profesores y opiniones">{s.profesores.length ? s.profesores.map((name, i) => <VeranoProfesor name={name} principal={s.profesores.length > 1 && i === 0} />) : <span>Profesor por asignar</span>}</div>
           {s.estado
             ? <span class="vs-sin-cupo" title="Banner la tiene cerrada y la esconde en su buscador; puede abrirse hasta la matrícula"><svg class="vs-i" aria-hidden="true"><use href="#vi-seat" /></svg>{estadoSeccion(s.estado)}</span>
             : s.cupos != null && <span><svg class="vs-i" aria-hidden="true"><use href="#vi-seat" /></svg>{s.cupos} cupos</span>}

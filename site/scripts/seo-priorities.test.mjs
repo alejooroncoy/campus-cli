@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
-import {load} from 'cheerio';
+import {load} from './load-html.mjs';
 import {professorsPage} from '../api/professors.js';
 import {directoryBody,profileBody,profileSEO} from '../src/lib/professor-pages.mjs';
 
@@ -80,6 +80,54 @@ test('calculator keeps its canonical and visible FAQs match its structured data'
   assert.equal(percentages.reduce((sum,row)=>sum+row[1],0),100);
   for(const [grade,weight,contribution] of percentages)assert.equal(grade*weight/100,contribution);
   assert.equal(percentages.reduce((sum,row)=>sum+row[2],0).toFixed(2),'16.60');
+});
+
+const universities={
+  utp:{passing:'12',host:'www.utp.edu.pe',average:'10,10',needed:'12,25',unrounded:'13,50'},
+  upn:{passing:'12',host:'www.upn.edu.pe',average:'14,10',needed:'11,50',unrounded:'12,75'},
+  cientifica:{passing:'13',host:'www.cientifica.edu.pe',average:'14,50',needed:'12,40',unrounded:'13,40'},
+  continental:{passing:'10.5',host:'ucontinental.edu.pe',average:'14,00',needed:'10,75'},
+  usil:{passing:'11',host:'files.usil.edu.pe',average:'10,30',needed:'9,50',unrounded:'10,50'},
+  usmp:{passing:'11',host:'usmp.edu.pe',average:'13,00',needed:'11,00',unrounded:'12,67',sources:2},
+  upao:{passing:'11',host:'static.upao.edu.pe',average:'12,80',needed:'10,34',unrounded:'12,00'},
+  unsa:{passing:'11',hosts:['transparencia.unsa.edu.pe','fec.unsa.edu.pe'],average:'13,70',needed:'12,00',unrounded:'13,25'},
+  upsjb:{passing:'11',host:'www.upsjb.edu.pe',average:'13,25',needed:'11,50',unrounded:'12,50',sources:2},
+  unicesar:{passing:'3',host:'www.unicesar.edu.co',average:'3,30',needed:'3,25',unrounded:'3,38',from:'2.95',title:'Calculadora de notas Universidad Popular del Cesar (UPC) | Campus'},
+};
+test('home links to the calculator',async()=>{
+  assert.equal(load(await built('index.html'))('footer a[href="/herramientas/promedio-ponderado/"]').length,1);
+});
+test('university calculators cite their regulation, solve their own example and link to each other',async()=>{
+  const base='/herramientas/promedio-ponderado/',sitemap=await built('sitemap-0.xml'),seen=new Set();
+  const main=load(await built(`${base.slice(1)}index.html`));
+  assert.equal(main('title').text(),'Calcular promedio ponderado UPC con créditos | Campus');
+  for(const [slug,expected] of Object.entries(universities)){
+    const $=checkFaqs(await built(`${base.slice(1)}${slug}/index.html`)),url=`https://campuscli.com${base}${slug}/`;
+    assert.equal($('link[rel=canonical]').attr('href'),url);
+    assert.ok(sitemap.includes(`<loc>${url}</loc>`),`${slug} in sitemap`);
+    assert.equal($('h1').length,1);
+    if(expected.title)assert.equal($('title').text(),expected.title);
+    else assert.match($('title').text(),/^Calculadora de notas .+: promedio ponderado y nota mínima \| Campus$/);
+    assert.equal($('[data-grade-scale] option[selected]').attr('value'),slug==='unicesar'?'0-5':'0-20');
+    assert.equal($('[data-calculator]').attr('data-passing'),expected.passing);
+    assert.equal($('[data-target] input').attr('value'),expected.passing);
+    const links=$('[data-official-source] a').toArray().map(link=>new URL($(link).attr('href')).host);
+    assert.deepEqual(links,expected.hosts??Array(expected.sources??1).fill(expected.host));
+    const rows=$('[data-example-credits] tbody tr').toArray().map(row=>$(row).find('td').toArray().map(cell=>Number($(cell).text().replace(',','.'))));
+    for(const [grade,credits,product] of rows)assert.ok(Math.abs(grade*credits-product)<1e-9);
+    const average=rows.reduce((sum,row)=>sum+row[2],0)/rows.reduce((sum,row)=>sum+row[1],0);
+    assert.equal(average.toFixed(2).replace('.',','),expected.average);
+    const example=$('[data-example-needed]').text();
+    assert.ok(example.includes(`= ${expected.needed}.`),example);
+    if(expected.unrounded)assert.ok(example.includes(`Sin ese redondeo necesitarías ${expected.unrounded}.`),example);
+    else assert.doesNotMatch(example,/redondeo necesitarías/);
+    assert.equal($('[data-calculator]').attr('data-rounds-from'),expected.from??(expected.unrounded?String(Number(expected.passing)-0.5):undefined));
+    for(const text of [$('title').text(),$('meta[name=description]').attr('content'),$('[data-example-needed]').text()]){assert.ok(!seen.has(text),text);seen.add(text);}
+    assert.ok($(`main a[href="${base}"]`).length,'links to the main calculator');
+    assert.ok(main(`main a[href="${base}${slug}/"]`).length,'linked from the main calculator');
+    assert.equal($('[data-caution]').length,['usmp','upao','unsa','upsjb','unicesar'].includes(slug)?1:0,'only an old or incomplete source carries a warning');
+    for(const other of Object.keys(universities))assert.equal($(`main a[href="${base}${other}/"]`).length,other===slug?0:1);
+  }
 });
 
 test('substantive UPC profiles outside the editorial list link to real course comparisons',()=>{

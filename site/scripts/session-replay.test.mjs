@@ -52,8 +52,9 @@ try {
       }
       return route.fulfill({ json: { status: 'Ok' } });
     }
-    return route.fulfill({ contentType: 'text/html', headers: { 'content-security-policy': csp }, body: `<!doctype html><html><body>
+    return route.fulfill({ contentType: 'text/html', headers: { 'content-security-policy': csp }, body: `<!doctype html><html><head><link rel="stylesheet" href="/campus-home.css?v=1" crossorigin="anonymous"></head><body>
       <main><h1>private-dom-text</h1><button type="button">Interactuar</button>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><use href="/assets/lucide.svg#arrow-right"></use></svg>
       <form><input type="text" value="private-input"><input type="hidden" value="private-hidden"></form>
       <a href="/app/asistente/?code=private-link" title="private-title">Campus</a></main>
       <script type="module" src="/test.js"></script></body></html>` });
@@ -87,6 +88,10 @@ try {
       ? JSON.parse(gunzipSync(Buffer.from(value, 'latin1')).toString()) : value),
   }));
   assert.ok(decoded.some(event => event.type === 2), 'A replay must contain a full DOM snapshot');
+  const fullSnapshot = decoded.filter(event => event.type === 2).map(event => event.data).join('\n');
+  assert.match(fullSnapshot, /"viewBox":"0 0 24 24"/, 'Safe SVG viewBox must be kept for replay rendering');
+  assert.match(fullSnapshot, /"crossorigin":"anonymous"/, 'Stylesheet crossorigin attribute must be kept');
+  assert.match(fullSnapshot, /\/assets\/lucide\.svg#arrow-right/, 'SVG sprite icon hash must be kept');
   assert.doesNotMatch(JSON.stringify(decoded), /private-(?:dom-text|input|hidden|link|title|query|hash|cookie)/);
   assert.ok(decoded.some(event => event.type === 4 && event.data.includes(`${site}/`)), 'The replay keeps the canonical public URL');
   console.log('PostHog Replay: real SDK, shared identity and session, private page exclusion, and sanitized cookie-free snapshots passed.');

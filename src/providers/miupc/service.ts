@@ -129,9 +129,31 @@ export class MiupcPortal{
       case'periods':data=await this.read('/Horarios/v1/ListarPeriodo',{modalidad:p.codModalidadEstActual});break;
       case'calendar':data=safeTree(await this.read('/Informativos/v1/CalendarioAcademico',{cod_modalidad:p.codModalidadEstActual,periodo:p.codPeriodoBanner}));notes.push('Calendario académico general; no establece fechas de entrega de tareas Blackboard.');break;
       case'history':data=rows(await this.read('/Cursos/v1/Historial_Notas',{CodigoUsuario:this.access.studentCode,CodigoAlumno:p.codAlumno,CodigoNivel:p.codNivel,PIDM:p.pidm,CodigoPrograma:p.codPrograma,solo_nombres_carreras:'false'})).map(v=>safeTree(pick(v,['codigo_programa','descripcion_programa','promedio_global_acumulado','periodo_academico','flag_convalidados'])));notes.push('Historial de Mi UPC por período. La pantalla indica que los convalidados se revisan en Situación Académica; no deben contarse como cursos ausentes o reprobados.');break;
-      case'academicStatus':data=safeTree(await this.read('/Cursos/v1/Situacion_Academica',{idBanner:p.idBanner,codNivel:p.codNivel,codPrograma:p.codPrograma,codPeriodo:p.codPeriodoBanner,codPeriodoActual:p.codPeriodoActual,PIDM:p.pidm}));notes.push('Situación publicada, cumplimiento curricular y requisitos de egreso. No certifica que un trámite de grado sea elegible o esté aprobado.');break;
-      case'curriculum':{
-        const r=await this.read('/Cursos/v1/Malla_Curricular_Alumno',{codNivel:p.codNivel,codPrograma:p.codPrograma,codPeriodo:p.codPeriodoBannerCatalogo});if(!object(r))throw invalid();data=safeTree(pick(r,['codigos_horarios','niveles','total_creditos_obligatorios','total_creditos','total_creditos_electivos']));notes.push('Malla del período catálogo propio, que difiere del período de matrícula y del período Banner. No confirma cupos.');break;
+      case 'academicStatus':
+      case 'curriculum': {
+        const curriculum = q.kind === 'curriculum';
+        const params = { codNivel: p.codNivel, codPrograma: p.codPrograma, codPeriodo: p.codPeriodoBannerCatalogo };
+        const result = curriculum
+          ? await this.get('/Cursos/v1/Malla_Curricular_Alumno', params)
+          : await this.get('/Cursos/v1/Situacion_Academica', {
+              ...params, idBanner: p.idBanner, codPeriodoActual: p.codPeriodoBanner, PIDM: p.pidm,
+            });
+        const code = curriculum ? 'MALLACURR1' : 'SITACAD1';
+        if (!result.flag) {
+          if (result.error?.codigo_error !== code || !Array.isArray(result.data) || result.data.length !== 0) throw invalid();
+          data = { status: 'unavailable', reason: 'upstream_error', sourceErrorCode: code };
+          notes.push('Mi UPC no pudo proporcionar la información. Intenta más tarde. No se puede concluir que falten registros.');
+          break;
+        }
+        if (curriculum) {
+          if (!object(result.data)) throw invalid();
+          data = safeTree(pick(result.data, ['codigos_horarios','niveles','total_creditos_obligatorios','total_creditos','total_creditos_electivos']));
+          notes.push('Malla del período catálogo propio, que difiere del período de matrícula y del período Banner. No confirma cupos.');
+        } else {
+          data = safeTree(result.data);
+          notes.push('Situación publicada, cumplimiento curricular y requisitos de egreso. No certifica que un trámite de grado sea elegible o esté aprobado.');
+        }
+        break;
       }
       case'electives':{const r=await this.read('/Cursos/v1/Electivos_Programa',{codPrograma:p.codPrograma,codPeriodo:p.codPeriodoBannerCatalogo});if(!object(r))throw invalid();const list=rows(r.electivos);data={total:list.length,offset:q.offset,hasMore:q.offset+q.limit<list.length,items:list.slice(q.offset,q.offset+q.limit).map(c=>safeTree(pick(c,['materia','numeroCurso','titulo','nombreLargo','totalCreditos','totalHoras','nivel','silabo','requisitos','requisitos_format'])))};notes.push('Catálogo de electivos del programa; no es una oferta de secciones ni confirma cupos o habilitación personal.');break;}
       case'services':{const r=await this.read('/Masservicios/v1/GestorServicios',{cod_modalidad:p.codModalidadEstActual,cod_campus:p.codCampus,cod_facultad:p.facultadId,cod_carrera:p.codProductoActual,cod_alumno:this.access.studentCode,status:p.status});if(!object(r))throw invalid();data={featured:rows(r.home).map(serviceItem),categories:rows(r.internal).flatMap(s=>rows(s.categorias).map(c=>({id:c.id,name:c.nombre,services:rows(c.servicios).map(serviceItem)})))};notes.push('Catálogo de enlaces, sin abrir ni acreditar acceso a portales externos.');break;}

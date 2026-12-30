@@ -1,4 +1,4 @@
-import {load} from 'cheerio';
+import {load} from './load-html.mjs';
 import {createHash} from 'node:crypto';
 export const sourceURL = value => {
  const u = new URL(value);

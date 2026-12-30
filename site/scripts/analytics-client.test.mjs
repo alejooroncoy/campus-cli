@@ -84,6 +84,24 @@ async function fixture({ known = false, blockStorage = false, bot = false, surve
 }
 
 try {
+  for (const name of ['QuotaExceededError', 'SecurityError']) {
+    const f = await fixture({});
+    try {
+      await f.open('/modern');
+      const session = await f.page.evaluate(() => client.get_session_id());
+      await f.page.evaluate(({ store, name }) => {
+        const original = Storage.prototype.setItem;
+        Storage.prototype.setItem = function(key, value) {
+          if (key === store) throw new DOMException('Storage unavailable', name);
+          return original.call(this, key, value);
+        };
+        client.capture('campus_question_submitted', {});
+      }, { store, name });
+      await waitFor(() => f.accepted.some(e => e.event === 'campus_question_submitted'));
+      assert.equal(await f.page.evaluate(() => client.get_session_id()), session);
+      assert.deepEqual(f.errors, []);
+    } finally { await f.context.close(); }
+  }
   for (const known of [false, true]) {
     const f = await fixture({ known });
     try {

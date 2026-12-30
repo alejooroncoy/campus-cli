@@ -171,6 +171,25 @@ test('la autorización de renovar caduca a los 30 días y exige un nuevo campus 
   assert.equal(captures, 0); assert.equal(f.uploads.length, 0);
 });
 
+test('una consulta local espera la renovación en curso sin iniciar otra ni pedir login', async t => {
+  const f = await relay(t);
+  f.enroll(Date.now() - 1);
+  let captures = 0;
+  const capture = async () => {
+    captures++;
+    await new Promise(resolve => setTimeout(resolve, 150));
+    return sessionCapture();
+  };
+  const force = async () => {
+    const result = await renewRelaySession({ ...f, capture, force: true });
+    assert.ok(f.store.load()!.sessionUpload!.expiresAt > Date.now());
+    return result;
+  };
+  assert.deepEqual((await Promise.all([force(), force()])).sort(), ['fresh', 'renewed']);
+  assert.equal(captures, 1);
+  assert.equal(f.uploads.length, 1);
+});
+
 test('dos procesos con la misma sesión vencida renuevan una sola vez', async t => {
   const f = await relay(t);
   f.enroll(Date.now() + 60_000);
@@ -202,6 +221,21 @@ test('un logout mientras se renueva no reescribe credenciales', async t => {
   f.hooks.onUpload = () => f.store.clear();
   assert.equal(await renewRelaySession({ ...f, capture: sessionCapture }), 'unavailable');
   assert.equal(f.store.load(), undefined);
+});
+
+test('una respuesta OAuth tardía no borra ni reemplaza una renovación o un login posterior', async t => {
+  const f = await relay(t);
+  f.enroll(Date.now() + 60_000);
+  const stale = new RelayAuthProvider(f.store);
+  new RelayAuthProvider(f.store).saveTokens({ access_token: 'renewed', token_type: 'Bearer' });
+  stale.invalidateCredentials('tokens');
+  assert.equal(f.store.load()?.tokens?.access_token, 'renewed');
+  assert.throws(() => stale.saveTokens({ access_token: 'late', token_type: 'Bearer' }));
+  const previous = new RelayAuthProvider(f.store);
+  const next = { ...f.store.load()!, client: { client_id: 'other-login' } };
+  f.store.save(next);
+  for (const scope of ['client', 'tokens', 'all'] as const) previous.invalidateCredentials(scope);
+  assert.deepEqual(f.store.load(), next);
 });
 
 test('un proveedor atado a un login no guarda tokens si las credenciales cambiaron', async t => {

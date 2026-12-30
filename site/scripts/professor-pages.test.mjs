@@ -233,6 +233,29 @@ test('con varios programas la ficha muestra pestañas, y todo el texto sigue en 
  assert.match(html,/data-program="Postgrado"/);assert.match(html,/data-program="EPE"/);
 });
 
+test('las pestañas cuentan el ciclo más reciente y quien solo figura en un examen no cuenta como dictado',async()=>{
+ const {bannerCoursesSection}=await import('../src/lib/professor-pages.mjs');
+ const courses=[
+  {source:'banner',term:'202620',code:'A1',name:'Curso A',role:'principal'},
+  {source:'banner',term:'202620',code:'A2',name:'Programación Orientada a Objetos',role:'puntual'},
+  {source:'banner',term:'202620',code:'A3',name:'Curso C',role:'secundario'},
+  {source:'banner',term:'202620',code:'A6',name:'Curso F'},
+  {source:'banner',term:'202610',code:'A4',name:'Curso D'},
+  {source:'banner',term:'202510',code:'A5',name:'Curso E'},
+  {source:'banner',term:'202690',code:'2PMK1',name:'Curso Posgrado'},
+ ];
+ const html=bannerCoursesSection(courses);
+ assert.match(html,/Pregrado <span>2 en 2026-2<\/span>/);
+ assert.match(html,/Postgrado <span>1<\/span>/);
+ // Los cursos con rol aparte van plegados con su explicación, siguen en el HTML y no en la lista principal.
+ assert.match(html,/Otras participaciones en Banner \(2\)/);
+ assert.equal((html.match(/prof-public__course-role/g)||[]).length,2);
+ assert.match(html,/solo la lista en reuniones de un día[^<]*No confirma que dicte el curso/);
+ assert.match(html,/docente secundaria\. No confirma/);
+ const main=html.slice(html.indexOf('Ciclo 2026-2</h3>'),html.indexOf('prof-public__other-roles'));
+ assert.ok(main.includes('Curso A')&&main.includes('Curso F')&&!main.includes('Programación Orientada a Objetos'));
+});
+
 test('con un solo programa no hay pestañas',async()=>{
  const {bannerCoursesSection}=await import('../src/lib/professor-pages.mjs');
  const html=bannerCoursesSection([{source:'banner',term:'202620',code:'1ASI0771',name:'Diseño y Patrones de Software'}]);
@@ -526,7 +549,7 @@ test('Ulima: cursos de Transparencia Ulima por ciclo y grado, con la carrera leg
  assert.match(html,/Profesor · Ulima/);assert.doesNotMatch(html,/Profesor · UPC|1ASI0771|Diseño y Patrones|Banner/);
  // Pregrado tiene más cursos: va primero; Posgrado es su propia pestaña.
  assert.deepEqual(teachingPrograms(base.teachingCourses.slice(0,-1)),['Pregrado','Posgrado']);
- assert.match(html,/<label for="program-tab-0">Pregrado <span>\d+<\/span><\/label><label for="program-tab-1">Posgrado <span>1<\/span><\/label>/);
+ assert.match(html,/<label for="program-tab-0">Pregrado <span>\d+( en [\d-]+)?<\/span><\/label><label for="program-tab-1">Posgrado <span>1<\/span><\/label>/);
  const pregrado=html.slice(html.indexOf('data-program="Pregrado"'),html.indexOf('data-program="Posgrado"'));
  // Ciclos del más reciente al más antiguo: 2026-2 > 2026-1 > 2026-0 (el más antiguo, bajo «Ciclos anteriores»).
  const order=['Ciclo 2026-2</h3>','Ciclo 2026-1</h3>','Ciclos anteriores','Ciclo 2026-0</h3>'].map(text=>pregrado.indexOf(text));
@@ -666,4 +689,64 @@ test('el directorio de la UPC se puede filtrar por carrera y la conserva al pagi
  let asked;const response=await run('/profes/upc/?career=ingenieria-civil',{fetchData:async url=>{asked=new URL(url).searchParams.get('career');return Response.json({query:'',career:{slug:'ingenieria-civil',name:'Ingeniería Civil'},careerOptions,page:1,pages:1,total:1,professors});}});
  assert.equal(asked,'ingenieria-civil');assert.match(await response.text(),/noindex/);
  let bad;await run('/profes/upc/?career=Ingenieria%20Civil',{fetchData:async url=>{bad=new URL(url).searchParams.has('career');return Response.json({query:'',page:1,pages:1,total:0,professors:[]});}});assert.equal(bad,false);
+});
+
+test('los programas del encabezado y de la descripción no cuentan participaciones secundarias o de un día',async()=>{
+ const {profileSEO,profileBody}=await import('../src/lib/professor-pages.mjs');
+ const input={...data,stats:{reviewCount:0,ratingCount:0,averageRating:null},professor:{id:9,slug:'solo-pregrado',name:'Solo Pregrado'},courses:[],reviews:[],externalRatings:[],catalogReviews:null,
+  teachingCourses:[{source:'banner',term:'202620',code:'1ASI0771',name:'Diseño y Patrones',role:'principal'},{source:'banner',term:'202690',code:'2PMK1423',name:'Dirección de Ventas',role:'puntual'}]};
+ const seo=profileSEO(input);
+ assert.match(seo.description,/docente de UPC en Pregrado\./);
+ assert.doesNotMatch(seo.description,/Postgrado/);
+ {
+  const html=profileBody(input);
+  const header=html.slice(html.indexOf('aria-label="Programas en los que enseña"'),html.indexOf('prof-public__summary'));
+  assert.ok(header.includes('Pregrado')&&!header.includes('Postgrado'));
+ }
+});
+
+test('la ficha enlaza a verano solo si el profe de la UPC dicta en ese ciclo',()=>{
+ const con=(teachingCourses,extra={})=>profileBody({...data,...extra,teachingCourses});
+ const pregrado={source:'banner',term:'202701',code:'1ACC0265',name:'Contabilidad',role:'principal'};
+ const epe={source:'banner',term:'202705',code:'1FCE0101',name:'Matemática'};
+ assert.match(con([pregrado]),/href="\/upc\/verano-2027\/">Este profe dicta en verano: mira sus secciones/);
+ assert.doesNotMatch(con([pregrado]),/verano-2027\/epe/);
+ assert.match(con([epe]),/href="\/upc\/verano-2027\/epe\/">Este profe dicta en verano EPE/);
+ assert.doesNotMatch(con([{...pregrado,term:'202620'}]),/verano-2027/);
+ assert.doesNotMatch(con([{...pregrado,role:'secundario'}]),/verano-2027/);
+ assert.doesNotMatch(con([]),/verano-2027/);
+ assert.doesNotMatch(con([pregrado],{universitySlug:'ulima'}),/verano-2027/);
+});
+
+test('el directorio UPC enlaza a los cursos de verano; las otras universidades no',()=>{
+ const base={query:'',page:1,pages:1,total:1,professors:[{id:1,slug:'docente-de-prueba',name:'Docente de prueba',courses:[]}]};
+ assert.match(directoryBody(base),/href="\/upc\/verano-2027\/">Cursos de verano UPC 2027/);
+ assert.doesNotMatch(directoryBody({...base,universitySlug:'ulima'}),/verano-2027/);
+});
+
+{
+ // Sedes: la ficha lista cada periodo, la tarjeta solo el más reciente, y fuera de la UPC no se muestran.
+ const {sedesBlock,sedesLine}=await import('../src/lib/professor-pages.mjs');
+ const sedes=[{period:'2026-2',sedes:['Monterrico','San Miguel','Villa'],virtual:true},{period:'2026-1',sedes:[],virtual:true}];
+ const upc={universitySlug:'upc',sedes};
+ const block=sedesBlock(upc);
+ assert.match(block,/Monterrico, San Miguel y Villa · también virtual/);
+ assert.match(block,/Solo clases virtuales/);
+ assert.match(sedesLine(upc,sedes),/\(2026-2\)/);
+ assert.doesNotMatch(sedesLine(upc,sedes),/2026-1/);
+ assert.equal(sedesBlock({universitySlug:'ulima',sedes}),'');
+ assert.equal(sedesBlock({universitySlug:'upc'}),'');
+ assert.doesNotMatch(sedesBlock({universitySlug:'upc',sedes:[{period:'2026-2',sedes:['<b>'],virtual:false}]}),/<b>/);
+ const usual=[{period:'2025-2',sedes:['Villa'],virtual:false,usual:true}];
+ assert.match(sedesBlock({universitySlug:'upc',sedes:usual}),/Normalmente en Villa.*según horarios de Banner hasta 2025-2/s);
+ assert.match(sedesLine(upc,usual),/Normalmente en Villa \(hasta 2025-2\)/);
+}
+
+test('el directorio UPC filtra por sede y conserva la elección',()=>{
+ const data={universitySlug:'upc',query:'',page:1,pages:2,total:25,professors:[],sede:{slug:'villa',name:'Villa'},sedeOptions:[{slug:'villa',name:'Villa'},{slug:'monterrico',name:'Monterrico'}]};
+ const html=directoryBody(data);
+ assert.match(html,/<option value="villa" selected>Villa/);
+ assert.match(html,/sede=villa&amp;page=2/);
+ assert.match(html,/· sede Villa/);
+ assert.doesNotMatch(directoryBody({...data,universitySlug:'ulima'}),/name="sede"/);
 });

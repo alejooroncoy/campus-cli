@@ -40,7 +40,7 @@ function initReviewForm(){
     const title=document.createElement('h2');title.textContent='Tu reseña es anónima y la cuenta es gratis';
     const list=document.createElement('ul');list.className='prof-public__gate-points';
     for(const text of ['Publicamos tu experiencia sin tu nombre, correo ni teléfono.','Pedimos una cuenta para evitar reseñas falsas o repetidas.','Con la misma cuenta le preguntas a Campus por cualquier profesor o curso.']){const li=document.createElement('li');li.textContent=text;list.append(li);}
-    const login=document.createElement('a');login.className='button';login.href=`/api/app/auth/start?return=${encodeURIComponent(location.pathname)}`;login.textContent='Crear cuenta gratis y escribir';
+    const login=document.createElement('a');login.className='button';login.href=`/login/?return=${encodeURIComponent(location.pathname)}`;login.textContent='Crear cuenta gratis y escribir';
     const note=document.createElement('p');note.className='prof-public__help';note.textContent='¿Ya tienes cuenta? Entra con el mismo botón. Después vuelves a este profesor.';
     gate.append(title,list,login,note);step(1);return;
    }
@@ -160,6 +160,7 @@ function initCourseFilter(){
   const params=new URLSearchParams();
   const query=(form.elements.namedItem('q') as HTMLInputElement|null)?.value;if(query)params.set('q',query);
   const career=(form.elements.namedItem('career') as HTMLInputElement|null)?.value;if(career)params.set('career',career);
+  const sede=(form.elements.namedItem('sede') as HTMLInputElement|null)?.value;if(sede)params.set('sede',sede);
   const checked=Array.from(form.querySelectorAll<HTMLInputElement>('input[name="course"]:checked'));
   for(const input of checked)params.append('course',input.value);
   clear?.toggleAttribute('hidden',!checked.length);
@@ -175,10 +176,19 @@ function initCourseFilter(){
   }catch(error){if((error as Error).name!=='AbortError')location.href=url;}
  });
 }
-/** Al elegir una carrera se aplica sola; sin JS queda el botón Buscar. */
+/** Al elegir una carrera o una sede se aplica sola; sin JS queda el botón Buscar. */
 function initCareerSelect(){
- const select=document.querySelector<HTMLSelectElement>('select[data-career-select]');
- if(!select||select.dataset.bound)return;select.dataset.bound='true';
- select.addEventListener('change',()=>select.form?.requestSubmit());
+ for(const select of document.querySelectorAll<HTMLSelectElement>('select[data-career-select]')){
+  if(select.dataset.bound)continue;select.dataset.bound='true';
+  select.addEventListener('change',()=>{
+   const form=select.form;if(!form)return;
+   // Los cursos marcados viven en otro formulario: al cambiar de sede se copian para no perderlos.
+   form.querySelectorAll('input[data-kept-course]').forEach(input=>input.remove());
+   if(select.name==='sede')for(const course of document.querySelectorAll<HTMLInputElement>('form[data-course-filter] input[name="course"]:checked')){
+    const input=document.createElement('input');input.type='hidden';input.name='course';input.value=course.value;input.dataset.keptCourse='';form.append(input);
+   }
+   form.requestSubmit();
+  });
+ }
 }
 initReviewForm();void initProfileMore();initCatalogScroll();initCourseFilter();initCareerSelect();document.addEventListener('astro:page-load',()=>{initReviewForm();void initProfileMore();initCatalogScroll();initCourseFilter();initCareerSelect();});

@@ -9,6 +9,10 @@ import { captureLocalLogin, capturePayload, loginLocally, loginUniversity, relay
 import { RelayCredentialStore } from '../src/relay/auth.js';
 import { loginHosted } from '../src/relay/hosted-login.js';
 
+import { setCredentialBackendForTests } from '../src/relay/native-credentials.js';
+test.before(() => setCredentialBackendForTests(null));
+test.after(() => setCredentialBackendForTests(undefined));
+
 const cookie = (domain = 'aulavirtual.upc.edu.pe') => ({ name: 'BbRouter', value: 'xsrf:abcd-1234', domain, path: '/', expires: -1, secure: true, httpOnly: true, sameSite: 'Lax' as const });
 
 test('local capture filters identity providers, other universities and expired cookies before transfer', () => {
@@ -55,11 +59,11 @@ let universityLookup = false;
 // Motivo con el que el relay de prueba rechaza la subida cuando responde con un error.
 let rejectionReason = '';
 
-async function relay(t: any, status = 201, hostedUniversity?: string, tokenScope?: string, accountUniversity?: string) {
+async function relay(t: any, status = 201, hostedUniversity?: string, tokenScope?: string, accountUniversity?: string, accountStatus = 200) {
   const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'campus-local-login-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   let base = '', pkce = '';
-  const received: any[] = [], lookups: string[] = [];
+  const received: any[] = [], lookups: string[] = [], proposals: unknown[] = [];
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, base);
     const chunks: Buffer[] = []; for await (const chunk of req) chunks.push(Buffer.from(chunk));
@@ -75,8 +79,13 @@ async function relay(t: any, status = 201, hostedUniversity?: string, tokenScope
       assert.equal(createHash('sha256').update(params.get('code_verifier')!).digest('base64url'), pkce);
       return reply({ access_token: 'identity-only', refresh_token: 'identity-refresh', token_type: 'Bearer', scope: tokenScope ?? (hostedUniversity ? 'campus.read' : 'campus.identity') });
     }
-    if (url.pathname === '/v1/account') { assert.equal(req.headers.authorization, 'Bearer identity-only'); return reply({ account: { id: 'google:test', universityId: accountUniversity ?? hostedUniversity ?? 'upc-pe' } }); }
-    if (url.pathname === '/v1/cli/login' && req.method === 'GET') return reply({ localLogin: true, ...(universityLookup ? { universityLookup: true } : {}), universities: ['upc-pe', 'upn-pe', 'ulima-pe', ...catalogExtra.map(item => item.code)] });
+    if (url.pathname === '/v1/account') { assert.equal(req.headers.authorization, 'Bearer identity-only'); return reply({ account: { id: 'google:test', universityId: accountUniversity ?? hostedUniversity ?? 'upc-pe' } }, accountStatus); }
+    if (url.pathname === '/v1/cli/login' && req.method === 'GET') return reply({ localLogin: true, ...(universityLookup ? { universityLookup: true, universityProposal: true } : {}), universities: ['upc-pe', 'upn-pe', 'ulima-pe', ...catalogExtra.map(item => item.code)] });
+    if (url.pathname === '/v1/cli/university' && req.method === 'POST') {
+      assert.equal(req.headers.authorization, 'Bearer identity-only');
+      proposals.push(JSON.parse(raw));
+      return reply({ universityId: accountUniversity });
+    }
     if (url.pathname === '/v1/universities' && req.method === 'GET') return reply({ version: 'test', universities: catalogExtra });
     if (url.pathname.startsWith('/v1/universities/') && req.method === 'GET') {
       lookups.push(url.pathname);
@@ -86,7 +95,7 @@ async function relay(t: any, status = 201, hostedUniversity?: string, tokenScope
     if (url.pathname === '/v1/cli/login' && req.method === 'POST') {
       assert.equal(req.headers.authorization, 'Bearer identity-only'); received.push(JSON.parse(raw));
       if (status >= 400) return reply({ error: rejectionReason }, status);
-      return reply({ tokens: { access_token: 'verified-relay-read', refresh_token: 'verified-refresh', token_type: 'Bearer', scope: 'campus.read' } }, status);
+      return reply({ ...(accountUniversity === 'upb-bo' ? { universityId: 'upb-bo', userId: '21' } : {}), tokens: { access_token: 'verified-relay-read', refresh_token: 'verified-refresh', token_type: 'Bearer', scope: 'campus.read' } }, status);
     }
     return reply({ error: 'unexpected path' }, 404);
   });
@@ -94,7 +103,7 @@ async function relay(t: any, status = 201, hostedUniversity?: string, tokenScope
   base = `http://127.0.0.1:${(server.address() as any).port}`;
   t.after(() => { server.closeAllConnections(); server.close(); });
   const url = new URL(`${base}/mcp`), store = new RelayCredentialStore(url, dir);
-  return { url, store, received, lookups, openBrowser: async (authorize: URL) => {
+  return { url, store, received, lookups, proposals, openBrowser: async (authorize: URL) => {
     assert.equal(authorize.searchParams.get('scope'), hostedUniversity ? 'campus.read' : 'campus.identity');
     pkce = authorize.searchParams.get('code_challenge')!;
     const callback = new URL(authorize.searchParams.get('redirect_uri')!);
@@ -309,4 +318,80 @@ test('local login carries browser User-Agent into the upload and the account-bou
   assert.equal(f.received[0].userAgent, 'Verified browser UA');
   assert.equal(f.received[0].userId, undefined, 'relay must establish the student independently');
   assert.equal(local.userId, '_42_1'); assert.equal(local.userAgent, 'Verified browser UA');
+});
+
+test('hosted authorization preserves the existing local enrollment only for the verified account and university',async t=>{
+  for(const scenario of ['same','renewal','other-account','other-university','logout','new-consent']){
+    const f=await relay(t,201,'upc-pe');
+    const upload={accountId:scenario==='other-account'?'google:other':'google:test',universityId:scenario==='other-university'?'upn-pe':'upc-pe',
+      localExecution:true as const,expiresAt:Date.now()+60_000,authorizedAt:Date.now()-60_000,nextAttemptAt:Date.now()+30_000};
+    f.store.save({redirectUrl:'http://127.0.0.1:1/callback',client:{client_id:'old-client'},tokens:{access_token:'old-token',token_type:'Bearer'},sessionUpload:upload});
+    await loginHosted({...f,openBrowser:async url=>{
+      if(scenario==='renewal')f.store.save({...f.store.load()!,sessionUpload:{...upload,expiresAt:upload.expiresAt+60_000}});
+      if(scenario==='logout')f.store.clear();
+      if(scenario==='new-consent')f.store.save({...f.store.load()!,sessionUpload:{...upload,authorizedAt:upload.authorizedAt+1}});
+      await f.openBrowser(url);
+    }});
+    assert.equal(f.store.load()?.tokens?.scope,'campus.read');
+    if(scenario==='same'||scenario==='renewal')assert.deepEqual(f.store.load()?.sessionUpload,scenario==='renewal'?{...upload,expiresAt:upload.expiresAt+60_000}:upload);
+    else assert.equal(f.store.load()?.sessionUpload,undefined,scenario);
+    assert.equal(f.received.length,0);
+  }
+});
+
+test('an unavailable identity check leaves the prior local and hosted authorization intact',async t=>{
+  const f=await relay(t,201,'upc-pe',undefined,undefined,503);
+  const original={redirectUrl:'http://127.0.0.1:1/callback',client:{client_id:'old-client'},tokens:{access_token:'old-token',token_type:'Bearer'},
+    sessionUpload:{accountId:'google:test',universityId:'upc-pe',localExecution:true as const,expiresAt:Date.now()+60_000,authorizedAt:Date.now()-60_000}};
+  f.store.save(original);
+  await assert.rejects(loginHosted({...f}),/verificar/);
+  assert.deepEqual(f.store.load(),original);
+});
+
+test('UPB stores the promoted account, verified Moodle ID and isolated cookie without touching Blackboard', async t => {
+  universityLookup = true;
+  unlistedExtra = [{ code: 'upb-bo', provider: 'moodle', origin: 'https://www.upbvirtual.net', sitePath: '/upbvirtual/',
+    login: { kind: 'browser' }, sessionCookieDomains: ['www.upbvirtual.net'], local: true, hosted: false }];
+  t.after(() => { universityLookup = false; unlistedExtra = []; });
+  const f = await relay(t, 201, undefined, undefined, 'upb-bo');
+  const moodle = { ...cookie('www.upbvirtual.net'), name: 'MoodleSession', value: 'testCookie', path: '/upbvirtual/' };
+  await loginLocally({ ...f, consent: true, localExecution: true, universityId: 'upb-bo',
+    confirmMoodle: async connection => { assert.equal(connection.sitePath, '/upbvirtual/'); },
+    capture: async () => ({ cookies: [moodle, cookie()], expiresAt: Date.now() + 60_000 }),
+    saveLocal: () => assert.fail('Blackboard storage should never receive a Moodle cookie') });
+  assert.equal(f.received.length, 1);
+  assert.deepEqual(f.received[0].cookies, [moodle]);
+  assert.equal(f.received[0].userId, undefined);
+  const upload = f.store.load()?.sessionUpload;
+  assert.equal(upload?.accountId, 'google:test');
+  assert.deepEqual(f.lookups, ['/v1/universities/upb-bo']);
+  assert.deepEqual(upload?.moodle, { userId: '21', cookie: moodle,
+    connection: { id: 'upb-bo', origin: 'https://www.upbvirtual.net', sitePath: '/upbvirtual/', loginKind: 'moodle' } });
+  assert.equal(fs.statSync(f.store.file).mode & 0o777, 0o600);
+  f.store.clear();
+  assert.equal(f.store.load(), undefined);
+});
+
+test('URL login submits only a public address and country after OAuth and uses the resulting unlisted code', async t => {
+  const origin = 'https://aula.otra.edu';
+  universityLookup = true;
+  unlistedExtra = [{ code: 'otra-ec', provider: 'moodle', origin, sitePath: '/virtual/',
+    login: { kind: 'browser' }, sessionCookieDomains: ['aula.otra.edu'], local: true, hosted: false }];
+  t.after(() => { universityLookup = false; unlistedExtra = []; });
+  const fixture = await relay(t, 201, undefined, undefined, 'otra-ec');
+  const login = origin + '/virtual/login/index.php';
+  for (const options of [{ country: 'EC' }, { universityUrl: login }, { universityUrl: login, country: 'EC', universityId: 'upn-pe' },
+    { universityUrl: 'https://localhost/login/index.php', country: 'EC' }, { universityUrl: origin + '/private', country: 'EC' }]) {
+    await assert.rejects(loginLocally({ ...fixture, ...options }));
+  }
+  assert.deepEqual(fixture.proposals, []);
+  let confirmed = false;
+  await assert.rejects(loginLocally({ ...fixture, localExecution: true, country: 'ec', universityUrl: login + '?secret=discard#discard',
+    confirmMoodle: async connection => { assert.equal(connection.origin, origin); confirmed = true; },
+    confirm: async () => false, capture: async () => assert.fail('capture after declined consent') }), /cancelado/);
+  assert.ok(confirmed);
+  assert.deepEqual(fixture.proposals, [{ url: login, country: 'EC' }]);
+  assert.deepEqual(fixture.lookups, ['/v1/universities/otra-ec']);
+  assert.deepEqual(fixture.received, []);
+  assert.equal(fixture.store.load()?.sessionUpload, undefined);
 });

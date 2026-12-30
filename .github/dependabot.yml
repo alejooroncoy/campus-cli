@@ -4,6 +4,12 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Sus versiones mayores exigen un Node posterior al 22.13 que promete la CLI.
+    ignore:
+      - dependency-name: undici
+        update-types: ['version-update:semver-major']
+      - dependency-name: inquirer
+        update-types: ['version-update:semver-major']
     groups:
       npm-security-and-maintenance:
         patterns: ['*']
@@ -12,6 +18,22 @@ updates:
     directory: /site
     schedule:
       interval: weekly
+    ignore:
+      # Los saltos mayores se revisan a mano.
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+      # Con la imagen de CI de Playwright 1.66, npm test no encuentra python3.
+      - dependency-name: playwright
+        versions: ['1.66.x']
+      # PostHog se mueve en bloque y el visor de PDF no tiene pruebas: se actualizan a mano.
+      - dependency-name: '@posthog/*'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
+      - dependency-name: 'posthog-js'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
+      - dependency-name: 'posthog-js-lite'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
+      - dependency-name: 'pdfjs-dist'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
     groups:
       site-security-and-maintenance:
         patterns: ['*']

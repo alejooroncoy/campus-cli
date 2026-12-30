@@ -59,7 +59,18 @@ try{for(const engine of [chromium,webkit]){
    await page.locator('[data-course-input]').fill('Curso escrito sin seleccionar una sugerencia');
    await page.locator('[data-review-term]').fill('2026-2');
    await page.waitForTimeout(250);assert.equal(await page.locator('[data-course-list]').isVisible(),false);
-   await page.locator('[data-review-submit]').click();await page.locator('[data-review-done]').waitFor();
+   // The account still needs to confirm the catalog university even for an existing professor.
+   const sessionRoute=/\/api\/app\/session\/?$/;
+   await page.route(sessionRoute,r=>r.fulfill({json:{authenticated:true,universityConfirmed:false}}));
+   await page.locator('[data-review-submit]').click();
+   await page.locator('[data-university-panel]').waitFor({timeout:3000});
+   assert.equal(fixture.state.submissions.length,0);
+   await page.unroute(sessionRoute);
+   await page.route(/\/api\/app\/university\/?$/,r=>{
+     assert.deepEqual(r.request().postDataJSON(),{universityId:1});
+     return r.fulfill({json:{university:{id:1,name:'Universidad Peruana de Ciencias Aplicadas'}}});
+   },{times:1});
+   await page.locator('[data-university-confirm]').click();await page.locator('[data-review-done]').waitFor();
    assert.equal(fixture.state.authStarts,1);assert.equal(fixture.state.submissions.length,1);
    const submitted=fixture.state.submissions[0];assert.equal(submitted.professorId,7);assert.equal(submitted.term,'2026-2');assert.equal(submitted.courseName,'Curso escrito sin seleccionar una sugerencia');
    assert.deepEqual(submitted.raffle,{rulesVersion:'2026-12-07.3',experienceConfirmed:true,eligibilityConfirmed:true});

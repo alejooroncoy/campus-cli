@@ -44,7 +44,10 @@ function initReviewLink() {
   const explicitRaffleEntry = new URLSearchParams(location.search).get('raffle')==='resenas-2026';
   const raffleEntry = explicitRaffleEntry;
   const searchEntry = readReviewSearchEntry(location.search);
-  const initialUniversity=professorUniversity(searchEntry?.university);
+  // Dentro de la app puede llegar cualquier universidad por nombre, no solo las del catálogo público.
+  const entry=new URLSearchParams(location.search);
+  const named={name:(entry.get('uni')??'').trim(),...(Number(entry.get('uni_id'))>0?{id:Number(entry.get('uni_id'))}:{})};
+  const initialUniversity=professorUniversity(searchEntry?.university)??(validReviewUniversityChoice(named)?named:null);
   const state: Draft = { professor: null, newProfessor: null, university: initialUniversity?'__other__':null, otherUniversity:initialUniversity, course: null, text: '', rating: '', courseQuery:'',term:'',raffleEntry,raffleRulesVersion:null,pendingSubmit: false, savedAt: 0 };
   let sending = false, started = false, authenticated = false;
   let reviewOwner: string | undefined;
@@ -367,24 +370,37 @@ function initReviewLink() {
   }
   function busy(on: boolean, button = submit) { sending = on; button.toggleAttribute('disabled', on); button.setAttribute('aria-busy', String(on)); }
 
-  async function ensureOtherUniversity():Promise<boolean>{
-    const choice=state.otherUniversity!;
+  async function ensureReviewUniversity():Promise<boolean>{
+    const selected=state.otherUniversity!;
+    let choice=selected;
     const response=await fetch('/api/app/session/',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(8000)});
     if(!response.ok)throw Error('No pudimos comprobar tu cuenta. Inténtalo de nuevo.');
     const profile=await response.json();
     if(!profile.authenticated){saveDraft();showAuth('Tu sesión terminó. Tu borrador está guardado. Vuelve a entrar para revisarlo y enviarlo.');return false;}
-    if(profile.universityConfirmed&&reviewUniversityMatches(choice,profile.university))return true;
+    // Los enlaces y borradores antiguos traen el nombre sin ID. Para un profe del catálogo
+    // confirmar por nombre crearía una universidad manual y el servidor rechazaría la reseña.
+    if(state.otherUniversity!==selected)return false;
+    if(profile.universityConfirmed && reviewUniversityMatches(choice,profile.university)
+      && (!state.professor || profile.university?.id))return true;
+    if(state.professor && !choice.id){
+      universityChoices??=(await getJSON('/api/app/universities/')).universities.filter(validReviewUniversityChoice);
+      const registered=universityChoices?.find(u=>u.id&&reviewUniversityMatches(choice,u));
+      if(!registered){showError('No encontramos esa universidad en el catálogo. Vuelve a elegirla antes de enviar tu reseña.');return false;}
+      choice=registered;
+    }
+    if(state.otherUniversity!==selected)return false;
     saveDraft();
     const mismatch=profile.universityConfirmed&&profile.university?.name;
     $('[data-university-text]').textContent=mismatch?`Tu cuenta dice ${profile.university.shortName??profile.university.name}. Este profe es de ${choice.name}.`:`¿Estudias en ${choice.name}?`;
     $('[data-university-note]').hidden=!mismatch;
     const button=$<HTMLButtonElement>('[data-university-confirm]');button.textContent=mismatch?`Cambiar a ${choice.name} y seguir`:`Sí, estudio en ${choice.name}`;
     button.onclick=async()=>{
-      if(sending)return;busy(true,button);clearError();
+      if(sending||state.otherUniversity!==selected)return;busy(true,button);clearError();
       try{
         const result=await fetch('/api/app/university/',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(choice.id?{universityId:choice.id}:{universityName:choice.name}),signal:AbortSignal.timeout(10000)});
         const body=await result.json().catch(()=>({}));
         if(!result.ok||!validReviewUniversityChoice(body.university)){showError(body.error??'No pudimos confirmar tu universidad. Inténtalo de nuevo.');return;}
+        if(state.otherUniversity!==selected)return;
         state.otherUniversity=body.university;renderOtherUniversity();saveDraft();showUniversityPanel(false);
       }catch{showError('No pudimos confirmar tu universidad. Revisa tu conexión.');return;}
       finally{busy(false,button);}
@@ -432,7 +448,7 @@ function initReviewLink() {
         if(!campaign?.active||!campaign.rounds.some(r=>r.accepting)){saveDraft();showError('El sorteo no está abierto. Desmarca la casilla si quieres enviar solo tu reseña.');return;}
         if(state.raffleRulesVersion!==campaign.rulesVersion){saveDraft();showError('Las bases cambiaron. Desmarca y vuelve a marcar la casilla después de leerlas.');return;}
       }
-      if(state.newProfessor&&state.university==='__other__'&&!await ensureOtherUniversity())return;
+      if(!await ensureReviewUniversity())return;
       const response = await fetch('/api/app/profes/reviews/', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
         body: JSON.stringify(payload()), signal: AbortSignal.timeout(15000) });
       const body = await response.json().catch(() => ({}));

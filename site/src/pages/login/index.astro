@@ -1,0 +1,159 @@
+---
+import Base from '../../layouts/Base.astro';
+
+/** Entrada para quien ya tiene cuenta. Las cuentas nuevas se crean en /empezar/, que es el alta completa. */
+---
+<Base title="Inicia sesión | Campus" description="Entra a tu cuenta Campus con Google."
+  canonical="https://campuscli.com/login/" robots="noindex,follow" bare>
+  <div class="lg-left">
+  <header class="lg-top">
+    <a href="/" aria-label="Campus, inicio"><img src="/assets/campus-logo.webp" width="34" height="34" alt="" /><span>Campus</span></a>
+  </header>
+  <main id="inicio" class="lg">
+    <h1>Entra a tu Campus</h1>
+    <p class="lg-lead">Entra o crea tu cuenta con Google.</p>
+    <p class="lg-error" role="alert" data-login-error hidden>No pudimos iniciar tu sesión. Inténtalo otra vez.</p>
+    <a class="lg-google" href="/api/app/auth/start/?return=%2Fapp%2F" data-login-google>
+      <span class="lg-g"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.6z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.4 0 20.1 0 24s1 7.6 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.5 42.6 14.6 48 24 48z"/></svg></span>
+      Continuar con Google
+    </a>
+    <p class="lg-new" data-login-new>¿No tienes cuenta? <a href="/empezar/">Probar un mes gratis</a></p>
+    <p class="lg-legal">Al continuar aceptas los <a href="/terminos/">términos</a> y la <a href="/privacidad/">política de privacidad</a>.</p>
+  </main>
+  </div>
+  <aside class="lg-art" aria-hidden="true">
+    <p class="lg-claim">Qué bueno<br />verte de nuevo.</p>
+    <ul class="lg-ais">
+      <li data-ai><span><img src="/assets/openai-mark.svg" alt="" width="34" height="34" /></span>ChatGPT</li>
+      <li data-ai><span><img src="/assets/claude-mark.svg" alt="" width="34" height="34" /></span>Claude</li>
+      <li data-ai><span><img src="/assets/gemini-mark.png" alt="" width="34" height="34" /></span>Gemini</li>
+    </ul>
+    <p class="lg-hint"><span class="lg-keys">Muévelo con ← → y salta con espacio</span></p>
+    <div class="lg-buddy" data-buddy>
+      <i class="lg-shadow"></i>
+      <img src="/assets/campu/campito-3d.webp" alt="" width="640" height="640" />
+    </div>
+  </aside>
+</Base>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  // Solo rutas propias; el servidor vuelve a validar el destino. Se resuelve como lo haría el navegador, porque
+  // descarta tabuladores y saltos de línea: «/\t/otro.sitio» también sale del dominio.
+  const wanted = new URL(params.get('return') || '/app/', location.origin);
+  const own = wanted.origin === location.origin && !wanted.pathname.startsWith('//');
+  const back = own ? wanted.pathname + wanted.search + wanted.hash : '/app/';
+  document.querySelector<HTMLAnchorElement>('[data-login-google]')!.href = `/api/app/auth/start/?return=${encodeURIComponent(back)}`;
+  // Quien venía a algo concreto (pagar, una reseña, una clase) no se va a otra página: Google también crea la cuenta.
+  if (back !== '/app/') document.querySelector<HTMLElement>('[data-login-new]')!.hidden = true;
+  if (params.get('error')) document.querySelector<HTMLElement>('[data-login-error]')!.hidden = false;
+  // Campito y las IA en 3D (three.js). Se cargan aparte; si no hay WebGL queda lo estático.
+  const panel = document.querySelector<HTMLElement>('.lg-art')!;
+  const campito = import('../../scripts/campito-3d')
+    .then(({ mountCampito }) => mountCampito(panel))
+    .catch(() => null);
+  // Las IA se iluminan una por una y Campito las mira.
+  const ais = [...panel.querySelectorAll<HTMLElement>('[data-ai]')];
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let turn = 0;
+    setInterval(() => {
+      const index = turn;
+      campito.then((scene) => {
+        if (scene) scene.light(index);
+        else ais.forEach((ai, i) => ai.classList.toggle('seen', i === index));
+      });
+      turn = (turn + 1) % ais.length;
+    }, 1800);
+  }
+  // Se alegra cuando vas a entrar.
+  const google = document.querySelector('[data-login-google]')!;
+  for (const [type, value] of [['pointerenter', true], ['pointerleave', false], ['focus', true], ['blur', false]] as const) {
+    google.addEventListener(type, () => campito.then((scene) => scene?.happy(value)));
+  }
+  // Con la sesión abierta no se vuelve a pedir Google. Si la comprobación falla, queda el botón.
+  fetch('/api/app/session/', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(8000) })
+    .then(response => response.ok ? response.json() : null)
+    .then(session => { if (session?.authenticated) location.replace(back); })
+    .catch(() => {});
+</script>
+
+<style is:global>
+  @font-face { font-family: "Campus Sans"; src: url("/assets/fonts/GoogleSansFlex-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Campus Sans"; src: url("/assets/fonts/GoogleSansFlex-SemiBold.woff2") format("woff2"); font-weight: 600 700; font-display: swap; }
+  /* Los mismos colores y botones de la portada (campito-home.css). */
+  :root { --canvas: #f4f8f8; --paper: #fff; --ink: #102a3a; --soft: #2b4a5c; --muted: #506d7f; --line: #d4e1e6; --sky: #17b6e7; --sky-deep: #0a7fb0; --sky-pale: #e2f6fb; color-scheme: light; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); background: var(--canvas); color: var(--ink); font: 400 16px/1.55 "Campus Sans", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .lg-left { display: flex; flex-direction: column; min-width: 0; }
+  #campus-content { position: absolute; }
+  /* En el celular Campito va arriba: cabecera, su saludo y después el formulario. */
+  body { align-content: start; }
+  @media (max-width: 899px) {
+    .lg-left { display: contents; }
+    .lg-top { order: 1; }
+    body .lg-art { order: 2; height: clamp(250px, 36vh, 310px); background: none; }
+    .lg-buddy .lg-shadow { opacity: .16; }
+    .lg { order: 3; margin: 0 auto; padding-top: 4px; }
+  }
+  .lg-art { position: relative; margin: 0 12px 12px; overflow: hidden; border-radius: 24px; color: #fff; background: radial-gradient(75% 55% at 50% 100%, #17658a 0%, #0c1e2b 75%); }
+  @media (min-width: 900px) {
+    /* La plantilla añade un ancla vacía al final del body; sin fijar la fila ocuparía una celda. */
+    body { grid-template-columns: minmax(440px, 1fr) 1.15fr; grid-template-rows: minmax(100dvh, auto); }
+    .lg-left { grid-area: 1 / 1; }
+    .lg-art { grid-area: 1 / 2; margin: 12px; padding: clamp(28px, 4vw, 56px); }
+  }
+  .site-skip-link { position: absolute; left: -999px; top: 0; z-index: 40; padding: 12px 16px; background: var(--paper); color: var(--ink); }
+  .site-skip-link:focus { left: 8px; top: 8px; }
+  .lg-top { padding: 16px max(20px, 4vw); }
+  .lg-top a { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: inherit; font-weight: 700; font-size: 21px; letter-spacing: -.02em; text-decoration: none; }
+  .lg-top img { border-radius: 8px; }
+  .lg { width: min(100%, 440px); margin: auto; padding: 8px 20px 24px; text-align: center; }
+  .lg-claim { display: none; margin: 0; font-weight: 400; font-size: clamp(32px, 3.6vw, 52px); line-height: 1.1; letter-spacing: -.03em; }
+  .lg-ais { position: absolute; z-index: 1; top: 30px; left: 0; right: 0; display: flex; justify-content: center; gap: clamp(36px, 7vw, 120px); margin: 0; padding: 0; list-style: none; }
+  .lg-ais li { display: grid; justify-items: center; gap: 10px; color: #cfe6f2; font-size: 14px; transition: transform .35s cubic-bezier(.16, 1, .3, 1); }
+  .lg-ais li:nth-child(2) { margin-top: -14px; }
+  .lg-ais li.seen { transform: translateY(-8px); color: #fff; }
+  .lg-ais span { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 8px #ffffff12; transition: box-shadow .35s; }
+  .lg-ais li.seen span { box-shadow: 0 0 0 10px #17b6e74d, 0 0 34px #17b6e7; }
+  /* Campito 3D, al pie del panel. */
+  .lg-buddy { position: absolute; left: 50%; bottom: 4%; width: min(220px, 27vh); aspect-ratio: 1; translate: -50% 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .lg-buddy img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* La escena 3D ocupa todo el panel. Los elementos de abajo quedan solo para marcar el sitio. */
+  .lg-scene { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; touch-action: pan-y; }
+  /* En el celular solo saluda Campito: sin IA, sin avisos y sin nada que agarrar. */
+  @media (max-width: 899px) { .lg-ais, .lg-art[data-ready] .lg-hint { display: none; } .lg-scene { pointer-events: none; } }
+  .lg-art[data-ready] .lg-ais { visibility: hidden; }
+  .lg-claim { position: relative; z-index: 3; pointer-events: none; }
+  .lg-hint { display: none; position: absolute; z-index: 3; left: 0; right: 0; top: 36%; margin: 0; text-align: center; font-size: 13px; color: #8fb6c9; pointer-events: none; }
+  .lg-art[data-ready] .lg-hint { display: block; }
+  .lg-keys { display: none; }
+  @media (min-width: 900px) and (hover: hover) { .lg-keys { display: inline; } .lg-hint { top: auto; bottom: 8px; } }
+  .lg-say { position: absolute; z-index: 4; margin: 0; width: max-content; max-width: min(260px, calc(100% - 16px)); padding: 9px 15px; translate: -50% 0; border-radius: 18px; text-align: center; line-height: 1.3; background: var(--paper); color: var(--ink); font-weight: 700; font-size: 16px; box-shadow: 0 10px 22px -10px #102a3a66, 0 0 0 1px var(--line); pointer-events: none; opacity: 0; scale: .5; transform-origin: 50% 100%; transition: opacity .2s, scale .35s cubic-bezier(.34, 1.56, .64, 1); }
+  .lg-say.on { opacity: 1; scale: 1; }
+  .lg-say::after { content: ""; position: absolute; left: calc(50% - 6px); bottom: -5px; width: 12px; height: 12px; background: var(--paper); rotate: 45deg; }
+  .lg-shadow { position: absolute; left: 27%; width: 46%; bottom: 1%; height: 7%; border-radius: 50%; background: #000; opacity: .35; filter: blur(8px); }
+  @media (min-width: 900px) {
+    .lg-claim { display: block; }
+    .lg-ais { top: auto; bottom: calc(4% + min(400px, 46vh) * 1.18 - 50px); }
+    .lg-ais span { width: 68px; height: 68px; }
+    .lg-ais li:nth-child(2) { margin-top: -18px; }
+    .lg-buddy { width: min(400px, 46vh); bottom: 4%; }
+  }
+  .lg h1 { margin: 4px 0 0; font-size: clamp(28px, 7vw, 36px); line-height: 1.1; font-weight: 600; letter-spacing: -.03em; }
+  .lg-lead { margin: 8px 0 24px; color: var(--muted); font-size: 17px; }
+  .lg-error { margin: 0 0 16px; color: #a52a1f; font-weight: 600; }
+  .lg-google { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 58px; border-radius: 16px; background: var(--ink); color: #fff; font-weight: 600; font-size: 19px; text-decoration: none; box-shadow: 0 14px 28px -14px #102a3ab3; transition: transform .2s, background .2s; }
+  .lg-google:hover { background: #173b52; transform: translateY(-2px); }
+  .lg-g { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #fff; }
+  .lg a:focus-visible, .lg-top a:focus-visible, .whatsapp-support:focus-visible { outline: 3px solid var(--sky-deep); outline-offset: 3px; }
+  .lg-new { margin: 18px 0 0; color: var(--soft); }
+  .lg-new a { color: var(--ink); font-weight: 600; text-underline-offset: 4px; }
+  .lg-legal { margin: 20px 0 0; font-size: 13px; color: var(--muted); }
+  .lg-legal a { color: inherit; }
+  /* En el celular va arriba, en la línea del logo. */
+  .whatsapp-support { position: absolute; z-index: 25; right: 16px; top: 16px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #087f5b; color: #fff; box-shadow: 0 4px 18px #102a3a26; }
+  @media (min-width: 900px) { .whatsapp-support { position: fixed; left: 16px; right: auto; top: auto; bottom: 16px; } }
+  .whatsapp-support svg { width: 26px; height: 26px; }
+  .whatsapp-support > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>

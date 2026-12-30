@@ -37,7 +37,7 @@ export function mountBlackboardOnboarding(): void {
   };
   const run = async () => {
     const id = ++runId;
-    render('searching', 'Buscando tu Blackboard…', 'Revisamos tu aula virtual y cómo inicias sesión.', 1);
+    render('searching', 'Buscando tu aula virtual…', 'Revisamos tu aula virtual y cómo inicias sesión.', 1);
     const sessionPromise = getCampusSession(true).catch(() => null);
     try {
       const relay = import.meta.env.PUBLIC_CAMPUS_RELAY_ORIGIN || 'https://mcp.campuscli.com';
@@ -46,11 +46,22 @@ export function mountBlackboardOnboarding(): void {
         body: JSON.stringify({url: origin}), signal: AbortSignal.timeout(60_000),
       });
       const result = await response.json();
-      if (!response.ok) throw new OnboardingError(typeof result.error === 'string' ? result.error : 'No pudimos abrir tu Blackboard. Revisa el link e inténtalo otra vez.');
+      if (!response.ok) throw new OnboardingError(typeof result.error === 'string' ? result.error : 'No pudimos abrir tu aula virtual. Revisa el link e inténtalo otra vez.');
       const canonical = typeof result.origin === 'string' ? blackboardEntryOrigin(result.origin) : null;
-      if (result.status !== 'found' || !canonical) throw new OnboardingError('No pudimos confirmar ese Blackboard. Inténtalo otra vez.');
+      if (result.status !== 'found' || !canonical) throw new OnboardingError('No pudimos confirmar esa aula virtual. Inténtalo otra vez.');
       if (id !== runId || !root.isConnected) return;
-      origin = canonical;
+      const moodle = result.provider === 'moodle';
+      if (moodle) {
+        const path = result.sitePath;
+        if (typeof path !== 'string' || !/^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(path) || path.length > 256
+          || canonical !== new URL(origin!).origin) throw new OnboardingError('La dirección de Moodle no coincide con tu enlace.');
+        origin = canonical + path + 'login/index.php';
+        if (blackboardEntryOrigin(origin) !== origin) throw new OnboardingError('Dirección de Moodle no válida.');
+        domain.textContent = new URL(origin).host + path;
+        note.textContent = 'Confirma el enlace de Moodle y busca el país de tu institución. Inicia sesión en la ventana de tu universidad.';
+      } else {
+        origin = canonical;
+      }
       rememberBlackboardEntry(origin);
       document.cookie = blackboardEntryCookie(origin, location.hostname, location.protocol === 'https:');
       const session = await sessionPromise;
@@ -60,12 +71,12 @@ export function mountBlackboardOnboarding(): void {
         const checked = await fetch('/api/app/blackboard/connection/', {credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(20_000)});
         const connection = await checked.json();
         if (id !== runId || !root.isConnected) return;
-        if (!checked.ok || connection.status === 'unavailable') throw new OnboardingError('Encontramos tu Blackboard, pero no pudimos comprobar tu conexión. Vuelve a intentarlo.');
+        if (!checked.ok || connection.status === 'unavailable') throw new OnboardingError('No pudimos comprobar tu conexión. Vuelve a intentarlo.');
         if (connection.status === 'connected') {
           const connectedOrigin = typeof connection.origin === 'string' ? blackboardEntryOrigin(connection.origin) : null;
           if (!connectedOrigin) throw new OnboardingError('Tu cuenta tiene una conexión, pero no pudimos confirmar su universidad. Vuelve a comprobarla.');
-          if (connectedOrigin !== origin) {
-            render('conflict', 'Tu cuenta tiene otro Blackboard.', `Ya está conectada a ${new URL(connectedOrigin).hostname}. Revisa esa conexión antes de cambiar de universidad.`, 2);
+          if (connectedOrigin !== canonical) {
+            render('conflict', moodle ? 'Tu cuenta tiene otra aula virtual.' : 'Tu cuenta tiene otro Blackboard.', `Ya está conectada a ${new URL(connectedOrigin).hostname}. Revisa esa conexión antes de cambiar de universidad.`, 2);
             accountLabel.textContent = 'Revisar mi cuenta'; account.href = '/app/perfil/'; account.hidden = false;
             return;
           }
@@ -75,7 +86,7 @@ export function mountBlackboardOnboarding(): void {
         }
         if (!['connection_required', 'login_required'].includes(connection.status)) throw new OnboardingError('No pudimos comprobar tu conexión. Inténtalo otra vez.');
       }
-      render('found', 'Encontramos tu Blackboard.', session?.authenticated ? 'Ahora conecta tu universidad con su acceso oficial.' : 'Crea tu cuenta gratis para guardar la conexión y continuar.', 2);
+      render('found', moodle ? 'Encontramos tu Moodle.' : 'Encontramos tu Blackboard.', session?.authenticated ? 'Ahora conecta tu universidad con su acceso oficial.' : 'Crea tu cuenta gratis para guardar la conexión y continuar.', 2);
       account.href = '/api/app/auth/start/?connect=blackboard&return=%2Fapp%2Fcopilot%2F';
       accountLabel.textContent = session?.authenticated ? 'Conectar mi universidad' : 'Crear mi cuenta gratis';
       account.hidden = false;
@@ -83,7 +94,7 @@ export function mountBlackboardOnboarding(): void {
       note.hidden = false;
     } catch (error) {
       if (id !== runId || !root.isConnected) return;
-      render('error', 'No pudimos revisar ese Blackboard.', error instanceof OnboardingError ? error.message : 'No pudimos abrir tu aula virtual. Revisa tu conexión e inténtalo otra vez.', 1);
+      render('error', 'No pudimos revisar esa aula virtual.', error instanceof OnboardingError ? error.message : 'No pudimos abrir tu aula virtual. Revisa tu conexión e inténtalo otra vez.', 1);
       retry.hidden = false;
     }
   };
@@ -91,7 +102,7 @@ export function mountBlackboardOnboarding(): void {
   root.querySelector('[data-onboarding-change]')?.addEventListener('click', () => { forgetBlackboardEntry(); });
   choose.addEventListener('click', () => {
     ++runId; forgetBlackboardEntry(); root.hidden = true; guide.hidden = false;
-    const heading = guide.querySelector<HTMLElement>('.connector-intro h2');
+    const heading = guide.querySelector<HTMLElement>('#connector-options-title');
     heading?.setAttribute('tabindex', '-1'); heading?.focus();
     heading?.scrollIntoView({block: 'start', behavior: 'auto'});
   });

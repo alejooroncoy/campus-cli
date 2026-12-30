@@ -16,11 +16,12 @@ import { htmlToMarkdown } from "../lib/html-to-markdown";
  */
 export const GET: APIRoute = () => {
   const markdown = [
-    "# Campus UPC: profesores, notas y Blackboard con IA",
+    "# Campito: tu universidad, dentro de tu IA",
     "",
-    "> Campus para UPC: Campus Free (gratis) y Campus Plus. CLI gratis en tu PC con cuenta Campus. Campus Plus: S/10 al mes para los primeros 25 fundadores; S/15 después, con 10 consultas hospedadas de prueba.",
+    "> Conecta tu universidad con ChatGPT, Claude o Gemini. Un mes gratis desde que conectas tu universidad; después S/15 al mes en Perú o US$5 al mes en otros países, sin renovación automática.",
     "",
     "Fuente: https://campuscli.com/",
+    "Guía para conectar Moodle (beta pública) o Blackboard sin instalar nada en ChatGPT, Claude o Gemini https://campuscli.com/conectar/",
     "Blackboard UPC: https://campuscli.com/blackboard-upc/",
     "Campus CLI: https://campuscli.com/campus-cli/",
     "Opiniones de profesores: https://campuscli.com/profes/",

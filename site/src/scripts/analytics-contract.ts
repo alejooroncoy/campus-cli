@@ -3,6 +3,7 @@ import { PROFESSOR_UNIVERSITY_SLUGS } from '../lib/professor-universities.mjs';
 // Explicit event/property contracts: never export text, URLs with parameters,
 // academic content, file names, email, OAuth codes or receipts.
 export const events = new Set([
+  'campus_meta_webview_exit_error', 'campus_meta_webview_bridge_error', 'campus_browser_extension_error',
   'campus_proactive_notice_opened','campus_proactive_context_copied','campus_proactive_preferences_saved','campus_proactive_deleted',
   'campus_calendar_feed_created','campus_calendar_feed_opened','campus_calendar_feed_reset','campus_calendar_feed_removed',
   // Compartir los apuntes de una clase de Campito: crear el enlace, mandarlo (cómo, nunca a quién) y desactivarlo.
@@ -20,7 +21,10 @@ export const events = new Set([
   'campus_plus_promo_viewed','campus_plus_promo_dismissed',
   'campus_agent_response_received','campus_agent_activity','campus_agent_interrupted',
   'campus_memory_viewed', 'campus_plus_checkout_viewed', 'campus_plus_receipt_selected', 'campus_plus_submit_started', 'campus_plus_status_viewed', 'campus_plus_payment_copied',
-  'campus_page_viewed', 'campus_section_viewed', 'campus_cta_viewed', 'campus_cta_clicked',
+  'campus_page_viewed', 'campus_section_viewed', 'campus_cta_viewed', 'campus_cta_clicked', 'campus_verano_demo_clicked',
+  'campus_verano_search_used',
+  // Horario de verano: agregar una sección, abrir el horario y tocar guardar (nunca el curso ni el NRC).
+  'campus_verano_section_added', 'campus_verano_schedule_opened', 'campus_verano_schedule_save_clicked',
   'campus_tool_started', 'campus_tool_completed', 'campus_tool_result_invalid', 'campus_tool_copied',
   'campus_review_form_started', 'campus_review_previewed', 'campus_review_received', 'campus_review_failed',
   'campus_details_opened', 'campus_university_step_viewed', 'campus_university_selected',
@@ -38,7 +42,10 @@ export const events = new Set([
 // exposición ($feature_flag_called) y como propiedad $feature/<flag> de los eventos.
 export const experiments: Record<string, readonly string[]> = {
   'campito-hero-angle': ['control', 'ponte-al-dia', 'trabajo'],
-  'verano-banner-gancho': ['control', 'materiales', 'entregas'],
+  'verano-banner-beneficio-plus': ['control', 'test'],
+  'verano-boton-beneficio-plus': ['control', 'test'],
+  'verano-boton-plus-estandar': ['control', 'test'],
+  'verano-demo-ia': ['control', 'test'],
   // Muro del asistente sin cuenta: el actual contra uno que enseña una respuesta de ejemplo antes de pedir la cuenta.
   'guest-wall-preview': ['control', 'preview'],
 };
@@ -56,6 +63,7 @@ const routePages = new Map<string, string>(Object.entries({
   '/upc-compra-ucal/': 'ucal',
   '/ucal/avisos/': 'ucal_announcements',
   '/campito/': 'campito',
+  '/empezar/': 'start',
   '/sorteos/': 'review_raffle',
   '/sorteos/bases/': 'review_raffle',
   '/app/': 'app',
@@ -65,6 +73,7 @@ const routePages = new Map<string, string>(Object.entries({
   '/app/copilot/': 'connect',
   '/app/perfil/': 'profile',
   '/app/plus/': 'plus',
+  '/app/bienvenida/': 'welcome',
   '/app/turnitin/': 'turnitin_app',
   '/app/biblioteca/': 'library_app',
   '/app/resenas/': 'campus_reviews',
@@ -80,6 +89,16 @@ const routePages = new Map<string, string>(Object.entries({
   '/clase/:token/': 'shared_class',
   '/herramientas/': 'tools',
   '/herramientas/promedio-ponderado/': 'tool_average',
+  '/herramientas/promedio-ponderado/utp/': 'tool_average',
+  '/herramientas/promedio-ponderado/upn/': 'tool_average',
+  '/herramientas/promedio-ponderado/cientifica/': 'tool_average',
+  '/herramientas/promedio-ponderado/continental/': 'tool_average',
+  '/herramientas/promedio-ponderado/usil/': 'tool_average',
+  '/herramientas/promedio-ponderado/usmp/': 'tool_average',
+  '/herramientas/promedio-ponderado/upao/': 'tool_average',
+  '/herramientas/promedio-ponderado/unsa/': 'tool_average',
+  '/herramientas/promedio-ponderado/upsjb/': 'tool_average',
+  '/herramientas/promedio-ponderado/unicesar/': 'tool_average',
   '/herramientas/citar-tesis-apa-7/': 'tool_thesis',
   '/herramientas/citar-figura-apa-7/': 'tool_figure',
   '/herramientas/estudiar-pdf/': 'tool_study',
@@ -118,7 +137,8 @@ const categories: Record<string, readonly string[]> = {
   example:['professor_reviews','course_professors','grade_workbook','study_plan','academic_work'],
   guest_sample_arm:['sample','gate'],
   guest_wall_variant:['control','preview','example'],
-  calculation_mode: ['credits', 'percentages'],
+  calculation_mode: ['credits', 'percentages', 'needed'],
+  calculation_scale: ['0-20', '0-5', '1-7', '0-10', '0-100'],
   // Por qué el cálculo no dio resultado: solo la categoría, nunca los valores escritos.
   invalid_reason: ['empty_field', 'grade_range', 'credits_range', 'percent_sum', 'no_rows'],
   tool: ['average', 'thesis', 'figure', 'study', 'courses', 'apa_format', 'apa_rules'],
@@ -137,8 +157,10 @@ const categories: Record<string, readonly string[]> = {
   page: pageLabels,
   target: [...pageLabels.filter(page => page !== 'home' && page !== 'shared_class'),
     'plans', 'features', 'whatsapp', 'auth', 'campito_install', 'google', 'outlook', 'apple', 'copy'],
-  location: ['header', 'hero', 'trial', 'free', 'plus', 'features', 'research', 'onboarding', 'faq', 'closing', 'footer', 'app', 'professor_profile', 'professor_profile_cta', 'tool_result', 'tool_footer', 'review_invite', 'review_gate', 'plus_promo', 'sidebar_plan', 'verano_banner', 'other'],
+  connector_guide: ['direct'],
+  location: ['connector_guide', 'header', 'hero', 'trial', 'free', 'plus', 'features', 'research', 'onboarding', 'faq', 'closing', 'footer', 'app', 'professor_profile', 'professor_profile_cta', 'tool_result', 'tool_footer', 'review_invite', 'review_gate', 'plus_promo', 'sidebar_plan', 'verano_banner', 'welcome', 'other'],
   verano_program: ['pregrado', 'epe'],
+  schedule_source: ['button', 'bar'],
   section: ['plans', 'features', 'assignments', 'in_class', 'exam_review', 'research', 'onboarding', 'faq', 'closing'],
   intent: ['trial', 'free', 'plus', 'connect', 'turnitin', 'signup', 'support', 'navigate', 'ask', 'install'],
   selected_plan: ['trial', 'free', 'plus'], current_plan: ['guest', 'free', 'plus', 'unavailable'],

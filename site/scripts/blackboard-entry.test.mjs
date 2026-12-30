@@ -23,3 +23,11 @@ test('only the public origin is carried to Campus for 30 minutes without grantin
   assert.ok(!blackboardEntryCookie(origin, 'preview.vercel.app', true).includes('Domain='));
   assert.throws(() => blackboardEntryCookie('javascript:alert(1)', 'campuscli.com', true));
 });
+
+test('Moodle login hints retain only the canonical public login path', () => {
+  const url = 'https://www.upbvirtual.net/upbvirtual/login/index.php';
+  const address = blackboardEntryOrigin(url + '?token=discard#private');
+  assert.equal(address, url);
+  assert.ok(!blackboardEntryCookie(address, 'campuscli.com', true).includes('discard'));
+  assert.equal(blackboardEntryOrigin('https://www.upbvirtual.net/upbvirtual/course/view.php?id=7'), 'https://www.upbvirtual.net');
+});

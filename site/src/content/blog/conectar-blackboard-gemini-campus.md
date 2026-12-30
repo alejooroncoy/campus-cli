@@ -4,7 +4,7 @@ seoTitle: "Gemini para UPC: requisitos y conexión con Blackboard"
 ogTitle: "Gemini y Blackboard UPC: comprueba los requisitos de conexión"
 description: "Conecta Blackboard UPC a Gemini con Campus desde Connectors → + Custom en gemini.google.com. Requisitos, pasos actualizados y solución de problemas."
 published: "2026-09-13"
-updated: "2026-11-22"
+updated: "2026-12-20"
 tag: "Tutorial · Gemini"
 section: tutorial
 readingMinutes: 2
@@ -13,7 +13,7 @@ howTo:
   totalTime: "PT5M"
   steps:
     - name: "Abre Connectors en Gemini"
-      text: "En gemini.google.com abre Connectors y pulsa + Custom, arriba a la derecha. Usa una cuenta personal de Google; en nuestras pruebas desde Perú funcionó con Gemini Pro."
+      text: "En gemini.google.com abre Connectors y pulsa + Custom, arriba a la derecha. Comprueba que aparece la opción para añadir una app personalizada."
     - name: "Pega la URL MCP de Campus"
       text: "Escribe https://mcp.campuscli.com/mcp en MCP Server URL. La ruta /mcp al final es obligatoria."
     - name: "Deja vacíos los campos opcionales"
@@ -26,7 +26,7 @@ howTo:
       text: "Abre un chat de Gemini, selecciona @Campus y pregunta qué cursos tienes. Si aparece @Campus Relay, también funciona: no necesitas eliminarlo ni reconectarlo. Si Gemini devuelve tus cursos de Blackboard, la conexión está lista."
 faq:
   - q: "¿Puedo conectar Gemini con Blackboard UPC desde Perú?"
-    a: "La guía oficial de Google todavía menciona mayores de 18 años en Estados Unidos, cuenta personal, historial activado y Gemini en inglés. En nuestras pruebas desde Perú (noviembre de 2026) funcionó con una cuenta personal de Google con Gemini Pro. Si en Connectors no ves el botón + Custom, tu cuenta aún no tiene la función. Las cuentas de la universidad no la tienen."
+    a: "Sí. Hemos conectado Campus a Gemini desde Perú. Para saber si puedes hacerlo con tu cuenta, abre Connectors y busca + Custom."
   - q: "¿Cuál es la URL de Campus para Gemini?"
     a: "La URL correcta es https://mcp.campuscli.com/mcp. Debe incluir https y la ruta /mcp al final."
   - q: "¿Necesito un Client ID y un Client secret?"
@@ -46,7 +46,7 @@ summary:
 ---
 Conecta tu Blackboard UPC a Gemini en 4 pasos. Toma menos de 5 minutos.
 
-> **Lo que necesitas:** una cuenta **personal** de Google con **Gemini Pro** (muchos universitarios ya lo tienen). Si en Connectors ves el botón **+ Custom**, tu cuenta ya puede.
+> **Lo que necesitas:** una cuenta de Google con la opción **+ Custom** en Connectors. Si ves esa opción, puedes agregar Campus.
 
 ## 1. Abre Connectors y pulsa + Custom
 

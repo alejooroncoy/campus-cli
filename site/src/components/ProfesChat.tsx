@@ -7,6 +7,7 @@ import {raffleConsent,raffleReviewComplete,raffleRequirement,type RaffleCampaign
 import AgentFeedback from './AgentFeedback';
 import { consumeConversationHandoff } from '../scripts/account-onboarding';
 import { analyticsHeaders, track } from '../scripts/analytics';
+import { readQuestionReply } from '../scripts/question-stream';
 import { canRetryQuestion, expectedQuestionRedirect, isExpectedQuestionOutcome, questionErrorCode, questionFailure } from '../scripts/question-retry';
 import {universitySetupHref} from "../scripts/university-onboarding";
 import GuestUniversity from './GuestUniversity';
@@ -14,7 +15,6 @@ import { readGuestUniversity, rememberGuestUniversity, refreshGuestUniversity, g
 import {assistantAccountView} from "../scripts/assistant-account";
 import {assistantLoginHref} from "../scripts/assistant-handoff";
 import { createConversationDrafts, restoreConversationDrafts, markGuestDraftHandoff, persistRejectedGuestDraft } from "../scripts/conversation-drafts";
-import { createPortal } from "react-dom";
 import MiupcReconnect from "./MiupcReconnect";
 import ChatMarkdown from "./ChatMarkdown";
 import ChatActivity, { activityLabels, appendActivity } from "./ChatActivity";
@@ -27,6 +27,7 @@ import { assignGuestSampleArm, guestSampleOffered } from "../scripts/guest-sampl
 import { takePrefilledQuestion } from "../scripts/prefilled-question";
 
 import { createConversationCache } from "../scripts/conversation-cache";
+import { HOME_ICONS } from "../lib/home-icons.mjs";
 
 type Access = "checking" | "ready" | "login" | "setup" | "unavailable";
 
@@ -103,13 +104,13 @@ function formatRelativeTime(iso: string): string {
 const getLoginUrl = () => assistantLoginHref(typeof window === 'undefined' ? '/app/asistente/' : window.location.pathname, typeof window === 'undefined' ? '' : window.location.search);
 const upcHintDismissedKey = "campus-profes-upc-hint-dismissed";
 const suggestions = [
-  { id: "professor_reviews", icon: "users", prompt: "¿Qué dicen los estudiantes de Luis Vives?" },
-  { id: "course_professors", icon: "book-open", prompt: "¿Qué profesores hay para Cálculo I?" },
-  { id: "grade_workbook", icon: "file-text", prompt: "Quiero un Excel para calcular mis promedios." },
+  { id: "professor_reviews", icon: "Profes", prompt: "¿Qué dicen los estudiantes de Luis Vives?" },
+  { id: "course_professors", icon: "Mis clases", prompt: "¿Qué profesores hay para Cálculo I?" },
+  { id: "grade_workbook", icon: "Mi plan", prompt: "Quiero un Excel para calcular mis promedios." },
 ] as const;
 const studySuggestions = [
-  {id:'study_plan',icon:'book-open',prompt:'Ayúdame a organizar mi semana de estudio.'},
-  {id:'academic_work',icon:'file-text',prompt:'¿Cómo puedo estructurar un trabajo académico?'},
+  {id:'study_plan',icon:'Mis horarios',prompt:'Ayúdame a organizar mi semana de estudio.'},
+  {id:'academic_work',icon:'Biblioteca',prompt:'¿Cómo puedo estructurar un trabajo académico?'},
   suggestions[2],
 ] as const;
 
@@ -633,51 +634,18 @@ function profesTransport(
       }
       if (!response.ok) throw questionFailure(typeof data?.error === "string" ? data.error : "No pudimos completar la consulta.", data?.code);
       if (!response.body) throw new Error("Campus no devolvió una respuesta.");
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let pending = "";
-      let answer = "";
-      let usage: CampusSession["usage"];
-      let convId: string | undefined;
-      let convTitle: string | undefined;
-      let miupcReconnectRequired = false;
-      let upcReconnectRequired=false;
-      let miupcConnectionRestored=false;
-      const readEvent = (line: string) => {
-        const event = JSON.parse(line) as { type: string; activity?: string; answer?: string; usage?: CampusSession["usage"]; error?: string; conversationId?: string; title?: string; miupcReconnectRequired?: boolean; upcReconnectRequired?:boolean; miupcConnectionRestored?:boolean };
-        if (event.type === "status" && event.activity && activityLabels[event.activity]) {onActivity(event.activity);track('campus_agent_activity',{trace_id:traceId,activity:event.activity,duration_ms:Math.round(performance.now()-started)});}
-        if (event.type === "answer") {
-          answer = event.answer ?? "";
-          usage = event.usage;
-          miupcReconnectRequired = event.miupcReconnectRequired === true;
-          upcReconnectRequired=event.upcReconnectRequired===true;
-          miupcConnectionRestored=event.miupcConnectionRestored===true;
-          if (event.conversationId) {
-            convId = event.conversationId;
-            convTitle = event.title;
-          }
-        }
-        if (event.type === "error") throw questionFailure(event.error ?? "No pudimos completar la consulta.", (event as { code?: string }).code);
-      };
-      while (true) {
-        const { done, value } = await reader.read();
-        pending += decoder.decode(value, { stream: !done });
-        let newline: number;
-        while ((newline = pending.indexOf("\n")) !== -1) {
-          const line = pending.slice(0, newline).trim();
-          pending = pending.slice(newline + 1);
-          if (line) readEvent(line);
-        }
-        if (done) break;
-      }
-      if (pending.trim()) readEvent(pending.trim());
-      if (!answer.trim()) throw new Error("Campus no devolvió una respuesta.");
+      const { answer, usage, conversationId: convId, title: convTitle, miupcReconnectRequired,
+        upcReconnectRequired, miupcConnectionRestored } = await readQuestionReply(response.body, question, activity => {
+        if (!activityLabels[activity]) return;
+        onActivity(activity);
+        track('campus_agent_activity', { trace_id: traceId, activity, duration_ms: Math.round(performance.now() - started) });
+      }, abortSignal);
       track('campus_answer_displayed', { trace_id:traceId,remaining: usage?.remaining, limit: usage?.limit,duration_ms:Math.round(performance.now()-started) });
       if(traceId)onTurn(traceId);
       if(usage)onUsage(usage);
       if (convId) onConversationCreated(convId, convTitle);
-      if (miupcReconnectRequired || upcReconnectRequired) onMiupcReconnect(convId ?? activeConvId,upcReconnectRequired);
-      else if(miupcConnectionRestored)onMiupcRestored();
+      if (miupcReconnectRequired === true || upcReconnectRequired === true) onMiupcReconnect(convId ?? activeConvId, upcReconnectRequired === true);
+      else if (miupcConnectionRestored === true) onMiupcRestored();
 
       // The existing Profes API returns one completed answer; adapt it to AI SDK UI's
       // message protocol without pretending that the agent streams partial tokens.
@@ -787,7 +755,6 @@ export default function ProfesChat() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historySearch, setHistorySearch] = useState("");
   const [historySearchOpen, setHistorySearchOpen] = useState(false);
-  const [sidebarHosts, setSidebarHosts] = useState<{ actions: HTMLElement; history: HTMLElement } | null>(null);
   const mobileHistoryDialog = useRef<HTMLDialogElement>(null);
   const conversationDrafts = useRef(createConversationDrafts());
   const draftEditedBeforeSession = useRef(false);
@@ -795,6 +762,9 @@ export default function ProfesChat() {
   const pageCache = useRef(createConversationCache(fetchConversationPage));
   const conversationSnapshots = useRef(new Map<string, { messages: UIMessage[]; hasMore: boolean; cursor: string | null; top: number }>());
   const navigationVersion = useRef(0);
+  // Atrás y Adelante ya cambiaron la URL. Conserva el último destino mientras
+  // termina la consulta, sin cancelar ni repetir una petición que puede consumir saldo.
+  const pendingHistory = useRef<string | null | undefined>(undefined);
   const [loadingConversation, setLoadingConversation] = useState(() => Boolean(conversationIdFromPath()));
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
@@ -812,12 +782,6 @@ export default function ProfesChat() {
     }
   };
   const activityHandler = useRef((value: string) => setActivitySteps(steps => appendActivity(steps, value)));
-
-  useEffect(() => {
-    const actions = document.getElementById("profes-sidebar-actions");
-    const history = document.getElementById("profes-sidebar-history");
-    if (actions && history) setSidebarHosts({ actions, history });
-  }, []);
 
   useEffect(() => {
     const dialog = mobileHistoryDialog.current;
@@ -847,7 +811,7 @@ export default function ProfesChat() {
     setCurrentConversationId(id);
     const search = window.location.search;
     const targetPath = `/app/asistente/c/${id}/`;
-    if (window.location.pathname !== targetPath) {
+    if (pendingHistory.current === undefined && window.location.pathname !== targetPath) {
       window.history.pushState({ ...window.history.state, campusConversation: id }, "", `${targetPath}${search}`);
     }
     setConversations(prev => {
@@ -891,10 +855,34 @@ export default function ProfesChat() {
     ()=>{clearMiupcReconnectNotices();setMiupcReconnectRequired(false);setUpcReconnectRequired(false);},
     traceId=>setFeedbackTrace(traceId),
   ), [handleConversationCreated,handleMiupcReconnect]);
-  const { messages, setMessages, sendMessage, regenerate, status, error, stop } = useChat({ transport, onError: failure => { if (!isExpectedQuestionOutcome(failure)) track('campus_flow_failed', { step: 'question', error_kind: questionErrorCode(failure) === 'APP_UNAVAILABLE' ? 'unavailable' : 'rejected', error_code: questionErrorCodeLabel(failure) }); } });
+  const { messages, setMessages, sendMessage, regenerate, clearError, status, error, stop } = useChat({ transport, onError: failure => { if (!isExpectedQuestionOutcome(failure)) track('campus_flow_failed', { step: 'question', error_kind: questionErrorCode(failure) === 'APP_UNAVAILABLE' ? 'unavailable' : 'rejected', error_code: questionErrorCodeLabel(failure) }); } });
   const messagesHandler = useRef(setMessages);
   messagesHandler.current = setMessages;
   const busy = status === "submitted" || status === "streaming";
+  // El SDK comparte el error entre chats. Un reintento solo corresponde al
+  // mensaje que falló, incluso si el usuario navega antes del próximo render.
+  const lastMessage = messages.at(-1);
+  const retryMessageId = canRetryQuestion(error) && lastMessage?.role === 'user'
+    && access === 'ready' && (usage?.remaining ?? 0) > 0 && !busy && !loadingConversation ? lastMessage.id : null;
+  const retryVersion = navigationVersion.current;
+  async function retryQuestion() {
+    if (!retryMessageId || sendingQuestion.current || retryVersion !== navigationVersion.current) return;
+    sendingQuestion.current = true;
+    try {
+      track('campus_question_retried', { step: 'question' });
+      setActivitySteps(['connecting']);
+      setActivityExpanded(false);
+      await regenerate({ messageId: retryMessageId });
+    } catch {
+      // regenerate puede rechazar antes de ejecutar el transporte y su onError.
+      if (retryVersion === navigationVersion.current) {
+        clearError();
+        setActivitySteps([]);
+        setHistoryError("No pudimos reintentar la consulta. Vuelve a abrir la conversación.");
+        track('campus_flow_failed', { step: 'question', error_kind: 'rejected', error_code: 'OTHER' });
+      }
+    } finally { sendingQuestion.current = false; }
+  }
   const conversationEndRef = useRef<HTMLDivElement>(null);
   const scrollToLatestAfterLoad = useRef(false);
   const restoreScrollAfterLoad = useRef<number | null>(null);
@@ -1238,6 +1226,7 @@ export default function ProfesChat() {
     setFeedbackTrace(null);
     if (busy) return;
     navigationVersion.current++;
+    clearError();
     saveCurrentConversation();
     setLoadingConversation(false);
     setLoadingOlderMessages(false);
@@ -1274,6 +1263,7 @@ export default function ProfesChat() {
     try {
       const page = snapshot ? null : cached ?? await pageCache.current.get(id);
       if (navigationVersion.current !== version) return;
+      clearError();
       setInput(conversationDrafts.current.get(id));
       setCurrentConversationId(id);
       setHasOlderMessages(snapshot?.hasMore ?? page!.hasMore);
@@ -1289,7 +1279,15 @@ export default function ProfesChat() {
       setHistoryOpen(false);
       if (!snapshot && page?.hasMore && page.nextBeforeId) void pageCache.current.get(id, page.nextBeforeId).catch(() => {});
     } catch {
-      if (navigationVersion.current === version) setHistoryError("No pudimos cargar la conversación seleccionada. Inténtalo de nuevo.");
+      if (navigationVersion.current !== version) return;
+      // Atrás/Adelante ya cambió la URL, pero la vista y su borrador siguen en
+      // el chat anterior. Restablece esa dirección sin añadir otra entrada.
+      if (conversationIdFromPath() !== currentConversationId) {
+        const path = currentConversationId ? `/app/asistente/c/${currentConversationId}/` : "/app/asistente/";
+        window.history.replaceState({ ...window.history.state, campusConversation: currentConversationId },
+          "", path + window.location.search + window.location.hash);
+      }
+      setHistoryError("No pudimos cargar la conversación seleccionada. Inténtalo de nuevo.");
     } finally {
       if (navigationVersion.current === version) {
         setLoadingConversation(false);
@@ -1297,11 +1295,17 @@ export default function ProfesChat() {
     }
   }
   navigateConversation.current = id => {
-    if (id !== currentConversationIdRef.current) {
+    pendingHistory.current = undefined;
+    // Volver al chat visible también invalida una carga intermedia pendiente.
+    if (id !== currentConversationIdRef.current || loadingConversation) {
+      if (busy) { pendingHistory.current = id; return; }
       if (id) void selectConversation(id, false);
       else startNewConversation(false);
     }
   };
+  useLayoutEffect(() => {
+    if (!busy && pendingHistory.current !== undefined) navigateConversation.current(pendingHistory.current);
+  }, [busy]);
 
   async function loadOlderMessages() {
     const id = currentConversationId;
@@ -1389,6 +1393,8 @@ export default function ProfesChat() {
       conversationSnapshots.current.delete(id);
       setConversations(prev => prev.filter(c => c.id !== id));
       if (currentConversationIdRef.current === id) {
+        navigationVersion.current++;
+        clearError();
         setCurrentConversationId(null);
         setMessages([]);
         setHasOlderMessages(false);
@@ -1438,7 +1444,7 @@ export default function ProfesChat() {
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M16 3l5 5M10 14l3-1 9-9-4-4-9 9-1 5Z" /></svg>
         <span>Nueva consulta</span>
       </button>
-      <button type="button" className="app-profes-sidebar-search" aria-label="Buscar consultas" onClick={() => { if (historySearchOpen) setHistorySearch(""); setHistorySearchOpen(open => !open); requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".sidebar--profes .app-profes-history__search")?.focus()); }}>
+      <button type="button" className="app-profes-sidebar-search" aria-label="Buscar consultas" onClick={() => { if (historySearchOpen) setHistorySearch(""); setHistorySearchOpen(open => !open); requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#profes-history .app-profes-history__search")?.focus()); }}>
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5" /><path d="m16 16 5 5" /></svg>
       </button>
     </div>
@@ -1486,8 +1492,6 @@ export default function ProfesChat() {
 
   return (
     <div className="app-profes-layout">
-      {sidebarHosts ? createPortal(sidebarActions, sidebarHosts.actions) : null}
-      {sidebarHosts ? createPortal(historyContent, sidebarHosts.history) : null}
         <dialog ref={mobileHistoryDialog} id="profes-history" className="app-profes-history-dialog" aria-labelledby="profes-history-title" onCancel={event => { event.preventDefault(); closeHistory(); }} onClick={event => { if (event.target === event.currentTarget) closeHistory(); }}>
           <div className="app-profes-history-dialog__panel">
             <div className="app-profes-history__header">
@@ -1584,7 +1588,6 @@ export default function ProfesChat() {
           </div>
           {messages.map(message => (
             <article className={`app-profes-ai__message app-profes-ai__message--${message.role}`} key={message.id}>
-              {!busy && message.role === "assistant" && message.id === messages.at(-1)?.id && activitySteps.length > 0 ? <ChatActivity steps={activitySteps} busy={false} expanded={activityExpanded} onExpandedChange={setActivityExpanded} /> : null}
               {message.role === "assistant" ? <span className="app-profes-ai__speaker">{CHARACTER_NAME}</span> : null}
               {message.role === "assistant" ? (
                 <AssistantMessageContent
@@ -1595,11 +1598,11 @@ export default function ProfesChat() {
               ) : (
                 <p>{messageText(message)}</p>
               )}
+              {!busy && message.role === "assistant" && message.id === messages.at(-1)?.id && activitySteps.length > 0 ? <ChatActivity steps={activitySteps} busy={false} expanded={activityExpanded} onExpandedChange={setActivityExpanded} /> : null}
             </article>
           ))}
           {authenticated && miupcReconnectRequired && miupcReconnectConversationId===currentConversationId ? <MiupcReconnect key={currentConversationId} freshNotice={freshMiupcNotice.current===currentConversationId} onNoticeSeen={()=>{freshMiupcNotice.current=null;}} conversationId={currentConversationId} noticeRevision={miupcReconnectRevision} upcRequired={upcReconnectRequired} disabled={busy} onConnected={clearMiupcReconnectNotices} onUpcAccessRestored={()=>{clearMiupcReconnectNotices("upc");setUpcReconnectRequired(false);}} onDismiss={()=>setMiupcReconnectRequired(false)} /> : null}
           {busy || (activitySteps.length > 0 && messages.at(-1)?.role === "user") ? <ChatActivity steps={activitySteps} busy={busy} interrupted={!busy} expanded={activityExpanded} onExpandedChange={setActivityExpanded} /> : null}
-          {busy && messages.at(-1)?.role === "user" ? <div className="app-chat-response-skeleton" aria-hidden="true"><span className="app-skeleton app-skeleton--line" /><span className="app-skeleton app-skeleton--line" /><span className="app-skeleton app-skeleton--short" /></div> : null}
           {showUpcHint ? (
             <aside className="app-profes-upc-hint" aria-label="Sugerencia para estudiantes de la UPC">
               <button type="button" className="app-profes-upc-hint__close" aria-label="Cerrar sugerencia" onClick={dismissUpcHint}>×</button>
@@ -1739,7 +1742,12 @@ export default function ProfesChat() {
             />
             <div className="app-profes-ai__composer-footer">
               {busy ? (
-                <button type="button" onClick={()=>{track('campus_agent_interrupted',{step:'question'});stop();}} aria-label="Detener respuesta" title="Detener respuesta" className="app-profes-ai__send app-profes-ai__send--stop"><span aria-hidden="true" /></button>
+                <button type="button" onClick={event=>{
+                  // React puede convertir este botón en Enviar antes de que termine el clic.
+                  event.preventDefault();
+                  track('campus_agent_interrupted',{step:'question'});
+                  void stop();
+                }} aria-label="Detener respuesta" title="Detener respuesta" className="app-profes-ai__send app-profes-ai__send--stop"><span aria-hidden="true" /></button>
               ) : (
                 <button
                   type="submit"
@@ -1758,21 +1766,21 @@ export default function ProfesChat() {
         </div>
 
       {(error || (historyError && !historyOpen)) ? <div className="app-profes-ai__recovery">
+        <img src="/assets/campu/campu-wave-v2-192.webp" alt="" width="64" height="64" />
         <p className="app-profes-ai__error" role="alert">{error?.message ?? historyError}</p>
-        <a href="https://wa.me/51946189585" className="app-text-link" target="_blank" rel="noopener noreferrer">Escribir a soporte por WhatsApp</a>
-        {canRetryQuestion(error) && messages.at(-1)?.role === 'user' && access === 'ready' && (usage?.remaining ?? 0) > 0 && !busy ? <button type="button" className="app-profes-ai__retry" onClick={() => {
-          track('campus_question_retried', { step: 'question' });
-          setActivitySteps(['connecting']); setActivityExpanded(false);
-          void regenerate();
-        }}>Reintentar consulta</button> : null}
+        <div className="app-profes-ai__recovery-actions">
+          {retryMessageId ? <button type="button" className="app-profes-ai__retry" onClick={retryQuestion}>Reintentar consulta</button>
+            : error && !input && lastUserMessage ? <button type="button" className="app-profes-ai__retry" onClick={() => { setInput(messageText(lastUserMessage)); document.getElementById("profes-message")?.focus(); }}>Escribirla otra vez</button> : null}
+          <a href="https://wa.me/51946189585" target="_blank" rel="noopener noreferrer">Pedir ayuda por WhatsApp</a>
+        </div>
       </div> : null}
       {showStarters ? (
         <div className="app-profes-ai__starters">
-          <p>{sampleMode ? "Tienes una pregunta de muestra sin cuenta. Elige una sobre profesores o cursos." : "Toca una pregunta para enviarla."}</p>
+          <p>{sampleMode ? "Tienes una pregunta de muestra sin cuenta. Elige una sobre profesores o cursos." : "Toca una para preguntar"}</p>
           <div className="app-profes-ai__suggestions" role="group" aria-label="Ideas para empezar">
             {(sampleMode ? suggestions.slice(0, 2) : hasCatalogCoverage ? suggestions : studySuggestions).map(item => (
               <button type="button" onClick={() => { void sendQuestion(item.prompt, item.id); }} key={item.id}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><use href={`/assets/lucide.svg#${item.icon}`} /></svg>
+                <svg viewBox="0 0 48 49" aria-hidden="true" dangerouslySetInnerHTML={{ __html: HOME_ICONS[item.icon] }} />
                 <span>{item.prompt}</span>
               </button>
             ))}

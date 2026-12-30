@@ -144,3 +144,25 @@ test('UPC registra tools adicionales del host sin pisar las incluidas', async ()
     assert.deepEqual(seen, [{ kind: 'extension', name: 'otraBandeja' }]);
   } finally { await client.close(); await server.close(); }
 });
+
+for (const [kind, code] of [['academicStatus', 'SITACAD1'], ['curriculum', 'MALLACURR1']] as const) {
+  test(`${kind} preserves the portal's unavailable state without returning an empty record or private text`, async () => {
+    const { portal } = api(() => json({ flag: false, data: [], error: { codigo_error: code, descripcion: 'private' } }));
+    const result = await portal.query({ kind });
+    assert.deepEqual(result.data, { status: 'unavailable', reason: 'upstream_error', sourceErrorCode: code });
+    assert.ok(!JSON.stringify(result).includes('private'));
+    for (const [codigo_error, data] of [['OTHER', []], [code, [{}]], [code, null]]) {
+      const unexpected = api(() => json({ flag: false, data, error: { codigo_error } }));
+      await assert.rejects(unexpected.portal.query({ kind }), { code: 'MIUPC_INVALID_RESPONSE' });
+    }
+  });
+}
+
+test('academic status uses the catalog term and the current Banner term', async () => {
+  const { portal } = api(url => {
+    assert.equal(url.searchParams.get('codPeriodo'), profile.codPeriodoBannerCatalogo);
+    assert.equal(url.searchParams.get('codPeriodoActual'), profile.codPeriodoBanner);
+    return ok({ requisitosEgreso: [], pidm: 'private' });
+  });
+  assert.deepEqual((await portal.query({ kind: 'academicStatus' })).data, { requisitosEgreso: [] });
+});

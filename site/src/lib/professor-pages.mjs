@@ -8,7 +8,7 @@ export const validSlug=slug=>typeof slug==='string'&&slug.length<=180&&/^[a-z0-9
 export const directoryPath=universitySlug=>`/profes/${(professorUniversity(universitySlug)??professorUniversity(DEFAULT_PROFESSOR_UNIVERSITY)).slug}/`;
 export const professorPath=(slug,universitySlug=DEFAULT_PROFESSOR_UNIVERSITY)=>`${directoryPath(universitySlug)}${slug}/`;
 const e=escapeHTML;
-export const icon=name=>`<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg?v=profes-20261023#${name}"></use></svg>`;
+export const icon=name=>`<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" focusable="false"><use href="/assets/lucide.svg?v=profes-20261228#${name}"></use></svg>`;
 const link=(url,text,cls='')=>`<a class="${cls}" href="${e(url)}">${text}</a>`;
 const writingURL=(slug,universitySlug)=>`${professorPath(slug,universitySlug)}escribir/`;
 const displayScore=value=>Number.isFinite(Number(value))?Number(Number(value).toFixed(1)).toString():'';
@@ -92,6 +92,14 @@ function careerSelectHTML(data){
  if(!options.length)return '';
  return `<div class="prof-public__career"><label for="catalog-career">Carrera <small>(opcional)</small></label><select id="catalog-career" name="career" data-career-select><option value="">Todas las carreras</option>${options.map(c=>`<option value="${e(c.slug)}"${chosen&&chosen.slug===c.slug?' selected':''}>${e(c.name)}</option>`).join('')}</select><p class="prof-public__help">Muestra a los profesores que dictan cursos de la malla de esa carrera.</p></div>`;
 }
+/** Sede elegida y opciones (solo UPC): las manda el backend. */
+function selectedSede(data){return hasUPCSources(data)&&data.sede&&typeof data.sede.slug==='string'&&careerSlug.test(data.sede.slug)&&typeof data.sede.name==='string'?data.sede:null;}
+function sedeSelectHTML(data){
+ const options=(hasUPCSources(data)&&Array.isArray(data.sedeOptions)?data.sedeOptions:[]).filter(o=>o&&typeof o.slug==='string'&&careerSlug.test(o.slug)&&typeof o.name==='string');
+ if(!options.length)return '';
+ const chosen=selectedSede(data);
+ return `<div class="prof-public__career"><label for="catalog-sede">Sede <small>(opcional)</small></label><select id="catalog-sede" name="sede" data-career-select><option value="">Todas las sedes</option>${options.map(o=>`<option value="${e(o.slug)}"${chosen&&chosen.slug===o.slug?' selected':''}>${e(o.name)}</option>`).join('')}</select><p class="prof-public__help">Muestra a quienes dictan presencial en esa sede, o normalmente lo hacen.</p></div>`;
+}
 /** Cursos elegidos: el backend manda `courses`; `course` (uno solo) queda por compatibilidad. */
 function selectedCourses(data){
  const list=Array.isArray(data.courses)?data.courses:data.course?[data.course]:[];
@@ -114,12 +122,12 @@ function courseFacts(c){
 }
 function courseFilterHTML(data,base){
  const chosen=selectedCourses(data),codes=new Set(chosen.map(c=>c.code));
- const keep=new URLSearchParams({...data.query?{q:data.query}:{},...selectedCareer(data)?{career:selectedCareer(data).slug}:{}}),clearHref=keep.size?`${base}?${keep}`:base;
+ const keep=new URLSearchParams({...data.query?{q:data.query}:{},...selectedCareer(data)?{career:selectedCareer(data).slug}:{},...selectedSede(data)?{sede:selectedSede(data).slug}:{}}),clearHref=keep.size?`${base}?${keep}`:base;
  const matches=(Array.isArray(data.courseMatches)?data.courseMatches:[]).filter(c=>c&&typeof c.code==='string'&&/^[A-Z0-9]{3,12}$/.test(c.code)&&!codes.has(c.code));
  const options=[...chosen.map(c=>({...c,checked:true})),...matches.map(c=>({...c,checked:false}))];
  if(!options.length)return '';
  const option=c=>`<li><label><input type="checkbox" name="course" value="${e(c.code)}"${c.checked?' checked':''}><span>${e(c.name)} <small>${e(c.code)}${c.professors==null?'':` · ${Number(c.professors)} ${Number(c.professors)===1?'profesor':'profesores'}`}</small>${courseFacts(c)}</span></label></li>`;
- return `<form class="prof-public__course-filter" action="${base}" method="get" data-course-filter aria-labelledby="filtrar-curso">${data.query?`<input type="hidden" name="q" value="${e(data.query)}">`:''}${selectedCareer(data)?`<input type="hidden" name="career" value="${e(selectedCareer(data).slug)}">`:''}<h2 id="filtrar-curso">Filtra por curso</h2><p class="prof-public__help">Marca uno o varios cursos para ver solo a los profesores que los dictan.</p><ul>${options.map(option).join('')}</ul><div class="prof-public__course-actions"><button class="button" type="submit" data-course-apply>Aplicar</button><a href="${e(clearHref)}" data-course-clear${chosen.length?'':' hidden'}>Quitar filtros ${icon('x')}</a></div></form>`;
+ return `<form class="prof-public__course-filter" action="${base}" method="get" data-course-filter aria-labelledby="filtrar-curso">${data.query?`<input type="hidden" name="q" value="${e(data.query)}">`:''}${selectedCareer(data)?`<input type="hidden" name="career" value="${e(selectedCareer(data).slug)}">`:''}${selectedSede(data)?`<input type="hidden" name="sede" value="${e(selectedSede(data).slug)}">`:''}<h2 id="filtrar-curso">Filtra por curso</h2><p class="prof-public__help">Marca uno o varios cursos para ver solo a los profesores que los dictan.</p><ul>${options.map(option).join('')}</ul><div class="prof-public__course-actions"><button class="button" type="submit" data-course-apply>Aplicar</button><a href="${e(clearHref)}" data-course-clear${chosen.length?'':' hidden'}>Quitar filtros ${icon('x')}</a></div></form>`;
 }
 function directoryDiscovery(data){
  if(universityOf(data).slug!=='upc'||data.query||selectedCareer(data)||selectedCourses(data).length||data.page!==1||!data.total)return '';
@@ -128,16 +136,37 @@ function directoryDiscovery(data){
  const items=list=>list.map(professor=>`<li>${link(professorPath(professor.slug),`${e(professor.name)} ${icon('arrow-up-right')}`)}</li>`).join('');
  return `<section class="prof-public__discovery" aria-labelledby="explorar-fichas"><h2 id="explorar-fichas">Explora fichas de profesores UPC</h2><p>Abre una ficha para leer opiniones de estudiantes, consultar sus fuentes y revisar los cursos asociados.</p><ul class="prof-public__discovery-list">${items(profiles.slice(0,8))}</ul><details><summary>Ver más fichas de profesores ${icon('arrow-down')}</summary><ul class="prof-public__discovery-list">${items(profiles.slice(8))}</ul></details><p class="prof-public__help">Para comparar experiencias, busca el mismo curso y revisa cuándo se publicó cada opinión. Los cursos de ciclos anteriores no confirman la oferta de la próxima matrícula.</p></section>`;
 }
+/** Sedes por periodo que manda el backend (solo UPC): [{period,sedes,virtual}], del más reciente al más antiguo. */
+function sedePeriodsOf(data,list){
+ if(!hasUPCSources(data)||!Array.isArray(list))return [];
+ return list.filter(item=>item&&typeof item.period==='string'&&Array.isArray(item.sedes)).map(item=>({period:item.period,sedes:item.sedes.filter(name=>typeof name==='string'&&name),virtual:item.virtual===true,usual:item.usual===true})).filter(item=>item.sedes.length||item.virtual);
+}
+function sedeText({sedes,virtual,usual}){
+ if(!sedes.length)return usual?'Normalmente solo clases virtuales':'Solo clases virtuales';
+ const names=sedes.length>1?`${sedes.slice(0,-1).join(', ')} y ${sedes.at(-1)}`:sedes[0];
+ return `${usual?'Normalmente en ':''}${names}${virtual?' · también virtual':''}`;
+}
+/** Dónde enseña, en la cabecera de la ficha. */
+export function sedesBlock(data){
+ const periods=sedePeriodsOf(data,data.sedes);
+ if(!periods.length)return '';
+ return `<ul class="prof-public__sedes" aria-label="Sedes donde enseña">${periods.map(item=>`<li>${icon('map-pin')}<span><strong>${e(sedeText(item))}</strong> <small>${item.usual?`según horarios de Banner hasta ${e(item.period)}`:`${e(item.period)}, según horarios de Banner`}</small></span></li>`).join('')}</ul>`;
+}
+/** Una línea para la tarjeta del directorio: el periodo más reciente. */
+export function sedesLine(data,list){
+ const [item]=sedePeriodsOf(data,list);
+ return item?`<p class="prof-public__sede-line">${icon('map-pin')}<span>${e(sedeText(item))} (${item.usual?'hasta ':''}${e(item.period)})</span></p>`:'';
+}
 export function directoryBody(data){
  const university=universityOf(data),base=directoryPath(university.slug);
- const pageURL=n=>{const params=new URLSearchParams();if(data.query)params.set('q',data.query);if(selectedCareer(data))params.set('career',selectedCareer(data).slug);for(const c of selectedCourses(data))params.append('course',c.code);if(n>1)params.set('page',String(n));return `${base}?${params}`;};
+ const pageURL=n=>{const params=new URLSearchParams();if(data.query)params.set('q',data.query);if(selectedCareer(data))params.set('career',selectedCareer(data).slug);if(selectedSede(data))params.set('sede',selectedSede(data).slug);for(const c of selectedCourses(data))params.append('course',c.code);if(n>1)params.set('page',String(n));return `${base}?${params}`;};
  const courseFilter=courseFilterHTML(data,base);
  const reviewParams=new URLSearchParams({university:university.slug});
  if(data.query?.trim())reviewParams.set('q',data.query.trim());
  const reviewURL=`/profes/resena/?${reviewParams}`;
  const emptyDirectory=`<div class="prof-public__directory-empty"><h2>¿Tu profe todavía no aparece?</h2><p>No encontramos profesores con esta búsqueda. Prueba con otro apellido o agrégalo para contar cómo te fue.</p>${link(reviewURL,`Agregar profesor y escribir reseña ${icon('arrow-right')}`,'button')}</div>`;
  const addProfessor=data.professors.length&&data.query?.trim()?`<p class="prof-public__add-professor">¿Tu profe no está en esta lista? ${link(reviewURL,'Agrégalo y escribe tu reseña.')}</p>`:'';
- return `<nav class="prof-public__crumbs">${link('/profes/resenas/','Reseñas de estudiantes')}${icon('arrow-right')}<span>Profesores ${e(university.shortName)}</span></nav>${universitySwitcher(university.slug)}<header><p class="prof-public__eyebrow">${icon('graduation-cap')} Catálogo de profesores${university.slug==='upc'?'':` · ${e(university.name)}`}</p><h1>${university.slug==='upc'?'Profesores UPC: opiniones y cursos':`Encuentra a tu profesor ${e(university.shortName)}`}</h1><p>${university.slug==='upc'?'Busca a tu profesor por nombre o curso. En su ficha puedes leer opiniones de estudiantes con su fuente y consultar códigos y ciclos cuando están disponibles.':hasTeachingHistory(university.slug)?'Busca su ficha, consulta sus cursos y ciclos, y lee opiniones de estudiantes.':'Busca su ficha, consulta sus cursos y lee opiniones de estudiantes.'}</p></header><aside class="prof-public__review-invite" data-review-invite aria-labelledby="review-invite-title"><div><h2 id="review-invite-title">¿Ya llevaste un curso? Cuenta cómo te fue.</h2><p>Tu experiencia puede ayudar a quien se matricula después. Busca a tu profesor, abre su ficha y elige «Escribir una reseña». Tu nombre no se muestra.</p></div><a href="#catalog-query" class="button">Elegir profesor para mi reseña ${icon('arrow-down')}</a></aside><form class="prof-public__search" action="${base}" method="get"><label for="catalog-query">Nombre del profesor o del curso</label><div><input id="catalog-query" name="q" type="search" maxlength="100" value="${e(data.query)}" placeholder="Ej. Morales o Cálculo"><button class="button">${icon('search')} Buscar</button></div>${careerSelectHTML(data)}</form>${courseFilter}${directoryDiscovery(data)}<div data-directory-results aria-live="polite"><p class="prof-public__muted">${e(data.total.toLocaleString('es-PE'))} ${data.total===1?'profesor':'profesores'}${!selectedCourses(data).length&&selectedCareer(data)?(data.total===1?' que dicta':' que dictan')+' cursos de '+e(selectedCareer(data).name):selectedCourses(data).length?(data.total===1?' que dicta '+(selectedCourses(data).length===1?'este curso':'alguno de estos cursos'):' que dictan '+(selectedCourses(data).length===1?'este curso':'alguno de estos cursos')):data.query?(data.total===1?' que coincide con tu búsqueda':' que coinciden con tu búsqueda'):' en el catálogo'}. Opiniones y puntuaciones de todas las fuentes aparecen en una sola ficha.</p><section class="prof-public__directory" aria-label="Profesores encontrados">${data.professors.map(p=>{const count=Number(p.publicRatingSourceCount??0),average=p.publicAverageRating==null?null:Number(p.publicAverageRating);return `<article><span class="prof-public__avatar">${icon('graduation-cap')}</span><div><h2>${link(professorPath(p.slug,university.slug),e(p.name))}</h2><p>${p.courses.length?e(p.courses.join(' · ')):'Cursos por completar'}</p><small>${count&&average!=null?`${starRow(average)} ${e(displayScore(average))}/10 · ${count} ${count===1?'fuente':'fuentes'}`:'Aún sin puntuaciones públicas'}</small></div>${link(professorPath(p.slug,university.slug),`${icon('arrow-right')}<span class="visually-hidden">Ver ficha de ${e(p.name)}</span>`)}</article>`;}).join('')||emptyDirectory}</section>${addProfessor}<nav class="prof-public__pagination" aria-label="Páginas de profesores">${data.page>1?link(pageURL(data.page-1),`${icon('arrow-left')} Anterior`):'<span></span>'}<span>Página ${data.page} de ${data.pages}</span>${data.page<data.pages?link(pageURL(data.page+1),`Siguiente ${icon('arrow-right')}`):'<span></span>'}</nav></div>`;
+ return `<nav class="prof-public__crumbs">${link('/profes/resenas/','Reseñas de estudiantes')}${icon('arrow-right')}<span>Profesores ${e(university.shortName)}</span></nav>${universitySwitcher(university.slug)}<header><p class="prof-public__eyebrow">${icon('graduation-cap')} Catálogo de profesores${university.slug==='upc'?'':` · ${e(university.name)}`}</p><h1>${university.slug==='upc'?'Profesores UPC: opiniones y cursos':`Encuentra a tu profesor ${e(university.shortName)}`}</h1><p>${university.slug==='upc'?'Busca a tu profesor por nombre o curso. En su ficha puedes leer opiniones de estudiantes con su fuente y consultar códigos y ciclos cuando están disponibles.':hasTeachingHistory(university.slug)?'Busca su ficha, consulta sus cursos y ciclos, y lee opiniones de estudiantes.':'Busca su ficha, consulta sus cursos y lee opiniones de estudiantes.'}</p></header><aside class="prof-public__review-invite" data-review-invite aria-labelledby="review-invite-title"><div><h2 id="review-invite-title">¿Ya llevaste un curso? Cuenta cómo te fue.</h2><p>Tu experiencia puede ayudar a quien se matricula después. Busca a tu profesor, abre su ficha y elige «Escribir una reseña». Tu nombre no se muestra.</p></div><a href="#catalog-query" class="button">Elegir profesor para mi reseña ${icon('arrow-down')}</a></aside><form class="prof-public__search" action="${base}" method="get"><label for="catalog-query">Nombre del profesor o del curso</label><div><input id="catalog-query" name="q" type="search" maxlength="100" value="${e(data.query)}" placeholder="Ej. Morales o Cálculo"><button class="button">${icon('search')} Buscar</button></div>${careerSelectHTML(data)}${sedeSelectHTML(data)}</form>${courseFilter}${university.slug==='upc'&&data.page===1?`<p class="prof-public__summer">${link('/upc/verano-2027/',`Cursos de verano UPC 2027: horarios y profesores ${icon('arrow-right')}`)}</p>`:''}${directoryDiscovery(data)}<div data-directory-results aria-live="polite"><p class="prof-public__muted">${e(data.total.toLocaleString('es-PE'))} ${data.total===1?'profesor':'profesores'}${!selectedCourses(data).length&&selectedCareer(data)?(data.total===1?' que dicta':' que dictan')+' cursos de '+e(selectedCareer(data).name):selectedCourses(data).length?(data.total===1?' que dicta '+(selectedCourses(data).length===1?'este curso':'alguno de estos cursos'):' que dictan '+(selectedCourses(data).length===1?'este curso':'alguno de estos cursos')):data.query?(data.total===1?' que coincide con tu búsqueda':' que coinciden con tu búsqueda'):' en el catálogo'}${selectedSede(data)?` · sede ${e(selectedSede(data).name)}`:''}. Opiniones y puntuaciones de todas las fuentes aparecen en una sola ficha.</p><section class="prof-public__directory" aria-label="Profesores encontrados">${data.professors.map(p=>{const count=Number(p.publicRatingSourceCount??0),average=p.publicAverageRating==null?null:Number(p.publicAverageRating);return `<article><span class="prof-public__avatar">${icon('graduation-cap')}</span><div><h2>${link(professorPath(p.slug,university.slug),e(p.name))}</h2><p>${p.courses.length?e(p.courses.join(' · ')):'Cursos por completar'}</p>${sedesLine(data,p.sedes)}<small>${count&&average!=null?`${starRow(average)} ${e(displayScore(average))}/10 · ${count} ${count===1?'fuente':'fuentes'}`:'Aún sin puntuaciones públicas'}</small></div>${link(professorPath(p.slug,university.slug),`${icon('arrow-right')}<span class="visually-hidden">Ver ficha de ${e(p.name)}</span>`)}</article>`;}).join('')||emptyDirectory}</section>${addProfessor}<nav class="prof-public__pagination" aria-label="Páginas de profesores">${data.page>1?link(pageURL(data.page-1),`${icon('arrow-left')} Anterior`):'<span></span>'}<span>Página ${data.page} de ${data.pages}</span>${data.page<data.pages?link(pageURL(data.page+1),`Siguiente ${icon('arrow-right')}`):'<span></span>'}</nav></div>`;
 }
 export function bannerTermLabel(term){
  const match=String(term).match(/^(\d{4})(10|20|15|22|25)$/);
@@ -277,16 +306,23 @@ export function courseNameLabel(value){
  const text=String(value??'').replace(/\s+/g,' ').trim();
  return text?titleCaseLabel(text):'';
 }
+/** Banner lista a docentes no principales; ni el rol ni una reunión de un día prueban que dicten el curso. */
+const isSecondaryRole=course=>course.role==='secundario'||course.role==='puntual';
+const roleNote=course=>course.role==='puntual'
+ ?'<small class="prof-public__course-role">Banner solo la lista en reuniones de un día (por ejemplo, un examen). No confirma que dicte el curso.</small>'
+ :course.role==='secundario'?'<small class="prof-public__course-role">Banner la lista como docente secundaria. No confirma que dicte el curso.</small>':'';
 function courseItemHTML(course){
  const careers=[...new Set((course.academicPrograms??[course.academicProgram]).map(academicProgramLabel).filter(Boolean))];
  // La Ulima no publica códigos: repetir «Código no publicado» en cada curso no aporta.
  const code=course.code?`${e(course.code)} · `:course.source===ULIMA_SOURCE?'':'Código no publicado · ';
- return `<li data-teaching-source="${e(course.source??'banner')}" data-source-term="${e(course.term??'')}"><strong>${e(course.name)}</strong>${careers.length?`<small class="prof-public__course-careers">${careers.map(e).join(' · ')}</small>`:''}<small>${code}${course.status==='upcoming'?'Inicio de clases: próximamente':course.period.label?`Ciclo ${e(course.period.label)}`:'Ciclo no publicado'}${course.period.program?` · ${e(course.period.program)}`:''}</small>${teachingSourceLinks(course)}</li>`;
+ return `<li data-teaching-source="${e(course.source??'banner')}" data-source-term="${e(course.term??'')}"><strong>${e(course.name)}</strong>${careers.length?`<small class="prof-public__course-careers">${careers.map(e).join(' · ')}</small>`:''}<small>${code}${course.status==='upcoming'?'Inicio de clases: próximamente':course.period.label?`Ciclo ${e(course.period.label)}`:'Ciclo no publicado'}${course.period.program?` · ${e(course.period.program)}`:''}</small>${roleNote(course)}${teachingSourceLinks(course)}</li>`;
 }
 function termGroupHTML([label,items]){
- const sorted=[...items].sort((a,b)=>String(a.name).localeCompare(String(b.name),'es')),shown=sorted.slice(0,VISIBLE_COURSES),rest=sorted.slice(VISIBLE_COURSES);
+ const principal=items.filter(c=>!isSecondaryRole(c)),other=items.filter(isSecondaryRole);
+ const sorted=[...principal].sort((a,b)=>String(a.name).localeCompare(String(b.name),'es')),shown=sorted.slice(0,VISIBLE_COURSES),rest=sorted.slice(VISIBLE_COURSES);
  const restHTML=rest.length?`<details class="prof-public__catalog-details"><summary>Ver ${rest.length} ${rest.length===1?'curso más':'cursos más'}${icon('arrow-down')}</summary><ul class="prof-public__courses">${rest.map(courseItemHTML).join('')}</ul></details>`:'';
- return `<div class="prof-public__banner-term"><h3>${icon('calendar-days')} ${label==='Oferta próxima'?'Oferta próxima':`Ciclo ${e(label)}`}</h3><ul class="prof-public__courses">${shown.map(courseItemHTML).join('')}</ul>${restHTML}</div>`;
+ const otherHTML=other.length?`<details class="prof-public__catalog-details prof-public__other-roles"><summary>Otras participaciones en Banner (${other.length})${icon('arrow-down')}</summary><p class="prof-public__help">Banner la lista en estas secciones sin ser la docente principal. Es lo que figura en la fuente, no una confirmación de que dicte el curso.</p><ul class="prof-public__courses">${[...other].sort((a,b)=>String(a.name).localeCompare(String(b.name),'es')).map(courseItemHTML).join('')}</ul></details>`:'';
+ return `<div class="prof-public__banner-term"><h3>${icon('calendar-days')} ${label==='Oferta próxima'?'Oferta próxima':`Ciclo ${e(label)}`}</h3>${shown.length?`<ul class="prof-public__courses">${shown.map(courseItemHTML).join('')}</ul>`:''}${restHTML}${otherHTML}</div>`;
 }
 function programPanelHTML(groups){
  const ordered=[...groups].sort(([,a],[,b])=>String(b[0]?.period.sortKey??'').localeCompare(String(a[0]?.period.sortKey??'')));
@@ -314,7 +350,14 @@ export function bannerCoursesSection(teachingCourses,catalogCourses=[],role=null
  let content='';
  if(names.length===1)content=programPanelHTML(programs.get(names[0]));
  else if(names.length>1){
-  const count=name=>[...programs.get(name).values()].reduce((sum,list)=>sum+new Set(list.map(c=>`${c.code}|${c.name}`)).size,0);
+  const distinct=list=>new Set(list.filter(c=>!isSecondaryRole(c)).map(c=>`${c.code}|${c.name}`)).size;
+  // Con varios ciclos, el número es el del ciclo más reciente: sumar todos los ciclos parecía el total de hoy.
+  const count=name=>{
+   const groups=programs.get(name),dated=[...groups].filter(([,list])=>list[0]?.period.sortKey&&list[0].period.sortKey!=='9999');
+   if(dated.length<2)return String([...groups.values()].reduce((sum,list)=>sum+distinct(list),0));
+   const [label,list]=dated.reduce((best,item)=>String(item[1][0].period.sortKey).localeCompare(String(best[1][0].period.sortKey))>0?item:best);
+   return `${distinct(list)} en ${e(label)}`;
+  };
   content=`<div class="prof-public__tabs" data-program-tabs>${names.map((name,i)=>`<input class="prof-public__tab-input" type="radio" name="program-tab" id="program-tab-${i}"${i===0?' checked':''}>`).join('')}<div class="prof-public__tab-list" role="group" aria-label="Programa">${names.map((name,i)=>`<label for="program-tab-${i}">${e(name)} <span>${count(name)}</span></label>`).join('')}</div><div class="prof-public__tab-panels">${names.map(name=>`<div class="prof-public__tab-panel" data-program="${e(name)}">${programPanelHTML(programs.get(name))}</div>`).join('')}</div></div>`;
  }
  const other=(catalogCourses??[]).filter(course=>!((course.code&&used.has(String(course.code).toLowerCase()))||(!course.code&&(teachingCourses??[]).some(b=>normalizeLabel(b.name)===normalizeLabel(course.name)))));
@@ -430,7 +473,7 @@ function profileReviewsSection(data,ratings){
 const joinList=list=>list.length<2?list.join(''):`${list.slice(0,-1).join(', ')} y ${list.at(-1)}`;
 const fit=(text,max)=>text.length<=max?text:`${text.slice(0,max-1).replace(/\s+\S*$/,'')}…`;
 function profileCourseNames(data){
- const teaching=teachingCoursesOf(data)??[];
+ const teaching=(teachingCoursesOf(data)??[]).filter(course=>!isSecondaryRole(course));
  return [...new Set([...teaching,...catalogCoursesOf(data)].map(course=>String(course.name??'').trim()).filter(Boolean))];
 }
 function profileReadingContext(data,ratings){
@@ -455,8 +498,8 @@ export function profileSEO(data){
  const average=combinedRating(data,ratings).average,rating=average==null?'':displayScore(average);
  // Banner y los sílabos son de la UPC; la Ulima tiene su portal de transparencia. Cada ficha solo cuenta los suyos.
  const teaching=teachingCoursesOf(data)??[];
- const courses=new Set(teaching.map(c=>c.code||c.name)).size||(data.courses??[]).length;
- const programs=teachingPrograms(teaching);
+ const courses=new Set(teaching.filter(c=>!isSecondaryRole(c)).map(c=>c.code||c.name)).size||(data.courses??[]).length;
+ const programs=teachingPrograms((teaching??[]).filter(c=>!isSecondaryRole(c)));
  const opinions=`${comments} ${comments===1?'opinión':'opiniones'}`;
  let title=`${name} (${short}): ${rating?`${rating}/10`:'reseñas'}${comments?` · ${opinions}`:' y cursos'} | Campus`;
  if(title.length>70)title=title.replace(' | Campus','');
@@ -505,13 +548,22 @@ const askPanel=data=>{
 const PASS_TARGETS=Object.freeze({upc:'/blackboard-upc/',upn:'/app/',ulima:'/app/',palermo:'/app/',ucv:'/app/'});
 const passPanel=data=>{const target=PASS_TARGETS[universityOf(data).slug];return !target?'':`<aside class="prof-public__connect prof-public__pass" data-pass-cta aria-labelledby="pass-title"><span class="prof-public__connect-icon">${icon('graduation-cap')}</span><div><h2 id="pass-title">¿No quieres jalar este curso?</h2><p>Conecta tu Blackboard a tu IA con Campus. Mira tus notas, entregas y materiales sin abrir el aula, y entérate a tiempo de lo que te falta para aprobar.</p></div>${link(target,`Conectar mi Blackboard ${icon('arrow-right')}`,'button')}</aside>`;};
 
+// Verano 2027 en Banner: Pregrado (202701) y EPE (202705). El enlace solo sale si el profe figura en ese ciclo.
+const SUMMER_PAGES=Object.freeze({202701:['/upc/verano-2027/',''],202705:['/upc/verano-2027/epe/',' EPE']});
+const summerPanel=(data,teaching)=>{
+ if(universityOf(data).slug!=='upc')return '';
+ const terms=new Set((teaching??[]).filter(c=>(c?.source??'banner')==='banner'&&!isSecondaryRole(c)).map(c=>String(c.term)));
+ const links=Object.entries(SUMMER_PAGES).filter(([term])=>terms.has(term)).map(([,[path,label]])=>link(path,`Este profe dicta en verano${label}: mira sus secciones ${icon('arrow-right')}`));
+ return links.length?`<p class="prof-public__summer">${links.join('')}</p>`:'';
+};
+
 export function profileBody(data){
  const p=data.professor,ratings=profileRatings(data),score=combinedRating(data,ratings),university=universityOf(data);
  const teaching=teachingCoursesOf(data);
  return `<div class="prof-public__profile" data-professor-profile data-university="${e(university.slug)}">
  <nav class="prof-public__crumbs" aria-label="Ruta de navegación">${link(directoryPath(university.slug),`${icon('arrow-left')} Profesores ${e(university.shortName)}`)}<span>/</span><span>${e(p.name)}</span></nav>
- <header class="prof-public__profile-header"><div><p class="prof-public__eyebrow">Profesor · ${e(university.shortName)}</p><h1>${e(p.name)}</h1><p class="prof-public__muted">Experiencias de estudiantes para elegir mejor.</p>${(()=>{const programs=teachingPrograms(teaching);return programs.length?`<ul class="prof-public__programs" aria-label="Programas en los que enseña">${programs.map(name=>`<li>${e(name)}</li>`).join('')}</ul>`:'';})()}<div class="prof-public__summary"><span>${score.average===null?icon('star'):`${starRow(score.average)} <strong>${e(displayScore(score.average))}/10</strong>`}${score.average===null?'Sin puntuaciones públicas':'promedio conjunto de fuentes'}</span><span>${score.sourceCount} ${score.sourceCount===1?'fuente':'fuentes'} con puntuaciones</span></div></div><div class="prof-public__header-actions">${link(writingURL(p.slug,university.slug),`${icon('file-text')} Escribir una reseña`,'button prof-public__button-secondary')}<span class="prof-public__help">Tu nombre no se muestra.</span></div></header>
- ${askPanel(data)}
+ <header class="prof-public__profile-header"><div><p class="prof-public__eyebrow">Profesor · ${e(university.shortName)}</p><h1>${e(p.name)}</h1><p class="prof-public__muted">Experiencias de estudiantes para elegir mejor.</p>${sedesBlock(data)}${(()=>{const programs=teachingPrograms((teaching??[]).filter(c=>!isSecondaryRole(c)));return programs.length?`<ul class="prof-public__programs" aria-label="Programas en los que enseña">${programs.map(name=>`<li>${e(name)}</li>`).join('')}</ul>`:'';})()}<div class="prof-public__summary"><span>${score.average===null?icon('star'):`${starRow(score.average)} <strong>${e(displayScore(score.average))}/10</strong>`}${score.average===null?'Sin puntuaciones públicas':'promedio conjunto de fuentes'}</span><span>${score.sourceCount} ${score.sourceCount===1?'fuente':'fuentes'} con puntuaciones</span></div></div><div class="prof-public__header-actions">${link(writingURL(p.slug,university.slug),`${icon('file-text')} Escribir una reseña`,'button prof-public__button-secondary')}<span class="prof-public__help">Tu nombre no se muestra.</span></div></header>
+ ${summerPanel(data,teaching)}${askPanel(data)}
  <nav class="prof-public__section-nav" aria-label="En esta ficha">${link('#resenas','Opiniones y puntuaciones')}${link('#cursos','Cursos')}</nav>
  <div class="prof-public__columns"><div class="prof-public__feed">${profileReadingContext(data,ratings)}${profileReviewsSection(data,ratings)}${passPanel(data)}</div>
  <aside class="prof-public__sidebar" aria-label="Información del profesor">${bannerCoursesSection(teaching,catalogCoursesOf(data),p.role,p.teachingNote)}<section class="prof-public__panel prof-public__about"><h2>Sobre estas opiniones</h2><p>Las reseñas y respuestas de Campus se escriben con una cuenta. El nombre del estudiante es privado.</p><p class="prof-public__muted">El promedio combina las fuentes en escala de 0 a 10; las notas de 1 a 5 se convierten proporcionalmente. Cada opinión indica su fuente.</p></section>

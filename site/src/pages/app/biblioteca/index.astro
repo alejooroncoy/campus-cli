@@ -1,10 +1,12 @@
 ---
+import AccountGate from '../../../components/AccountGate.astro';
 import {CHARACTER_NAME} from '../../../lib/character.mjs';
 
 import Base from '../../../layouts/Base.astro';
 import Icon from '../../../components/LucideIcon.astro';
 ---
 <Base title="Mis aportes y trabajos | Biblioteca Campus" description="Comparte tus trabajos y gana consultas en Campus." canonical="https://campuscli.com/app/biblioteca/" robots="noindex,nofollow">
+  <AccountGate />
   <link slot="head" rel="stylesheet" href="/biblioteca.css" />
   <main class="lib-app lib-site shell" data-library>
     <a class="lib-skip" href="#lib-workspace">Saltar a tus aportes</a>
@@ -21,7 +23,7 @@ import Icon from '../../../components/LucideIcon.astro';
 
     <p class="lib-notice" data-lib-status role="status" aria-live="polite">Cargando tu biblioteca…</p>
     <button class="lib-button lib-secondary" type="button" data-lib-retry-load hidden>Reintentar carga</button>
-    <section class="lib-panel" data-lib-login hidden><h2>Un espacio para tus aportes</h2><p>Entra con tu cuenta Campus para guardar borradores, compartir trabajos y recibir consultas extra.</p><a class="lib-button" href="/api/app/auth/start?return=%2Fapp%2Fbiblioteca%2F">Iniciar sesión en Campus</a></section>
+    <section class="lib-panel" data-lib-login hidden><h2>Un espacio para tus aportes</h2><p>Entra con tu cuenta Campus para guardar borradores, compartir trabajos y recibir consultas extra.</p><a class="lib-button" href="/login/?return=%2Fapp%2Fbiblioteca%2F">Iniciar sesión en Campus</a></section>
     <div data-lib-private hidden>
       <div class="lib-autosave lib-cloud-save" data-lib-cloud><span class="lib-autosave-dot" aria-hidden="true"></span><span data-lib-cloud-text role="status" aria-live="polite">Preparando el guardado en tu cuenta…</span><button class="lib-text-button" type="button" data-lib-cloud-retry hidden>Reintentar sincronización</button></div>
       <section class="lib-notice" data-lib-cloud-conflict hidden aria-label="Versiones del borrador"><strong>Tu borrador tiene dos versiones.</strong><p>Conserva las dos en tu cuenta, con sus archivos y evaluación, aunque estén incompletas. Después podrás retomar cualquiera desde Mis aportes. Las otras opciones reemplazan la copia de recuperación elegida.</p><div class="lib-actions"><button class="lib-button" type="button" data-lib-keep-both hidden>Conservar ambas</button><button class="lib-button lib-secondary" type="button" data-lib-cloud-use-remote>Cargar versión de Campus</button><button class="lib-button" type="button" data-lib-cloud-use-local>Usar mi versión de aquí</button></div></section>
