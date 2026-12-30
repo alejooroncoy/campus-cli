@@ -49,6 +49,13 @@ try {
         assert.ok(layout.exampleHidden, JSON.stringify(layout));
         assert.equal(await page.locator('[data-reserva-cuerpo]').innerText(), 'Campito conecta tus tareas, notas y clases con tu IA.');
         assert.ok(await page.locator('[data-reserva-nota]').isVisible());
+        // El botón fijo de WhatsApp no comparte columna con la nota, así que no la tapa en ningún punto del scroll.
+        const franja = await page.evaluate(() => {
+          const texto = document.createRange();
+          texto.selectNodeContents(document.querySelector('[data-reserva-nota]'));
+          return {nota:texto.getBoundingClientRect().right, whatsapp:document.querySelector('.whatsapp-support').getBoundingClientRect().left};
+        });
+        assert.ok(franja.nota <= franja.whatsapp, JSON.stringify(franja));
       } else assert.ok(layout.exampleBeside, JSON.stringify(layout));
 
       if (width === 390) {

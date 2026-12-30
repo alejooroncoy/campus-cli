@@ -592,7 +592,8 @@ html:not(.v-con-sesion) .v-matricula-cabecera{display:none}
   .v-campito-chat .v-campito-cuerpo{font-size:15px;text-wrap:balance}
   .v-campito-chat .v-reserva{display:block;margin:0}
   .v-campito-chat .v-boton{min-height:52px;font-size:16px}
-  .v-campito-chat .v-reserva-nota{max-width:none;margin-top:10px;text-align:center}
+  /* Los 40px dejan libre la franja del botón fijo de WhatsApp: no se cruzan con ningún scroll. */
+  .v-campito-chat .v-reserva-nota{max-width:none;margin-top:10px;padding:0 40px;text-align:center;text-wrap:balance}
 }
 @media (max-width:350px){.v-campito-foto{width:56px}.v-campito-chat h2{font-size:19px}}
 
