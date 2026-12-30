@@ -352,6 +352,10 @@ try {
       failNotices = false,
       noticesFailed = 0,
       failWeek = false,
+      weekError = null,
+      noTerm = null,
+      review = null,
+      coverage = { complete: false },
       weekAlt = false,
       weeklyNotice = false,
       weekFailed = 0,
@@ -378,7 +382,8 @@ try {
         nickname,
         suggestedNickname: "Alejo",
         lastSuccessAt: "2026-11-09T13:00:00Z",
-        coverage: { complete: false },
+        coverage,
+        review,
         pushPublicKey: "fake-public-key",
         calendarUrl,
         // Los correos importantes llegan con el estado: Novedades no los pide aparte.
@@ -407,6 +412,11 @@ try {
         weekStarted++;
         if (weekDelay) await new Promise((r) => setTimeout(r, weekDelay));
       }
+      if (path === "/api/app/proactive/week" && weekError)
+        return route.fulfill({ status: weekError[0], contentType: "application/json", body: JSON.stringify({ error: weekError[1] }) });
+      if (path === "/api/app/proactive/week" && noTerm) return json({ ...prepared, facts: noTerm.slice(0, 2), upcoming: null, nextCursor: noTerm.length > 2 ? "2" : null });
+      if (path === "/api/app/proactive/contexts/" + contextId && noTerm && url.searchParams.get("cursor") === "2")
+        return json({ ...prepared, facts: noTerm.slice(2), upcoming: null, nextCursor: null });
       if (path === "/api/app/proactive/week" && failWeek) {
         weekFailed++;
         return route.fulfill({
@@ -897,7 +907,9 @@ try {
       // Tras la campana no salen lo revisado, el dispositivo ni la zona horaria.
       for (const sel of [".campu-context", ".campu-device", 'select'])
         assert.equal(await page.locator(".campu-updates " + sel).count(), 0, sel);
-      assert.equal(statusCalls, antesSemana);
+      // La semana tardó: se actualiza una sola vez lo que faltaba revisar, sin tocar lo escrito.
+      for (let i = 0; i < 40 && statusCalls === antesSemana; i++) await page.waitForTimeout(50);
+      assert.equal(statusCalls, antesSemana + 1);
       assert.equal(await apodoSemana.inputValue(), "Ale");
       // Un evento de sesión llega mientras el primer /week sigue en vuelo: la
       // lectura nueva no se salta por la anterior y el resumen termina cargando.
@@ -1163,6 +1175,70 @@ try {
         assert.equal(await page.locator(".novedades-extra").isVisible(), false, "sin columna lateral");
         await page.setViewportSize({ width, height: 844 });
       }
+      // Sin semana que mostrar, la portada dice por qué y deja reintentar: nunca queda vacía.
+      // El navegador corre con fecha simulada: los plazos se cuentan desde su reloj.
+      const ahora = await page.evaluate(() => Date.now());
+      const sinGuardado = () => page.evaluate(() => localStorage.clear());
+      // El reporte guardado es de otra semana: si el servidor dice que la actual no está, no se muestra.
+      assert.ok(await page.evaluate(() => localStorage.length));
+      weekError = [404, "CONTEXT_NOT_READY"];
+      review = { nextAt: ahora + 86400_000 };
+      coverage = { complete: false, failedSources: ["_1_1:assignments", "_2_1:assignments", "miupc:grades:202620", "nueva:fuente"] };
+      await page.goto(base + "/app/novedades/");
+      await home.getByRole("heading", { name: "Todavía no tengo lista tu semana" }).waitFor();
+      await home.getByText("Mi próxima revisión:").waitFor();
+      await home.getByText("Tareas de Blackboard, Notas oficiales de Mi UPC, otras fuentes. Lo intento de nuevo en mi próxima revisión").waitFor();
+      // Una revisión que ya pasó no se anuncia como próxima.
+      review = { nextAt: ahora - 1000 };
+      await page.goto(base + "/app/novedades/");
+      await home.getByText("La verás aquí después de mi próxima revisión.").waitFor();
+      review = null;
+      weekError = [503, "TEMPORAL"];
+      const reintentar = home.getByRole("button", { name: "Volver a intentar" });
+      await reintentar.click();
+      await home.getByRole("heading", { name: "No pude cargar tu semana" }).waitFor();
+      // El botón y el reintento automático comparten la misma consulta.
+      weekError = null;
+      coverage = { complete: true };
+      weekDelay = 400;
+      const antesCompartida = weekStarted;
+      await reintentar.click();
+      await page.evaluate((detail) => window.dispatchEvent(new CustomEvent("campus:session-updated", { detail })), session);
+      await home.locator(".campu-upcoming").waitFor();
+      weekDelay = 0;
+      assert.equal(weekStarted, antesCompartida + 1);
+      // Al llegar la semana también se actualiza lo que faltaba revisar.
+      await home.locator(".campu-partial").waitFor({ state: "detached" });
+      // La carga se corta antes de pedir la semana: tampoco se queda "Revisando".
+      await sinGuardado();
+      failNotices = true;
+      await page.goto(base + "/app/novedades/");
+      await home.getByRole("heading", { name: "No pude cargar tu semana" }).waitFor();
+      failNotices = false;
+      // Una conexión vencida no se arregla esperando: se pide renovarla.
+      await sinGuardado();
+      weekError = [409, "CONNECTION_REQUIRED"];
+      await page.goto(base + "/app/novedades/");
+      await home.getByRole("link", { name: "Renovar la conexión" }).waitFor();
+      weekError = null;
+      // Hay revisión pero ninguna semana. Los materiales aplazados no cuentan como faltantes.
+      await sinGuardado();
+      noTerm = [];
+      coverage = { complete: false, failedSources: [], deferredSources: ["_1_1:materials"] };
+      await page.goto(base + "/app/novedades/");
+      await home.getByRole("heading", { name: "No encontré entregas próximas con fecha" }).waitFor();
+      assert.equal(await home.locator(".campu-partial").count(), 0);
+      assert.equal(await reintentar.count(), 0);
+      // Lo abierto con fecha se muestra aunque venga en la segunda tanda; lo entregado y lo vencido, no.
+      await sinGuardado();
+      const tarea = (id, title, days, extra = {}) => ({ id, kind: "assignment", course: "Curso de prueba", title, dueAt: new Date(ahora + days * 86400_000).toISOString(), source: "blackboard_list_assignments", ...extra });
+      noTerm = [tarea("t1", "Tarea vencida", -1), tarea("t2", "Tarea entregada", 5, { submitted: true }), tarea("t3", "Tarea abierta", 5)];
+      await page.goto(base + "/app/novedades/");
+      await home.getByRole("heading", { name: "Esto es lo que ya tiene fecha" }).waitFor();
+      assert.equal(await home.locator(".campu-open-facts article").count(), 1);
+      await home.locator(".campu-open-facts").getByText("Tarea abierta").waitFor();
+      noTerm = null;
+      coverage = { complete: false };
       // Entregas no lleva avisos ni ajustes: van tras la campana.
       await page.goto(base + "/app/novedades/");
       await home.locator(".campu-upcoming").waitFor();
@@ -1190,7 +1266,10 @@ try {
         String(antesCorreo),
       );
       // La cobertura incompleta no se esconde con el detalle.
-      assert.ok(await home.getByText("Me faltan fuentes por revisar", { exact: false }).count());
+      assert.ok(await home.getByText("Todavía me falta revisar una parte.").count());
+      // Lo que depende de la persona se pide con su enlace; nunca se la manda a mirar su aula.
+      assert.equal(await home.locator(".campu-partial").getByRole("link", { name: "renueves tu conexión" }).getAttribute("href"), "/app/perfil/");
+      assert.equal(await home.getByText("míralo en tu aula").count(), 0);
       // Nada de ajustes ni de detalle hasta que se pidan.
       const ajustes = page.getByRole("heading", { name: "Ajustes de avisos" });
       assert.equal(await ajustes.count(), 0);

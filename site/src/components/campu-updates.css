@@ -601,6 +601,41 @@
   margin-top: 12px;
 }
 
+/* Lo que faltó revisar: sobre papel, para que se lea encima del cielo. */
+.campu-partial {
+  margin: 14px 0 0;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--app-paper, #fff);
+  color: var(--app-muted, #4b6b7b);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.campu-partial b {
+  color: var(--app-ink, #102a3a);
+}
+.campu-card .campu-partial {
+  margin: 16px 0;
+  background: var(--app-sky-pale, #eef7fb);
+}
+/* Mismo peso que el color general de enlaces; de noche ese azul no se lee. */
+.campu-updates .campu-partial a {
+  color: var(--app-link, #087082);
+}
+.campu-updates [data-kind] .app-button + .campu-second {
+  margin-top: 16px;
+}
+.campu-home h1:focus {
+  outline: none;
+}
+.campu-updates [data-kind] .campu-second + .campu-muted {
+  margin: 18px 0 0;
+}
+.campu-open-facts {
+  margin: 12px 0 16px;
+  text-align: left;
+}
+
 .campu-week-list {
   list-style: none;
   margin: 14px 0 0;

@@ -1,0 +1,140 @@
+---
+import Base from '../../layouts/Base.astro';
+
+const title = 'Conecta Moodle o Blackboard a ChatGPT, Claude o Gemini | Campus';
+const description = 'Guía para conectar tu aula virtual desde tu IA sin instalar nada. Consulta cursos, tareas, materiales y notas. Moodle está en beta pública.';
+const endpoint = 'https://mcp.campuscli.com/mcp';
+const encoded = encodeURIComponent(endpoint);
+const assistants = [
+  {
+    name: 'ChatGPT', icon: 'openai-mark.svg', url: 'https://chatgpt.com/plugins',
+    steps: 'En Complementos (Plugins), elige Agregar y luego Agregar servidor MCP personalizado. Escribe Campus, pega la dirección de abajo y crea el complemento.',
+    note: 'Si tu cuenta no muestra esta opción, revisa los permisos de tu plan o espacio de trabajo.',
+    help: 'https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt',
+  },
+  {
+    name: 'Claude', icon: 'claude-mark.svg',
+    url: `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Campus&connectorUrl=${encoded}`,
+    steps: 'En Conectores, agrega un conector personalizado. Revisa que el nombre sea Campus y que la dirección coincida con la de abajo. Pulsa Agregar y luego Conectar.',
+    note: 'En el plan gratuito de Claude puedes tener un conector personalizado.',
+    help: 'https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp',
+  },
+  {
+    name: 'Gemini', icon: 'gemini-mark.png',
+    url: `https://gemini.google.com/customize/connectors?pageId=none&hl=en&mcp_url=${encoded}`,
+    steps: 'En Connected Apps, elige Add a custom app, pega la dirección de abajo si falta y pulsa Next. Deja vacías las opciones avanzadas.',
+    note: 'Google indica que esta función está disponible en inglés para mayores de 18 años en EE. UU. con cuenta personal e historial activado.',
+    help: 'https://support.google.com/gemini/answer/17209137',
+  },
+];
+---
+<Base title={title} description={description} canonical="https://campuscli.com/conectar/" compact
+  headerAction={{label:'Mi cuenta', href:'/login/'}}>
+  <main id="inicio" class="connect">
+    <header>
+      <h1>Conecta tu aula virtual a tu IA</h1>
+      <img src="/assets/campu/campu-wave-v2-192.webp" alt="" width="94" height="94" />
+    </header>
+    <p>Consulta tus cursos, tareas, materiales y notas de <strong>Blackboard</strong> o <strong>Moodle (beta pública)</strong> sin instalar nada.</p>
+
+    <section>
+      <h2>1. Agrega Campus en tu IA</h2>
+      <p>Abre tu IA en el navegador de una computadora. Elige la que usas para ver los pasos.</p>
+      <div class="assistants">
+        {assistants.map(ai => (
+          <details name="assistant">
+            <summary>
+              <img src={'/assets/' + ai.icon} width="26" height="26" alt="" />{ai.name}
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <div class="steps">
+              <p>{ai.steps}</p>
+              <p class="note">{ai.note} <a href={ai.help} target="_blank" rel="noopener noreferrer">Ayuda de {ai.name}</a></p>
+              <a class="go" href={ai.url} target="_blank" rel="noopener noreferrer">Abrir {ai.name}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg>
+              </a>
+            </div>
+          </details>
+        ))}
+      </div>
+      <p class="label">Dirección de Campus para tu IA</p>
+      <div class="copy"><span>{endpoint}</span><button type="button" hidden>Copiar</button></div>
+      <p role="status"></p>
+    </section>
+
+    <section>
+      <h2>2. Conecta tu universidad</h2>
+      <p>En la ventana de Campus, entra con Google. Si es tu primera conexión, elige tu universidad o pulsa <strong>Pegar el enlace de mi aula</strong>.</p>
+      <p class="platform"><img src="/assets/home/moodle.svg" alt="" width="22" height="22" /><span><strong>Moodle</strong> · Pega el enlace de acceso de tu universidad que termina en <code>/login/index.php</code>.</span></p>
+      <p class="platform"><img src="/assets/blackboard-logo.webp" alt="" width="22" height="22" /><span><strong>Blackboard</strong> · Pega la dirección de tu aula virtual.</span></p>
+      <p>Si usaste un enlace, busca el país de tu institución y pulsa <strong>Agregar mi institución</strong>. Verifica la dirección, inicia sesión en tu universidad y autoriza la conexión. Nunca escribas tu contraseña en el chat.</p>
+      <p class="note">La compatibilidad depende del acceso de tu universidad. Si tu aula no se conecta, <a href="/contacto/">cuéntanos qué plataforma usas</a>.</p>
+    </section>
+
+    <section>
+      <h2>3. Haz tu primera consulta</h2>
+      <p>Vuelve al chat y selecciona Campus. Prueba con esta pregunta.</p>
+      <div class="copy question"><span>Usa Campus y dime qué tareas vencen esta semana.</span><button type="button" hidden>Copiar</button></div>
+      <p role="status"></p>
+      <p class="note">La conexión es de solo lectura. Tú haces las entregas en el aula virtual.</p>
+      <p class="note">El mes gratis empieza al conectar tu universidad. Después cuesta S/15 al mes en Perú o US$5 fuera, sin renovación automática. <a href="/#planes">Ver planes</a></p>
+    </section>
+  </main>
+</Base>
+
+<script>
+  for (const box of document.querySelectorAll<HTMLElement>('.connect .copy')) {
+    const button = box.querySelector('button')!;
+    const value = box.querySelector('span')!;
+    const status = box.nextElementSibling!;
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(value.textContent || '');
+        status.textContent = 'Copiado';
+      } catch {
+        window.getSelection()?.selectAllChildren(value);
+        status.textContent = 'Copia el texto seleccionado.';
+      }
+    });
+  }
+</script>
+
+<style>
+  .connect{width:min(100% - 40px,580px);margin:24px auto 56px;line-height:1.55;font-size:17px;color:var(--ink);overflow-wrap:anywhere}
+  header,.copy,summary,.go,.platform{display:flex;align-items:center;gap:12px}
+  header{justify-content:space-between}
+  h1,h2{margin:0;letter-spacing:-.03em;line-height:1.12;text-wrap:balance}
+  h1{font-size:clamp(30px,6vw,42px)}
+  h2{font-size:clamp(22px,4vw,26px)}
+  p{padding:0;margin:12px 0 0;color:var(--muted);text-wrap:pretty;animation:none}
+  strong,.label,code{color:var(--ink)}
+  img,.copy button{flex:none;object-fit:contain}
+  section{margin-top:36px}
+  .assistants{background:var(--paper);border:1px solid var(--line);border-radius:16px;margin-top:16px}
+  details{border:0;border-radius:16px;background:none}
+  details+details{border-radius:0;border-top:1px solid var(--line)}
+  summary{padding:15px 18px;justify-content:flex-start;list-style:none}
+  summary svg{margin-left:auto;color:var(--ink)}
+  details[open] summary svg{transform:rotate(180deg)}
+  .steps{padding:0 18px 18px}
+  .steps p:first-child{margin:0}
+  .note,.label,[role=status]{font-size:15px}
+  .label{font-weight:600;margin:20px 0 6px}
+  a{color:#096384;text-underline-offset:3px;font-weight:600}
+  .go{justify-content:center;min-height:48px;background:var(--ink);color:white;text-decoration:none;margin-top:16px;border-radius:12px}
+  .go:hover{background:#1d4358}
+  .copy{justify-content:space-between;background:var(--sky-pale);padding:10px 12px 10px 16px;border-radius:12px;font-size:16px}
+  .copy span{user-select:all}
+  button{border:0;background:transparent;min-height:44px;color:#096384;font-weight:700}
+  button:hover{text-decoration:underline}
+  :focus-visible{outline:3px solid #087b9b;outline-offset:3px}
+  .platform{align-items:flex-start}
+  .platform img{margin-top:2px}
+  .platform span{min-width:0}
+  code{font-size:.92em}
+  [role=status]:empty{margin:0}
+  [role=status]{color:#066747;margin-top:4px}
+  .question{margin-top:14px}
+  @media(max-width:520px){.connect{margin-top:14px;font-size:16px}header img{width:72px;height:72px}.copy{flex-wrap:wrap;gap:0 8px}.copy button{margin-left:auto}.copy span{font-size:15px}section{margin-top:30px}}
+</style>
