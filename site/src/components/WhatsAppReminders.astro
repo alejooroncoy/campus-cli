@@ -19,7 +19,7 @@
     </div>
 
     <label class="wa-card__switch" data-wa-optin hidden>
-      <span><span data-wa-label>Tareas y exámenes</span><small data-wa-included>Cada semana · Incluido en Plus</small></span>
+      <span><span data-wa-label>Resumen semanal</span><small data-wa-included>Incluido en Plus</small></span>
       <input type="checkbox" role="switch" data-wa-enabled />
     </label>
 
@@ -36,16 +36,16 @@
 
     <p class="wa-card__status" data-wa-summary role="status" aria-live="polite">Comprobando tus avisos…</p>
 
-    <details class="wa-card__extra" data-wa-pack-wrap hidden>
-      <summary>Avisos extra por S/5</summary>
+    <div class="wa-card__extra" data-wa-pack-wrap hidden>
       <form data-wa-pack>
-        <p>Te avisamos si sale una nota, se adelanta una entrega o se acerca el plazo.</p>
-        <p><strong>Hasta 20 avisos este mes.</strong> Máximo uno al día.</p>
-        <p class="wa-card__fine" data-wa-reset></p>
-        <p class="wa-card__fine">Pago único, sin renovación. <a class="app-text-link" href="/cancelaciones-y-devoluciones/#precios-y-entrega">Ver condiciones</a></p>
-        <button class="app-button" type="submit">Pagar S/5</button>
+        <div>
+          <strong>Alertas de notas y entregas</strong>
+          <p class="wa-card__fine" data-wa-limit></p>
+        </div>
+        <button class="app-button app-button--secondary" type="submit" data-wa-buy></button>
+        <p class="wa-card__fine">Pago único · <a class="app-text-link" href="/cancelaciones-y-devoluciones/#precios-y-entrega">Condiciones</a></p>
       </form>
-    </details>
+    </div>
   </div>
 
   <figure class="wa-card__preview">
@@ -229,45 +229,27 @@
     opacity: .5;
     cursor: wait;
   }
-  .wa-card__switch input:focus-visible,
-  .wa-card__extra summary:focus-visible {
+  .wa-card__switch input:focus-visible {
     outline: 3px solid var(--app-accent);
     outline-offset: 3px;
   }
   .wa-card__extra {
     border-top: 1px solid var(--app-line);
-    padding-top: 4px;
+    padding-top: 14px;
+    container-type: inline-size;
   }
-  .wa-card__extra summary {
-    cursor: pointer;
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--app-link);
-    min-height: 44px;
-    gap: 16px;
-    justify-content: space-between;
-    display: flex;
-    align-items: center;
-  }
-  .wa-card__extra summary::-webkit-details-marker { display: none }
-  .wa-card__extra summary::after {
-    content: "";
-    flex: none;
-    width: 8px;
-    height: 8px;
-    border: solid currentColor;
-    border-width: 0 2px 2px 0;
-    margin-right: 5px;
-    transform: rotate(45deg);
-  }
-  .wa-card__extra[open] summary::after { transform: rotate(225deg) }
   .wa-card__extra form {
     display: grid;
-    gap: 12px;
-    justify-items: start;
-    padding-top: 8px;
-    font-size: 14px;
-    line-height: 1.55;
+    gap: 8px 16px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .wa-card__extra .wa-card__fine { font-size: 13px }
+  .wa-card__extra form > p { text-align: center }
+  .wa-card__extra .app-button { min-height: 44px; font-size: 15px }
+  @container (min-width: 460px) {
+    .wa-card__extra form { grid-template-columns: 1fr auto; align-items: center }
+    .wa-card__extra form > p { grid-column: 2 }
   }
   .wa-card__preview {
     margin: 0;

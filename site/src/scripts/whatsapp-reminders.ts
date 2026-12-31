@@ -28,6 +28,7 @@ function mount(){
   }
   // El estado va en verde; un error, en rojo.
   const say=(text:string,error=false)=>{summary.textContent=text;if(error)summary.dataset.error='true';else delete summary.dataset.error;};
+  let price = "";
   async function load(){
     try{
       const session=await getCampusSession();if(disposed)return;
@@ -48,14 +49,16 @@ function mount(){
       const number=find('[data-wa-number]');
       number.hidden=!s.available||!s.subscribed||!s.linked||typeof s.phone!=='string';numberShown=!number.hidden;showPhoneForm();
       if(typeof s.phone==='string')find('[data-wa-phone]').textContent=/\d/.test(s.phone)?s.phone:'';
-      find('[data-wa-label]').textContent=s.pack?'Resumen y avisos extra':'Tareas y exámenes';
+      find('[data-wa-label]').textContent=s.pack?'Resumen y alertas':'Resumen semanal';
       find('[data-wa-included]').hidden=!!s.pack;
       toggle.checked=s.enabled;toggle.disabled=false;
       find('[data-wa-pack-wrap]').hidden=!s.available||!s.paymentsAvailable||!s.subscribed||!s.linked||!s.enabled||s.pack;
       const until=new Date(s.resetsAt).toLocaleDateString('es-PE',{timeZone:'America/Lima',day:'numeric',month:'long'});
       // El interruptor ya dice si está activo: aquí solo se cuenta lo que queda del extra pagado.
-      say(s.subscribed&&s.available&&s.linked&&s.enabled&&s.pack?`Te quedan ${s.remaining} de ${s.quota} avisos extra hasta el ${until}.`:'');
-      find('[data-wa-reset]').textContent=`Vencen el ${until}. No se acumulan.`;
+      say(s.subscribed&&s.available&&s.linked&&s.enabled&&s.pack?`Te quedan ${s.remaining} de ${s.quota} alertas hasta el ${until}.`:'');
+      price = 'S/' + ((s.packCents ?? 500) / 100).toLocaleString('es-PE');
+      find('[data-wa-buy]').textContent = 'Comprar por ' + price;
+      find('[data-wa-limit]').textContent = `Hasta ${s.packMessages ?? 20} este mes · Máximo una al día`;
     }catch(e){if(!disposed){say(e instanceof Error?e.message:'No pudimos comprobar tus avisos.',true);toggle.disabled=true;find('[data-wa-pack-wrap]').hidden=true;}}
   }
   toggle.onchange=async()=>{
@@ -66,7 +69,7 @@ function mount(){
   };
   form.onsubmit=async event=>{
     event.preventDefault();if(busy||!form.reportValidity())return;busy=true;
-    const button=form.querySelector<HTMLButtonElement>('button')!;button.disabled=true;say('Preparando tu pago de S/5…');
+    const button=form.querySelector<HTMLButtonElement>('button')!;button.disabled=true;say(`Preparando tu pago de ${price}…`);
     try{
       const result=await api('/checkout',{consent:true});if(disposed)return;
       const url=new URL(result.checkoutUrl);

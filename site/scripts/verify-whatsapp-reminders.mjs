@@ -17,7 +17,7 @@ const server=createServer(async(req,res)=>{
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base=`http://127.0.0.1:${server.address().port}`;
 
-const initial={available:true,paymentsAvailable:true,subscribed:true,linked:true,enabled:false,pack:false,weeklyIncluded:true,weeklySent:1,quota:0,used:0,remaining:0,resetsAt:'2026-12-01T05:00:00Z'};
+const initial={available:true,paymentsAvailable:true,subscribed:true,linked:true,enabled:false,pack:false,packCents:500,packMessages:20,weeklyIncluded:true,weeklySent:1,quota:0,used:0,remaining:0,resetsAt:'2026-12-01T05:00:00Z'};
 const browser=await chromium.launch({headless:true});
 try{
  for(const width of [390,1280]){
@@ -48,29 +48,28 @@ try{
   await page.locator('[data-wa-change]').click();assert.equal(await page.locator('[data-wa-phone-form]').isVisible(),true);assert.equal(await page.locator('[data-wa-number]').isVisible(),false);
   await page.locator('[data-wa-phone-cancel]').click();assert.equal(await page.locator('[data-wa-phone-form]').isVisible(),false);assert.equal(await page.locator('[data-wa-number]').isVisible(),true);
   state={...initial,phone:'Usuario de WhatsApp'};await load('off');assert.equal(await page.locator('[data-wa-phone]').textContent(),'');
-  assert.equal(await page.locator('[data-wa-included]').innerText(),'Cada semana · Incluido en Plus');assert.equal(await summary.textContent(),'');assert.equal(await pack.isVisible(),false,'el paquete se ofrece después de encender el resumen');assert.equal(writes.length,0);
+  assert.equal(await page.locator('[data-wa-included]').innerText(),'Incluido en Plus');assert.equal(await summary.textContent(),'');assert.equal(await pack.isVisible(),false,'el paquete se ofrece después de encender el resumen');assert.equal(writes.length,0);
   const saved=page.waitForResponse(r=>r.url().endsWith('/api/app/whatsapp/preferences/'));
   await page.locator('[data-wa-enabled]').check();await saved;assert.deepEqual(writes[0],{enabled:true,consent:true});
   await page.locator('[data-whatsapp-reminders][data-state="on"]').waitFor({state:'attached'});
   await page.waitForFunction(()=>!document.querySelector('[data-wa-enabled]').disabled);
   assert.equal(await summary.textContent(),'','el interruptor ya dice que está activo');
-  assert.equal(await page.locator('[data-wa-label]').textContent(),'Tareas y exámenes');
-  assert.match(await pack.locator('summary').textContent(),/Avisos extra por S\/5/);
-  assert.equal(await pack.locator('button').isVisible(),false);
-  if(process.argv[2])await panel.screenshot({path:process.argv[2]+'/avisos-'+width+'.png'});
-  await pack.locator('summary').click();assert.match(await pack.textContent(),/por S\/5[\s\S]*Hasta 20 avisos este mes.[\s\S]*uno al día/);
-  assert.equal(writes.length,1,'ver los detalles no inicia un pago');
+  assert.equal(await page.locator('[data-wa-label]').textContent(),'Resumen semanal');
+  assert.equal(await pack.locator('details,summary,[role="switch"]').count(),0);
+  assert.equal(await pack.getByRole('button',{name:'Comprar por S/5'}).isVisible(),true);
+  assert.match(await pack.innerText(),/Hasta 20 este mes · Máximo una al día/);
+  assert.equal(writes.length,1,'mostrar la oferta no inicia un pago');
   if(process.argv[2]){
     await panel.evaluate(el=>el.scrollIntoView({behavior:'instant',block:'center'}));
-    await panel.screenshot({path:process.argv[2]+'/avisos-abierto-'+width+'.png'});
+    await panel.screenshot({path:process.argv[2]+'/whatsapp-simple-'+width+'.png'});
   }
   await page.locator('[data-wa-pack] button').click();
   await summary.filter({hasText:'Pago de prueba sin cobro'}).waitFor();assert.deepEqual(writes[1],{consent:true});assert.equal(await summary.getAttribute('data-error'),'true');
   if(process.argv[2])await page.screenshot({path:process.argv[2]+'/whatsapp-'+width+'.png',fullPage:true});
   state={...initial,enabled:true,pack:true,quota:20,used:20,remaining:0};await load('on');
-  assert.equal(await page.locator('[data-wa-label]').textContent(),'Resumen y avisos extra');
+  assert.equal(await page.locator('[data-wa-label]').textContent(),'Resumen y alertas');
   assert.equal(await page.locator('[data-wa-included]').isVisible(),false);
-  assert.match(await summary.textContent(),/Te quedan 0 de 20 avisos extra hasta el 1 de diciembre/);assert.equal(await summary.getAttribute('data-error'),null);assert.equal(await pack.isVisible(),false);
+  assert.match(await summary.textContent(),/Te quedan 0 de 20 alertas hasta el 1 de diciembre/);assert.equal(await summary.getAttribute('data-error'),null);assert.equal(await pack.isVisible(),false);
   state={...initial,linked:false,phone:null};await load('link');assert.equal(await page.locator('[data-wa-phone-form]').isVisible(),true);assert.equal(await page.locator('[data-wa-phone-cancel]').isVisible(),false);assert.equal(await page.locator('[data-wa-number]').isVisible(),false);assert.equal(await page.locator('[data-wa-optin]').isVisible(),false);
   // Un número que no se reconoce no se manda; uno válido se confirma antes de guardarse.
   const writesBefore=writes.length,input=page.locator('[data-wa-phone-input]'),submit=page.locator('[data-wa-phone-submit]'),hintEl=page.locator('[data-wa-phone-hint]');
