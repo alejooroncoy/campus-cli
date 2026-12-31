@@ -47,14 +47,14 @@ try{
   assert.equal(await page.locator('[data-whatsapp-reminders] a[href*="wa.me"]').count(),0);
   await page.locator('[data-wa-change]').click();assert.equal(await page.locator('[data-wa-phone-form]').isVisible(),true);assert.equal(await page.locator('[data-wa-number]').isVisible(),false);
   await page.locator('[data-wa-phone-cancel]').click();assert.equal(await page.locator('[data-wa-phone-form]').isVisible(),false);assert.equal(await page.locator('[data-wa-number]').isVisible(),true);
-  state={...initial,phone:'Usuario de WhatsApp'};await load('off');assert.equal(await page.locator('[data-wa-phone]').textContent(),'Número guardado');
-  assert.match(await panel.textContent(),/Resumen semanal[\s\S]*Incluido en Plus/);assert.equal(await summary.textContent(),'');assert.equal(await pack.isVisible(),false,'el paquete se ofrece después de encender el resumen');assert.equal(writes.length,0);
+  state={...initial,phone:'Usuario de WhatsApp'};await load('off');assert.equal(await page.locator('[data-wa-phone]').textContent(),'');
+  assert.equal(await page.locator('[data-wa-included]').innerText(),'Cada semana · Incluido en Plus');assert.equal(await summary.textContent(),'');assert.equal(await pack.isVisible(),false,'el paquete se ofrece después de encender el resumen');assert.equal(writes.length,0);
   const saved=page.waitForResponse(r=>r.url().endsWith('/api/app/whatsapp/preferences/'));
   await page.locator('[data-wa-enabled]').check();await saved;assert.deepEqual(writes[0],{enabled:true,consent:true});
   await page.locator('[data-whatsapp-reminders][data-state="on"]').waitFor({state:'attached'});
   await page.waitForFunction(()=>!document.querySelector('[data-wa-enabled]').disabled);
   assert.equal(await summary.textContent(),'','el interruptor ya dice que está activo');
-  assert.equal(await page.locator('[data-wa-label]').textContent(),'Recibir mi resumen semanal');
+  assert.equal(await page.locator('[data-wa-label]').textContent(),'Tareas y exámenes');
   assert.match(await pack.locator('summary').textContent(),/Avisos extra por S\/5/);
   assert.equal(await pack.locator('button').isVisible(),false);
   if(process.argv[2])await panel.screenshot({path:process.argv[2]+'/avisos-'+width+'.png'});
@@ -68,7 +68,8 @@ try{
   await summary.filter({hasText:'Pago de prueba sin cobro'}).waitFor();assert.deepEqual(writes[1],{consent:true});assert.equal(await summary.getAttribute('data-error'),'true');
   if(process.argv[2])await page.screenshot({path:process.argv[2]+'/whatsapp-'+width+'.png',fullPage:true});
   state={...initial,enabled:true,pack:true,quota:20,used:20,remaining:0};await load('on');
-  assert.equal(await page.locator('[data-wa-label]').textContent(),'Recibir mi resumen y mis avisos extra');
+  assert.equal(await page.locator('[data-wa-label]').textContent(),'Resumen y avisos extra');
+  assert.equal(await page.locator('[data-wa-included]').isVisible(),false);
   assert.match(await summary.textContent(),/Te quedan 0 de 20 avisos extra hasta el 1 de diciembre/);assert.equal(await summary.getAttribute('data-error'),null);assert.equal(await pack.isVisible(),false);
   state={...initial,linked:false,phone:null};await load('link');assert.equal(await page.locator('[data-wa-phone-form]').isVisible(),true);assert.equal(await page.locator('[data-wa-phone-cancel]').isVisible(),false);assert.equal(await page.locator('[data-wa-number]').isVisible(),false);assert.equal(await page.locator('[data-wa-optin]').isVisible(),false);
   // Un número que no se reconoce no se manda; uno válido se confirma antes de guardarse.

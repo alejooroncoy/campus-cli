@@ -42,18 +42,20 @@ function mount(){
       find('[data-wa-unavailable]').hidden=!s.subscribed||s.available;
       // Sin número, el campo aparece directo; con número, solo al tocar "Cambiar número".
       needsPhone=s.available&&s.subscribed&&!s.linked;editing=false;
+      find('[data-wa-intro]').hidden=s.subscribed&&(!s.available||s.linked);
       find('[data-wa-optin]').hidden=!s.available||!s.subscribed||!s.linked;
       // A qué número llega, enmascarado en el servidor. Sin número (o con usuario de WhatsApp) se dice sin cifras.
       const number=find('[data-wa-number]');
       number.hidden=!s.available||!s.subscribed||!s.linked||typeof s.phone!=='string';numberShown=!number.hidden;showPhoneForm();
-      if(typeof s.phone==='string')find('[data-wa-phone]').textContent=/\d/.test(s.phone)?s.phone:'Número guardado';
-      find('[data-wa-label]').textContent=s.pack?'Recibir mi resumen y mis avisos extra':'Recibir mi resumen semanal';
+      if(typeof s.phone==='string')find('[data-wa-phone]').textContent=/\d/.test(s.phone)?s.phone:'';
+      find('[data-wa-label]').textContent=s.pack?'Resumen y avisos extra':'Tareas y exámenes';
+      find('[data-wa-included]').hidden=!!s.pack;
       toggle.checked=s.enabled;toggle.disabled=false;
       find('[data-wa-pack-wrap]').hidden=!s.available||!s.paymentsAvailable||!s.subscribed||!s.linked||!s.enabled||s.pack;
       const until=new Date(s.resetsAt).toLocaleDateString('es-PE',{timeZone:'America/Lima',day:'numeric',month:'long'});
       // El interruptor ya dice si está activo: aquí solo se cuenta lo que queda del extra pagado.
       say(s.subscribed&&s.available&&s.linked&&s.enabled&&s.pack?`Te quedan ${s.remaining} de ${s.quota} avisos extra hasta el ${until}.`:'');
-      find('[data-wa-reset]').textContent=`Puedes usarlos hasta el ${until}. Los que sobren se pierden. Aunque se acaben, seguirás recibiendo tu resumen semanal.`;
+      find('[data-wa-reset]').textContent=`Vencen el ${until}. No se acumulan.`;
     }catch(e){if(!disposed){say(e instanceof Error?e.message:'No pudimos comprobar tus avisos.',true);toggle.disabled=true;find('[data-wa-pack-wrap]').hidden=true;}}
   }
   toggle.onchange=async()=>{
