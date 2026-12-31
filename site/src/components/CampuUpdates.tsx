@@ -239,6 +239,7 @@ const timestamp = (v?: string) =>
         timeZone: "America/Lima",
       }).format(new Date(v))
     : "Todavía sin revisión completa";
+const genericError = "No se pudo completar la acción. Inténtalo de nuevo.";
 const message = (code: string) =>
   ({
     LOGIN_REQUIRED: "Entra a Campus para ver tus novedades.",
@@ -257,8 +258,7 @@ const message = (code: string) =>
     UNIVERSITY_UNSUPPORTED: "Todavía no puedo revisar el Aula Virtual de tu universidad.",
     DELETION_PENDING:
       "La eliminación de la memoria está en curso. Podrás activar de nuevo cuando termine.",
-  })[code] ??
-  "No se pudo completar la acción. Inténtalo de nuevo.";
+  })[code] ?? genericError;
 /** El sitio exige la barra final: sin ella cada consulta rebotaba con una
  * redirección 308 y costaba una ida y vuelta más. */
 export const proactiveUrl = (path: string) => {
@@ -1002,6 +1002,13 @@ function Home({
   const pending = u ? u.items.filter((i) => i.studentAction && !i.done) : [];
   // Tras la campana se empieza por los últimos cinco; el resto se va pidiendo.
   const [all, setAll] = useState(false);
+  const retryNotice = view === "avisos" && noticeError && (
+    <div className="campu-inbox-retry" role="alert">
+      <span>{noticeError === "more" ? "No se cargaron más avisos." : notices.length ? "Tus avisos no se actualizaron." : "No se cargaron tus avisos."}</span>
+      <button type="button" className="campu-link" disabled={busy}
+        onClick={noticeError === "more" ? onNext : onReload}>{busy ? "Cargando…" : "Reintentar"}</button>
+    </div>
+  );
   const shown = view === "avisos" && all ? notices : notices.slice(0, 5);
   const reconnect = reconnectHref(context?.coverage?.sources);
   // Sin nada por entregar (fin de ciclo, vacaciones) se dice claro, en vez de dejar la pantalla vacía.
@@ -1073,6 +1080,7 @@ function Home({
       {view !== "entregas" && (
         <>
           {view === "aviso" && <h2 className="campu-home-label">Avisos que te mandé</h2>}
+          {noticeError === "load" && retryNotice}
           {shown.length ? (
             <ul className="campu-notice-list">
               {shown.map((n) => (
@@ -1088,13 +1096,7 @@ function Home({
           ) : view === "avisos" && noticeError ? null : (
             <p className="campu-free">Todavía no hay avisos.</p>
           )}
-          {view === "avisos" && noticeError && (
-            <div className="campu-inbox-retry" role="alert">
-              <span>{noticeError === "more" ? "No pudimos cargar más avisos." : notices.length ? "No pudimos actualizar tus avisos." : "No pudimos cargar tus avisos."}</span>
-              <button type="button" className="campu-link" disabled={busy}
-                onClick={noticeError === "more" ? onNext : onReload}>{busy ? "Cargando…" : "Reintentar"}</button>
-            </div>
-          )}
+          {noticeError === "more" && retryNotice}
           {view === "avisos" && !noticeError && ((!all && notices.length > 5) || onNext) && (
             <button
               type="button"
@@ -1399,7 +1401,7 @@ export default function CampuUpdates() {
   useEffect(() => {
     latest.current = status?.preferences ?? null;
   }, [status?.preferences]);
-  const guarded = async (work: () => Promise<void>) => {
+  const guarded = async (work: () => Promise<void>, fallback = "No pudimos completar esta acción.") => {
     const version = generation.current;
     setBusy(true);
     setError("");
@@ -1409,7 +1411,7 @@ export default function CampuUpdates() {
     } catch (e) {
       if (version === generation.current)
         setError(
-          e instanceof Error ? e.message : "No pudimos completar esta acción.",
+          e instanceof Error && e.message !== genericError && !(e instanceof TypeError) ? e.message : fallback,
         );
     } finally {
       if (version === generation.current) setBusy(false);
@@ -1794,7 +1796,7 @@ export default function CampuUpdates() {
       </header>
       )}
       {error && !down && !(simple && view === "avisos" && noticeError === "load" && error === inboxFailure.current) && (
-        <p role="alert" className="campu-alert">
+        <p role="alert" className={view === "avisos" ? "campu-inbox-error" : "campu-alert"}>
           {error}
         </p>
       )}
@@ -1918,17 +1920,17 @@ export default function CampuUpdates() {
                   notices={notices}
                   emailOn={status.preferences.email}
                   push={status.preferences.push}
-                  onPush={status.pushPublicKey ? () => void guarded(togglePush) : undefined}
+                  onPush={status.pushPublicKey ? () => void guarded(togglePush, "No se guardó el cambio de notificaciones. Inténtalo otra vez.") : undefined}
                   topics={
                     <AlertTopics
                       categories={status.preferences.categories}
                       procedures={status.preferences.procedures}
                       busy={busy}
-                      onChange={(patch) => void guarded(() => savePart(patch))}
+                      onChange={(patch) => void guarded(() => savePart(patch), "No se guardaron los temas. Inténtalo otra vez.")}
                     />
                   }
                   onEmail={() =>
-                    void guarded(() => savePart({ email: !status.preferences.email }))
+                    void guarded(() => savePart({ email: !status.preferences.email }), "No se guardó el cambio de correo. Inténtalo otra vez.")
                   }
                   checkedAt={status.lastSuccessAt}
                   incomplete={isIncomplete(status.coverage)}

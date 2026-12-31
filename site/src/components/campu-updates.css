@@ -1580,7 +1580,7 @@
   white-space: normal;
 }
 
-.campu-inbox-bar, .campu-inbox-retry {
+.campu-inbox-bar {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1603,12 +1603,12 @@
   font-size: 14px;
   font-weight: 600;
 }
-.campu-updates:has(.campu-inbox-bar) > :is(.campu-alert,.campu-message) {
+.campu-updates:has(.campu-inbox-bar) > .campu-message {
   max-width: 640px;
   margin: 0 auto 12px;
   box-sizing: border-box;
 }
-.campu-inbox-retry, .campu-inbox-pending {
+.campu-inbox-pending {
   margin-top: 12px;
   border-radius: 16px;
   padding: 0 16px;
@@ -1617,7 +1617,35 @@
   font-size: 14px;
   line-height: 1.5;
 }
-.campu-inbox-retry { padding-block: 6px }
+.campu-updates .campu-inbox-error, .campu-inbox-retry {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 640px;
+  margin: 0 auto 12px;
+  padding: 10px 14px;
+  background: var(--app-paper, white);
+  border-radius: 16px;
+  color: var(--app-ink, #102a3a);
+  font-size: 14px;
+  line-height: 1.4;
+  flex-wrap: nowrap;
+}
+.campu-inbox-error::before, .campu-inbox-retry::before {
+  content: "!";
+  flex: none;
+  text-align: center;
+  width: 22px;
+  line-height: 22px;
+  border-radius: 50%;
+  font-weight: 700;
+  background: #ffedbe;
+  color: #744100;
+}
+.campu-inbox-retry span { flex: 1 }
+.campu-updates .campu-inbox-retry button { margin: -6px 0; font-size: 14px; min-height: 44px }
+.campu-notice-list + .campu-inbox-retry { margin-top: 12px }
 .campu-inbox-pending summary { cursor: pointer; padding: 12px 0; font-weight: 600 }
 .campu-inbox-pending[open] { padding-bottom: 14px }
 .campu-inbox-pending ul { padding-left: 20px; margin: 0 0 8px }
