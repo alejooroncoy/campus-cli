@@ -1,11 +1,16 @@
 <section class="app-panel wa-card" data-whatsapp-reminders hidden aria-labelledby="whatsapp-reminders-title">
   <div class="wa-card__copy">
-    <h2 id="whatsapp-reminders-title">Tu semana, en tu WhatsApp</h2>
-    <p class="wa-card__lead">Un mensaje a la semana con lo que viene en tus cursos.</p>
+    <h2 id="whatsapp-reminders-title">Avisos por WhatsApp</h2>
+    <div class="wa-week">
+      <div class="wa-week__heading">
+        <strong>Resumen semanal</strong>
+        <span>Incluido en Plus</span>
+      </div>
+      <p class="wa-card__lead">Cada semana, Campito te manda un mensaje con tus tareas y exámenes.</p>
+    </div>
 
     <div class="wa-card__step" data-wa-upsell hidden>
       <a class="app-button" href="/app/plus/">Activar Plus</a>
-      <p class="wa-card__fine">Viene incluido en Plus.</p>
     </div>
 
     <div class="wa-card__step" data-wa-unavailable hidden>
@@ -15,12 +20,12 @@
 
     <label class="wa-card__switch" data-wa-optin hidden>
       <input type="checkbox" role="switch" data-wa-enabled />
-      <span>Recibir mis avisos por WhatsApp</span>
+      <span data-wa-label>Recibir mi resumen semanal</span>
     </label>
 
     <p class="wa-card__number" data-wa-number hidden>
-      <span>Te llega a <strong data-wa-phone></strong></span>
-      <button type="button" class="app-text-link wa-card__change" data-wa-change>Cambiar</button>
+      <strong data-wa-phone></strong>
+      <button type="button" class="app-text-link wa-card__change" data-wa-change>Cambiar número</button>
     </p>
 
     <!-- El número se escribe aquí mismo, sin pasar por WhatsApp. Solo decide a dónde llegan los avisos. -->
@@ -37,12 +42,16 @@
     <p class="wa-card__status" data-wa-summary role="status" aria-live="polite">Comprobando tus avisos…</p>
 
     <details class="wa-card__extra" data-wa-pack-wrap hidden>
-      <summary>Extra opcional: avisos al momento por S/5</summary>
+      <summary>
+        <span><strong>Avisos extra por S/5</strong> <span class="wa-optional">Opcional</span>
+          <small>Campito te avisa cuando sale una nota, se adelanta una fecha o falta poco para entregar tu tarea.</small>
+        </span>
+      </summary>
       <form data-wa-pack>
-        <p>Te escribimos apenas sale una nota o se adelanta una fecha, y antes de que venza una entrega. Son hasta 20 avisos en el mes, máximo uno al día.</p>
+        <p><strong>Hasta 20 avisos este mes.</strong> Como máximo, uno al día.</p>
         <p class="wa-card__fine" data-wa-reset></p>
-        <button class="app-button" type="submit">Activar por S/5</button>
-        <p class="wa-card__fine">Pago único por este mes, sin renovación automática. <a class="app-text-link" href="/cancelaciones-y-devoluciones/#precios-y-entrega">Condiciones</a></p>
+        <p class="wa-card__fine">Pagas una sola vez. No hay cobros automáticos. <a class="app-text-link" href="/cancelaciones-y-devoluciones/#precios-y-entrega">Ver condiciones</a></p>
+        <button class="app-button" type="submit">Pagar S/5 por los avisos extra</button>
       </form>
     </details>
   </div>
@@ -50,12 +59,13 @@
   <figure class="wa-card__preview">
     <div class="wa-chat" aria-hidden="true">
       <div class="wa-chat__bubble">
-        <p>Tu semana en Campus ya está lista. Ya publicado en tus cursos: un examen de Cálculo el viernes 20. Lo que viene según tu sílabo o tus clases: un trabajo de Finanzas el lunes 23. Revisa el detalle en tu cuenta.</p>
-        <span class="wa-chat__meta">Puedes desactivar estos avisos desde tu cuenta Campus.</span>
+        <p><strong>¡Hola! Esto tienes esta semana</strong></p>
+        <p>Viernes · Examen de Cálculo</p>
+        <span class="wa-chat__meta">Según tu sílabo, el lunes también tienes un trabajo de Finanzas. Revisa la fecha en Campus.</span>
         <span class="wa-chat__button">Ver mi semana</span>
       </div>
     </div>
-    <figcaption>Así te llega. Sin archivos adjuntos.</figcaption>
+    <figcaption>Ejemplo de resumen semanal</figcaption>
   </figure>
 </section>
 
@@ -84,11 +94,27 @@
   .wa-card p {
     margin: 0;
   }
+  .wa-week { display: grid; gap: 6px }
+  .wa-week__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    font-size: 16px;
+  }
+  .wa-week__heading span {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--app-green);
+    background: color-mix(in srgb, currentColor 9%, transparent);
+    border-radius: 20px;
+    padding: 4px 10px;
+  }
   .wa-card__lead {
     color: var(--app-muted);
     font-size: 14px;
     line-height: 1.55;
-    max-width: 46ch;
+    max-width: 58ch;
   }
   .wa-card__status {
     font-size: 13px;
@@ -111,7 +137,7 @@
     font-size: 12px;
     line-height: 1.5;
     color: var(--app-muted);
-    max-width: 46ch;
+    max-width: 58ch;
   }
   .wa-card__number {
     display: flex;
@@ -224,13 +250,37 @@
   }
   .wa-card__extra summary {
     cursor: pointer;
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 600;
     color: var(--app-link);
-    min-height: 28px;
+    min-height: 44px;
+    gap: 16px;
+    justify-content: space-between;
     display: flex;
     align-items: center;
   }
+  .wa-optional { margin-left: 6px; color: var(--app-muted); font-size: 12px; font-weight: 400 }
+  .wa-card__extra summary::-webkit-details-marker { display: none }
+  .wa-card__extra summary small {
+    display: block;
+    margin-top: 5px;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--app-muted);
+    line-height: 1.45;
+    max-width: 58ch;
+  }
+  .wa-card__extra summary::after {
+    content: "";
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    margin-right: 5px;
+    transform: rotate(45deg);
+  }
+  .wa-card__extra[open] summary::after { transform: rotate(225deg) }
   .wa-card__extra form {
     display: grid;
     gap: 12px;

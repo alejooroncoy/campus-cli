@@ -46,13 +46,14 @@ function mount(){
       // A qué número llega, enmascarado en el servidor. Sin número (o con usuario de WhatsApp) se dice sin cifras.
       const number=find('[data-wa-number]');
       number.hidden=!s.available||!s.subscribed||!s.linked||typeof s.phone!=='string';numberShown=!number.hidden;showPhoneForm();
-      if(typeof s.phone==='string')find('[data-wa-phone]').textContent=/\d/.test(s.phone)?s.phone:'tu WhatsApp vinculado';
+      if(typeof s.phone==='string')find('[data-wa-phone]').textContent=/\d/.test(s.phone)?s.phone:'Número guardado';
+      find('[data-wa-label]').textContent=s.pack?'Recibir mi resumen y mis avisos extra':'Recibir mi resumen semanal';
       toggle.checked=s.enabled;toggle.disabled=false;
       find('[data-wa-pack-wrap]').hidden=!s.available||!s.paymentsAvailable||!s.subscribed||!s.linked||!s.enabled||s.pack;
       const until=new Date(s.resetsAt).toLocaleDateString('es-PE',{timeZone:'America/Lima',day:'numeric',month:'long'});
       // El interruptor ya dice si está activo: aquí solo se cuenta lo que queda del extra pagado.
-      say(s.subscribed&&s.available&&s.linked&&s.enabled&&s.pack?`Avisos al momento: te quedan ${s.remaining} de ${s.quota} hasta el ${until}`:'');
-      find('[data-wa-reset]').textContent=`Valen hasta el ${until}; los que no uses no se acumulan. Si se acaban, el resumen semanal sigue llegando.`;
+      say(s.subscribed&&s.available&&s.linked&&s.enabled&&s.pack?`Te quedan ${s.remaining} de ${s.quota} avisos extra hasta el ${until}.`:'');
+      find('[data-wa-reset]').textContent=`Puedes usarlos hasta el ${until}. Los que sobren se pierden. Aunque se acaben, seguirás recibiendo tu resumen semanal.`;
     }catch(e){if(!disposed){say(e instanceof Error?e.message:'No pudimos comprobar tus avisos.',true);toggle.disabled=true;find('[data-wa-pack-wrap]').hidden=true;}}
   }
   toggle.onchange=async()=>{
