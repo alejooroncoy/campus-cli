@@ -538,8 +538,16 @@ export default function ClassRecorder() {
     return () => document.removeEventListener('visibilitychange', attempt);
   }, [resume, mode]);
 
+  // El título de la grabación es opcional y no identifica el curso.
+  const hasAudioCourse = !!course.trim() && picked?.key === courseKey(course)
+    && (courseId === 'manual' || !!chosenCourse);
+  const audioDisabled = busy || !hasAudioCourse;
+  const audioHint = 'Elige un curso para subir el audio.';
+
   async function importAudio(file?: File, manualSeconds?: number) {
-    if (!file || !owner.current) return;
+    if (!file || !owner.current || busy) return;
+    if (!hasAudioCourse) { setMessage(audioHint); return; }
+    const audioOwner = owner.current;
     if (manualSeconds === undefined) setManualAudio(null);
     const mime = file.type.split(';')[0] || ({ m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', webm: 'audio/webm', ogg: 'audio/ogg', mp4: 'video/mp4' } as Record<string, string>)[file.name.split('.').pop()?.toLowerCase() ?? ''];
     if (!mime || !['audio/webm','audio/mp4','audio/ogg','audio/mpeg','audio/wav','audio/x-wav','audio/x-m4a','video/mp4'].includes(mime) || file.size > MAX_BYTES || !file.size) { setMessage('Elige un audio M4A, MP3, WAV, WebM, Ogg o MP4 de hasta 96 MB.'); return; }
@@ -551,6 +559,7 @@ export default function ClassRecorder() {
         const timeout = setTimeout(() => { done(); resolve(NaN); }, 5000);
         player.onloadedmetadata = () => { const value = player.duration; done(); resolve(value); }; player.onerror = () => { done(); resolve(NaN); }; player.src = url;
       });
+      if (owner.current !== audioOwner) return;
       if (device !== 'ios' && !Number.isFinite(duration)) {
         setManualAudio(file); setUploadMinutes(''); setMessage(''); return;
       }
@@ -761,7 +770,7 @@ export default function ClassRecorder() {
   useEffect(() => { setUclass({ loaded: false, count: 0 }); setSource(null); setFolder(''); setPicked(null); setDoneId(''); }, [config?.owner]);
   useEffect(() => { if (doneId) window.scrollTo({ top: 0, behavior: scrollBehavior() }); }, [doneId]);
   useEffect(() => { chatEnd.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() }); }, [thread.length]);
-  const pick = (id: string, name: string) => { setCourseId(id); setCourse(name.slice(0, 160)); setSampleUrl(''); setMessage(''); recordPanel.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() }); };
+  const pick = (id: string, name: string) => { setManualAudio(null); setUploadMinutes(''); setCourseId(id); setCourse(name.slice(0, 160)); setSampleUrl(''); setMessage(''); recordPanel.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() }); };
   const chosen = courseId === 'manual' ? course.trim() || 'Otra clase' : course;
   const capturing = locked && mode !== 'testing';
   const retryUclass = () => { setUclass({ loaded: false, count: 0 }); setUclassTry(n => n + 1); };
@@ -781,7 +790,7 @@ export default function ClassRecorder() {
       <div className="cq-cols" data-step={step}>
         <div className="cq-col">
           {saved ? <>
-          <button type="button" className="cq-back cq-change" onClick={() => { leaveSaved(); setPicked(null); closePast(); pick('', ''); }}>‹ Mis cursos</button>
+          <button type="button" className="cq-back cq-change" disabled={busy} onClick={() => { leaveSaved(); setPicked(null); closePast(); pick('', ''); }}>‹ Mis cursos</button>
           <section className="cq-hero cq-done" aria-labelledby="saved-class-title">
             <div className="cq-account">
               <img src="/assets/campu/campito-clase-v1-256.webp" alt="" width="68" height="68" />
@@ -801,7 +810,7 @@ export default function ClassRecorder() {
           </section>
           </> : <>
           <h2>{locked ? 'En clase' : 'Tu clase'}</h2>
-          {picked && !locked && <button type="button" className="cq-back cq-change" onClick={() => { setPicked(null); closePast(); pick('', ''); }}>‹ Cambiar curso</button>}
+          {picked && !locked && <button type="button" className="cq-back cq-change" disabled={busy} onClick={() => { setPicked(null); closePast(); pick('', ''); }}>‹ Cambiar curso</button>}
           <section ref={recordPanel} className="cq-hero" aria-labelledby="new-class-title">
             <div className="cq-account">
               <img src="/assets/campu/campito-clase-v1-256.webp" alt="" width="68" height="68" />
@@ -822,7 +831,8 @@ export default function ClassRecorder() {
                 <li>Vuelve aquí y elige ese audio.</li>
               </ol>
               <label className="classes-ios-minutes">Duración en minutos <span>(solo si no la detectamos)</span><input type="number" min="1" max="180" inputMode="numeric" value={uploadMinutes} onChange={e => setUploadMinutes(e.target.value)} disabled={busy} /></label>
-              <label className={`app-button classes-ios-upload${busy ? ' is-disabled' : ''}`}>Subir audio de Notas de voz<input type="file" accept="audio/*,.m4a" disabled={busy} onChange={e => { void importAudio(e.target.files?.[0]); e.target.value = ''; }} /></label>
+              <label className={`app-button classes-ios-upload${audioDisabled ? ' is-disabled' : ''}`}>Subir audio de Notas de voz<input type="file" accept="audio/*,.m4a" disabled={audioDisabled} onChange={e => { void importAudio(e.target.files?.[0]); e.target.value = ''; }} /></label>
+              {!hasAudioCourse && <small>{audioHint}</small>}
               <small>Si el archivo pasa de 96 MB, en Ajustes › Notas de voz › Calidad del audio elige «Comprimida».</small>
             </div>
             : !locked ? picked && <><div className="cq-ask-course">
@@ -850,13 +860,14 @@ export default function ClassRecorder() {
                   <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg>
                   Probar micrófono
                 </button>}
-                <button type="button" disabled={busy} onClick={() => audioPicker.current?.click()}>
+                <button type="button" disabled={audioDisabled} aria-describedby={!hasAudioCourse ? "audio-course-hint" : undefined} onClick={() => audioPicker.current?.click()}>
                   <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
                   Subir audio
                 </button>
-                <input hidden ref={audioPicker} type="file" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.mp4" disabled={busy} onChange={e => { void importAudio(e.target.files?.[0]); e.target.value = ''; }} />
+                <input hidden ref={audioPicker} type="file" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.mp4" disabled={audioDisabled} onChange={e => { void importAudio(e.target.files?.[0]); e.target.value = ''; }} />
               </div>
-              {manualAudio && <form className="cq-duration" onSubmit={e => { e.preventDefault(); void importAudio(manualAudio, Number(uploadMinutes) * 60); }}>
+              {!hasAudioCourse && <small id="audio-course-hint">{audioHint}</small>}
+              {hasAudioCourse && manualAudio && <form className="cq-duration" onSubmit={e => { e.preventDefault(); void importAudio(manualAudio, Number(uploadMinutes) * 60); }}>
                 <label>¿Cuántos minutos dura {manualAudio.name}?<input required type="number" min="1" max="180" value={uploadMinutes} onChange={e => setUploadMinutes(e.target.value)} disabled={busy} /></label>
                 <button className="app-button" disabled={busy}>Guardar audio</button>
               </form>}
@@ -930,12 +941,12 @@ export default function ClassRecorder() {
             <section className="cq-card">
               {uclass.failed && <p className="classes-note classes-uclass-failed" role="status">No pudimos cargar tus clases con Campito. <button type="button" onClick={retryUclass}>Reintentar</button></p>}
               {coursesLoading && <p className="cq-hint" role="status">Buscando tus cursos…</p>}
-              <ul className="cq-courses">{courseList.map(c => { const past = courseFolders.find(f => f.key === c.key); return <li key={c.key}><button type="button" className="cq-course" data-tone={tone(c.key)} aria-pressed={picked?.key === c.key} onClick={() => chooseCourse(c)}>
+              <ul className="cq-courses">{courseList.map(c => { const past = courseFolders.find(f => f.key === c.key); return <li key={c.key}><button type="button" className="cq-course" disabled={busy} data-tone={tone(c.key)} aria-pressed={picked?.key === c.key} onClick={() => chooseCourse(c)}>
                 <span aria-hidden="true">{c.name.charAt(0).toUpperCase()}</span>
                 <span><b>{c.name}</b>{past && <small>{past.count === 1 ? '1 clase guardada' : `${past.count} clases guardadas`}</small>}</span>
                 <i aria-hidden="true">›</i>
               </button></li>; })}
-                {!courseList.some(c => c.key === courseKey('')) && <li><button type="button" className="cq-course" data-tone="3" aria-pressed={picked?.key === courseKey('')} onClick={() => chooseCourse({ key: courseKey(''), id: '', name: 'Otro curso' })}>
+                {!courseList.some(c => c.key === courseKey('')) && <li><button type="button" className="cq-course" disabled={busy} data-tone="3" aria-pressed={picked?.key === courseKey('')} onClick={() => chooseCourse({ key: courseKey(''), id: '', name: 'Otro curso' })}>
                   <span aria-hidden="true">+</span><span><b>Otro curso</b></span><i aria-hidden="true">›</i></button></li>}
               </ul>
           <div className="cq-more__foot">

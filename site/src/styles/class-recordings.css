@@ -728,7 +728,8 @@ html.night .classes .campu-notes .campu-rate>button:not(.campu-link){background:
 .cq-quick-actions{display:flex;gap:10px}
 .classes .cq-quick-actions button{display:flex;align-items:center;justify-content:center;gap:8px;flex:1;min-height:52px;border:0;border-radius:16px;padding:10px;background:#dff4fb;color:#0b4f82;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
 .classes .cq-quick-actions button:hover{background:#c4ebfc}
-.cq-quick-actions button:disabled{opacity:.65;cursor:wait}
+.classes .cq-quick-actions button:disabled,.classes .cq-hero .classes-ios-upload.is-disabled{background:var(--app-line);color:var(--app-muted);box-shadow:none;cursor:not-allowed}
+.classes #audio-course-hint{font-weight:700;color:var(--app-ink)}
 .cq-quick-actions svg{width:22px;height:22px;flex:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .cq-quick-actions input[hidden]{display:none}
 .cq-quick small{font-size:13px;line-height:1.5;color:var(--app-muted)}
