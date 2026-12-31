@@ -95,10 +95,10 @@ export default function AlertChannels({
   children?: ReactNode;
 }) {
   const whatsapp = useWhatsApp();
-  const on = whatsapp === "on";
+
   if (!onEmail && !emailLocked && !onPush && !whatsapp && !children) return null;
   return (
-    <section className="campu-channels" aria-label="Dónde te aviso">
+    <section className="campu-channels" id="canales" tabIndex={-1} aria-label="Dónde te aviso">
       <h2>¿Dónde te aviso?</h2>
       {onEmail && (
       <button type="button" className="campu-channel" role="switch" aria-checked={email} onClick={onEmail}>
@@ -169,10 +169,9 @@ export default function AlertChannels({
             <strong>
               WhatsApp{whatsapp === "free" && <em>Plus</em>}
             </strong>
-            <small>Tu semana, una vez por semana</small>
+            <small>{whatsapp === "free" ? "Resumen semanal" : whatsapp === "link" ? "Añadir número" : "Número y avisos"}</small>
           </span>
-          <span className={"campu-switch" + (on ? " on" : "")} aria-hidden="true" />
-          <span className="app-sr-only">{on ? "Encendido" : "Apagado"}</span>
+          <span className="campu-wa-setting">{whatsapp === "on" ? "Activo" : whatsapp === "off" ? "Inactivo" : ""}<span aria-hidden="true"> ›</span></span>
         </button>
       )}
       {children}

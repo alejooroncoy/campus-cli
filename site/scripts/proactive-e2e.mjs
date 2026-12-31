@@ -1054,7 +1054,7 @@ try {
       const franja = page.locator('.campu-channel[data-channel="whatsapp"]');
       await page.goto(base + "/app/novedades/?ver=avisos");
       await franja.waitFor();
-      assert.match(await franja.innerText(), /WhatsApp\s*Plus\s*Tu semana, una vez por semana/);
+      assert.match(await franja.innerText(), /WhatsApp\s*Plus\s*Resumen semanal/);
       assert.ok((await franja.boundingBox()).y > (await home.boundingBox()).y, "los avisos van antes que la franja");
       assert.equal(await page.locator("[data-wa-strip]").isVisible(), false, "sin franja repetida");
       // Con la franja, la tarjeta no se repite al final de la página.

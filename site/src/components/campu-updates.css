@@ -1579,3 +1579,48 @@
   opacity: 0.75;
   white-space: normal;
 }
+
+.campu-inbox-bar, .campu-inbox-retry {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.campu-inbox-bar { margin-bottom: 12px }
+.campu-inbox-bar .campu-notice-title { margin: 0 }
+.campu-updates .campu-inbox-settings {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--app-paper, white);
+  color: var(--app-ink, #102a3a);
+  border-radius: 24px;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+.campu-updates:has(.campu-inbox-bar) > :is(.campu-alert,.campu-message) {
+  max-width: 640px;
+  margin: 0 auto 12px;
+  box-sizing: border-box;
+}
+.campu-inbox-retry, .campu-inbox-pending {
+  margin-top: 12px;
+  border-radius: 16px;
+  padding: 0 16px;
+  background: var(--app-paper, white);
+  color: var(--app-muted, #345668);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.campu-inbox-retry { padding-block: 6px }
+.campu-inbox-pending summary { cursor: pointer; padding: 12px 0; font-weight: 600 }
+.campu-inbox-pending[open] { padding-bottom: 14px }
+.campu-inbox-pending ul { padding-left: 20px; margin: 0 0 8px }
+#canales { scroll-margin-top: 90px }
+.campu-wa-setting { margin-left: auto; color: var(--app-link); font-weight: 600; font-size: 14px }
+.campu-wa-setting span { font-size: 22px; vertical-align: middle }
