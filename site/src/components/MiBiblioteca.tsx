@@ -1,3 +1,4 @@
+import LibraryClassNote, { type ClassNote } from './LibraryClassNote';
 import LibraryAutocomplete from './LibraryAutocomplete';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { HOME_ICONS } from '../lib/home-icons.mjs';
@@ -14,7 +15,6 @@ type Points = {
   prizes: Prize[];
 };
 type Course = { id: number; name: string; code?: string; university: string };
-type ClassNote = { id: string; course: string; recordedAt?: string; highlights: string[]; topics: { title: string }[]; tasks: { title: string; detail?: string; due?: string }[] };
 type Tab = 'apuntes' | 'subir' | 'puntos';
 
 const CHIPS: Record<Status, [string, string]> = { draft: ['Solo tú', ''], pending: ['En revisión', 'is-wait'], published: ['Compartido', 'is-shared'], rejected: ['Por corregir', 'is-wait'], withdrawn: ['Solo tú', ''] };
@@ -131,7 +131,7 @@ export default function MiBiblioteca() {
 
     {tab === 'apuntes' && <section aria-label="Mis apuntes">
       {!works ? <p className="mybib-rule">{error ? <button type="button" className="mybib-second" onClick={() => loadWorks()}>Reintentar</button> : 'Cargando…'}</p>
-        : !works.length ? <div className="mybib-empty"><Art name="Biblioteca" /><p>Todavía no has subido archivos.</p><button type="button" className="mybib-main" onClick={() => show('subir')}>Subir el primero</button></div>
+        : !works.length ? notes.length ? null : <div className="mybib-empty"><Art name="Biblioteca" /><p>Todavía no has subido archivos.</p><button type="button" className="mybib-main" onClick={() => show('subir')}>Subir el primero</button></div>
           : <ul className="mybib-list">{works.map(work => <li key={work.id} className="mybib-card">
             <div className="mybib-card__head">
               <Art name="Biblioteca" />
@@ -154,16 +154,8 @@ export default function MiBiblioteca() {
       {hasMore && <button type="button" className="mybib-second mybib-more" onClick={() => loadWorks(page + 1)}>Ver más</button>}
       {!!notes.length && <>
         <h2>Apuntes de Campito</h2>
-        <ul className="mybib-list">{notes.slice(0, noteLimit).map(note => <li key={note.id} className="mybib-card">
-          <details className="mybib-summary">
-            <summary><strong>{note.highlights[0] || note.topics[0]?.title || note.tasks[0]?.title}</strong>
-              <small>{[note.course, day(note.recordedAt)].filter(Boolean).join(' · ')}</small>
-            </summary>
-            {note.highlights.length > 1 && <ul>{note.highlights.slice(1).map((text, i) => <li key={i}>{text}</li>)}</ul>}
-            {!!note.topics.length && <p><b>Temas</b> · {note.topics.map(t => t.title).join(', ')}</p>}
-            {!!note.tasks.length && <><b>Por hacer</b><ul>{note.tasks.map((task, i) => <li key={i}>{[task.title, task.detail, task.due].filter(Boolean).join(' · ')}</li>)}</ul></>}
-          </details>
-        </li>)}</ul>
+        <ul className="mybib-list">{notes.slice(0, noteLimit).map(note =>
+          <li key={note.id}><LibraryClassNote note={note} /></li>)}</ul>
         {notes.length > noteLimit && <button type="button" className="mybib-second mybib-more" onClick={() => setNoteLimit(n => n + 5)}>Ver más apuntes</button>}
       </>}
       <p className="mybib-rule"><a href="/biblioteca/">Ver apuntes de otros estudiantes</a></p>
