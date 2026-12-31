@@ -60,6 +60,11 @@ import MiBiblioteca from "../../../components/MiBiblioteca";
   .mybib-main,.mybib-second{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;max-width:100%;min-height:44px;padding:8px 18px;border-radius:999px;font:inherit;font-size:14px;font-weight:700;text-decoration:none;overflow-wrap:anywhere;cursor:pointer}
   .mybib-main{border:0;background:#ffcc33;color:#06283a;box-shadow:0 3px 0 #c89600}
   .mybib-second{border:2px solid var(--app-line);background:var(--app-paper);color:var(--app-ink)}
+  .mybib-work-actions{align-items:center;min-width:0}
+  .mybib-work-actions>button{margin-inline-start:auto}
+  .mybib-work-actions .mybib-download{gap:7px;min-width:0;padding-inline:12px}
+  .mybib-download svg{flex:none}
+  @media(max-width:360px){.mybib-work-actions>button{padding-inline:10px}}
   .mybib-main:disabled{background:var(--app-line);color:var(--app-muted);box-shadow:none;cursor:default}
   .mybib-wide{min-height:54px;width:100%;font-size:16px}
   .mybib-more{display:flex;margin:14px auto 0}
