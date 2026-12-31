@@ -867,6 +867,7 @@ function NoWeek({
   missing,
   reconnect,
   busy,
+  retryAt,
   onRetry,
 }: {
   /** "empty": hay revisión, pero sin semana que armar. Pasa antes de que empiece el ciclo y
@@ -879,6 +880,7 @@ function NoWeek({
   missing: string[];
   reconnect: string | null;
   busy: boolean;
+  retryAt: string;
   onRetry: () => void;
 }) {
   // Aunque no haya semana de ciclo, una tarea abierta con fecha no se calla.
@@ -909,7 +911,9 @@ function NoWeek({
       <div className="campu-card campu-signed-out" aria-live="polite" data-kind={state}>
         {state === "loading" ? <Jumping /> : <Detective />}
         <h2>{title}</h2>
-        <p>{text}</p>
+        <p>{busy ? "Consultando si hay novedades…" : retryAt && state === "not_ready"
+          ? `Consulté a las ${retryAt}. Aún no hay una semana nueva. ${later ? "Próxima revisión prevista para " + later + "." : "La semana aparecerá aquí cuando esté lista."}`
+          : retryAt && state === "failed" ? `La consulta de las ${retryAt} falló. Puedes volver a intentarlo.` : text}</p>
         {state === "empty" && !!open.length && (
           <div className="campu-open-facts">
             {open.map((f) => (
@@ -952,6 +956,7 @@ function Home({
   nextAt,
   onRetryWeek,
   retrying,
+  retryAt,
   more,
   onMore,
   onNext,
@@ -980,6 +985,7 @@ function Home({
   nextAt?: number | null;
   onRetryWeek: () => void;
   retrying: boolean;
+  retryAt: string;
   more: boolean;
   onMore: () => void;
   onNext?: () => void;
@@ -1007,6 +1013,7 @@ function Home({
           incomplete={incomplete || Boolean(context?.nextCursor)}
           missing={missing}
           reconnect={reconnect}
+          retryAt={retryAt}
           busy={retrying}
           onRetry={onRetryWeek}
         />
@@ -1305,6 +1312,7 @@ export default function CampuUpdates() {
     [next, setNext] = useState<string | null>(null),
     [context, setContext] = useState<Context | null>(null),
     [weekState, setWeekState] = useState<WeekState>("loading"),
+    [retryAt, setRetryAt] = useState(""),
     [retrying, setRetrying] = useState(false),
     [events, setEvents] = useState<any[]>([]),
     [busy, setBusy] = useState(false),
@@ -1352,14 +1360,7 @@ export default function CampuUpdates() {
       try {
         const c: Context = await withAllFacts(await api("/week"));
         if (version !== generation.current) return;
-        // La semana llegó después de una espera: lo que faltaba revisar pudo cambiar.
-        if (weekPending.current)
-          void api("/status")
-            .then(({ coverage, lastSuccessAt, review }) => {
-              if (version === generation.current)
-                setStatus((s: any) => s && { ...s, coverage, lastSuccessAt, review });
-            })
-            .catch(() => {});
+        if (weekPending.current) void refreshWeekStatus(version);
         setContext(c);
         weekPending.current = false;
         return c;
@@ -1392,11 +1393,22 @@ export default function CampuUpdates() {
     }
     return full;
   }
+  async function refreshWeekStatus(version: number) {
+    try {
+      const { coverage, lastSuccessAt, review } = await api("/status");
+      if (version === generation.current)
+        setStatus((s: any) => s && { ...s, coverage, lastSuccessAt, review });
+    } catch { /* Conserva los últimos datos si falla la consulta de estado. */ }
+  }
   async function retryWeek() {
     const version = generation.current;
     setRetrying(true);
     const c = await loadWeek(version);
     if (version !== generation.current) return;
+    if (!c) {
+      void refreshWeekStatus(version);
+      setRetryAt(new Date().toLocaleTimeString("es-PE", { hour12: false }));
+    }
     setRetrying(false);
     // La tarjeta con el botón desaparece: el foco pasa al título de la semana.
     if (c) requestAnimationFrame(() => document.querySelector<HTMLElement>(".campu-home h1")?.focus());
@@ -1469,6 +1481,7 @@ export default function CampuUpdates() {
       weekPending.current = false;
       const version = ++generation.current;
       setRetrying(false);
+      setRetryAt("");
       if (!keepSaved) {
         if (saved) forgetReport(identity);
         setFromCache(false);
@@ -1916,6 +1929,7 @@ export default function CampuUpdates() {
                   weekState={error && weekState === "loading" ? "failed" : weekState}
                   nextAt={status.review?.nextAt}
                   onRetryWeek={() => void retryWeek()}
+                  retryAt={retryAt}
                   retrying={retrying}
                   more={more}
                   onMore={() => setMore((v) => !v)}
