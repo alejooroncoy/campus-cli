@@ -742,3 +742,13 @@ html.night .classes .campu-notes .campu-rate>button:not(.campu-link){background:
 .cq-done__where b{font-size:19px;line-height:1.3;overflow-wrap:anywhere}
 .cq-done__where span{font-size:14px}
 .cq-done__where em{justify-self:start;margin-top:6px;padding:4px 12px;border-radius:999px;background:#e7f6fc;font-size:13px;font-style:normal;font-weight:600}
+
+.classes .cq-loading h1{margin:0 0 18px}
+.cq-placeholder{display:grid;gap:10px;margin-bottom:14px;padding:22px;border-radius:24px;background:var(--app-paper);box-shadow:var(--app-card-shadow)}
+.cq-placeholder--hero{justify-items:center;padding-block:36px}
+.cq-placeholder span{height:16px;width:75%;border-radius:12px;background:#dceef8}
+.cq-placeholder span:last-child{height:12px;width:44%}
+@media(prefers-reduced-motion:no-preference){
+  .cq-placeholder span{animation:cq-loading-pulse 1.3s ease-in-out infinite alternate}
+  @keyframes cq-loading-pulse{to{opacity:.45}}
+}

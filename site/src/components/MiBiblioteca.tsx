@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import LibraryAutocomplete from './LibraryAutocomplete';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { HOME_ICONS } from '../lib/home-icons.mjs';
 
 // Tu biblioteca: apuntes con curso y profe, subir y compartir, y puntos con canjes.
 // Usa la API de la biblioteca; el saldo y los canjes los decide el servidor.
 type Status = 'draft' | 'pending' | 'published' | 'rejected' | 'withdrawn';
-type Work = { id: string; revision: number; status: Status; note?: string; data: { title: string; professor: string }; course: { name: string }; files: { id: string; name: string }[]; replayedRequest?: boolean };
+type Work = { id: string; revision: number; publicPath?: string; status: Status; note?: string; data: { title: string; professor: string }; course: { name: string }; files: { id: string; name: string }[]; replayedRequest?: boolean };
 type Prize = { id: string; name: string; cost: number; image: string };
 type Points = {
   balance: number; classmates: number; fromDownloads: number; downloads: Record<string, number>;
@@ -12,8 +13,8 @@ type Points = {
   redemptions: { id: string; name: string; cost: number; status: string; at: string }[];
   prizes: Prize[];
 };
-type Course = { id: number; name: string; university: string };
-type ClassSession = { id: string; course: string; recordedAt?: string };
+type Course = { id: number; name: string; code?: string; university: string };
+type ClassNote = { id: string; course: string; recordedAt?: string; highlights: string[]; topics: { title: string }[]; tasks: { title: string; detail?: string; due?: string }[] };
 type Tab = 'apuntes' | 'subir' | 'puntos';
 
 const CHIPS: Record<Status, [string, string]> = { draft: ['Solo tú', ''], pending: ['En revisión', 'is-wait'], published: ['Compartido', 'is-shared'], rejected: ['Por corregir', 'is-wait'], withdrawn: ['Solo tú', ''] };
@@ -57,7 +58,8 @@ export default function MiBiblioteca() {
   const [page, setPage] = useState(1);
   const [points, setPoints] = useState<Points | null>(null);
   const [pointsError, setPointsError] = useState('');
-  const [classes, setClasses] = useState<ClassSession[]>([]);
+  const [notes, setNotes] = useState<ClassNote[]>([]);
+  const [noteLimit, setNoteLimit] = useState(5);
   const [name, setName] = useState('');
   const [guest, setGuest] = useState(false);
   const [error, setError] = useState('');
@@ -82,7 +84,7 @@ export default function MiBiblioteca() {
   useEffect(() => {
     void loadWorks();
     void loadPoints();
-    void request<{ sessions?: ClassSession[] }>('/api/app/live-classes/web/context/', { operation: 'list' }).then(data => setClasses((data.sessions ?? []).slice(0, 5)), () => {});
+    void request<{ notes: ClassNote[] }>('/api/app/live-classes/web/notes/', {}).then(data => setNotes(data.notes ?? []), () => {});
     void request<{ banner?: { fullName?: string | null } }>('/api/app/session/').then(data => setName(firstName(data.banner?.fullName ?? '')), () => {});
   }, []);
 
@@ -129,7 +131,7 @@ export default function MiBiblioteca() {
 
     {tab === 'apuntes' && <section aria-label="Mis apuntes">
       {!works ? <p className="mybib-rule">{error ? <button type="button" className="mybib-second" onClick={() => loadWorks()}>Reintentar</button> : 'Cargando…'}</p>
-        : !works.length ? <div className="mybib-empty"><Art name="Biblioteca" /><p>Todavía no tienes apuntes.</p><button type="button" className="mybib-main" onClick={() => show('subir')}>Subir el primero</button></div>
+        : !works.length ? <div className="mybib-empty"><Art name="Biblioteca" /><p>Todavía no has subido archivos.</p><button type="button" className="mybib-main" onClick={() => show('subir')}>Subir el primero</button></div>
           : <ul className="mybib-list">{works.map(work => <li key={work.id} className="mybib-card">
             <div className="mybib-card__head">
               <Art name="Biblioteca" />
@@ -137,6 +139,7 @@ export default function MiBiblioteca() {
                 {!!points?.downloads[work.id] && <small>{points.downloads[work.id]} {points.downloads[work.id] === 1 ? 'compañero lo descargó' : 'compañeros lo descargaron'}</small>}</div>
               <span className={`mybib-chip ${CHIPS[work.status][1]}`}>{CHIPS[work.status][0]}</span>
             </div>
+            {work.status === 'published' && <PublicLink path={work.publicPath ?? `/biblioteca/trabajos/trabajo-${work.id}/`} />}
             {work.status === 'rejected' && work.note && <p className="mybib-note">{work.note}</p>}
             <div className="mybib-actions">
               {work.files.map(file => <a key={file.id} className="mybib-second" href={`/api/app/library/works/${work.id}/files/${file.id}`} download>Abrir {file.name}</a>)}
@@ -149,9 +152,19 @@ export default function MiBiblioteca() {
             </div>}
           </li>)}</ul>}
       {hasMore && <button type="button" className="mybib-second mybib-more" onClick={() => loadWorks(page + 1)}>Ver más</button>}
-      {!!classes.length && <>
-        <h2>Clases que escuchó Campito</h2>
-        <ul className="mybib-list">{classes.map(item => <li key={item.id}><a className="mybib-row" href="/app/clases/"><Art name="Mis clases" /><div><strong>{item.course}</strong><small>{day(item.recordedAt)}</small></div><b aria-hidden="true">›</b></a></li>)}</ul>
+      {!!notes.length && <>
+        <h2>Apuntes de Campito</h2>
+        <ul className="mybib-list">{notes.slice(0, noteLimit).map(note => <li key={note.id} className="mybib-card">
+          <details className="mybib-summary">
+            <summary><strong>{note.highlights[0] || note.topics[0]?.title || note.tasks[0]?.title}</strong>
+              <small>{[note.course, day(note.recordedAt)].filter(Boolean).join(' · ')}</small>
+            </summary>
+            {note.highlights.length > 1 && <ul>{note.highlights.slice(1).map((text, i) => <li key={i}>{text}</li>)}</ul>}
+            {!!note.topics.length && <p><b>Temas</b> · {note.topics.map(t => t.title).join(', ')}</p>}
+            {!!note.tasks.length && <><b>Por hacer</b><ul>{note.tasks.map((task, i) => <li key={i}>{[task.title, task.detail, task.due].filter(Boolean).join(' · ')}</li>)}</ul></>}
+          </details>
+        </li>)}</ul>
+        {notes.length > noteLimit && <button type="button" className="mybib-second mybib-more" onClick={() => setNoteLimit(n => n + 5)}>Ver más apuntes</button>}
       </>}
       <p className="mybib-rule"><a href="/biblioteca/">Ver apuntes de otros estudiantes</a></p>
     </section>}
@@ -195,22 +208,40 @@ function Party({ onMore, onBack }: { onMore: () => void; onBack: () => void }) {
     }} />)}</div>
     <img src="/assets/campu/campu-wave-v2-192.webp" alt="" width="128" height="128" />
     <h2 ref={heading} tabIndex={-1}>¡Felicitaciones!</h2>
-    <p>Estamos revisando tu apunte. Cuando lo aprobemos verás «Compartido» y ganarás tus puntos.</p>
+    <p>Estamos revisando tu apunte. Cuando lo aprobemos, encontrarás el enlace público en «Mis apuntes» y ganarás tus puntos.</p>
     <button type="button" className="mybib-main mybib-wide" onClick={onMore}>Compartir otro</button>
     <button type="button" className="mybib-second mybib-wide" onClick={onBack}>Ver mis apuntes</button>
   </div>;
+}
+
+function PublicLink({ path }: { path: string }) {
+  const [message, setMessage] = useState('');
+  const url = new URL(path, window.location.origin).href;
+  async function copy() {
+    try { await navigator.clipboard.writeText(url); setMessage('Enlace copiado'); }
+    catch { setMessage('Selecciona el enlace y cópialo manualmente.'); }
+  }
+  return <div className="mybib-public">
+    <a href={url} target="_blank" rel="noopener noreferrer">{url}</a>
+    <div className="mybib-actions">
+      <a className="mybib-main" href={url} target="_blank" rel="noopener noreferrer">Ver publicación</a>
+      <button type="button" className="mybib-second" onClick={copy}>Copiar enlace</button>
+    </div>
+    <small role="status">{message}</small>
+  </div>;
+}
+
+async function searchCourses(query: string) {
+  const data = await library<{ courses: Course[] }>('catalog?q=' + encodeURIComponent(query));
+  return unique(data.courses, item => plain(item.name) + '|' + item.university + '|' + item.code);
 }
 
 function Upload({ name, onDone }: { name: string; onDone: (shared: boolean) => void }) {
   const [files, setFiles] = useState<File[]>([]);
   const [title, setTitle] = useState('');
   const [query, setQuery] = useState('');
-  const [courses, setCourses] = useState<Course[]>([]);
   const [course, setCourse] = useState<Course | null>(null);
   const [professor, setProfessor] = useState('');
-  const [professors, setProfessors] = useState<{ id: number; name: string }[]>([]);
-  const [professorPicked, setProfessorPicked] = useState(false);
-  const [courseSearched, setCourseSearched] = useState(false);
   const [kind, setKind] = useState<string>('apuntes');
   const [author, setAuthor] = useState('');
   const [consent, setConsent] = useState(false);
@@ -221,24 +252,11 @@ function Upload({ name, onDone }: { name: string; onDone: (shared: boolean) => v
   const saved = useRef<Work | null>(null);
 
   useEffect(() => { if (name) setAuthor(current => current || name); }, [name]);
-  useEffect(() => {
-    setCourseSearched(false);
-    if (course || query.trim().length < 2) { setCourses([]); return; }
-    let live = true;
-    const timer = window.setTimeout(() => library<{ courses: Course[] }>('catalog?q=' + encodeURIComponent(query.trim()))
-      .then(data => { if (live) { setCourses(unique(data.courses, item => plain(item.name) + '|' + item.university).slice(0, 6)); setCourseSearched(true); } }, () => {}), 250);
-    return () => { live = false; window.clearTimeout(timer); };
-  }, [query, course]);
-  useEffect(() => {
-    const typed = professor.trim();
-    if (professorPicked || (typed.length < 2 && !course)) { setProfessors([]); return; }
-    let live = true;
-    // Sin escribir, los profes del curso; al escribir, los de tu universidad. Sin lista se escribe a mano.
-    const path = typed.length >= 2 ? 'q=' + encodeURIComponent(typed) : 'courseId=' + course!.id;
-    const timer = window.setTimeout(() => request<{ professors: { id: number; name: string }[] }>('/api/app/profes/review-professors?' + path)
-      .then(data => { if (live) setProfessors(unique(data.professors ?? [], item => plain(item.name)).slice(0, 6)); }, () => { if (live) setProfessors([]); }), 250);
-    return () => { live = false; window.clearTimeout(timer); };
-  }, [course, professor, professorPicked]);
+  const searchProfessors = useCallback(async (typed: string) => {
+    const path = typed.length >= 2 ? 'q=' + encodeURIComponent(typed.slice(0, 100)) : 'courseId=' + course!.id;
+    const data = await request<{ professors: { id: number; name: string }[] }>('/api/app/profes/review-professors?' + path);
+    return unique(data.professors ?? [], item => plain(item.name)).filter(item => plain(item.name).includes(plain(typed)));
+  }, [course]);
 
   function choose(list: FileList | null) {
     const next = Array.from(list ?? []);
@@ -283,14 +301,14 @@ function Upload({ name, onDone }: { name: string; onDone: (shared: boolean) => v
       <input type="file" className="app-sr-only" accept=".pdf,.docx,.md" multiple onChange={event => choose(event.target.files)} />
     </label>
     <label>Título<input value={title} maxLength={160} onChange={event => setTitle(event.target.value)} /></label>
-    {course ? <div className="mybib-field"><span>Curso</span><button type="button" className="mybib-picked" onClick={() => { setCourse(null); setProfessor(''); setProfessorPicked(false); }} aria-label={`Cambiar curso: ${course.name}`}><span>{course.name}<small>{course.university}</small></span><b aria-hidden="true">✕</b></button></div>
-      : <div className="mybib-field"><label>Curso<input value={query} autoComplete="off" placeholder="Escribe y elige tu curso" onChange={event => setQuery(event.target.value)} /></label>
-        {!!courses.length && <ul className="mybib-options" aria-label="Cursos encontrados">{courses.map(item => <li key={item.id}><button type="button" onClick={() => { setCourse(item); setQuery(''); }}>{item.name}<small>{item.university}</small></button></li>)}</ul>}
-        {courseSearched && !courses.length && <small className="mybib-hint">No encontramos ese curso. Prueba con otra palabra o su código.</small>}</div>}
-    <div className="mybib-field"><label>Profe<input value={professor} maxLength={160} autoComplete="off" placeholder="Escribe y elige a tu profe" onChange={event => { setProfessor(event.target.value); setProfessorPicked(false); }}
-      onBlur={() => { const same = professors.find(item => plain(item.name) === plain(professor)); if (same) setProfessor(same.name); }} /></label>
-      {!professorPicked && !!professors.length && <ul className="mybib-options" aria-label="Profes encontrados">{professors.map(item => <li key={item.id}><button type="button" onClick={() => { setProfessor(item.name); setProfessorPicked(true); }}>{item.name}</button></li>)}</ul>}
-    </div>
+    {course ? <div className="mybib-field"><span>Curso</span><button type="button" className="mybib-picked" onClick={() => { setCourse(null); setProfessor('');  }} aria-label={`Cambiar curso: ${course.name}`}><span>{course.name}<small>{course.university}</small></span><b aria-hidden="true">✕</b></button></div>
+      : <LibraryAutocomplete label="Curso" placeholder="Busca por nombre o código" value={query} onChange={setQuery}
+          search={searchCourses} onPick={item => { setCourse(item); setQuery(''); }}
+          detail={item => [item.code, item.university].filter(Boolean).join(' · ')}
+          empty="No encontramos ese curso. Prueba con otra palabra o su código." />}
+    <LibraryAutocomplete label="Profe" placeholder="Escribe el nombre o apellido" value={professor} onChange={setProfessor}
+      search={searchProfessors} suggestOnFocus={!!course} onPick={item => setProfessor(item.name)}
+      empty="Si tu profe no aparece, escribe su nombre completo." />
     <div className="mybib-field"><span>¿Qué es?</span><div className="mybib-kinds" role="group" aria-label="Tipo">{KINDS.map(([id, label]) => <button key={id} type="button" aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>)}</div></div>
     <label>Tu nombre público<input value={author} maxLength={60} onChange={event => setAuthor(event.target.value)} /></label>
     <label className="mybib-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />Es mío y pueden publicarlo. Sin exámenes resueltos ni archivos del profesor.</label>

@@ -76,8 +76,19 @@ import MiBiblioteca from "../../../components/MiBiblioteca";
   .mybib-drop strong{overflow-wrap:anywhere}
   .mybib-drop{cursor:pointer}
   .mybib-drop:focus-within{outline:3px solid #ffcc33}
-  .mybib-options{display:grid;gap:6px;margin:0;padding:0;list-style:none}
-  .mybib-options button,.mybib-picked{width:100%;min-height:48px;padding:10px 18px;border:0;border-radius:18px;background:var(--app-paper);color:var(--app-ink);box-shadow:var(--app-card-shadow);font:inherit;font-weight:700;text-align:left;cursor:pointer}
+  .mybib-combo{position:relative}
+  .mybib-options{position:absolute;top:calc(100% + 6px);inset-inline:0;z-index:5;max-height:min(260px,35dvh);overflow:auto;overscroll-behavior:contain;margin:0;padding:5px;list-style:none;border-radius:18px;background:var(--app-paper);box-shadow:0 8px 28px #06283a30}
+  .mybib-options li{padding:10px 14px;cursor:pointer;border-radius:12px;overflow-wrap:anywhere}
+  .mybib-options li:hover,.mybib-options li[aria-selected=true]{background:#fff0bd;color:#06283a}
+  .mybib-public{display:grid;gap:8px;min-width:0;font-size:14px;overflow-wrap:anywhere}
+  .mybib-public>a{color:var(--app-ink);user-select:all}
+  .mybib-public small:empty{display:none}
+  .mybib-summary{overflow-wrap:anywhere;line-height:1.5}
+  .mybib-summary summary{cursor:pointer}
+  .mybib-summary small{display:block;color:var(--app-muted);margin-top:4px}
+  .mybib-summary ul{padding-left:20px}
+  .mybib-summary[open] summary{margin-bottom:12px}
+  .mybib-picked{width:100%;min-height:48px;padding:10px 18px;border:0;border-radius:18px;background:var(--app-paper);color:var(--app-ink);box-shadow:var(--app-card-shadow);font:inherit;font-weight:700;text-align:left;cursor:pointer}
   .mybib-options small{display:block;font-weight:400;color:var(--app-muted)}
   .mybib-picked{display:flex;align-items:center;justify-content:space-between;gap:12px;border:2px solid #1fa855}
   .mybib-picked small{display:block;font-weight:400;color:var(--app-muted)}

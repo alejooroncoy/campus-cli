@@ -1193,8 +1193,10 @@ try {
       await page.goto(base + "/app/novedades/");
       await home.getByText("La verás aquí después de mi próxima revisión.").waitFor();
       review = null;
-      weekError = [503, "TEMPORAL"];
       const reintentar = home.getByRole("button", { name: "Volver a intentar" });
+      await reintentar.click();
+      await home.getByText(/Consulté a las .*Aún no hay una semana nueva/).waitFor();
+      weekError = [503, "TEMPORAL"];
       await reintentar.click();
       await home.getByRole("heading", { name: "No pude cargar tu semana" }).waitFor();
       // El botón y el reintento automático comparten la misma consulta.
