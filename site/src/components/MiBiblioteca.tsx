@@ -141,8 +141,13 @@ export default function MiBiblioteca() {
             </div>
             {work.status === 'published' && <PublicLink path={work.publicPath ?? `/biblioteca/trabajos/trabajo-${work.id}/`} />}
             {work.status === 'rejected' && work.note && <p className="mybib-note">{work.note}</p>}
-            <div className="mybib-actions">
-              {work.files.map(file => <a key={file.id} className="mybib-second" href={`/api/app/library/works/${work.id}/files/${file.id}`} download>Abrir {file.name}</a>)}
+            <div className="mybib-actions mybib-work-actions">
+              {work.files.map(file => <a key={file.id} className="mybib-second mybib-download"
+                href={`/api/app/library/works/${work.id}/files/${file.id}/?original=1`} download={file.name}
+                aria-label={`Descargar ${file.name}`} title={file.name}>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg>
+                {work.files.length === 1 ? 'Descargar' : file.name}
+              </a>)}
               {(work.status === 'draft' || work.status === 'rejected' || work.status === 'withdrawn') && sharing !== work.id && <button type="button" className="mybib-main" onClick={() => setSharing(work.id)}>Compartir</button>}
               {(work.status === 'published' || work.status === 'pending') && <button type="button" className="mybib-second" disabled={busy} onClick={() => change(work, 'withdraw')}>Dejar de compartir</button>}
             </div>

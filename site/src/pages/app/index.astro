@@ -118,9 +118,9 @@ const line = {
 
       <div class="o2">
         <h2>Sugeridos</h2>
-        <nav class="row" aria-label="Servicios sugeridos">
-          {services.slice(0, 6).map((service) => (
-            <a href={service.href}><span set:html={icon(service.label)} />{service.label}</a>
+        <nav class="row" aria-label="Servicios sugeridos" style={`--columns:${Math.ceil(services.length / 2)}`}>
+          {services.map((service) => (
+            <a href={service.href} target={service.external ? "_blank" : undefined} rel={service.external ? "noopener noreferrer" : undefined}><span set:html={icon(service.label)} />{service.label}</a>
           ))}
         </nav>
         <section class="card more">
@@ -454,7 +454,7 @@ h2{font-size:23px;color:#fff;margin:24px 4px 12px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
 .solid,.soft{display:flex;align-items:center;justify-content:center;height:58px;border-radius:18px;font-size:20px;font-weight:600;transition:transform .15s}
 .solid{background:#ffcc33;box-shadow:0 5px 0 #c9960a}.soft{background:#e7f6fc;color:#1489b2}.solid:hover,.soft:hover{transform:translateY(-3px)}
-.row{display:flex;gap:12px;overflow-x:auto;padding:16px 8px 8px;margin:-16px -8px 0;scrollbar-width:none}.row a{flex:0 0 92px}
+.row{display:grid;grid-template-columns:repeat(var(--columns),minmax(92px,1fr));gap:20px 12px;overflow-x:auto;padding:16px 8px 8px;margin:-16px -8px 0;scrollbar-width:none}.row a{min-width:0;overflow-wrap:anywhere}
 .row a,.grid a{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;font-size:16px;font-weight:600;animation:pop .5s cubic-bezier(.2,1.6,.4,1) backwards;animation-delay:calc(var(--n)*.04s)}
 .row a{color:#fff}
 .row span,.grid span{display:grid;place-items:center;width:80px;height:80px;border-radius:26px;background:var(--bg);transition:transform .3s cubic-bezier(.3,1.8,.5,1)}
@@ -480,10 +480,14 @@ dialog{margin:auto;border:0;border-radius:32px;padding:30px;width:min(92vw,420px
 .me>div{position:absolute;top:62px;left:0;z-index:8;width:220px;padding:8px;border-radius:22px;background:#fff;color:#06283a;box-shadow:0 16px 40px rgba(6,40,58,.25)}
 .me>div a,.me>div button{display:block;width:100%;padding:14px 16px;border-radius:14px;text-align:left;font-size:18px;font-weight:600}.me>div a:hover,.me>div button:hover{background:#e7f6fd}.me>div button{color:#b42318}.me>div p{padding:8px 16px;font-size:15px}
 @media(max-width:899px){.help{display:none}}
+@media(max-width:480px){
+ .row{grid-template-columns:repeat(var(--columns),max(80px,calc((100% - 24px)/3)));scroll-snap-type:x mandatory;scroll-padding-inline:8px}
+ .row a{scroll-snap-align:start;font-size:14px}
+}
 @media(min-width:900px){
  .logo{margin-right:12px}.logo b{display:block}.search{max-width:560px;margin:0 auto}
  .cols{display:grid;grid-template-columns:420px minmax(0,1fr);gap:28px;align-items:start}.left{display:block}
- .row{display:grid;grid-template-columns:repeat(6,1fr);overflow:visible}.more{margin-top:26px}.tasks{margin-top:22px}
+ .more{margin-top:26px}.tasks{margin-top:22px}
  .bar{left:auto;right:28px;bottom:28px;width:370px;border-radius:28px;padding:14px}
  .wrap{padding-bottom:60px}
 }
