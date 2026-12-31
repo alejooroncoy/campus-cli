@@ -1,27 +1,27 @@
 <section class="app-panel wa-card" data-whatsapp-reminders hidden aria-labelledby="whatsapp-reminders-title">
   <div class="wa-card__copy">
-    <h2 id="whatsapp-reminders-title">Tu semana, en tu WhatsApp</h2>
-    <p class="wa-card__lead">Un mensaje a la semana con lo que viene en tus cursos.</p>
+    <div class="wa-heading">
+      <h2 id="whatsapp-reminders-title">WhatsApp</h2>
+      <p class="wa-card__number" data-wa-number hidden>
+        <strong data-wa-phone></strong>
+        <button type="button" class="app-text-link wa-card__change" data-wa-change>Cambiar número</button>
+      </p>
+    </div>
+    <p class="wa-card__lead" data-wa-intro hidden>Con Plus recibes tus tareas y exámenes cada semana.</p>
 
     <div class="wa-card__step" data-wa-upsell hidden>
       <a class="app-button" href="/app/plus/">Activar Plus</a>
-      <p class="wa-card__fine">Viene incluido en Plus.</p>
     </div>
 
     <div class="wa-card__step" data-wa-unavailable hidden>
-      <a class="app-button" href="/app/novedades/?ver=avisos#avisos">Recibirlo por correo</a>
-      <p class="wa-card__fine">Estamos activando WhatsApp. Mientras tanto, te llega a tu correo.</p>
+      <a class="app-button" href="/app/novedades/?ver=avisos#avisos">Ver avisos por correo</a>
+      <p class="wa-card__fine">WhatsApp aún no está disponible.</p>
     </div>
 
     <label class="wa-card__switch" data-wa-optin hidden>
+      <span><span data-wa-label>Resumen semanal</span><small data-wa-included>Incluido en Plus</small></span>
       <input type="checkbox" role="switch" data-wa-enabled />
-      <span>Recibir mis avisos por WhatsApp</span>
     </label>
-
-    <p class="wa-card__number" data-wa-number hidden>
-      <span>Te llega a <strong data-wa-phone></strong></span>
-      <button type="button" class="app-text-link wa-card__change" data-wa-change>Cambiar</button>
-    </p>
 
     <!-- El número se escribe aquí mismo, sin pasar por WhatsApp. Solo decide a dónde llegan los avisos. -->
     <form class="wa-card__phone" data-wa-phone-form hidden novalidate>
@@ -36,26 +36,28 @@
 
     <p class="wa-card__status" data-wa-summary role="status" aria-live="polite">Comprobando tus avisos…</p>
 
-    <details class="wa-card__extra" data-wa-pack-wrap hidden>
-      <summary>Extra opcional: avisos al momento por S/5</summary>
+    <div class="wa-card__extra" data-wa-pack-wrap hidden>
       <form data-wa-pack>
-        <p>Te escribimos apenas sale una nota o se adelanta una fecha, y antes de que venza una entrega. Son hasta 20 avisos en el mes, máximo uno al día.</p>
-        <p class="wa-card__fine" data-wa-reset></p>
-        <button class="app-button" type="submit">Activar por S/5</button>
-        <p class="wa-card__fine">Pago único por este mes, sin renovación automática. <a class="app-text-link" href="/cancelaciones-y-devoluciones/#precios-y-entrega">Condiciones</a></p>
+        <div>
+          <strong>Alertas de notas y entregas</strong>
+          <p class="wa-card__fine" data-wa-limit></p>
+        </div>
+        <button class="app-button app-button--secondary" type="submit" data-wa-buy></button>
+        <p class="wa-card__fine">Pago único · <a class="app-text-link" href="/cancelaciones-y-devoluciones/#precios-y-entrega">Condiciones</a></p>
       </form>
-    </details>
+    </div>
   </div>
 
   <figure class="wa-card__preview">
     <div class="wa-chat" aria-hidden="true">
       <div class="wa-chat__bubble">
-        <p>Tu semana en Campus ya está lista. Ya publicado en tus cursos: un examen de Cálculo el viernes 20. Lo que viene según tu sílabo o tus clases: un trabajo de Finanzas el lunes 23. Revisa el detalle en tu cuenta.</p>
-        <span class="wa-chat__meta">Puedes desactivar estos avisos desde tu cuenta Campus.</span>
+        <p><strong>Tu semana</strong></p>
+        <p>Viernes · Examen de Cálculo</p>
+        <span class="wa-chat__meta">Lunes · Trabajo de Finanzas según tu sílabo</span>
         <span class="wa-chat__button">Ver mi semana</span>
       </div>
     </div>
-    <figcaption>Así te llega. Sin archivos adjuntos.</figcaption>
+    <figcaption>Ejemplo de resumen semanal</figcaption>
   </figure>
 </section>
 
@@ -84,11 +86,25 @@
   .wa-card p {
     margin: 0;
   }
+  .wa-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+  }
+  .wa-card__switch small {
+    display: block;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--app-muted);
+  }
+  .wa-card__number strong:empty { display: none }
   .wa-card__lead {
     color: var(--app-muted);
     font-size: 14px;
     line-height: 1.55;
-    max-width: 46ch;
+    max-width: 58ch;
   }
   .wa-card__status {
     font-size: 13px;
@@ -111,7 +127,7 @@
     font-size: 12px;
     line-height: 1.5;
     color: var(--app-muted);
-    max-width: 46ch;
+    max-width: 58ch;
   }
   .wa-card__number {
     display: flex;
@@ -177,7 +193,7 @@
     font-weight: 600;
     line-height: 1.5;
     cursor: pointer;
-    max-width: 52ch;
+    justify-content: space-between;
   }
   .wa-card__switch input {
     appearance: none;
@@ -213,31 +229,27 @@
     opacity: .5;
     cursor: wait;
   }
-  .wa-card__switch input:focus-visible,
-  .wa-card__extra summary:focus-visible {
+  .wa-card__switch input:focus-visible {
     outline: 3px solid var(--app-accent);
     outline-offset: 3px;
   }
   .wa-card__extra {
     border-top: 1px solid var(--app-line);
-    padding-top: 12px;
-  }
-  .wa-card__extra summary {
-    cursor: pointer;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--app-link);
-    min-height: 28px;
-    display: flex;
-    align-items: center;
+    padding-top: 14px;
+    container-type: inline-size;
   }
   .wa-card__extra form {
     display: grid;
-    gap: 12px;
-    justify-items: start;
-    padding-top: 8px;
-    font-size: 14px;
-    line-height: 1.55;
+    gap: 8px 16px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .wa-card__extra .wa-card__fine { font-size: 13px }
+  .wa-card__extra form > p { text-align: center }
+  .wa-card__extra .app-button { min-height: 44px; font-size: 15px }
+  @container (min-width: 460px) {
+    .wa-card__extra form { grid-template-columns: 1fr auto; align-items: center }
+    .wa-card__extra form > p { grid-column: 2 }
   }
   .wa-card__preview {
     margin: 0;
