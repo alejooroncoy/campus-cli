@@ -39,6 +39,7 @@ import AppShell from '../../../layouts/AppShell.astro';
 </style>
 
 <script>
+  import { showCampitoWait } from '../../../scripts/campito-wait';
   type Meeting = { day: number; begin: string | null; end: string | null; building: string | null; room: string | null };
   type Section = { crn?: string; course_title?: string; modalidad?: string; profesores?: { name: string }[]; meetings?: Meeting[]; disponible?: boolean };
   type Plan = { plan_id: number | string; label: string | null; activo?: boolean };
@@ -57,7 +58,7 @@ import AppShell from '../../../layouts/AppShell.astro';
     let token = '', wanted = '';
     // Tarjetas vacías del mismo alto que un día de clases mientras llegan los datos.
     const waiting = () => {
-      state.className = 'app-sr-only';
+      showCampitoWait(state, state.textContent ?? '', 'load');
       detail.replaceChildren(...[0, 1].map(() => {
         const box = node('article', '', 'mh-dia mh-hueco'); box.setAttribute('aria-hidden', 'true');
         box.append(...['app-skeleton--title', 'app-skeleton--block', 'app-skeleton--block'].map((size) => node('span', '', `app-skeleton ${size}`)));

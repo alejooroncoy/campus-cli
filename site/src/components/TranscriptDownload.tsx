@@ -1,3 +1,4 @@
+import { CampitoLoop } from './CampitoWait';
 import { useState } from 'react';
 import { downloadName, transcriptText, type Turn } from '../lib/campu-live-notes';
 import { track } from '../scripts/analytics';
@@ -43,7 +44,7 @@ export default function TranscriptDownload({ read, source }: Props) {
 
   return <div className="campu-download">
     <button type="button" className="app-button app-button--secondary" onClick={txt}>Descargar .txt</button>
-    <button type="button" className="app-button app-button--secondary" onClick={() => void pdf()} disabled={busy} aria-busy={busy}>{busy ? 'Preparando PDF…' : 'Descargar PDF'}</button>
+    <button type="button" className="app-button app-button--secondary" onClick={() => void pdf()} disabled={busy} aria-busy={busy}>{busy ? <><CampitoLoop scene="write" />Preparando PDF…</> : 'Descargar PDF'}</button>
     {error && <p className="campu-muted" role="alert">{error}</p>}
   </div>;
 }

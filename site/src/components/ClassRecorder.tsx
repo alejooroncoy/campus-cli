@@ -1,3 +1,4 @@
+import CampitoWait from './CampitoWait';
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import UClassNotes, { type UClassSummary } from './UClassNotes';
 import ClassFiles, { removeClassFiles } from './ClassFiles';
@@ -776,12 +777,11 @@ export default function ClassRecorder() {
   const retryUclass = () => { setUclass({ loaded: false, count: 0 }); setUclassTry(n => n + 1); };
   return <div className="classes" data-class-recorder data-recording={locked} data-signed-out={!loading && !config?.authenticated}>
     {config?.preview && <p className="classes-review-note" role="note"><strong>Prueba local.</strong> {config.transcriptionLive ? 'Transcripción real en español. Los cursos de la demo son de ejemplo.' : 'Grabación y guardado reales; transcripción simulada.'}</p>}
-    {loading ? <div role="status" className="cq-loading">
-      <span className="app-sr-only">Comprobando tu cuenta…</span>
+    {loading ? <div className="cq-loading">
+      <CampitoWait scene="check" label="Buscando tus clases…" />
       <h1 aria-hidden="true">Mis clases</h1>
       <div className="cq-cols" data-step="choose" aria-hidden="true">
         <div className="cq-col"><div className="cq-placeholder cq-placeholder--hero">
-          <img src="/assets/campu/campito-clase-v1-256.webp" width="88" height="88" alt="" />
           <span /><span />
         </div></div>
         <div className="cq-col">{[1, 2, 3].map(i => <div key={i} className="cq-placeholder"><span /><span /></div>)}</div>

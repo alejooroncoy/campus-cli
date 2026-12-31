@@ -1,3 +1,4 @@
+import CampitoWait from './CampitoWait';
 import { useEffect, useRef, useState } from 'react';
 import { clock, duration, groupByDay, highlight, limaDate, limaTime, scrollBehavior, sessionStateLabel, turns, type LiveEntry } from '../lib/campu-live-notes';
 import { track } from '../scripts/analytics';
@@ -329,7 +330,7 @@ export default function UClassNotes({ owner, hidden = false, course, onSummary }
       {status && <p className="campu-status" role="status" aria-live="polite">{status}</p>}
 
       {tab === 'summary' && <div id="campu-panel-summary" role="tabpanel" aria-labelledby="campu-tab-summary">
-        {summary.status === 'loading' && <p className="campu-muted">Campito está leyendo la clase para resumirla…</p>}
+        {summary.status === 'loading' && <CampitoWait scene="write" label="Preparando el resumen de tu clase…" />}
         {summary.status === 'too_short' && <><p className="campu-empty">Todavía hay poco texto para resumir. Vuelve cuando la clase avance.</p><button type="button" className="campu-link" onClick={() => openId && void loadSummary(openId)}>Volver a intentar</button></>}
         {summary.status === 'error' && <p className="campu-muted">{summary.message} Mientras tanto, revisa la transcripción.</p>}
         {summary.status === 'ready' && <>

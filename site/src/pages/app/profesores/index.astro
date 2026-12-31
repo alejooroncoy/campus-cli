@@ -56,6 +56,7 @@ import AppShell from '../../../layouts/AppShell.astro';
 </style>
 
 <script>
+  import { showCampitoWait } from '../../../scripts/campito-wait';
   import { PROFESSOR_UNIVERSITIES } from '../../../lib/professor-universities.mjs';
   import { reviewProfessorMatchesUniversity, reviewUniversityMatches, reviewUniversitySearchMatches, validReviewUniversityChoice, type ReviewUniversityChoice } from '../../../scripts/review-university-choice';
   type Row = { slug: string; name: string; courses?: string[]; reviewCount?: number; catalogReviewCount?: number; publicAverageRating?: number | null };
@@ -188,9 +189,9 @@ import AppShell from '../../../layouts/AppShell.astro';
 
     async function load(next: number) {
       const current = ++turn;
-      status.textContent = 'Buscando profes…';
+      showCampitoWait(status, 'Buscando profes…', 'check');
       retry.hidden = more.hidden = true;
-      status.className = 'app-sr-only';
+      status.className = 'pf-estado';
       if (next === 1) rows.replaceChildren(...waiting(4));
       if (!slug()) {
         rows.replaceChildren();
@@ -237,8 +238,8 @@ import AppShell from '../../../layouts/AppShell.astro';
       list.hidden = rows.hidden = more.hidden = retry.hidden = true;
       card.replaceChildren(...waiting(3));
       card.hidden = false;
-      status.className = 'app-sr-only';
-      status.textContent = 'Abriendo su ficha…';
+      status.className = 'pf-estado';
+      showCampitoWait(status, 'Abriendo su ficha…', 'load');
       try {
         const data: Profile = await get({ slug: professor });
         if (current !== turn) return;
@@ -339,7 +340,7 @@ import AppShell from '../../../layouts/AppShell.astro';
     window.addEventListener('popstate', route);
 
     // La lista empieza en la universidad de la cuenta, si está en el catálogo.
-    if (!new URLSearchParams(location.search).get('p')) { rows.replaceChildren(...waiting(4)); status.className = 'app-sr-only'; }
+    if (!new URLSearchParams(location.search).get('p')) { rows.replaceChildren(...waiting(4)); showCampitoWait(status, 'Buscando profes…', 'check'); }
     void (async () => {
       try {
         const session = await (await fetch('/api/app/session/', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(6000) })).json();

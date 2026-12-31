@@ -21,7 +21,7 @@ import Icon from '../../../components/LucideIcon.astro';
       <a class="lib-back-link" href="/biblioteca/"><Icon name="arrow-left" size={16} /> Volver a explorar</a>
     </header>
 
-    <p class="lib-notice" data-lib-status role="status" aria-live="polite">Cargando tu biblioteca…</p>
+    <p class="lib-notice" data-lib-status role="status" aria-live="polite"><span class="campito-wait"><campito-loop scene="load" aria-hidden="true"></campito-loop>Cargando tu biblioteca…</span></p>
     <button class="lib-button lib-secondary" type="button" data-lib-retry-load hidden>Reintentar carga</button>
     <section class="lib-panel" data-lib-login hidden><h2>Un espacio para tus aportes</h2><p>Entra con tu cuenta Campus para guardar borradores, compartir trabajos y recibir consultas extra.</p><a class="lib-button" href="/login/?return=%2Fapp%2Fbiblioteca%2F">Iniciar sesión en Campus</a></section>
     <div data-lib-private hidden>
