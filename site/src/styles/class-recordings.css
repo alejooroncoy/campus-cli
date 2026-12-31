@@ -504,9 +504,6 @@
 .cq-hint{font-size:14px;color:var(--app-muted);margin:10px 0 0}
 .cq-field{margin-top:14px}
 .classes .cq-field input{min-height:52px;font-size:16px;border-radius:16px}
-.cq-more{margin-top:14px}
-.cq-more>summary{min-height:44px;align-content:center;font-weight:600;color:var(--app-link);cursor:pointer}
-.cq-more[open]{display:flex;flex-direction:column;gap:14px}
 .cq-talk{display:flex;flex-direction:column;gap:12px}
 .cq-chat{display:flex;flex-direction:column;gap:10px;max-height:40vh;overflow:auto}
 .cq-turn{display:flex;flex-direction:column;gap:10px}
@@ -726,18 +723,18 @@ html.night .classes .campu-notes .campu-rate>button:not(.campu-link){background:
   .classes[data-recording=true] .cq-talk .cq-chips button{flex:none}
 }
 
-/* Más opciones: tres filas y una nota pequeña, sin tarjetas */
-.cq-more[open]{gap:0}
-.cq-more__tip{margin:4px 0 10px;font-size:14px;line-height:1.5;color:var(--app-muted)}
-.classes .cq-more__row,.cq-more .classes-import>summary,.cq-more__name>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;margin:0;padding:0 2px;border:0;border-top:1px solid var(--app-line);border-radius:0;background:none;box-shadow:none;font-family:inherit;font-size:15px;font-weight:600;line-height:1.3;color:var(--app-ink);text-align:left;cursor:pointer;list-style:none}
-.cq-more .classes-import,.cq-more__name{margin:0;padding:0;border:0}
-.cq-more .classes-import>summary::-webkit-details-marker,.cq-more__name>summary::-webkit-details-marker{display:none}
-.cq-more .classes-import>summary::after,.cq-more__name>summary::after{content:'›'}
-.cq-more .classes-import>summary::after,.cq-more__name>summary::after,.cq-more__row i{font-style:normal;font-size:20px;color:var(--app-muted)}
-.cq-more .classes-import[open]>summary::after,.cq-more__name[open]>summary::after{content:'⌄'}
-.cq-more .classes-import[open],.cq-more__name[open]{padding-bottom:14px}
-.cq-more__name .cq-field{margin-top:0}
-.cq-more__foot{border-top:1px solid var(--app-line);padding-top:12px;font-size:12px;line-height:1.5;color:var(--app-muted)}
+.classes .cq-quick{display:grid;gap:16px;margin-top:22px}
+.cq-quick .cq-field{margin:0}
+.cq-quick-actions{display:flex;gap:10px}
+.classes .cq-quick-actions button{display:flex;align-items:center;justify-content:center;gap:8px;flex:1;min-height:52px;border:0;border-radius:16px;padding:10px;background:#dff4fb;color:#0b4f82;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.classes .cq-quick-actions button:hover{background:#c4ebfc}
+.cq-quick-actions button:disabled{opacity:.65;cursor:wait}
+.cq-quick-actions svg{width:22px;height:22px;flex:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.cq-quick-actions input[hidden]{display:none}
+.cq-quick small{font-size:13px;line-height:1.5;color:var(--app-muted)}
+.cq-duration{display:grid;gap:10px;overflow-wrap:anywhere}
+@media(max-width:480px){.classes .cq-quick-actions button{flex-direction:column;font-size:14px}}
+.cq-more__foot{margin-top:14px;border-top:1px solid var(--app-line);padding-top:12px;font-size:12px;line-height:1.5;color:var(--app-muted)}
 .cq-more__foot p{margin:0 0 4px}
 .cq-more__foot .classes-course-source{margin:0;font-size:12px;border:0;padding:0;background:none}
 /* Los dos botones de la tarjeta van en fila, también en el celular */
