@@ -42,7 +42,9 @@ try {
     const share = page.getByRole('button', { name: 'Compartir', exact: true });
     await download.waitFor();
     const left = await download.boundingBox(), right = await share.boundingBox();
-    assert.ok(right.x >= left.x + left.width && Math.abs(left.y - right.y) < 5);
+    const actions = await page.locator('.mybib-work-actions').filter({ has: share }).boundingBox();
+    assert.ok(Math.abs(right.x - left.x - left.width - 10) < 1 && Math.abs(left.y - right.y) < 5);
+    assert.ok(Math.abs(right.x + right.width - actions.x - actions.width) < 1);
     const [file] = await Promise.all([page.waitForEvent('download'), download.click()]);
     assert.equal(file.suggestedFilename(), 'Mi apunte de álgebra.pdf');
     assert.ok(file.url().endsWith('/api/app/library/works/2/files/original/?original=1'));
