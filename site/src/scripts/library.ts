@@ -1,3 +1,4 @@
+import { showCampitoWait } from './campito-wait';
 import { keepBothOperation, type KeepBothOperation } from "../lib/library-versions";
 import { watchLibraryVersions } from "../lib/library-version-sync";
 import { CloudDraftQueue, chooseCloudRecovery, type CloudCopy, type CloudAttempt } from "../lib/library-cloud-draft";
@@ -1405,7 +1406,9 @@ export function initLibrary(root: HTMLElement) {
   const loadWorkspace = () => void run(async () => {
     $("[data-lib-retry-load]").hidden = true;
     $("[data-lib-login]").hidden = true;
-    message("Cargando tu biblioteca…");
+    status.hidden = false;
+    status.classList.remove("is-error");
+    showCampitoWait(status, "Cargando tu biblioteca…", "load");
     if (!navigator.onLine && await restoreOffline()) return;
     let config;
     try { config = await api('config'); }

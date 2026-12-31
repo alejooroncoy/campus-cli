@@ -1,3 +1,4 @@
+import { showCampitoWait } from './campito-wait';
 import { getCampusSession } from './campus-session';
 import { analyticsHeaders, track } from './analytics';
 import { uploadError } from './turnitin-upload';
@@ -49,7 +50,7 @@ function mount(){
   let disposed=false,quote:Order|null=null,timer:ReturnType<typeof setInterval>|undefined,busy=false,pendingPayment=false,poll=0,currentOwner:string|undefined;
   const message=(value='',error=false,loading=false)=>{
     status.dataset.error=String(error);status.dataset.loading=String(loading);status.setAttribute('aria-busy',String(loading));
-    if(loading){const accessible=document.createElement('span');accessible.className='app-sr-only';accessible.textContent=value;const skeleton=document.createElement('span');skeleton.className='app-skeleton plus-message__skeleton';skeleton.setAttribute('aria-hidden','true');status.replaceChildren(accessible,skeleton);}
+    if(loading) showCampitoWait(status,value,'check');
     else status.textContent=value;
   };
   const flowLink=find<HTMLAnchorElement>('flow-link'),flowResume=find<HTMLButtonElement>('flow-resume');

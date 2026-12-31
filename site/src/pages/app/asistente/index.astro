@@ -9,9 +9,7 @@ import ProfesChat from "../../../components/ProfesChat.tsx";
   <ProfesChat client:only="react">
     <div slot="fallback" class="app-profes-layout">
       <section class="app-profes-ai has-messages" aria-label={`${CHARACTER_NAME}, asistente de Campus`}>
-        <div class="app-profes-ai__conversation-skeleton" role="status" aria-label="Cargando conversación">
-          <span></span><span></span><span></span>
-        </div>
+        <div role="status"><span class="campito-wait"><campito-loop scene="load" aria-hidden="true"></campito-loop>Cargando la conversación…</span></div>
       </section>
     </div>
   </ProfesChat>

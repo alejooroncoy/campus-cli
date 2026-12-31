@@ -1,3 +1,4 @@
+import CampitoWait from './CampitoWait';
 import CharacterGreeting from './CharacterGreeting';
 import GuestWall from './GuestWall';
 import {CHARACTER_NAME} from '../lib/character.mjs';
@@ -1565,9 +1566,7 @@ export default function ProfesChat() {
       </div>
 
       {messages.length === 0 && loadingConversation && currentConversationId ? (
-        <div className="app-profes-ai__conversation-skeleton" role="status" aria-label="Cargando conversación">
-          <span /><span /><span />
-        </div>
+        <CampitoWait label="Cargando la conversación…" />
       ) : messages.length === 0 ? (
         <div className="app-profes-ai__welcome">
           <div className="app-profes-ai__campu-intro"><CharacterGreeting size={64} /><p><strong>{CHARACTER_NAME}</strong><span>Tu agente de Campus</span></p></div>

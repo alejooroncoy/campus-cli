@@ -1,3 +1,4 @@
+import CampitoWait from './CampitoWait';
 import LibraryClassNote, { type ClassNote } from './LibraryClassNote';
 import LibraryAutocomplete from './LibraryAutocomplete';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
@@ -130,7 +131,7 @@ export default function MiBiblioteca() {
     {error && <p className="mybib-notice is-error" role="alert">{error}</p>}
 
     {tab === 'apuntes' && <section aria-label="Mis apuntes">
-      {!works ? <p className="mybib-rule">{error ? <button type="button" className="mybib-second" onClick={() => loadWorks()}>Reintentar</button> : 'Cargando…'}</p>
+      {!works ? <p className="mybib-rule">{error ? <button type="button" className="mybib-second" onClick={() => loadWorks()}>Reintentar</button> : <CampitoWait label="Cargando tus apuntes…" />}</p>
         : !works.length ? notes.length ? null : <div className="mybib-empty"><Art name="Biblioteca" /><p>Todavía no has subido archivos.</p><button type="button" className="mybib-main" onClick={() => show('subir')}>Subir el primero</button></div>
           : <ul className="mybib-list">{works.map(work => <li key={work.id} className="mybib-card">
             <div className="mybib-card__head">
@@ -169,7 +170,7 @@ export default function MiBiblioteca() {
     {tab === 'subir' && <Upload name={name} onDone={async shared => { await loadWorks(); setTab('apuntes'); if (shared) setParty(true); else setNotice('Guardado. Solo lo ves tú.'); }} />}
 
     {tab === 'puntos' && <section aria-label="Mis puntos">
-      {!points ? <p className="mybib-rule">{pointsError || 'Cargando…'} {pointsError && <button type="button" className="mybib-second" onClick={() => loadPoints()}>Reintentar</button>}</p> : <>
+      {!points ? <p className="mybib-rule">{pointsError || <CampitoWait scene="check" label="Consultando tus puntos…" />} {pointsError && <button type="button" className="mybib-second" onClick={() => loadPoints()}>Reintentar</button>}</p> : <>
         <div className="mybib-wallet"><small>Tienes</small><p><b>{points.balance}</b> puntos</p><span>Ganas 10 al aprobar un apunte (hasta 3 por semana) y 5 por cada 10 compañeros que lo descargan.</span></div>
         <h2>Canjear</h2>
         <table className="mybib-prizes">
@@ -310,8 +311,9 @@ function Upload({ name, onDone }: { name: string; onDone: (shared: boolean) => v
     <label>Tu nombre público<input value={author} maxLength={60} onChange={event => setAuthor(event.target.value)} /></label>
     <label className="mybib-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />Es mío y pueden publicarlo. Sin exámenes resueltos ni archivos del profesor.</label>
     {error && <p className="mybib-notice is-error" role="alert">{error}</p>}
+    {busy && <CampitoWait scene="write" label="Guardando tu apunte…" />}
     <div className="mybib-send">
-      <button type="button" className="mybib-main mybib-wide" disabled={busy} onClick={() => save(true)}>{busy ? 'Enviando…' : 'Compartir y ganar puntos'}</button>
+      <button type="button" className="mybib-main mybib-wide" disabled={busy} onClick={() => save(true)}>Compartir y ganar puntos</button>
       <button type="button" className="mybib-second mybib-wide" disabled={busy} onClick={() => save(false)}>Guardar solo para mí</button>
     </div>
   </form>;

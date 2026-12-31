@@ -1,3 +1,4 @@
+import { CampitoLoop } from './CampitoWait';
 import AlertChannels, { AlertTopics } from "./AlertChannels";
 import { track } from "../scripts/analytics";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -909,7 +910,7 @@ function NoWeek({
     <>
       <h1 className="campu-notice-title">Tus entregas</h1>
       <div className="campu-card campu-signed-out" aria-live="polite" data-kind={state}>
-        {state === "loading" ? <Jumping /> : <Detective />}
+        {state === "loading" || busy ? <Jumping /> : <Detective />}
         <h2>{title}</h2>
         <p>{busy ? "Consultando si hay novedades…" : retryAt && state === "not_ready"
           ? `Consulté a las ${retryAt}. Aún no hay una semana nueva. ${later ? "Próxima revisión prevista para " + later + "." : "La semana aparecerá aquí cuando esté lista."}`
@@ -1107,57 +1108,11 @@ function Home({
     </section>
   );
 }
-const DETECTIVE = "/assets/campu/campito-detective-loop.v1";
-const LOADING = "/assets/campu/campito-espera-loop.v1";
-/** Campito 3D jugando con sus cuadernos: es el cargador. Quien pide menos movimiento ve la foto. */
 function Jumping() {
-  const ref = useRef<HTMLVideoElement>(null);
-  // El HTML del servidor no lleva `muted`, y sin él el navegador no lo reproduce solo.
-  useEffect(() => {
-    const video = ref.current;
-    if (!video) return;
-    const play = () => void video.play()?.catch(() => {});
-    video.muted = true;
-    video.addEventListener("canplay", play);
-    play();
-    return () => video.removeEventListener("canplay", play);
-  }, []);
-  return (
-    <div className="campu-buddy campu-jumping" aria-hidden="true">
-      <video
-        ref={ref}
-        autoPlay
-        muted
-        loop
-        playsInline
-        poster={LOADING + ".webp"}
-        width="200"
-        height="200"
-      >
-        <source src={LOADING + ".mov"} type='video/quicktime; codecs="hvc1"' />
-        <source src={LOADING + ".webm"} type="video/webm" />
-      </video>
-      <img src={LOADING + ".webp"} alt="" width="200" height="200" />
-    </div>
-  );
+  return <div className="campu-buddy"><CampitoLoop /></div>;
 }
-/** Campito buscando con su lupa. Quien pide menos movimiento ve la foto. */
 function Detective() {
-  const [still] = useState(
-    () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
-  );
-  return (
-    <div className="campu-buddy" aria-hidden="true">
-      {still ? (
-        <img src={DETECTIVE + ".webp"} alt="" width="260" height="150" />
-      ) : (
-        <video autoPlay muted loop playsInline poster={DETECTIVE + ".webp"} width="260" height="150">
-          <source src={DETECTIVE + ".mov"} type='video/quicktime; codecs="hvc1"' />
-          <source src={DETECTIVE + ".webm"} type="video/webm" />
-        </video>
-      )}
-    </div>
-  );
+  return <div className="campu-buddy"><CampitoLoop scene="check" /></div>;
 }
 /** Lo que se ve cuando no se puede revisar. No es lo mismo no haber conectado (se
  * invita a hacerlo) que un aula que hoy no responde (no hay nada que pedirle). */

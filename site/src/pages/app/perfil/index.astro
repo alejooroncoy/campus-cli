@@ -8,12 +8,7 @@ import '../../../styles/my-reviews.css';
 ---
 <AppShell title="Mi perfil" active="perfil">
   <section class="app-profile-loading" data-app-profile-loading role="status" aria-live="polite" aria-atomic="true">
-    <span class="app-sr-only">Comprobando tu cuenta…</span>
-    <div class="app-profile-loading__skeleton" aria-hidden="true">
-      <span class="app-skeleton app-skeleton--short"></span>
-      <div class="app-profile-loading__skeleton-card"><span class="app-skeleton app-skeleton--short"></span><span class="app-skeleton app-skeleton--title"></span><span class="app-skeleton app-skeleton--line"></span></div>
-      <div class="app-profile-loading__skeleton-card"><span class="app-skeleton app-skeleton--short"></span><span class="app-skeleton app-skeleton--line"></span><span class="app-skeleton app-skeleton--line"></span></div>
-    </div>
+    <span class="campito-wait"><campito-loop scene="check" aria-hidden="true"></campito-loop>Comprobando tu cuenta…</span>
   </section>
 
   <section class="app-profile-entry" data-app-profile-error hidden role="status">

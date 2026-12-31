@@ -1,19 +1,38 @@
----
-// Lo que se ve mientras se comprueba la cuenta por primera vez: Campito cargando, nunca una pantalla vacía.
-// Se activa poniendo data-campus-wait en <html>.
----
+<div class="campus-opening" role="status">
+  <campito-loop scene="hello" aria-hidden="true"></campito-loop>
+  <span>Abriendo tu Campus…</span>
+</div>
+<script src="../scripts/campito-loop.ts"></script>
 <style is:global>
-  html[data-campus-wait] body { visibility: hidden; }
-  html[data-campus-wait]::before, html[data-campus-wait]::after { position: fixed; left: 50%; z-index: 99; translate: -50% 0; }
-  html[data-campus-wait]::before {
-    content: ""; top: calc(50% - 96px); width: 120px; height: 120px;
-    background: url("/assets/campu/campu-wave-v2-192.webp") center / contain no-repeat;
-    animation: campus-wait 1.4s ease-in-out infinite alternate;
+  campito-loop {
+    display: block;
+    position: relative;
+    flex: none;
+    width: var(--loop-size, 84px);
+    aspect-ratio: 1;
+    background: center / contain no-repeat;
+    pointer-events: none;
   }
-  html[data-campus-wait]::after {
-    content: "Abriendo tu Campus…"; top: calc(50% + 40px); white-space: nowrap;
-    color: #fff; font: 700 18px/1.4 system-ui, sans-serif; text-shadow: 0 1px 6px rgb(6 20 45 / .65);
+  campito-loop[scene="check"] { aspect-ratio: 288/166; width: calc(var(--loop-size, 84px) * 1.45) }
+  .app-chat-activity__campito campito-loop { width:100%;height:100% }
+  .campu-download button { --loop-size: 36px }
+  .campus-opening { display: none }
+  html[data-campus-wait] body { visibility: hidden }
+  html[data-campus-wait] body campito-loop { display: none }
+  html[data-campus-wait] .campus-opening campito-loop { display: block; background-image: url(/assets/campu/load/hello.webp) }
+  html[data-campus-wait] .campus-opening {
+    --loop-size: clamp(138px, 26vh, 184px);
+    visibility: visible; position: fixed; inset: 0; z-index: 99;
+    display: grid; place-items: center; align-content: center; gap: 10px;
+    background: radial-gradient(ellipse at 50% 58%,#ffffffa8,transparent 60%),linear-gradient(#99dafa,#e3eef4);
+    font: 700 18px/1.35 Campus,system-ui,sans-serif;
+    color: #06283a;
   }
-  @keyframes campus-wait { to { transform: translateY(-10px); } }
-  @media (prefers-reduced-motion: reduce) { html[data-campus-wait]::before { animation: none; } }
+  html.night[data-campus-wait] .campus-opening { background: radial-gradient(ellipse at center,#21436f,#081b35); color: white }
+  .campito-wait:not([hidden]) {
+    display: flex; align-items: center; justify-content: center; gap: 14px;
+    padding: 14px 0; font-size: 16px; font-weight: 700; line-height: 1.35;
+    color: var(--app-ink,#06283a); text-align: left;
+  }
+  @media(max-width:480px){.campito-wait{--loop-size:68px}}
 </style>

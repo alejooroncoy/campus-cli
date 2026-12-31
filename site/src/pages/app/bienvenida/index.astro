@@ -15,13 +15,12 @@ import Analytics from '../../../components/Analytics.astro';
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="stylesheet" href="/app-dashboard.css?v=30" />
     <script is:inline async src="/campus-session-bootstrap.js?v=4"></script>
-    <AccountGate />
 </head>
   <body class="welcome-body">
+    <AccountGate />
     <main class="welcome">
       <div class="welcome__loading" role="status" aria-live="polite" data-welcome-loading>
-        <span class="app-sr-only">Preparando tu cuenta…</span>
-        <span class="welcome__spinner" aria-hidden="true"></span>
+        <span class="campito-wait"><campito-loop scene="write" aria-hidden="true"></campito-loop>Preparando tu cuenta…</span>
       </div>
 
     </main>
@@ -31,9 +30,6 @@ import Analytics from '../../../components/Analytics.astro';
       .welcome-body { margin:0; min-height:100dvh; background:var(--app-canvas,#f4f8f8); color:var(--app-ink,#102a3a); font-family:Campus,system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
       .welcome { min-height:100dvh; display:flex; justify-content:center; }
       .welcome__loading { align-self:center; }
-      .welcome__spinner { display:block; width:28px; height:28px; border-radius:50%; border:3px solid var(--app-line,#d4e1e6); border-top-color:var(--app-accent,#17b6e7); animation:welcome-spin .8s linear infinite; }
-      @keyframes welcome-spin { to { transform:rotate(360deg); } }
-      @media (prefers-reduced-motion:reduce) { .welcome__spinner { animation:none; } }
     </style>
   </body>
 </html>

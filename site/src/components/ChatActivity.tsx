@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { CampitoLoop } from "./CampitoWait";
 
 export const activityLabels: Record<string, string> = {
   academic: "Revisando tus datos…",
@@ -25,29 +25,6 @@ export function appendActivity(steps: string[], activity: string): string[] {
   return [...steps, activity].slice(-30);
 }
 
-const LOADING = "/assets/campu/campito-espera-loop.v1";
-
-/** Campito jugando con sus cuadernos mientras responde. Con menos movimiento se ve la foto. */
-function ThinkingCampito() {
-  const ref = useRef<HTMLVideoElement>(null);
-  // El HTML del servidor no lleva `muted`, y sin él el navegador no lo reproduce solo.
-  useEffect(() => {
-    const video = ref.current;
-    if (!video) return;
-    video.muted = true;
-    void video.play()?.catch(() => {});
-  }, []);
-  return (
-    <span className="app-chat-activity__campito" aria-hidden="true">
-      <video ref={ref} autoPlay muted loop playsInline poster={LOADING + ".webp"} width="88" height="88">
-        <source src={LOADING + ".mov"} type='video/quicktime; codecs="hvc1"' />
-        <source src={LOADING + ".webm"} type="video/webm" />
-      </video>
-      <img src={LOADING + ".webp"} alt="" width="88" height="88" />
-    </span>
-  );
-}
-
 export default function ChatActivity({ steps, busy, interrupted = false, expanded = false, onExpandedChange }: {
   steps: string[]; busy: boolean; interrupted?: boolean; expanded?: boolean; onExpandedChange?: (expanded: boolean) => void;
 }) {
@@ -63,7 +40,7 @@ export default function ChatActivity({ steps, busy, interrupted = false, expande
       });
     }}>
       <summary>
-        {busy ? <ThinkingCampito /> : null}
+        {busy ? <span className="app-chat-activity__campito"><CampitoLoop scene={current === "answer" ? "write" : "load"} /></span> : null}
         <span className="app-chat-activity__label">
           <span role="status">{label}</span>
           {busy ? <span className="app-chat-activity__dots" aria-hidden="true"><i /><i /><i /></span> : null}

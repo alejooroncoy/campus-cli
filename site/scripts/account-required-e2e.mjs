@@ -84,7 +84,10 @@ try {
     await page.evaluate(() => localStorage.removeItem('campus_signed_in'));
     hold = true;
     await page.goto(base + '/app/', {waitUntil:'domcontentloaded'});
-    assert.match(await page.evaluate(() => getComputedStyle(document.documentElement, '::after').content), /Abriendo tu Campus/);
+    const opening = page.locator('.campus-opening[role="status"]');
+    assert.equal(await opening.isVisible(), true);
+    assert.match(await opening.innerText(), /Abriendo tu Campus/);
+    assert.equal(await opening.locator('campito-loop[scene="hello"]').isVisible(), true);
     assert.equal(await page.evaluate(() => getComputedStyle(document.body).visibility), 'hidden');
     hold = false; release();
     await page.waitForURL(url => url.pathname === '/empezar/');
