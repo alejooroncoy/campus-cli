@@ -107,6 +107,8 @@ export default function ClassRecorder() {
   const [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [audioUrl, setAudioUrl] = useState('');
   const [audioVersion, setAudioVersion] = useState<'original' | 'clean'>('original');
   const [sampleUrl, setSampleUrl] = useState(''), [rescue, setRescue] = useState<Blob | null>(null), [deleteId, setDeleteId] = useState('');
+  const audioPicker = useRef<HTMLInputElement>(null);
+  const [manualAudio, setManualAudio] = useState<File | null>(null);
   const [uploadMinutes, setUploadMinutes] = useState('');
   const [liveId, setLiveId] = useState(''), [liveLines, setLiveLines] = useState<LiveLine[]>([]), [liveUntil, setLiveUntil] = useState(0), [liveNote, setLiveNote] = useState('');
   /** Partes de la clase grabadas por la app: su desfase en la clase y el texto en vivo de cada una. */
@@ -536,23 +538,27 @@ export default function ClassRecorder() {
     return () => document.removeEventListener('visibilitychange', attempt);
   }, [resume, mode]);
 
-  async function importAudio(file?: File) {
+  async function importAudio(file?: File, manualSeconds?: number) {
     if (!file || !owner.current) return;
+    if (manualSeconds === undefined) setManualAudio(null);
     const mime = file.type.split(';')[0] || ({ m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', webm: 'audio/webm', ogg: 'audio/ogg', mp4: 'video/mp4' } as Record<string, string>)[file.name.split('.').pop()?.toLowerCase() ?? ''];
     if (!mime || !['audio/webm','audio/mp4','audio/ogg','audio/mpeg','audio/wav','audio/x-wav','audio/x-m4a','video/mp4'].includes(mime) || file.size > MAX_BYTES || !file.size) { setMessage('Elige un audio M4A, MP3, WAV, WebM, Ogg o MP4 de hasta 96 MB.'); return; }
     setBusy(true); setMessage('Comprobando el archivo…');
     try {
-      const duration = await new Promise<number>(resolve => {
+      const duration = manualSeconds ?? await new Promise<number>(resolve => {
         const player = document.createElement('audio'), url = URL.createObjectURL(file);
         const done = () => { clearTimeout(timeout); URL.revokeObjectURL(url); player.removeAttribute('src'); player.load(); };
         const timeout = setTimeout(() => { done(); resolve(NaN); }, 5000);
         player.onloadedmetadata = () => { const value = player.duration; done(); resolve(value); }; player.onerror = () => { done(); resolve(NaN); }; player.src = url;
       });
+      if (device !== 'ios' && !Number.isFinite(duration)) {
+        setManualAudio(file); setUploadMinutes(''); setMessage(''); return;
+      }
       const seconds = Number.isFinite(duration) ? duration : Number(uploadMinutes) * 60;
       if (!seconds || seconds <= 0 || seconds > MAX_SECONDS) throw new Error('Indica la duración del audio en minutos (hasta 180) si el navegador no puede leerla.');
       const recordedAt = new Date(file.lastModified).toISOString();
       const record: ClassRecording = { id: crypto.randomUUID(), owner: owner.current, title: title.trim() || automaticClassTitle(course, recordedAt), course: course.trim(), ...courseRef, recordedAt, mime, bytes: file.size, durationSeconds: seconds, parts: 1, state: 'saved' };
-      await appendClassAudio(record, file, 0); await refresh(); setDoneId(record.id); setMessage('Audio guardado en este dispositivo. Ya puedes sincronizarlo.');
+      await appendClassAudio(record, file, 0); setManualAudio(null); setUploadMinutes(''); await refresh(); setDoneId(record.id); setMessage('Audio guardado en este dispositivo. Ya puedes sincronizarlo.');
     } catch (e) { setMessage(errorText(e)); } finally { setBusy(false); }
   }
 
@@ -834,6 +840,29 @@ export default function ClassRecorder() {
           {!locked && picked && pastCount > 0 && (device === 'ios' || (device === 'native' && !config.enabled)) && <div className="cq-ask-course"><button type="button" disabled={busy} onClick={() => showPast(picked.key)}>Ver clases pasadas ({pastCount})</button></div>}
           {sampleUrl && <div className="classes-sample"><strong>Escucha tu prueba</strong><audio controls src={sampleUrl} preload="metadata" /></div>}
           </section>
+          {!locked && !current && <section className="cq-card cq-quick" aria-label="Preparar la clase">
+            <label className="cq-field">Nombre de la clase
+              <input value={title} onChange={e => setTitle(e.target.value)} maxLength={160} disabled={busy} placeholder="Opcional · Se genera automáticamente" />
+            </label>
+            {device !== 'ios' && <>
+              <div className="cq-quick-actions">
+                {!(device === 'native' && !config.enabled) && <button type="button" disabled={busy} onClick={() => void microphone(true)}>
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg>
+                  Probar micrófono
+                </button>}
+                <button type="button" disabled={busy} onClick={() => audioPicker.current?.click()}>
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
+                  Subir audio
+                </button>
+                <input hidden ref={audioPicker} type="file" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.mp4" disabled={busy} onChange={e => { void importAudio(e.target.files?.[0]); e.target.value = ''; }} />
+              </div>
+              {manualAudio && <form className="cq-duration" onSubmit={e => { e.preventDefault(); void importAudio(manualAudio, Number(uploadMinutes) * 60); }}>
+                <label>¿Cuántos minutos dura {manualAudio.name}?<input required type="number" min="1" max="180" value={uploadMinutes} onChange={e => setUploadMinutes(e.target.value)} disabled={busy} /></label>
+                <button className="app-button" disabled={busy}>Guardar audio</button>
+              </form>}
+              <small>Audio de hasta 3 horas y 96 MB. {nativeRecorder() ? 'Puedes bloquear el celular.' : 'Deja esta página abierta mientras grabas.'}</small>
+            </>}
+          </section>}
           </>}
         {(saved || locked || picked) && liveId && <><h2>{saved ? 'Pregunta sobre tu clase' : 'Pregúntale a Campito'}</h2><section className="cq-card cq-talk">
           {config.liveQuestions ? <>
@@ -909,18 +938,12 @@ export default function ClassRecorder() {
                 {!courseList.some(c => c.key === courseKey('')) && <li><button type="button" className="cq-course" data-tone="3" aria-pressed={picked?.key === courseKey('')} onClick={() => chooseCourse({ key: courseKey(''), id: '', name: 'Otro curso' })}>
                   <span aria-hidden="true">+</span><span><b>Otro curso</b></span><i aria-hidden="true">›</i></button></li>}
               </ul>
-        {!locked && <details className="cq-more"><summary>Más opciones</summary>
-          <p className="cq-more__tip">{nativeRecorder() ? 'Puedes bloquear el celular.' : 'Deja esta página abierta mientras grabas.'} Siéntate donde se oiga bien al profe.</p>
-          {device !== 'ios' && !(device === 'native' && !config.enabled) && <button type="button" className="cq-more__row" disabled={busy} onClick={() => void microphone(true)}>Probar micrófono<i aria-hidden="true">›</i></button>}
-          {device !== 'ios' && <details className="classes-import"><summary>Subir un audio que ya tengo</summary><label>Duración en minutos <span>(si el navegador no la detecta)</span><input type="number" min="1" max="180" value={uploadMinutes} onChange={e => setUploadMinutes(e.target.value)} disabled={locked || busy} /></label><label className="classes-file">Elegir audio<input type="file" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.mp4" disabled={locked || busy} onChange={e => { void importAudio(e.target.files?.[0]); e.target.value = ''; }} /></label><p className="classes-note">Hasta 3 horas y 96 MB. M4A, MP3, WAV, WebM, Ogg o MP4.</p></details>}
-          <details className="cq-more__name"><summary>Ponerle nombre a la clase</summary><label className="cq-field">Nombre<input value={title} onChange={e => setTitle(e.target.value)} maxLength={160} placeholder="Si lo dejas vacío, se pone solo" autoComplete="off" /></label></details>
           <div className="cq-more__foot">
             {!(config.enabled && config.transcribing) && <p>{config.enabled ? 'La transcripción aún no está habilitada; el audio se guarda en tu cuenta.' : 'Por ahora el audio se guarda solo en este dispositivo.'}</p>}
             {!nativeRecorder() && <p>No borres los datos del navegador hasta que el audio suba a tu cuenta.</p>}
             {config.model === 'elevenlabs/scribe_v2' && <p>La transcripción se procesa con ElevenLabs en español.{config.audioEnhancement ? config.audioEnhancementMethod === 'voice_leveling' ? ' También preparamos una versión con volumen nivelado que conserva las voces y el ambiente.' : ' También preparamos una copia con limpieza intensa para escuchar.' : ''} El audio original se conserva.</p>}
             <div className="classes-course-source" id="class-course-source"><span>{coursesLoading ? 'Buscando los cursos de tu cuenta…' : courseStatus}</span>{!coursesLoading && <button type="button" disabled={busy} onClick={() => void loadCourses()}>Actualizar cursos</button>}</div>
           </div>
-        </details>}
             </section>
           </>}
         </div>
