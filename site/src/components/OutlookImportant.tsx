@@ -230,7 +230,7 @@ export default function OutlookImportant({
   api: Api;
   status: OutlookStatus | null | undefined;
   onStatus: (next: OutlookStatus) => void;
-  mode: "card" | "strip";
+  mode: "card" | "strip" | "channel";
   local: OutlookLocal;
   onLocal: (next: OutlookLocal) => void;
   /** Nombre corto de la universidad del alumno, si se conoce. */
@@ -244,9 +244,19 @@ export default function OutlookImportant({
   return (
     <SheetStrip
       kind="mail"
-      logo={LOGOS.outlook}
-      text={on ? `Tus correos de ${uni}` : `Correos de ${uni}`}
-      hint={on ? "Activado: te aviso si te piden algo" : `Te aviso si ${uni} te pide algo`}
+      channel={mode === "channel"}
+      logo={mode === "channel" ? (
+        <svg viewBox="0 0 48 48">
+          <path d="M4 21 20 7q4-4 8 0l16 14v16H4z" fill="#0b2e4f" />
+          <rect x="11" y="9" width="26" height="24" rx="3" fill="white" />
+          <path d="M17 15h14m-14 6h9" stroke="#0b2e4f" strokeWidth="3" strokeLinecap="round" />
+          <path d="M4 21l20 12 20-12v15q0 6-6 6H10q-6 0-6-6z" fill="#1ab8ec" />
+          <path d="M5 40l16-11q3-2 6 0l16 11q-2 2-5 2H10q-3 0-5-2" fill="#0b2e4f" />
+          <circle cx="39" cy="11" r="7" fill="#fc3" stroke="#0b2e4f" strokeWidth="2" />
+        </svg>
+      ) : LOGOS.outlook}
+      text={`Correos de ${uni}`}
+      hint={mode === "channel" ? "Reviso si te piden algo" : on ? "Activo · Te aviso si te piden algo" : "Te aviso si te piden algo"}
       action={on ? "Ajustes" : state.status.enabled && waiting(state.status.connection) ? "Conectando" : state.status.enabled ? "Conectar" : "Activar"}
       quiet={on}
       label={`Correos importantes de ${uni}`}

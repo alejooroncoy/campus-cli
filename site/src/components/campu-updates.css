@@ -1611,7 +1611,7 @@
 .campu-inbox-pending {
   margin-top: 12px;
   border-radius: 16px;
-  padding: 0 16px;
+  padding: 12px 16px;
   background: var(--app-paper, white);
   color: var(--app-muted, #345668);
   font-size: 14px;
@@ -1646,9 +1646,184 @@
 .campu-inbox-retry span { flex: 1 }
 .campu-updates .campu-inbox-retry button { margin: -6px 0; font-size: 14px; min-height: 44px }
 .campu-notice-list + .campu-inbox-retry { margin-top: 12px }
-.campu-inbox-pending summary { cursor: pointer; padding: 12px 0; font-weight: 600 }
-.campu-inbox-pending[open] { padding-bottom: 14px }
-.campu-inbox-pending ul { padding-left: 20px; margin: 0 0 8px }
+.campu-inbox-pending strong { color: var(--app-ink, #06283a) }
+.campu-inbox-pending ul { padding-left: 18px; margin: 4px 0 0 }
+.campu-inbox-pending li::marker { color: var(--app-link) }
 #canales { scroll-margin-top: 90px }
-.campu-wa-setting { margin-left: auto; color: var(--app-link); font-weight: 600; font-size: 14px }
-.campu-wa-setting span { font-size: 22px; vertical-align: middle }
+.campu-channel-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  min-width: 76px;
+  min-height: 32px;
+  padding: 0 9px;
+  box-sizing: border-box;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--app-link);
+  background: #e3f3fb;
+}
+.campu-channel[data-state="on"] .campu-channel-action {
+  background: #def7e6;
+  color: #086435;
+}
+.campu-channel-action::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+
+/* Una sola columna para la bandeja, sus preferencias y la privacidad. */
+.campu-updates:has(.campu-home[data-view="avisos"]) > .campu-card {
+  box-sizing: border-box;
+  max-width: 640px;
+  margin: 16px auto 0;
+  padding: 16px;
+  border: 0;
+  border-radius: 24px;
+  box-shadow: var(--app-card-shadow);
+}
+.campu-updates .campu-channels > [data-strip="mail"] { border-bottom: 0 }
+.campu-notice-list:has(+ .campu-show-more) { border-radius: 22px 22px 0 0; padding-bottom: 0 }
+.campu-updates .campu-show-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  color: var(--app-link, #075687);
+  background: var(--app-sky-pale, #e7f6fc);
+  border-radius: 16px;
+}
+.campu-notice-list + .campu-show-more {
+  border-radius: 0 0 22px 22px;
+  border-top: 1px solid var(--app-line);
+  box-shadow: 0 9px 14px -10px #093b5c33;
+}
+.campu-show-more::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.campu-updates .campu-show-more:hover { text-decoration: underline }
+.campu-updates .campu-show-more:focus-visible { outline-offset: -4px }
+.campu-settings h2 { margin-bottom: 4px }
+.campu-settings fieldset { min-width: 0; margin: 0 }
+.campu-settings label { cursor: pointer }
+.campu-settings .campu-follow {
+  min-height: 68px;
+  gap: 14px;
+  justify-content: space-between;
+  flex-direction: row-reverse;
+}
+.campu-settings [data-strip="mail"] {
+  border-top: 2px solid var(--app-line);
+  border-bottom: 0;
+}
+.campu-nickname .campu-alias { margin-top: 0 }
+.campu-settings .campu-follow input {
+  appearance: none;
+  width: 52px;
+  height: 30px;
+  padding: 3px;
+  margin: 0;
+  border: 0;
+  background: #839faf;
+  border-radius: 20px;
+  cursor: pointer;
+}
+.campu-follow input::after {
+  content: "";
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: white;
+}
+.campu-settings .campu-follow input:checked { background: var(--app-green, #087d55) }
+.campu-follow input:checked::after { transform: translateX(22px) }
+.campu-card .campu-courses, .campu-card .campu-alias { min-width: 0; margin: 16px 0 0 }
+.campu-courses legend, .campu-alias legend { padding: 0; font-size: 17px }
+.campu-course-head { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: -34px; min-height: 30px; color: var(--app-muted); font-size: 14px }
+.campu-course-head button { min-height: 32px; padding: 2px 8px; color: var(--app-link); background: transparent }
+.campu-course-list {
+  overflow: hidden;
+  margin-top: 8px;
+  border-radius: 16px;
+  border: 1px solid var(--app-line);
+}
+.campu-card .campu-course-list label {
+  justify-content: space-between;
+  flex-direction: row-reverse;
+  padding: 10px 14px;
+  min-height: 48px;
+  line-height: 1.35;
+  font-size: 15px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.campu-course-list label + label { border-top: 1px solid var(--app-line) }
+.campu-course-list label:has(:checked) { background: var(--app-sky-pale, #e7f6fc) }
+.campu-card .campu-course-list input {
+  appearance: none;
+  margin: 0;
+  width: 23px;
+  height: 23px;
+  border: 2px solid var(--app-muted);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.campu-course-list input:checked {
+  border-color: transparent;
+  background: #0976ae;
+}
+.campu-course-list input:checked::after {
+  content: "";
+  display: block;
+  width: 6px;
+  height: 11px;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: translate(6px, 1px) rotate(45deg);
+}
+.campu-alias > div { display: flex; flex-wrap: wrap; gap: 10px }
+.campu-alias input {
+  flex: 1 1 145px;
+  min-width: 0;
+  padding: 10px 14px;
+  min-height: 46px;
+  border-radius: 14px;
+  background: var(--app-paper);
+  color: var(--app-ink);
+  border: 2px solid var(--app-line);
+  font: inherit;
+  font-size: 16px;
+}
+.campu-alias button { flex: 0 0 auto; background: #ffcc33; color: #06283a; border-radius: 14px; font-size: 15px }
+.campu-card .campu-alias p { margin: 8px 0 0; font-size: 13px; line-height: 1.4 }
+
+.campu-channel-text { line-height: 1.3 }
+.campu-channel-text small { display: block; margin-top: 3px }
+@media (min-width: 375px) and (max-width: 420px) {
+  .campu-updates .campu-channel, .campu-settings .campu-follow { gap: 10px }
+  .campu-channel-text strong { font-size: 17px }
+}
+@media (max-width: 374px) {
+  .campu-updates .campu-channel, .campu-settings .campu-follow { gap: 8px }
+  .campu-channel-icon { width: 36px; height: 36px; border-radius: 12px }
+  .campu-channel-text strong { font-size: 15px; overflow-wrap: anywhere }
+  .campu-channel-text small { font-size: 13px }
+  .campu-alias button { flex: 1 0 100% }
+  .campu-course-head { gap: 4px; font-size: 13px }
+  .campu-courses .campu-course-head:has(button) { margin-top: 0; justify-content: space-between }
+}

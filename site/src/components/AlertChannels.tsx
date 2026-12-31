@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { WHATSAPP_LOGO } from "../lib/whatsapp-logo.mjs";
 
 /** Lo que dice la tarjeta de WhatsApp (data-state): "free" sin Plus, "link" sin número. */
@@ -81,7 +81,6 @@ export default function AlertChannels({
   onEmail,
   push,
   onPush,
-  children,
   emailLocked,
 }: {
   /** Correo que aún no se puede activar: la fila se ve, dice qué falta y lleva a resolverlo. */
@@ -92,11 +91,10 @@ export default function AlertChannels({
   push?: boolean;
   /** Sin avisos en el equipo disponibles, la fila no se muestra. */
   onPush?: () => void;
-  children?: ReactNode;
 }) {
   const whatsapp = useWhatsApp();
 
-  if (!onEmail && !emailLocked && !onPush && !whatsapp && !children) return null;
+  if (!onEmail && !emailLocked && !onPush && !whatsapp) return null;
   return (
     <section className="campu-channels" id="canales" tabIndex={-1} aria-label="Dónde te aviso">
       <h2>¿Dónde te aviso?</h2>
@@ -157,6 +155,7 @@ export default function AlertChannels({
           type="button"
           className="campu-channel"
           data-channel="whatsapp"
+          data-state={whatsapp}
           aria-haspopup="dialog"
           onClick={() => document.querySelector<HTMLButtonElement>("[data-wa-strip]")?.click()}
         >
@@ -171,10 +170,11 @@ export default function AlertChannels({
             </strong>
             <small>{whatsapp === "free" ? "Resumen semanal" : whatsapp === "link" ? "Añadir número" : "Número y avisos"}</small>
           </span>
-          <span className="campu-wa-setting">{whatsapp === "on" ? "Activo" : whatsapp === "off" ? "Inactivo" : ""}<span aria-hidden="true"> ›</span></span>
+          <span className="campu-channel-action">
+            {whatsapp === "on" ? "Activo" : whatsapp === "free" ? "Ver plan" : whatsapp === "link" ? "Vincular" : "Activar"}
+          </span>
         </button>
       )}
-      {children}
     </section>
   );
 }

@@ -529,7 +529,7 @@ try {
       // El detalle (ajustes, cursos, lo que se revisó) está detrás de un botón.
       const openDetail = async () => {
         const boton = page.getByRole("button", { name: /Más ajustes/ });
-        const detalle = page.getByRole("heading", { name: "Ajustes de avisos" });
+        const detalle = page.locator("#avisos");
         await boton.or(detalle).first().waitFor();
         if (await boton.count()) await boton.click();
       };
@@ -894,10 +894,9 @@ try {
         await page.waitForTimeout(100);
       assert.ok(weekFailed >= 1);
       // Sin semana preparada, los correos de la UPC siguen a mano para activarlos o quitarlos.
-      await page.locator('.campu-cal-strip[data-strip="mail"], .campu-mail').first().waitFor();
+      await page.locator('[data-strip="mail"], .campu-mail').first().waitFor();
       await openDetail();
-      if ((await page.locator("details#avisos").getAttribute("open")) === null)
-        await page.locator("details#avisos > summary").click();
+      await page.locator("#avisos").waitFor();
       const apodoSemana = page.getByLabel("Mi apodo");
       await apodoSemana.fill("Ale");
       failWeek = false;
@@ -1006,7 +1005,7 @@ try {
       await calFranja.waitFor();
       assert.equal(await page.locator(".campu-cal-sync:not(.campu-mail)").count(), 1, "una sola vez");
       assert.equal(await page.locator("[data-wa-strip]").isVisible(), false, "WhatsApp va tras la campana");
-      assert.equal(await page.locator('.campu-cal-strip[data-strip="mail"], .campu-mail').count(), 0);
+      assert.equal(await page.locator('[data-strip="mail"], .campu-mail').count(), 0);
       assert.match(await calFranja.innerText(), /Tus entregas en tu calendario\s*Agregar/);
       if (process.env.CAL_SHOT_DIR && width === 390) await page.screenshot({ path: process.env.CAL_SHOT_DIR + "/celular-franjas.png" });
       const calHoja = page.locator('.campu-cal-sheet[data-sheet="calendar"]');
@@ -1073,14 +1072,17 @@ try {
       await page.keyboard.press("Escape");
       await page.locator(".novedades-extra [data-whatsapp-reminders]").waitFor({ state: "attached" });
       assert.equal(await hoja.evaluate((d) => d.open), false);
-      // Correos importantes de la UPC: su franja va debajo de la de WhatsApp. Un solo
+      // Correos importantes de la UPC: son una fuente, no un canal de entrega. Un solo
       // toque acepta el permiso (con su texto a la vista) y conecta. Con la sesión de
       // Microsoft de Campus no se abre ninguna pestaña: la tarjeta pasa sola a «Activo».
-      const correoFranja = page.locator('.novedades-main > .novedades-cal .campu-cal-strip[data-strip="mail"]');
+      const fuentes = page.getByRole("region", { name: "¿Qué revisa Campito?" });
+      const correoFranja = fuentes.locator('[data-strip="mail"]');
+      assert.equal(await page.locator('#canales [data-strip="mail"]').count(), 0);
       await correoFranja.waitFor();
+      await fuentes.getByRole("checkbox", { name: /Tus cursos/ }).waitFor();
       const cajaCorreo = await correoFranja.boundingBox();
       assert.ok(cajaCorreo.y >= (await franja.boundingBox()).y, "debajo de los canales");
-      assert.match(await correoFranja.innerText(), /Correos de la UPC\s*Te aviso si la UPC te pide algo\s*Activar/);
+      assert.match(await correoFranja.innerText(), /Correos de la UPC\s*Reviso si te piden algo\s*Activar/);
       assert.ok(cajaCorreo.height <= 76, "nombre y una explicación corta");
       if (process.env.CAL_SHOT_DIR) await correoFranja.screenshot({ path: process.env.CAL_SHOT_DIR + `/franja-correos-${width}.png` });
       await correoFranja.click();
@@ -1105,7 +1107,7 @@ try {
       await correoHoja.getByText(/^Activo\./).waitFor({ timeout: 15000 });
       page.off("popup", contar);
       assert.equal(pestanas, 0, "sin abrir ninguna pestaña");
-      assert.match(await correoFranja.innerText(), /Tus correos de la UPC\s*Activado: te aviso si te piden algo\s*Ajustes/);
+      assert.match(await correoFranja.innerText(), /Correos de la UPC\s*Reviso si te piden algo\s*Activo/);
       assert.deepEqual(outlookCalls.slice(0, 2), ['POST {"consent":true,"policy":"upc-important-mail-v3"}', "CONNECT"]);
       if (process.env.CAL_SHOT_DIR && width === 390) await page.screenshot({ path: process.env.CAL_SHOT_DIR + "/celular-correos-activo.png" });
       await correoHoja.getByRole("button", { name: "Desactivar y borrar avisos" }).click();
@@ -1295,9 +1297,9 @@ try {
       // Lo que depende de la persona se pide con su enlace; nunca se la manda a mirar su aula.
       assert.equal(await home.locator(".campu-partial").getByRole("link", { name: "renueves tu conexión" }).getAttribute("href"), "/app/perfil/");
       assert.equal(await home.getByText("míralo en tu aula").count(), 0);
-      // Nada de ajustes ni de detalle hasta que se pidan.
-      const ajustes = page.getByRole("heading", { name: "Ajustes de avisos" });
-      assert.equal(await ajustes.count(), 0);
+      // Los ajustes siguen la misma columna que los avisos, sin otro botón.
+      const ajustes = page.getByRole("heading", { name: "¿Qué revisa Campito?" });
+      await ajustes.waitFor();
       assert.equal(await page.locator(".campu-context").count(), 0);
       // De qué te aviso: cada tema se prende y apaga de un toque, sin botón de guardar.
       const tema = home.getByRole("button", { name: "Anuncios" });
@@ -1308,10 +1310,12 @@ try {
         String(!conAnuncios),
       );
       assert.equal(preferences.categories.includes("announcements"), !conAnuncios);
-      await home.getByRole("button", { name: /Más ajustes/ }).click();
-      await ajustes.waitFor();
-      await home.getByRole("button", { name: /Ocultar ajustes/ }).click();
-      assert.equal(await ajustes.count(), 0);
+      assert.equal(await home.getByRole("button", { name: /Más ajustes|Ocultar ajustes/ }).count(), 0);
+      const inboxBox = await home.boundingBox();
+      for (const selector of ["#avisos", ".campu-privacy"]) {
+        const box = await page.locator(selector).boundingBox();
+        assert.ok(Math.abs(box.width - inboxBox.width) < 1 && Math.abs(box.x - inboxBox.x) < 1);
+      }
       // El resumen cambia con la celda elegida ya vacía: vuelve a la primera con algo.
       weeklyNotice = true;
       await page.goto(base + "/app/novedades/" + noticeId + "/");

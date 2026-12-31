@@ -72,6 +72,7 @@ const failure = (e: unknown) => (e instanceof Error ? e.message : "No pudimos co
 /** En celular, una franja como la de WhatsApp. Al tocarla, su tarjeta se abre en una
  * hoja inferior. La usan el calendario y los correos importantes. */
 export function SheetStrip({
+  channel = false,
   kind,
   logo,
   text,
@@ -81,6 +82,7 @@ export function SheetStrip({
   label,
   children,
 }: {
+  channel?: boolean;
   kind: "calendar" | "mail";
   logo: ReactNode;
   text: string;
@@ -95,18 +97,23 @@ export function SheetStrip({
     <>
       <button
         type="button"
-        className="campu-cal-strip"
+        className={channel ? "campu-channel" : "campu-cal-strip"}
         data-strip={kind}
         data-state={quiet ? "on" : "off"}
         aria-haspopup="dialog"
         onClick={() => sheet.current?.showModal()}
       >
-        <span className="campu-cal-strip-logo" aria-hidden="true">
+        <span className={channel ? "campu-channel-icon" : "campu-cal-strip-logo"} aria-hidden="true">
           {logo}
         </span>
+        {channel ? <>
+          <span className="campu-channel-text"><strong>{text}</strong><small>{hint}</small></span>
+          <span className="campu-channel-action">{quiet ? "Activo" : action}</span>
+        </> : <>
         <span className="campu-cal-strip-text">{text}{hint && <small>{hint}</small>}</span>
         <span className="campu-cal-strip-action">{action}</span>
         <span className="campu-cal-strip-chev" aria-hidden="true" />
+        </>}
       </button>
       <dialog
         ref={sheet}
