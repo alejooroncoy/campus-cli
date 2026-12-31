@@ -121,6 +121,13 @@ try {
     // También desde la portada de la app, con el menú de la cuenta.
     authenticated = true;
     await page.goto(base + '/app/', {waitUntil:'networkidle'});
+    // Todos los accesos de Sugeridos caben sin desplazar la fila lateralmente.
+    const grid = await page.locator('nav.row').evaluate(el => ({
+      overflow: el.scrollWidth - el.clientWidth,
+      rows: new Set(Array.from(el.children, link => link.offsetTop)).size,
+    }));
+    assert.equal(grid.overflow, 0, 'Sugeridos sin recortes');
+    if (width === 1100) assert.equal(grid.rows, 2);
     await page.getByLabel('Mi cuenta').click();
     await page.getByRole('button', {name:'Cerrar sesión', exact:true}).click();
     await page.waitForURL(url => url.pathname === '/');

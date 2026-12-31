@@ -70,7 +70,7 @@ import WhatsAppStrip from '../../../components/WhatsAppStrip.astro';
     }
   }
   .novedades-layout:not(:has(.campu-home)) .novedades-strip,
-  .novedades-layout:has(#avisos) .novedades-strip {
+  .novedades-layout:has(#avisos):not(:has(.campu-channels)) .novedades-strip {
     display: none;
   }
   /* El calendario va debajo de WhatsApp. Sin él, los huecos no ocupan espacio. */
@@ -125,7 +125,7 @@ import WhatsAppStrip from '../../../components/WhatsAppStrip.astro';
   /* En los avisos, WhatsApp es una fila de «¿Dónde te aviso?»: la franja no se repite
      (su hoja sigue ahí para abrirse desde la fila). */
   .novedades-layout:has(.campu-channels) .novedades-strip .wa-strip,
-  .novedades-layout:has(.campu-channels) .novedades-extra > [data-whatsapp-reminders] {
+  .novedades-layout:has(.campu-channels) .novedades-extra {
     display: none;
   }
 </style>

@@ -1100,7 +1100,7 @@ function Home({
           {view === "avisos" && !noticeError && ((!all && notices.length > 5) || onNext) && (
             <button
               type="button"
-              className="campu-link"
+              className="campu-show-more"
               disabled={busy}
               onClick={() => {
                 if (!all && notices.length > 5) return setAll(true);
@@ -1113,24 +1113,23 @@ function Home({
           )}
         </>
       )}
-      {incomplete && (view === "avisos" && !reconnect && missing.length ? (
-        <details className="campu-inbox-pending">
-          <summary>Faltan datos por revisar</summary>
-          <ul>{missing.map(name => <li key={name}>{name}</li>)}</ul>
-          Campito lo intentará de nuevo.
-        </details>
+      {incomplete && (view === "avisos" && !reconnect ? (
+        <div className="campu-inbox-pending">
+          <strong>Campito volverá a revisar{missing.length ? "" : " lo que quedó pendiente"}</strong>
+          {missing.length > 0 && <ul>{missing.map(name => <li key={name}>{name}</li>)}</ul>}
+        </div>
       ) : <MissingNote missing={missing} reconnect={reconnect} />)}
       {view !== "entregas" && (<>
       <AlertChannels email={emailOn} onEmail={onEmail} push={push} onPush={onPush} />
       {topics}
-      <button
+      {view === "aviso" && <button
         type="button"
         className="campu-link campu-channels-more"
         aria-expanded={more}
         onClick={onMore}
       >
         {more ? "Ocultar ajustes" : "Más ajustes ›"}
-      </button>
+      </button>}
       </>)}
     </section>
   );
@@ -1284,6 +1283,23 @@ function Paused({
     </section>
   );
 }
+function NoticeSettings({ inline, open, onToggle, children }: {
+  inline: boolean; open: boolean; onToggle: (value: boolean) => void; children: ReactNode;
+}) {
+  if (inline) return (
+    <section id="avisos" className="campu-card campu-settings" aria-labelledby="campu-sources-title">
+      <h2 id="campu-sources-title">¿Qué revisa Campito?</h2>
+      {children}
+    </section>
+  );
+  return (
+    <details className="campu-card campu-fold" id="avisos" open={open} onToggle={e => onToggle(e.currentTarget.open)}>
+      <summary><h2>Ajustes de avisos</h2><span>Ajustes</span></summary>
+      {children}
+    </details>
+  );
+}
+
 export default function CampuUpdates() {
   const [session, setSession] = useState<CampusSession | null>(null),
     [status, setStatus] = useState<any>(null),
@@ -1626,7 +1642,7 @@ export default function CampuUpdates() {
     if (target) {
       anchored.current = true;
       target.scrollIntoView({ block: "start" });
-    } else setMore(true);
+    } else if (view === "aviso") setMore(true);
   }, [Boolean(status), more]);
   // El enlace del calendario es una credencial: no se guarda en el reporte local.
   const calendarSync = status?.available ? (
@@ -1762,9 +1778,41 @@ export default function CampuUpdates() {
   useEffect(() => {
     if (view !== "aviso") setHeading(view === "avisos" ? "Tus avisos" : "Tus entregas");
   }, [view]);
-  const showDetail = !simple || more;
+  const showDetail = !simple || view === "avisos" || more;
   // Tras la campana solo queda lo que un alumno usa; el resto sigue al abrir un aviso.
   const quiet = locked || (simple && view === "avisos");
+  const outlook = (mode: "card" | "strip" | "channel") => (
+    <OutlookImportant api={api} mode={mode} status={status?.outlook}
+      onStatus={(next) => setStatus((st: any) => ({ ...st, outlook: next }))}
+      local={outlookLocal} onLocal={setOutlookLocal}
+      university={session?.university?.shortName ?? undefined} />
+  );
+  const mailSource = quiet && view === "avisos" && status?.outlook?.available
+    ? outlook("channel") : null;
+  const nicknameForm = status?.suggestedNickname !== undefined && (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void guarded(() => saveNickname(nick));
+      }}
+    >
+      <fieldset className="campu-alias" disabled={busy}>
+        <legend>¿Cómo te llamo?</legend>
+        <div>
+          <input aria-label="Mi apodo"
+            type="text"
+            maxLength={30}
+            autoComplete="nickname"
+            value={nick}
+            placeholder={status.suggestedNickname ?? "Tu nombre"}
+            onChange={(e) => setNick(e.target.value)}
+          />
+          <button type="submit">Guardar apodo</button>
+        </div>
+        <p className="campu-muted">Si lo dejas vacío, usaré {status.suggestedNickname || "tu nombre"} en los correos.</p>
+      </fieldset>
+    </form>
+  );
   // Mientras no se sabe qué toca mostrar, se ve el hueco del reporte: ni el
   // encabezado de bienvenida ni los ajustes, que aparecían un momento antes del
   // reporte. Con el aviso abierto por su enlace, se espera hasta tenerlo entero.
@@ -1875,18 +1923,8 @@ export default function CampuUpdates() {
           {status && !loadingReport && (
             <>
               <OutlookSlot
-                available={Boolean(status.outlook?.available) && !(simple && view === "entregas")}
-                render={(mode) => (
-                  <OutlookImportant
-                    api={api}
-                    mode={mode}
-                    status={status.outlook}
-                    onStatus={(next) => setStatus((st: any) => ({ ...st, outlook: next }))}
-                    local={outlookLocal}
-                    onLocal={setOutlookLocal}
-                    university={session?.university?.shortName ?? undefined}
-                  />
-                )}
+                available={Boolean(status.outlook?.available) && !mailSource && !(simple && view === "entregas")}
+                render={outlook}
               />
               {weekBlocked && (
                 <Paused
@@ -1994,11 +2032,11 @@ export default function CampuUpdates() {
                   </ul>
                   {next && (
                     <button
-                      className="campu-secondary"
+                      className="campu-show-more"
                       disabled={busy}
                       onClick={() =>
                         void guarded(async () => {
-                          const n = await api("/notices?cursor=" + next);
+                          const n = await api("/notices?cursor=" + encodeURIComponent(next));
                           setNotices((v) => [...v, ...n.notices]);
                           setNext(n.nextCursor);
                         })
@@ -2025,19 +2063,7 @@ export default function CampuUpdates() {
                   </button>
                 </section>
                 )}
-                {/* Plegados en el detalle: están a mano sin ocupar la página. Se
-                    abren solos si el seguimiento está apagado, en la vista simple
-                    (ahí se piden con su botón) o al llegar por #avisos. */}
-                <details
-                  className="campu-card campu-fold"
-                  id="avisos"
-                  open={!prefs.enabled || simple || settingsOpen}
-                  onToggle={(e) => setSettingsOpen(e.currentTarget.open)}
-                >
-                  <summary>
-                    <h2>Ajustes de avisos</h2>
-                    {!quiet && <span>Ajustes</span>}
-                  </summary>
+                <NoticeSettings inline={quiet} open={!prefs.enabled || simple || settingsOpen} onToggle={setSettingsOpen}>
                   {!quiet && (
                   <p>
                     Reviso tus cursos a las 8, 12, 16 y 20 h y cada lunes te armo el resumen de la
@@ -2052,7 +2078,7 @@ export default function CampuUpdates() {
                   >
                     <fieldset disabled={busy}>
                       {!quiet && <legend>Dónde te aviso</legend>}
-                      <label>
+                      <label className={quiet ? "campu-follow" : undefined}>
                         <input
                           type="checkbox"
                           disabled={!status.available && !prefs.enabled}
@@ -2062,7 +2088,20 @@ export default function CampuUpdates() {
                           if (quiet) void guarded(() => save({ ...status.preferences, enabled: e.target.checked }));
                         }}
                         />
-                        Revisar mis cursos por mí
+                        {quiet ? <>
+                          <span className="campu-channel-text">
+                            <strong>Tus cursos</strong>
+                            <small>Entregas, notas y más</small>
+                          </span>
+                          <span className="campu-channel-icon" aria-hidden="true">
+                            <svg viewBox="0 0 48 48">
+                              <path d="M3 9q11-4 21 2 10-6 21-2v31q-11-4-21 1-10-5-21-1z" fill="#0b2e4f"/>
+                              <path d="M7 7q8-2 15 2v26q-7-4-15-2z" fill="#fff"/>
+                              <path d="M26 9q7-4 15-2v26q-8-2-15 2z" fill="#1ab8ec"/>
+                              <path d="M32 6h6v16l-3-3-3 3z" fill="#fc3"/>
+                            </svg>
+                          </span>
+                        </> : "Revisar mis cursos por mí"}
                       </label>
                       {!(quiet) && (<>
                       <label>
@@ -2119,23 +2158,15 @@ export default function CampuUpdates() {
                       </label>
                     </fieldset>
                     </>)}
+                    {mailSource}
                     {!!status.courses?.length && (
-                      <fieldset disabled={busy}>
-                        <legend>Cursos</legend>
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={!prefs.courses.length}
-                            onChange={(e) =>
-                              setCourses(
-                                e.target.checked
-                                  ? []
-                                  : status.courses.map((c: any) => c.id),
-                              )
-                            }
-                          />
-                          Todos los cursos disponibles
-                        </label>
+                      <fieldset className="campu-courses" disabled={busy}>
+                        <legend>{quiet ? "Elige tus cursos" : "Cursos"}</legend>
+                        <div className="campu-course-head">
+                          <span>{prefs.courses.length ? status.courses.filter((c: any) => prefs.courses.includes(c.id)).length : status.courses.length} de {status.courses.length}</span>
+                          {prefs.courses.length > 0 && <button type="button" onClick={() => setCourses([])}>Elegir todos</button>}
+                        </div>
+                        <div className="campu-course-list">
                         {status.courses.map((c: any) => (
                           <label key={c.id}>
                             <input
@@ -2160,9 +2191,10 @@ export default function CampuUpdates() {
                                 setCourses([...new Set(selected)] as string[]);
                               }}
                             />
-                            {plain(c.name)}
+                            <span>{plain(c.name)}</span>
                           </label>
                         ))}
+                        </div>
                       </fieldset>
                     )}
                     {!quiet && (<>
@@ -2192,37 +2224,7 @@ export default function CampuUpdates() {
                     </button>
                     </>)}
                   </form>
-                  {status.suggestedNickname !== undefined && (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void guarded(() => saveNickname(nick));
-                      }}
-                    >
-                      <fieldset disabled={busy}>
-                        <legend>Cómo te digo</legend>
-                        <label>
-                          Mi apodo
-                          <input
-                            type="text"
-                            maxLength={30}
-                            autoComplete="nickname"
-                            value={nick}
-                            placeholder={status.suggestedNickname ?? "Tu nombre"}
-                            onChange={(e) => setNick(e.target.value)}
-                          />
-                        </label>
-                        <p className="campu-muted">
-                          Así te saludo en los correos. Si lo dejas vacío uso{" "}
-                          {status.suggestedNickname
-                            ? status.suggestedNickname
-                            : "tu nombre"}
-                          . Cambiarlo no afecta tus avisos ni tus preferencias.
-                        </p>
-                        <button type="submit">Guardar apodo</button>
-                      </fieldset>
-                    </form>
-                  )}
+                  {!quiet && nicknameForm}
                   {!quiet && (
                   <div className="campu-device">
                     <h3>Este dispositivo</h3>
@@ -2266,7 +2268,8 @@ export default function CampuUpdates() {
                     </button>
                   </div>
                   )}
-                </details>
+                </NoticeSettings>
+                {quiet && nicknameForm && <section className="campu-card campu-nickname">{nicknameForm}</section>}
               {(!quiet || status.lastError) && (
               <section className="campu-card campu-status">
                 <div>
