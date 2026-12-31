@@ -653,6 +653,18 @@ ul.cq-courses{margin:0}
 
 /* Computadora: cursos fijos a la izquierda y todo lo del curso elegido a la derecha. */
 @media(min-width:900px){
+  .classes ul.cq-courses{
+    max-height:clamp(200px,calc(100dvh - 310px),480px);
+    overflow-y:auto;
+    overscroll-behavior-y:contain;
+    scrollbar-width:thin;
+    scrollbar-color:#7daac2 transparent;
+    padding-right:8px;
+    margin-right:-8px;
+    scroll-padding-block:6px;
+  }
+  .classes .cq-course:focus-visible{outline:3px solid #0b5d94;outline-offset:-4px}
+  .classes .cq-course b{overflow-wrap:anywhere}
   .classes .cq-cols{grid-template-columns:380px minmax(0,1fr);align-items:start}
   .classes .cq-cols>.cq-col:first-child>*{max-width:none}
   .classes .classes-layout{display:block}
