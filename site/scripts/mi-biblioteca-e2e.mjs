@@ -11,7 +11,7 @@ try {
     const works = ['published', 'pending', 'draft'].map((status, id) => ({
       id: String(id), status, publicPath, files: [], data: { title: 'Apunte ' + id }, course: { name: 'Álgebra' },
     }));
-    const notes = [{ id: '1', course: 'Álgebra', highlights: ['Matrices', 'Ejemplo de multiplicación'], topics: [], tasks: [] }];
+    const notes = [{ id: '1', course: 'Álgebra', recordedAt: '2026-12-07T18:00:00Z', highlights: ['Matrices', 'Ejemplo de multiplicación'], topics: [{title:'Determinantes',atMs:90000}], tasks: [{title:'Entregar práctica',due:'El viernes',detail:'Adjuntar el procedimiento'}] }];
     await page.route('**/*', async route => {
       const { pathname, hostname } = new URL(route.request().url());
       if (hostname !== 'campus.test') return route.abort();
@@ -27,8 +27,17 @@ try {
       return route.fulfill({ path: file }).catch(() => route.abort());
     });
     await page.goto('https://campus.test/app/mi-biblioteca/');
-    await page.getByText('Matrices', { exact: true }).click();
+    await page.locator('.class-note summary').click();
     await page.getByText('Ejemplo de multiplicación').waitFor();
+    const note = page.locator('.class-note');
+    await note.getByRole('button', {name:/Temas/}).click();
+    await note.getByText('1:30').waitFor();
+    await note.getByRole('button', {name:/Tareas/}).click();
+    await note.getByText('El viernes').waitFor();
+    await note.getByRole('checkbox').check();
+    assert.equal(await page.evaluate(() => localStorage.getItem('campu-done-1')), '[0]');
+    await note.getByRole('button', {name:/Resumen/}).click();
+    await note.getByText('Ejemplo de multiplicación').waitFor();
     const link = page.getByRole('link', { name: 'Ver publicación' });
     assert.equal(await link.count(), 1);
     assert.equal(await link.getAttribute('href'), 'https://campus.test' + publicPath);
