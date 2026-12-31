@@ -375,10 +375,15 @@ try {
             body: JSON.stringify(data),
           });
       if (path === "/api/app/session") return json(session);
+      // El relay devuelve metadatos que el esquema estricto de escritura rechaza.
+      const readPreferences = () => ({
+        ...preferences, revision: saved + 1, consentedAt: "2026-11-01T00:00:00Z",
+        ...(saved ? {} : { defaultedBy: "plus" }),
+      });
       const statusBody = () => ({
         available: true,
         status: "active",
-        preferences,
+        preferences: readPreferences(),
         nickname,
         suggestedNickname: "Alejo",
         lastSuccessAt: "2026-11-09T13:00:00Z",
@@ -463,10 +468,12 @@ try {
       )
         return json(prepared);
       if (path === "/api/app/proactive/preferences") {
-        preferences = JSON.parse(route.request().postData());
+        const input = route.request().postDataJSON();
+        assert.deepEqual(Object.keys(input).sort(), ["categories", "courses", "email", "enabled", "procedures", "push", "timezone"]);
+        preferences = input;
         saved++;
         return json({
-          preferences,
+          preferences: readPreferences(),
           status: preferences.enabled ? "preparing" : "paused",
         });
       }
@@ -1252,6 +1259,22 @@ try {
         await home.getByRole("link", { name: /Ya preparé tu semana/ }).getAttribute("href"),
         "/app/novedades/" + noticeId + "/",
       );
+      // El dispositivo ya aceptó push. Tras registrarlo también debe guardarse
+      // la preferencia, incluso si la respuesta anterior incluía metadatos.
+      await page.evaluate(() => {
+        window.Notification.requestPermission = async () => "granted";
+        Object.defineProperty(navigator.serviceWorker, "ready", {
+          value: Promise.resolve({ pushManager: { getSubscription: async () => ({
+            endpoint: "https://example.test/device", toJSON: () => ({ keys: {} }),
+          }) } }),
+        });
+      });
+      const pushToggle = home.getByRole("switch", { name: /Notificaciones/ });
+      const registered = page.waitForResponse(r => r.url().includes("/proactive/subscriptions") && r.ok());
+      await pushToggle.click();
+      await registered;
+      await home.locator('[role="switch"][aria-checked="true"]').filter({hasText:"Notificaciones"}).waitFor();
+      assert.equal(preferences.push, true);
       // Antes se guardaron las preferencias sin correo: el interruptor lo muestra y lo enciende.
       const correoCanal = home.getByRole("switch", { name: /Correo/ });
       const antesCorreo = preferences.email;

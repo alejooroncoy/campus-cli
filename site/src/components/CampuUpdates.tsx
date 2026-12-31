@@ -1655,8 +1655,13 @@ export default function CampuUpdates() {
         : "Listo, vuelvo a usar tu nombre.",
     );
   }
+  // El estado leído incluye revisión y consentimiento. El servidor controla esos
+  // campos y rechaza cualquier clave ajena a las siete preferencias editables.
+  function postPreferences({ enabled, email, push, procedures, courses, timezone, categories }: Preferences) {
+    return api("/preferences", "POST", { enabled, email, push, procedures, courses, timezone, categories });
+  }
   async function save(value: Preferences) {
-    const result = await api("/preferences", "POST", value);
+    const result = await postPreferences(value);
     if (!value.enabled) {
       noCache.current = true;
       forgetReport();
@@ -1684,7 +1689,7 @@ export default function CampuUpdates() {
     return run;
   }
   async function saveOne(patch: Partial<Preferences>) {
-    const result = await api("/preferences", "POST", { ...(latest.current ?? status.preferences), ...patch });
+    const result = await postPreferences({ ...(latest.current ?? status.preferences), ...patch });
     latest.current = result.preferences;
     track("campus_proactive_preferences_saved", {
       proactive_enabled: result.preferences.enabled,
