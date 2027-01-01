@@ -73,11 +73,19 @@ if (process.env.CAMPUS_SEO_PREVIEW === 'true') {
     await inputs.nth(0).locator('input').nth(2).fill('3');
     await inputs.nth(1).locator('input').nth(1).fill('18');
     await inputs.nth(1).locator('input').nth(2).fill('2');
-    await page.locator('[data-calculate]').click();
+    const calculate = page.locator('[data-calculate]');
+    await calculate.evaluate(el => {
+      window.scrollTo({ top: scrollY + el.getBoundingClientRect().bottom - innerHeight + 14, behavior: 'instant' });
+    });
+    await calculate.click();
     assert.equal(await page.locator('[data-result] strong').innerText(), '16.80');
     assert.match(await campitoTip.innerText(), /seguir repasando/);
     const shareBox = await share.boundingBox();
     const resultBox = await page.locator('[data-result]').boundingBox();
+    const actionBox = await page.locator('[data-tool-result-cta] a').boundingBox();
+    const viewportHeight = page.viewportSize().height;
+    assert.ok(resultBox.y >= 0 && resultBox.y + resultBox.height <= viewportHeight, 'The result is in the mobile viewport after calculating');
+    assert.ok(actionBox && actionBox.y >= 0 && actionBox.y + actionBox.height <= viewportHeight, 'The result link is in the mobile viewport after calculating');
     assert.ok(Math.abs(shareBox.x + shareBox.width - resultBox.x - resultBox.width) < 1, 'Share aligns with the right edge of the result');
     await page.evaluate(() => {
       Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => false });

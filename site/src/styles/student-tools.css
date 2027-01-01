@@ -68,6 +68,12 @@
   background: #1d3d4d;
 }
 
+@media (max-width: 800px) {
+  [data-calculator]:not([data-university]) .tools-result {
+    scroll-margin-block-start: 96px;
+  }
+}
+
 @media (min-width: 801px) {
   .tools-page[data-tool="promedio-ponderado"] .tools-hero {
     grid-template-areas: "intro calculator" "campito calculator";
