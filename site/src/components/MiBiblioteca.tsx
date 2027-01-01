@@ -2,7 +2,7 @@ import CampitoWait from './CampitoWait';
 import LibraryClassNote, { type ClassNote } from './LibraryClassNote';
 import LibraryAutocomplete from './LibraryAutocomplete';
 import LibraryPhotos, { PickPhotos } from './LibraryPhotos';
-import LibraryPrivateLinks from './LibraryPrivateLinks';
+import LibraryPrivateLinks, { canSharePrivately, type PrivateLinkActions } from './LibraryPrivateLinks';
 import { addPhotos, MAX_FILE, MAX_PHOTOS, photosPdf, type Photo } from '../lib/library-photos';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { HOME_ICONS } from '../lib/home-icons.mjs';
@@ -71,6 +71,7 @@ export default function MiBiblioteca() {
   const [busy, setBusy] = useState(false);
   const [sharing, setSharing] = useState<string | null>(null);
   const [linked, setLinked] = useState<string[]>([]);
+  const privateLinks = useRef<PrivateLinkActions>(null);
   const [party, setParty] = useState(false);
   const redemption = useRef<{ prize: string; id: string } | null>(null);
 
@@ -135,14 +136,14 @@ export default function MiBiblioteca() {
     {error && <p className="mybib-notice is-error" role="alert">{error}</p>}
 
     {tab === 'apuntes' && <section aria-label="Mis apuntes">
-      {!!works?.length && <LibraryPrivateLinks works={works} hasMore={hasMore} more={() => loadWorks(page + 1)}
+      {!!works?.length && <LibraryPrivateLinks ref={privateLinks} works={works} hasMore={hasMore} more={() => loadWorks(page + 1)}
         request={library} onActive={setLinked} />}
       {!works ? <p className="mybib-rule">{error ? <button type="button" className="mybib-second" onClick={() => loadWorks()}>Reintentar</button> : <CampitoWait label="Cargando tus apuntes…" />}</p>
         : !works.length ? notes.length ? null : <div className="mybib-empty"><Art name="Biblioteca" /><p>Todavía no has subido archivos.</p><button type="button" className="mybib-main" onClick={() => show('subir')}>Subir el primero</button></div>
           : <ul className="mybib-list">{works.map(work => <li key={work.id} className="mybib-card">
             <div className="mybib-card__head">
               <Art name="Biblioteca" />
-              <div><strong>{work.data.title}</strong><small>{[work.course.name, work.data.professor && `Prof. ${work.data.professor}`].filter(Boolean).join(' · ')}</small>
+              <div><strong id={`mybib-title-${work.id}`}>{work.data.title}</strong><small>{[work.course.name, work.data.professor && `Prof. ${work.data.professor}`].filter(Boolean).join(' · ')}</small>
                 {!!points?.downloads[work.id] && <small>{points.downloads[work.id]} {points.downloads[work.id] === 1 ? 'compañero lo descargó' : 'compañeros lo descargaron'}</small>}</div>
               <span className={`mybib-chip ${CHIPS[work.status][1]}`}>{linked.includes(work.id) && ['draft', 'withdrawn'].includes(work.status) ? 'Por enlace' : CHIPS[work.status][0]}</span>
             </div>
@@ -155,6 +156,14 @@ export default function MiBiblioteca() {
                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg>
                 {work.files.length === 1 ? 'Descargar' : file.name}
               </a>)}
+              {canSharePrivately(work) && <button type="button" className="mybib-second mybib-share" disabled={busy}
+                aria-haspopup="dialog" aria-describedby={`mybib-title-${work.id}`} title="Compartir en privado"
+                onClick={() => { setSharing(null); privateLinks.current?.openFor(work.id); }}>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 10.5l6.8-4m-6.8 7 6.8 4" />
+                </svg>
+                Compartir
+              </button>}
               {(work.status === 'draft' || work.status === 'rejected' || work.status === 'withdrawn') && sharing !== work.id && <button type="button" className="mybib-main" onClick={() => setSharing(work.id)}>Publicar</button>}
               {(work.status === 'published' || work.status === 'pending') && <button type="button" className="mybib-second" disabled={busy} onClick={() => change(work, 'withdraw')}>{work.status === 'pending' ? 'Cancelar revisión' : 'Retirar publicación'}</button>}
             </div>
