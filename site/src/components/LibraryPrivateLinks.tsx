@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import './library-private-links.css';
 
 type Entry = { id: string; title: string };
 type Link = { id: string; token: string; expiresAt: string; works: Entry[] };
 type Note = { id: string; revision: number; data: { title: string }; course: { name: string }; files: { name: string }[] };
+export const canSharePrivately = (work: Note) => work.files.length > 0 && !('sourceUrl' in work.data);
+export type PrivateLinkActions = { openFor: (id: string) => void };
 type Props = {
+  ref: Ref<PrivateLinkActions>;
   works: Note[]; hasMore: boolean; more: () => Promise<void>;
   request: <T>(path: string, body?: unknown) => Promise<T>;
   onActive: (ids: string[]) => void;
@@ -13,12 +16,13 @@ type Props = {
 const expiry = (date: string) => new Date(date).toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' });
 const active = (link: Link) => Date.parse(link.expiresAt) > Date.now();
 
-export default function LibraryPrivateLinks({ works, hasMore, more, request, onActive }: Props) {
+export default function LibraryPrivateLinks({ ref, works, hasMore, more, request, onActive }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState<'pick' | 'manage' | 'created' | null>(null);
   const [createdId, setCreatedId] = useState('');
   const [links, setLinks] = useState<Link[]>([]);
   const [chosen, setChosen] = useState<string[]>([]);
+  const [firstId, setFirstId] = useState('');
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -27,7 +31,9 @@ export default function LibraryPrivateLinks({ works, hasMore, more, request, onA
   const [message, setMessage] = useState('');
   const attempt = useRef('');
   const version = useRef(0);
-  const eligible = works.filter(work => work.files.length);
+  const eligible = works.filter(canSharePrivately);
+  // Al abrir desde una tarjeta, mostrarla primero aunque esté varias páginas abajo.
+  if (firstId) eligible.sort((a, b) => Number(b.id === firstId) - Number(a.id === firstId));
   const selected = eligible.filter(work => chosen.includes(work.id));
 
   async function refresh() {
@@ -51,8 +57,11 @@ export default function LibraryPrivateLinks({ works, hasMore, more, request, onA
     return () => clearTimeout(timeout);
   }, [links, onActive]);
 
-  function open(next: 'pick' | 'manage') {
-    setMode(next); setChosen([]); setAccepted(false); setError(''); setMessage(''); setConfirm('');
+  useImperativeHandle(ref, () => ({ openFor: id => open('pick', id) }));
+  function open(next: 'pick' | 'manage', id = '') {
+    setFirstId(id); setChosen(id ? [id] : []);
+    if (id) attempt.current = crypto.randomUUID();
+    setMode(next); setAccepted(false); setError(''); setMessage(''); setConfirm('');
     if (next === 'manage') void refresh();
     dialog.current?.showModal();
   }
