@@ -26,12 +26,12 @@
     <!-- El número se escribe aquí mismo, sin pasar por WhatsApp. Solo decide a dónde llegan los avisos. -->
     <form class="wa-card__phone" data-wa-phone-form hidden novalidate>
       <label for="wa-phone-input">Tu número de WhatsApp</label>
-      <div class="wa-card__phone-row">
-        <input id="wa-phone-input" type="tel" inputmode="tel" autocomplete="tel" maxlength="25" placeholder="987 654 321" data-wa-phone-input />
+      <input id="wa-phone-input" type="tel" inputmode="tel" autocomplete="tel" maxlength="25" placeholder="987 654 321" aria-describedby="wa-phone-hint" data-wa-phone-input />
+      <p id="wa-phone-hint" class="wa-card__fine" data-wa-phone-hint aria-live="polite">Si no es de Perú, incluye el + y el código de país.</p>
+      <div class="wa-card__phone-actions">
         <button class="app-button" type="submit" data-wa-phone-submit>Guardar</button>
+        <button type="button" class="wa-card__cancel" data-wa-phone-cancel hidden>Cancelar</button>
       </div>
-      <p class="wa-card__fine" data-wa-phone-hint aria-live="polite">Si no es de Perú, escríbelo con + y el código de país.</p>
-      <button type="button" class="app-text-link wa-card__change" data-wa-phone-cancel hidden>Cancelar</button>
     </form>
 
     <p class="wa-card__status" data-wa-summary role="status" aria-live="polite">Comprobando tus avisos…</p>
@@ -64,7 +64,9 @@
 <style>
   .wa-card {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(220px, 300px);
     gap: 28px;
     align-items: center;
   }
@@ -73,6 +75,7 @@
   }
   .wa-card__copy {
     display: grid;
+    container-type: inline-size;
     gap: 14px;
     align-content: start;
     min-width: 0;
@@ -147,32 +150,63 @@
   }
   .wa-card__phone {
     display: grid;
-    gap: 6px;
-    justify-items: start;
-    max-width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px 16px;
+    padding-bottom: 5px;
   }
   .wa-card__phone label {
-    font-size: 13px;
+    grid-column: 1 / -1;
+    font-size: 14px;
     font-weight: 600;
   }
-  .wa-card__phone-row {
+  .wa-card__phone-actions {
     display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    width: 100%;
+    gap: 12px;
+  }
+  .wa-card__phone .wa-card__phone-actions button {
+    flex: 1 1 auto;
+    width: auto;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 16px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .wa-card__cancel {
+    border: 2px solid var(--app-link);
+    background: var(--app-paper);
+    color: var(--app-link);
+    box-shadow: 0 4px 0 var(--app-line);
+  }
+  @container (min-width: 560px) {
+    .wa-card__phone {
+      grid-template-columns: 260px max-content;
+      padding-bottom: 0;
+    }
+    .wa-card__phone-actions {
+      grid-area: 2 / 2;
+    }
+    .wa-card__phone .wa-card__phone-actions button {
+      min-width: 108px;
+    }
+    .wa-card__phone [data-wa-phone-hint] { grid-column: 1 / -1 }
   }
   .wa-card__phone input {
-    flex: 1 1 160px;
     min-width: 0;
-    min-height: 40px;
+    min-height: 46px;
     padding: 8px 12px;
-    border: 1px solid var(--app-line, #d6d3cd);
-    border-radius: 10px;
-    background: var(--app-surface, #fff);
+    border: 2px solid var(--app-line);
+    border-radius: 16px;
+    background: var(--app-paper);
     color: inherit;
     font: inherit;
     font-size: 16px;
     font-variant-numeric: tabular-nums;
+  }
+  .wa-card__phone input:focus {
+    border-color: var(--app-accent);
+    outline: 3px solid var(--app-sky-pale);
+    outline-offset: 0;
   }
   .wa-card__phone input[aria-invalid="true"] {
     border-color: var(--app-danger, #b42318);
@@ -236,7 +270,6 @@
   .wa-card__extra {
     border-top: 1px solid var(--app-line);
     padding-top: 14px;
-    container-type: inline-size;
   }
   .wa-card__extra form {
     display: grid;
@@ -246,7 +279,26 @@
   }
   .wa-card__extra .wa-card__fine { font-size: 13px }
   .wa-card__extra form > p { text-align: center }
-  .wa-card__extra .app-button { min-height: 44px; font-size: 15px }
+  .wa-card__extra .app-button { width: 100%; min-height: 44px; font-size: 15px }
+  .wa-card form button {
+    transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease;
+  }
+  @media (hover: hover) {
+    .wa-card__cancel:hover:not(:disabled) {
+      background: var(--app-sky-pale);
+    }
+    .wa-card__extra .app-button:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--app-sky-pale), var(--app-accent) 14%);
+    }
+    .wa-card form button:hover:not(:disabled, :active) {
+      transform: translateY(-2px);
+    }
+  }
+  .wa-card__extra .app-button:active:not(:disabled),
+  .wa-card__cancel:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 var(--app-line);
+  }
   @container (min-width: 460px) {
     .wa-card__extra form { grid-template-columns: 1fr auto; align-items: center }
     .wa-card__extra form > p { grid-column: 2 }
@@ -294,7 +346,7 @@
   }
   @media (max-width: 720px) {
     .wa-card {
-      grid-template-columns: 1fr;
+      grid-auto-flow: row;
       gap: 20px;
     }
     .wa-card__step .app-button {
@@ -302,9 +354,13 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
+    .wa-card form button,
     .wa-card__switch input,
     .wa-card__switch input::after {
       transition: none;
+    }
+    .wa-card form button:is(:hover, :active):not(:disabled) {
+      transform: none;
     }
   }
 </style>
