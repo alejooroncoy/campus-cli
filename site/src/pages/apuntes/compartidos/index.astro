@@ -25,6 +25,14 @@
         <a id="signin" class="action" href="/api/app/auth/start/?return=%2Fapuntes%2Fcompartidos%2F">Continuar con Google</a>
         <small>Al continuar aceptas los <a href="/terminos/">términos</a> y la <a href="/privacidad/">política de privacidad</a>.</small>
       </section>
+      <section id="save-panel" hidden aria-label="Guardar apuntes">
+        <div class="save-actions">
+          <label id="all-label"><input type="checkbox" id="all" />Seleccionar todos</label>
+          <button id="save" class="action" disabled>Guardar en mi biblioteca</button>
+        </div>
+        <p id="saved" role="status"></p>
+        <a href="/app/mi-biblioteca/#recibidos" id="received" hidden>Ver en Recibidos →</a>
+      </section>
       <div id="files"></div>
       <button hidden id="retry" class="action" type="button">Reintentar</button>
       <a class="library" href="/app/mi-biblioteca/" hidden>Ir a mi biblioteca →</a>
@@ -47,6 +55,20 @@
   header p{color:#e4f6ff;font-size:15px;margin-top:5px;line-height:1.4}
   h1{font-size:clamp(24px,5vw,32px);line-height:1.15}
   h2{font-size:20px;line-height:1.3}
+  #save-panel{position:sticky;top:8px;z-index:1;border:1px solid #c3dce8}
+  #save-panel:has(#save[hidden]){position:static}
+  .save-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  #save-panel p{margin:12px 0 0;font-size:14px;color:#395366;line-height:1.4}
+  .save-actions:has(#save[hidden])+p{margin-top:0!important}
+  #received{display:inline-block;color:#075883;font-weight:700;padding:10px 0 0}
+  .save-actions label,.pick-note{display:flex;align-items:center;gap:12px;cursor:pointer;min-height:44px;font-weight:700}
+  .pick-note input,.save-actions input{margin:0;width:22px;height:22px;flex:none;accent-color:#0b5d94}
+  .picked{outline:2px solid #1181ad}
+  .saved-note{color:#146346;font-size:14px;font-weight:700}
+  #save:disabled{box-shadow:none;background:#dbeaf2;color:#48606f;cursor:default}
+  article{scroll-margin-top:180px}
+  @media(max-width:540px){#save{width:100%}.save-actions{gap:4px}#save-panel{padding:10px 14px 14px}}
+  @media(max-height:560px){#save-panel{position:static}}
   #files{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
   #files:empty{display:none}
   section,article{background:white;border-radius:22px;padding:20px;box-shadow:0 5px 18px #07335a12;overflow-wrap:anywhere}

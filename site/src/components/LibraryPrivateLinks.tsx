@@ -24,6 +24,7 @@ export default function LibraryPrivateLinks({ ref, works, hasMore, more, request
   const [chosen, setChosen] = useState<string[]>([]);
   const [firstId, setFirstId] = useState('');
   const [accepted, setAccepted] = useState(false);
+  const [hours, setHours] = useState(168);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [listError, setListError] = useState(false);
@@ -53,7 +54,7 @@ export default function LibraryPrivateLinks({ ref, works, hasMore, more, request
     onActive(links.flatMap(link => link.works.map(w => w.id)));
     if (!links.length) return;
     const timeout = setTimeout(() => setLinks(current => current.filter(active)),
-      Math.max(0, Math.min(...links.map(l => Date.parse(l.expiresAt))) - Date.now() + 100));
+      Math.min(2_147_000_000, Math.max(0, Math.min(...links.map(l => Date.parse(l.expiresAt))) - Date.now() + 100)));
     return () => clearTimeout(timeout);
   }, [links, onActive]);
 
@@ -61,7 +62,7 @@ export default function LibraryPrivateLinks({ ref, works, hasMore, more, request
   function open(next: 'pick' | 'manage', id = '') {
     setFirstId(id); setChosen(id ? [id] : []);
     if (id) attempt.current = crypto.randomUUID();
-    setMode(next); setAccepted(false); setError(''); setMessage(''); setConfirm('');
+    setMode(next); setHours(168); setAccepted(false); setError(''); setMessage(''); setConfirm('');
     if (next === 'manage') void refresh();
     dialog.current?.showModal();
   }
@@ -75,7 +76,7 @@ export default function LibraryPrivateLinks({ ref, works, hasMore, more, request
     setBusy(true); setError('');
     try {
       const link = await request<Omit<Link, 'works'>>('links', {
-        requestId: attempt.current, accepted: 'library-private-v1',
+        requestId: attempt.current, accepted: 'library-private-v1', hours,
         works: selected.map(({ id, revision }) => ({ id, revision })),
       });
       version.current++;
@@ -111,7 +112,15 @@ export default function LibraryPrivateLinks({ ref, works, hasMore, more, request
         <button type="button" className="mybib-second" aria-label="Cerrar" disabled={busy} onClick={() => dialog.current?.close()}>×</button>
       </header>
       {mode && (mode === 'pick' ? <>
-        <p>Elige uno o varios apuntes. Durante <b>7 días</b>, cualquiera con el enlace y una cuenta de Campus podrá descargarlos. Su visibilidad en Biblioteca seguirá igual.</p>
+        <label className="bib-expiry">Duración del enlace
+          <select value={hours} disabled={busy} onChange={e => {
+            setHours(Number(e.target.value)); setAccepted(false); setError(''); attempt.current = crypto.randomUUID();
+          }}>
+            <option value="1">1 hora</option><option value="24">24 horas</option><option value="72">3 días</option>
+            <option value="168">7 días</option><option value="720">30 días</option>
+          </select>
+        </label>
+        <p>Quien tenga el enlace y una cuenta de Campus podrá descargar o guardar los apuntes. Las copias se conservan aunque el enlace venza o lo desactives.</p>
         <div className="bib-choices">
           {eligible.map(work => <label key={work.id}>
             <input type="checkbox" checked={chosen.includes(work.id)}
@@ -129,7 +138,7 @@ export default function LibraryPrivateLinks({ ref, works, hasMore, more, request
         </button>
         {chosen.length === 50 && <small>El límite es de 50 apuntes por enlace.</small>}
       </> : <>
-        <p>Quien reciba el enlace puede reenviarlo. Al desactivarlo se impiden nuevas descargas. Las copias descargadas se conservan.</p>
+        <p>Quien reciba el enlace puede reenviarlo. Al desactivarlo se bloquean nuevas descargas y guardados. Las copias anteriores se conservan.</p>
         {mode === 'manage' && listError && <button type="button" className="mybib-second" onClick={refresh}>Reintentar cargar enlaces</button>}
         {mode === 'manage' && !links.length && !listError && <p>No tienes enlaces activos.</p>}
         {mode === 'created' && !links.some(l => l.id === createdId) && <p>Este enlace ya no está activo.</p>}

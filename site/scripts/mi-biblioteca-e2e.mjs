@@ -25,6 +25,10 @@ try {
     const uploads = [], submissions = [];
     const privateLink = { id: 'test', token: 'a'.repeat(43), expiresAt: new Date(Date.now() + 86400000).toISOString() };
     let shared = null;
+    const saved = new Set();
+    let courses = 0;
+    const received = [{id:'A', title:'Límites', course:'Cálculo I', files:[{id:'a', name:'Notas.pdf', size:5}]},
+      {id:'B', title:'Continuidad', course:'Cálculo I', files:[{id:'b',name:'Ficha.pdf',size:5}]}];
     await page.route('**/*', async route => {
       const { pathname, hostname } = new URL(route.request().url());
       if (hostname !== '127.0.0.1') return route.abort();
@@ -32,6 +36,24 @@ try {
       if (pathname.includes('/session/')) return json({ authenticated: true, email: 'test@example.test', universityConfirmed: true });
       if (pathname === '/api/app/library/works/2/files/original/') return route.continue();
       if (pathname.includes('/library/mine')) return json({ works });
+      if (pathname === '/api/app/library/works/2/submit') {
+        const input = route.request().postDataJSON();
+        assert.equal(input.publishConsent && input.rightsConsent,true);
+        return json({work: {...works[2], status:'pending',revision:2}});
+      }
+      if (pathname === '/api/app/library/links/open/') {
+        return json({expiresAt:privateLink.expiresAt,own:false,works:received.map(w=>({...w,saved:saved.has(w.files[0].id)}))});
+      }
+      if (pathname === '/api/app/library/links/save/') {
+        const input = route.request().postDataJSON();
+        assert.equal(input.token,privateLink.token);
+        input.refs.forEach(id=>saved.add(id));
+        return json({saved:input.refs.length});
+      }
+      if (pathname === '/api/app/library/links/received') return json({ works:received.filter(w=>saved.has(w.files[0].id)),hasMore:false });
+      if (pathname === '/api/app/classes/config/') return json({authenticated:true, owner:'demo', enabled:true,readable:true,transcribing:true});
+      if (pathname === '/api/app/classes/') return json({recordings:[]});
+      if (pathname === '/api/app/classes/courses/') return json({status:'available',courses:[{id:'a',name:++courses>1?'Álgebra II':'Álgebra I'}]});
       if (pathname === '/api/app/library/links') {
         if (route.request().method() === 'GET') return json({links: shared ? [{ ...privateLink, works: shared.works.map(w => ({id:w.id, title:'Apunte '+w.id})) }] : []});
         shared = route.request().postDataJSON();
@@ -100,9 +122,15 @@ try {
     assert.equal(await single.isDisabled(), true);
     assert.equal(shared, null);
     await dialog.getByLabel(/Tengo permiso/).check();
+    const duration = dialog.getByLabel('Duración del enlace');
+    assert.equal(await duration.inputValue(), '168');
+    await duration.selectOption('24');
+    assert.equal(await single.isDisabled(),true);
+    await dialog.getByLabel(/Tengo permiso/).check();
     await single.click();
     await dialog.getByText('Enlace creado').waitFor();
     assert.deepEqual(shared.works, [{id:'2',revision:1}]);
+    assert.equal(shared.hours,24);
     assert.match(shared.requestId, /^[a-f0-9-]{36}$/);
     const singleRequest = shared.requestId;
     await dialog.getByRole('button',{name:'Desactivar'}).click();
@@ -122,6 +150,7 @@ try {
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), origin+'/apuntes/compartidos/#'+privateLink.token);
     assert.deepEqual(shared.works, [{id:'1',revision:1},{id:'2',revision:1}]);
     assert.notEqual(shared.requestId, singleRequest);
+    assert.equal(shared.hours,168);
     assert.equal(shared.accepted, 'library-private-v1');
     assert.equal(submissions.length, 0);
     await dialog.getByRole('button',{name:'Cerrar'}).click();
@@ -132,6 +161,14 @@ try {
     await dialog.getByText('Enlace desactivado.').waitFor();
     assert.equal(shared, null);
     await dialog.getByRole('button',{name:'Cerrar'}).click();
+    await publish.click();
+    const sendReview = page.getByRole('button', {name:'Enviar a revisión'});
+    const cancelReview = page.getByRole('button', {name:'Cancelar', exact:true});
+    assert.ok((await sendReview.boundingBox()).x > (await cancelReview.boundingBox()).x);
+    await sendReview.click();
+    await page.getByText('Apunte enviado a revisión.').waitFor();
+    assert.equal(await page.locator('.mybib-party').count(),0);
+    assert.equal(await page.getByText('En revisión',{exact:true}).count(),2);
     await page.getByRole('button', { name: 'Subir', exact: true }).click();
     const course = page.getByRole('combobox', { name: 'Curso' });
     await course.fill('alg');
@@ -196,6 +233,29 @@ try {
     await page.reload();
     await page.getByText('Copiar enlace').waitFor();
     assert.equal(await page.getByText('Apuntes de Campito').count(), 0);
+    await page.goto(origin+'/apuntes/compartidos/#'+privateLink.token);
+    const save = page.getByRole('button',{name:/Guardar en mi biblioteca/});
+    await page.getByLabel(/Límites/).check();
+    await save.click();
+    await page.getByText('Apunte guardado en tu biblioteca.').waitFor();
+    assert.deepEqual([...saved],['a']);
+    await page.getByRole('link',{name:/Ver en Recibidos/}).click();
+    await page.getByText('Límites',{exact:true}).waitFor();
+    assert.equal(await page.locator('.mybib-received .mybib-card').count(),1);
+    assert.equal(await page.getByText('Publicar',{exact:true}).count(),0);
+    saved.clear();
+    await page.goto(origin+'/apuntes/compartidos/#'+privateLink.token);
+    await page.getByLabel('Seleccionar todos').check();
+    await save.click();
+    await page.getByText(/2 apuntes guardados/).waitFor();
+    assert.deepEqual([...saved],['a','b']);
+    await page.goto(origin+'/app/clases/');
+    const update = page.getByRole('button',{name:'Actualizar cursos'});
+    await update.waitFor();
+    assert.ok((await update.boundingBox()).y < (await page.locator('.cq-course').first().boundingBox()).y);
+    await update.click();
+    await page.getByText('Álgebra II',{exact:true}).waitFor();
+    await page.getByText('Cursos actualizados desde tu Aula Virtual.').waitFor();
     await page.close();
     console.log('Mi biblioteca OK', width);
   }

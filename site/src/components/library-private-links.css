@@ -8,6 +8,8 @@
 .bib-dialog header h2{margin:0;font-size:21px}
 .bib-dialog header button{width:44px;flex:none;padding:0;font-size:24px}
 .bib-dialog p,.bib-dialog label{margin:0;font-size:15px;line-height:1.4}
+.bib-dialog .bib-expiry{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700}
+.bib-expiry select{min-height:44px;padding:7px 12px;border:2px solid var(--app-line);border-radius:15px;color:var(--app-ink);background:var(--app-paper);font:inherit;font-size:16px}
 .bib-dialog .bib-choices{display:grid;align-content:start;overflow:auto;overscroll-behavior:contain;max-height:44dvh;min-height:92px;gap:8px;padding:2px}
 .bib-dialog .bib-choices:empty{display:none}
 .bib-choices label,.bib-agree{display:flex;align-items:center;gap:12px;cursor:pointer}
