@@ -55,7 +55,12 @@ try{
   assert.ok(labelBox.x===fieldBox.x && fieldBox.x===hintBox.x,'el campo queda alineado con su etiqueta y su ayuda');
   if((await editor.boundingBox()).width>=560)assert.equal(fieldBox.y,cancelBox.y,'en escritorio las acciones van al lado del campo');
   else assert.ok(cancelBox.y>=hintBox.y+hintBox.height,'en móvil las acciones van debajo de la ayuda');
-  assert.ok(cancelBox.height>=44 && cancelBox.height===saveBox.height && cancelBox.y===saveBox.y,'Cancelar y Guardar se ven juntos y a la misma altura');
+  assert.ok(cancelBox.height>=44 && cancelBox.height===saveBox.height && cancelBox.y===saveBox.y,'Guardar y Cancelar se ven juntos y a la misma altura');
+  assert.ok(saveBox.x+saveBox.width<=cancelBox.x,'Guardar aparece antes de Cancelar');
+  await editor.getByRole('textbox').press('Tab');
+  assert.ok(await save.evaluate(el=>el===document.activeElement));
+  await page.keyboard.press('Tab');
+  assert.ok(await cancel.evaluate(el=>el===document.activeElement));
   await editor.getByRole('textbox').fill('987 654 321');await save.click();
   await cancel.click();
   assert.equal(await editor.isVisible(),false);
