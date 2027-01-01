@@ -4,12 +4,45 @@
 .classes label .classes-field-label{display:block;font-weight:600;color:var(--app-ink)}
 .classes select{font:inherit;font-size:16px;min-height:48px;width:100%;min-width:0;border:1px solid var(--app-line);border-radius:9px;background:var(--app-paper);color:var(--app-ink);padding:10px 12px;text-overflow:ellipsis}
 .classes select:focus-visible{outline:2px solid var(--app-link);outline-offset:3px}
-.classes-course-source{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:16px;font-size:14px;font-weight:600;line-height:1.4;color:var(--app-muted)}
-.classes-course-source span{flex:1 1 120px}
-.classes-course-source button{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:auto;min-height:46px;padding:9px 14px;background:#0b5d94;color:white;border:0;border-radius:99px;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 3px 0 #06365a}
-.classes-course-source button:disabled{opacity:.72;cursor:wait}
-.classes-course-source button:focus-visible{outline:3px solid #e29c00;outline-offset:4px}
-.classes-course-source svg,.cq-audio-warning svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* Las dos acciones se mantienen juntas aunque el estado del Aula Virtual ocupe dos líneas. */
+.classes-course-source{container-type:inline-size;display:grid;gap:12px;margin-bottom:20px;font-size:14px;font-weight:600;line-height:1.4;color:var(--app-muted)}
+.classes-course-actions{display:grid;grid-template-columns:1.08fr 1fr;gap:10px}
+.classes-course-actions button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:8px 6px;background:#0b5d94;color:white;border:0;border-radius:99px;font:inherit;font-weight:700;line-height:1.2;cursor:pointer;box-shadow:0 3px 0 #06365a}
+.classes-course-actions button[aria-haspopup]{background:var(--app-sky-pale);color:var(--app-link);box-shadow:0 3px 0 var(--app-line)}
+.classes-course-actions button:disabled{opacity:.72;cursor:wait}
+.classes-course-actions svg,.cq-audio-warning svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@container(max-width:315px){
+  .classes-course-actions{gap:8px}
+  .classes-course-actions button{font-size:13px;gap:4px;padding-inline:4px}
+  .classes-course-actions svg{width:17px;height:17px}
+}
+@container(max-width:260px){
+  .classes-course-actions button{flex-direction:column;gap:3px;border-radius:17px}
+}
+.classes-unassigned{display:block;margin:10px auto 0;padding:8px 12px;min-height:44px;border:0;background:none;color:var(--app-link);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.classes-unassigned:hover{text-decoration:underline;text-underline-offset:3px}
+.classes-course-dialog{box-sizing:border-box;width:min(420px,calc(100% - 32px));max-height:calc(100dvh - 32px);margin:auto;padding:clamp(18px,5vw,28px);border:0;border-radius:26px;background:var(--app-paper);color:var(--app-ink);box-shadow:0 20px 60px rgb(6 40 58 / 24%);overscroll-behavior:contain}
+.classes-course-dialog::backdrop{background:rgb(6 30 50 / 52%)}
+.classes-course-dialog form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding-bottom:5px}
+.classes-course-dialog h2{margin:0 0 10px}
+.classes .classes-course-dialog label{font-size:15px}
+.classes .classes-course-dialog input:not([type=checkbox]){font-size:16px;min-height:48px;border-width:2px}
+.classes .classes-course-dialog input:focus{outline:3px solid var(--app-sky-pale);outline-offset:0;border-color:var(--app-accent)}
+.classes .classes-course-dialog input[aria-invalid=true]{border-color:var(--app-danger)}
+.classes-course-dialog p{margin:0;color:var(--app-muted);font-size:14px;line-height:1.45}
+.classes-course-dialog [role=alert]{color:var(--app-danger)}
+.classes-course-submit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.classes .classes-course-dialog .classes-course-submit button[type]{min-height:46px;padding:6px;border-radius:16px;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.classes-course-submit button[type=button]{border:2px solid var(--app-link);background:var(--app-paper);color:var(--app-link);box-shadow:0 4px 0 var(--app-line)}
+@media(prefers-reduced-motion:no-preference){
+  .classes-course-actions button,.classes-course-submit button[type=button]{transition:transform .16s ease,filter .16s ease}
+  .classes-course-dialog[open]{animation:cq-course-open .16s ease-out}
+  @keyframes cq-course-open{from{opacity:0;transform:translateY(6px)}}
+}
+@media(hover:hover){
+  .classes-course-actions button:enabled:hover,.classes-course-submit button[type=button]:hover{filter:brightness(.96);transform:translateY(-2px)}
+}
+.classes-course-actions button:enabled:active,.classes-course-submit button[type=button]:active{transform:translateY(2px)}
 .classes .cq-audio-warning,.classes .cq-audio-tip{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:18px;background:#fff3cd;color:#633b00;font-size:14px;line-height:1.4}
 .classes .cq-audio-warning{border:2px solid #ffcc33;margin:0 auto 16px;max-width:660px}
 .cq-audio-warning strong,.cq-audio-warning span{display:block}
@@ -612,11 +645,12 @@ html.night .cq-day small{color:#7fd8ff}
 
 /* Primero el curso: tarjetas grandes con color; dentro, los días. */
 .classes .classes-library-heading[hidden]{display:none}
-.cq-courses{display:grid;gap:14px}
+.cq-courses{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .cq-courses ul{display:grid;gap:12px;list-style:none;margin:0;padding:0}
 .classes .cq-course,.classes .cq-latest{display:flex;align-items:center;gap:16px;width:100%;min-height:88px;padding:14px 18px;border:0;border-radius:24px;font-family:inherit;text-align:left;cursor:pointer}
 .cq-course>span:first-child{display:flex;align-items:center;justify-content:center;width:56px;height:56px;flex:none;border-radius:50%;background:#fff;font-size:26px;font-weight:700}
 .cq-course>span:last-child,.cq-latest>span{display:grid;gap:3px;min-width:0}
+.cq-course b{overflow-wrap:anywhere}
 .cq-course b,.cq-latest b{font-size:19px;line-height:1.25}
 .cq-course small,.cq-latest small{font-size:13px}
 .cq-course[data-tone="0"]{background:#dff4fb;color:#0b4f82}
@@ -649,6 +683,11 @@ ul.cq-courses{margin:0}
 .classes ul.cq-courses li{list-style:none;padding:0}
 .classes .cq-course>span:nth-child(2){display:grid;gap:3px;min-width:0}
 .classes .cq-course>i{flex:none}
+@media(max-width:420px){
+  .classes .cq-course{gap:10px;padding:12px}
+  .classes .cq-course>span:first-child{width:42px;height:42px;font-size:21px}
+  .classes .cq-course b{font-size:17px}
+}
 
 /* Dos pasos: en el celular se ve uno a la vez; en computadora, cursos a la izquierda y el curso elegido a la derecha. */
 .classes .cq-change{margin-bottom:12px}
@@ -671,7 +710,6 @@ ul.cq-courses{margin:0}
     scroll-padding-block:6px;
   }
   .classes .cq-course:focus-visible{outline:3px solid #0b5d94;outline-offset:-4px}
-  .classes .cq-course b{overflow-wrap:anywhere}
   .classes .cq-cols{grid-template-columns:380px minmax(0,1fr);align-items:start}
   .classes .cq-cols>.cq-col:first-child>*{max-width:none}
   .classes .classes-layout{display:block}

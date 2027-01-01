@@ -8,4 +8,4 @@ const MODALITY = /\s*-\s*(virtual|presencial|semipresencial)\s*$/i;
 export const courseName = (name: string) => name.replace(MODALITY, '');
 
 /** El mismo curso escrito con o sin tildes, mayúsculas o modalidad es una sola carpeta. */
-export const courseKey = (name?: string | null) => courseName(name || 'Otra clase').normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase();
+export const courseKey = (name?: string | null) => courseName(name || 'Otra clase').normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().replace(/\s+/g, ' ').toLowerCase();
