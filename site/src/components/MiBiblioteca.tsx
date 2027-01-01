@@ -1,6 +1,8 @@
 import CampitoWait from './CampitoWait';
 import LibraryClassNote, { type ClassNote } from './LibraryClassNote';
 import LibraryAutocomplete from './LibraryAutocomplete';
+import LibraryPhotos, { PickPhotos } from './LibraryPhotos';
+import { addPhotos, MAX_FILE, MAX_PHOTOS, photosPdf, type Photo } from '../lib/library-photos';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { HOME_ICONS } from '../lib/home-icons.mjs';
 
@@ -20,7 +22,7 @@ type Tab = 'apuntes' | 'subir' | 'puntos';
 
 const CHIPS: Record<Status, [string, string]> = { draft: ['Solo tú', ''], pending: ['En revisión', 'is-wait'], published: ['Compartido', 'is-shared'], rejected: ['Por corregir', 'is-wait'], withdrawn: ['Solo tú', ''] };
 const KINDS = [['apuntes', 'Apuntes'], ['resumen', 'Resumen'], ['practica', 'Práctica'], ['trabajo', 'Trabajo'], ['proyecto', 'Proyecto']] as const;
-const MAX_FILE = 5 * 1024 * 1024, MAX_TOTAL = 12 * 1024 * 1024;
+const MAX_TOTAL = 12 * 1024 * 1024;
 
 class RequestError extends Error { constructor(message: string, readonly status: number) { super(message); } }
 /** Banner escribe «APELLIDOS, NOMBRES»; el nombre público sugerido es solo el primero. */
@@ -236,6 +238,9 @@ async function searchCourses(query: string) {
 
 function Upload({ name, onDone }: { name: string; onDone: (shared: boolean) => void }) {
   const [files, setFiles] = useState<File[]>([]);
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [reading, setReading] = useState(false);
+  const [fileError, setFileError] = useState('');
   const [title, setTitle] = useState('');
   const [query, setQuery] = useState('');
   const [course, setCourse] = useState<Course | null>(null);
@@ -256,25 +261,39 @@ function Upload({ name, onDone }: { name: string; onDone: (shared: boolean) => v
     return unique(data.professors ?? [], item => plain(item.name)).filter(item => plain(item.name).includes(plain(typed)));
   }, [course]);
 
-  function choose(list: FileList | null) {
-    const next = Array.from(list ?? []);
-    if (!next.length) return;
+  function select(next: File[], pages: Photo[] = []) {
+    setFiles(next); setPhotos(pages); setConsent(false); setError(''); setFileError('');
+    saved.current = null; attempt.current = crypto.randomUUID();
+  }
+
+  async function choosePhotos(next: File[]) {
+    if (!next.length || busy || reading) return;
+    setReading(true); setFileError('');
+    try { select([], await addPhotos(photos, next)); }
+    catch (failure) { setFileError((failure as Error).message); }
+    finally { setReading(false); }
+  }
+
+  function choose(next: File[]) {
+    if (!next.length || busy || reading) return;
     if (next.length > 3 || next.some(file => !/\.(pdf|docx|md)$/i.test(file.name) || file.size > MAX_FILE) || next.reduce((sum, file) => sum + file.size, 0) > MAX_TOTAL) {
-      setError('Hasta 3 archivos PDF, Word o Markdown, de 5 MB cada uno.'); return;
+      setFileError('Elige hasta 3 documentos PDF, Word o Markdown, de 5 MB cada uno y 12 MB en total.'); return;
     }
-    setError(''); setFiles(next); saved.current = null; attempt.current = crypto.randomUUID();
+    select(next);
     setTitle(current => current || next[0].name.replace(/\.[^.]+$/, '').slice(0, 160));
   }
 
   async function save(share: boolean) {
-    const missing = !files.length ? 'Elige un archivo.' : title.trim().length < 5 ? 'Ponle un título de al menos 5 letras.'
+    if (busy || reading) return;
+    const missing = !files.length && !photos.length ? 'Elige fotos o documentos.' : title.trim().length < 5 ? 'Ponle un título de al menos 5 letras.'
       : !course ? 'Elige el curso.' : author.trim().length < 2 ? 'Escribe el nombre que verán los demás.'
         : share && !consent ? 'Marca que es tuyo para compartirlo.' : '';
     if (missing) { setError(missing); return; }
     setBusy(true); setError('');
     try {
       const data = { courseId: course!.id, title: title.trim(), summary: '', kind, author: author.trim(), professor: professor.trim(), evaluator: '', period: '', stage: 'material', group: null, grade: null, feedback: '', rubricStatus: 'unavailable', rubricTitle: '', criteria: [] };
-      const payload = { requestId: attempt.current, data, files: await Promise.all(files.map(async file => ({ name: file.name, base64: await base64(file) }))) };
+      const documents = photos.length ? [await photosPdf(photos, data.title)] : files;
+      const payload = { requestId: attempt.current, data, files: await Promise.all(documents.map(async file => ({ name: file.name, base64: await base64(file) }))) };
       const previous = saved.current;
       let { work } = previous ? await library<{ work: Work }>('works/' + previous.id, { ...payload, revision: previous.revision }) : await library<{ work: Work }>('works', payload);
       // La primera respuesta pudo perderse: el borrador recuperado recibe lo que se confirma ahora.
@@ -293,12 +312,25 @@ function Upload({ name, onDone }: { name: string; onDone: (shared: boolean) => v
   }
 
   return <form className="mybib-form" onSubmit={(event: FormEvent) => event.preventDefault()} noValidate>
-    <label className="mybib-drop"><Art name="Biblioteca" />
-      <strong>{files.length ? files.map(file => file.name).join(', ') : 'Elegir archivo'}</strong>
-      <small>PDF, Word o Markdown · hasta 5 MB</small>
-      <input type="file" className="app-sr-only" accept=".pdf,.docx,.md" multiple onChange={event => choose(event.target.files)} />
-    </label>
-    <label>Título<input value={title} maxLength={160} onChange={event => setTitle(event.target.value)} /></label>
+    <div className="mybib-drop" aria-busy={reading}>
+      {photos.length ? <LibraryPhotos photos={photos} disabled={busy || reading} onChange={next => select([], next)} onAdd={choosePhotos} />
+        : <>
+          <Art name="Biblioteca" />
+          {files.length ? <strong>{files.map(file => file.name).join(', ')}</strong> : <>
+            <PickPhotos disabled={busy || reading} onAdd={choosePhotos} />
+            <small>Hasta {MAX_PHOTOS} fotos JPG, PNG o WebP.<br />Las uniremos en un solo PDF.</small>
+          </>}
+          <label className="mybib-second mybib-picker">{files.length ? 'Cambiar documentos' : 'Elegir documentos'}
+            <input type="file" className="app-sr-only" accept=".pdf,.docx,.md" multiple disabled={busy || reading}
+              onChange={event => { choose(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
+          </label>
+          <small>PDF, Word o Markdown · hasta 5 MB</small>
+          {!!files.length && <button className="mybib-second" type="button" disabled={busy} onClick={() => select([])}>Quitar documentos</button>}
+        </>}
+      {reading && <small role="status">Preparando fotos…</small>}
+      {fileError && <p className="mybib-notice is-error" role="alert">{fileError}</p>}
+    </div>
+    <label>Título<input value={title} maxLength={160} placeholder="Ej. Límites y derivadas" onChange={event => setTitle(event.target.value)} /></label>
     {course ? <div className="mybib-field"><span>Curso</span><button type="button" className="mybib-picked" onClick={() => { setCourse(null); setProfessor('');  }} aria-label={`Cambiar curso: ${course.name}`}><span>{course.name}<small>{course.university}</small></span><b aria-hidden="true">✕</b></button></div>
       : <LibraryAutocomplete label="Curso" placeholder="Busca por nombre o código" value={query} onChange={setQuery}
           search={searchCourses} onPick={item => { setCourse(item); setQuery(''); }}
@@ -309,12 +341,12 @@ function Upload({ name, onDone }: { name: string; onDone: (shared: boolean) => v
       empty="Si tu profe no aparece, escribe su nombre completo." />
     <div className="mybib-field"><span>¿Qué es?</span><div className="mybib-kinds" role="group" aria-label="Tipo">{KINDS.map(([id, label]) => <button key={id} type="button" aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>)}</div></div>
     <label>Tu nombre público<input value={author} maxLength={60} onChange={event => setAuthor(event.target.value)} /></label>
-    <label className="mybib-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />Es mío y pueden publicarlo. Sin exámenes resueltos ni archivos del profesor.</label>
+    <label className="mybib-consent"><input type="checkbox" checked={consent} disabled={busy || reading} onChange={event => setConsent(event.target.checked)} />Es mío y pueden publicarlo. Sin exámenes resueltos, archivos del profesor ni datos de otras personas.</label>
     {error && <p className="mybib-notice is-error" role="alert">{error}</p>}
     {busy && <CampitoWait scene="write" label="Guardando tu apunte…" />}
     <div className="mybib-send">
-      <button type="button" className="mybib-main mybib-wide" disabled={busy} onClick={() => save(true)}>Compartir y ganar puntos</button>
-      <button type="button" className="mybib-second mybib-wide" disabled={busy} onClick={() => save(false)}>Guardar solo para mí</button>
+      <button type="button" className="mybib-main mybib-wide" disabled={busy || reading} onClick={() => save(true)}>Compartir y ganar puntos</button>
+      <button type="button" className="mybib-second mybib-wide" disabled={busy || reading} onClick={() => save(false)}>Guardar solo para mí</button>
     </div>
   </form>;
 }

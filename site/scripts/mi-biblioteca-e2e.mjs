@@ -22,6 +22,7 @@ try {
       id: String(id), status, publicPath, files: status === 'draft' ? [{id:'original', name:'Mi apunte de álgebra.pdf'}] : [], data: { title: 'Apunte ' + id }, course: { name: 'Álgebra' },
     }));
     const notes = [{ id: '1', course: 'Álgebra', recordedAt: '2026-12-07T18:00:00Z', highlights: ['Matrices', 'Ejemplo de multiplicación'], topics: [{title:'Determinantes',atMs:90000}], tasks: [{title:'Entregar práctica',due:'El viernes',detail:'Adjuntar el procedimiento'}] }];
+    const uploads = [], submissions = [];
     await page.route('**/*', async route => {
       const { pathname, hostname } = new URL(route.request().url());
       if (hostname !== '127.0.0.1') return route.abort();
@@ -32,6 +33,14 @@ try {
       if (pathname.includes('/library/points')) return json({ downloads: {} });
       if (pathname.includes('/web/notes')) return json({ notes });
       if (pathname.includes('/library/catalog')) return json({ courses: [{ id: 1, name: 'Álgebra', university: 'UPC', code: 'MA01' }] });
+      if (pathname === '/api/app/library/works') {
+        uploads.push(route.request().postDataJSON());
+        return json({ work: { id: 'photo-note', revision: 1, status: 'draft' } });
+      }
+      if (pathname === '/api/app/library/works/photo-note/submit') {
+        submissions.push(route.request().postDataJSON());
+        return json({ work: { status: 'pending' } });
+      }
       if (pathname.includes('/review-professors')) return json({ professors: [{ id: 1, name: 'María Soto' }] });
       if (pathname.startsWith('/api/')) return json({});
       const file = resolve('dist', '.' + pathname + (pathname.endsWith('/') ? 'index.html' : ''));
@@ -80,7 +89,52 @@ try {
     await professor.fill('maria');
     await page.getByRole('option', { name: 'María Soto' }).click();
     assert.equal(await professor.inputValue(), 'María Soto');
+    const images = await page.evaluate(() => Array.from({ length: 10 }, (_, i) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = i === 1 ? 600 : 450;
+      canvas.height = i === 1 ? 450 : 600;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#06283a'; ctx.font = '48px sans-serif'; ctx.fillText('Hoja ' + (i + 1), 40, 110);
+      return canvas.toDataURL(i === 8 ? 'image/png' : 'image/jpeg');
+    }));
+    const files = images.map((url, i) => ({
+      name: 'hoja-' + i + (i === 8 ? '.png' : '.jpg'),
+      mimeType: url.split(';')[0].slice(5), buffer: Buffer.from(url.split(',')[1], 'base64'),
+    }));
+    const picker = page.locator('input[accept*="image/jpeg"]');
+    await picker.setInputFiles([...files, ...files, files[0]]);
+    await page.getByText(/hasta 20 fotos en un apunte/i).waitFor();
+    await picker.setInputFiles(files.slice(0, 8));
+    await page.getByText('Página 1 de 8').waitFor();
+    await picker.setInputFiles(files.slice(8));
+    await page.getByText('Página 1 de 10').waitFor();
+    await page.getByRole('button', {name: 'Mover página después'}).click();
+    await page.getByText('Página 2 de 10').waitFor();
+    await page.getByRole('button', {name: 'Ver página 10'}).click();
+    await page.getByRole('button', {name: 'Quitar página'}).click();
+    await page.getByText('Página 9 de 9').waitFor();
+    await page.getByLabel('Título', { exact: true }).fill('Apuntes de álgebra');
+    await page.getByLabel('Tu nombre público').fill('Ana');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const send = page.getByRole('button', {name: 'Compartir y ganar puntos'});
+    await send.click();
+    await page.getByText('Marca que es tuyo para compartirlo.').waitFor();
+    assert.equal(uploads.length, 0);
+    await page.getByLabel(/Es mío y pueden publicarlo/).check();
+    await send.click();
+    await page.getByText(/Estamos revisando tu apunte/).waitFor();
+    assert.equal(uploads.length, 1);
+    assert.equal(uploads[0].files.length, 1);
+    assert.equal(uploads[0].files[0].name, 'Apuntes de álgebra.pdf');
+    const pdf = Buffer.from(uploads[0].files[0].base64, 'base64');
+    assert.ok(pdf.length < 5 * 1024 * 1024);
+    const content = pdf.toString('latin1');
+    assert.match(content, /^%PDF-/);
+    assert.equal((content.match(/\/Type \/Page\b/g) ?? []).length, 9);
+    const boxes = [...content.matchAll(/\/MediaBox \[\S+ \S+ (\S+) (\S+)\]/g)];
+    assert.ok(+boxes[0][1] > +boxes[0][2] && +boxes[1][1] < +boxes[1][2], 'la segunda foto horizontal quedó al inicio');
+    assert.deepEqual(submissions, [{revision: 1, publishConsent: true, rightsConsent: true}]);
     notes.length = 0;
     await page.reload();
     await page.getByText('Copiar enlace').waitFor();
