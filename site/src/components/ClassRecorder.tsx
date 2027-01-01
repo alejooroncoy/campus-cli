@@ -1,5 +1,5 @@
 import CampitoWait from './CampitoWait';
-import ClassCoursePicker, { type CourseChoice } from './ClassCoursePicker';
+import ClassCoursePicker, { AssignCourseDialog, type CourseChoice } from './ClassCoursePicker';
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import UClassNotes, { type UClassSummary } from './UClassNotes';
 import ClassFiles, { removeClassFiles } from './ClassFiles';
@@ -8,7 +8,7 @@ import { firstSource, groupByDay, limaTime, scrollBehavior } from '../lib/campu-
 import ClassesSurvey from './ClassesSurvey';
 import ClassFeedback from './ClassFeedback';
 import { CampitoListening, EmptyClasses, LevelBars, SignedOutClasses, TranscriptionSteps } from './ClassRecorderVisuals';
-import { appendClassAudio, automaticClassTitle, clockLabel, deleteLocalClass, localClassAudio, localClasses, recordingMime, saveClass, type ClassRecording, type ClassSegment } from '../lib/class-recordings';
+import { appendClassAudio, assignLocalClassCourse, automaticClassTitle, clockLabel, deleteLocalClass, localClassAudio, localClasses, recordingMime, saveClass, type ClassRecording, type ClassSegment } from '../lib/class-recordings';
 
 type Config = { authenticated: boolean; owner: string | null; readable: boolean; enabled: boolean; transcribing: boolean; transcriptionLive?: boolean; liveTranscription?: boolean; liveQuestions?: boolean; preview?: boolean; model?: string; audioEnhancement?: boolean; audioEnhancementMethod?: 'voice_leveling' | 'elevenlabs_voice_isolator' | null; partBytes: number; maxBytes: number; maxSeconds: number };
 const API = '/api/app/classes';
@@ -139,6 +139,8 @@ export default function ClassRecorder() {
   const locked = mode !== 'idle';
   const feedbackClass = useRef<ClassRecording | undefined>(undefined);
   const [menuId, setMenuId] = useState('');
+  const [assigning, setAssigning] = useState<ClassRecording | null>(null);
+  const assignmentVersion = useRef(0);
   const [opening, setOpening] = useState('');
   // Partes cuyo audio sube desde aquí ahora mismo. Son varias porque al cortarse el micrófono una subida puede solaparse con la siguiente.
   const [syncing, setSyncing] = useState<string[]>([]);
@@ -168,21 +170,31 @@ export default function ClassRecorder() {
   async function refresh(settings = config) {
     if (!settings?.owner) return;
     const expectedOwner = settings.owner;
+    const version = assignmentVersion.current;
     // Sin almacenamiento del navegador (bloqueado o privado) igual se muestran las clases de la cuenta.
     const local = await localClasses(expectedOwner).catch(() => [] as ClassRecording[]);
     // Mientras llega la lista de la cuenta se conservan sus filas y sus estados: si no, la clase abierta (solo en la
     // cuenta) desaparecería un instante, desmontando su reproductor y perdiendo la posición del audio.
-    if (alive.current && expectedOwner === owner.current) setItems(previous => {
+    if (!alive.current || expectedOwner !== owner.current || version !== assignmentVersion.current) return;
+    setItems(previous => {
       const before = new Map(previous.map(r => [r.id, r]));
-      const fresh = local.map(r => ({ ...before.get(r.id), ...r, state: r.state === 'recording' && !active.current ? 'interrupted' as const : r.state }));
+      const fresh = local.map(r => {
+        const saved = before.get(r.id);
+        const latest = saved?.cloud ? { ...r, ...saved } : r;
+        return { ...latest, state: r.state === 'recording' && !active.current ? 'interrupted' as const : r.state };
+      });
       const ids = new Set(fresh.map(r => r.id));
       return [...fresh, ...previous.filter(r => r.cloud && !ids.has(r.id))].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
     });
     let remote: ClassRecording[] = [];
     if (settings.readable) remote = (await json(await request(''))).recordings;
-    if (!alive.current || expectedOwner !== owner.current) return;
+    if (!alive.current || expectedOwner !== owner.current || version !== assignmentVersion.current) return;
     const merged = new Map(local.map(r => [r.id, { ...r, state: r.state === 'recording' && !active.current ? 'interrupted' as const : r.state }]));
-    for (const remoteItem of remote) merged.set(remoteItem.id, { ...remoteItem, ...merged.get(remoteItem.id), owner: expectedOwner, status: remoteItem.status, attempts: remoteItem.attempts, cloud: remoteItem.status });
+    // La asignación puede haber cambiado en otro dispositivo. La copia local aporta el audio, no el curso anterior.
+    for (const r of remote) merged.set(r.id, {
+      ...r, ...merged.get(r.id), owner: expectedOwner, status: r.status, attempts: r.attempts, cloud: r.status,
+      course: r.course, courseId: r.courseId, courseSource: r.courseSource, audioPending: r.audioPending,
+    });
     setItems([...merged.values()].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)));
     const completed = merged.get(awaitingTranscript.current ?? '');
     if (completed?.status === 'ready') { awaitingTranscript.current = null; void select(completed, true); return; }
@@ -609,7 +621,7 @@ export default function ClassRecorder() {
     } catch (e) { setMessage(errorText(e)); } finally { setBusy(false); setOpening(''); }
   }
   /** Borrador sin copia aquí (lo sube el celular u otro equipo): desde este dispositivo no hay audio que enviar. */
-  const awaitingAudio = (p: ClassRecording) => p.status === 'draft' && p.parts === undefined;
+  const awaitingAudio = (p: ClassRecording) => p.status === 'draft' && p.parts === undefined && p.audioPending !== false;
   /** Partes que aún falta subir o transcribir: el botón de la clase depende de todas, no solo de la primera. */
   const pendingParts = (group: ClassRecording[]) => group.filter(p => !['ready','queued','processing'].includes(p.status ?? '') && !awaitingAudio(p));
   const canSync = (p: ClassRecording) => Boolean(p.bytes) && (p.attempts ?? 0) < 3;
@@ -653,21 +665,25 @@ export default function ClassRecorder() {
     try {
       if (!config?.enabled || item.owner !== owner.current) throw new Error('No está disponible el guardado en tu cuenta. Conserva la copia local.');
       let remote;
-      if (!item.cloud || item.cloud === 'draft') {
+      if (!item.cloud || (item.cloud === 'draft' && item.audioPending !== false)) {
         setSyncing(ids => [...ids, item.id]);
         const blob = await localClassAudio(item);
         if (!blob.size || blob.size > config.maxBytes) throw new Error('El audio está vacío o supera los 96 MB. Descarga el original.');
         const metadata = { id: item.id, title: item.title, course: item.course, ...(item.courseId ? { courseId: item.courseId, courseSource: item.courseSource } : {}), ...(item.continuesId ? { continuesId: item.continuesId } : {}), recordedAt: item.recordedAt, mime: item.mime, bytes: blob.size, durationSeconds: item.durationSeconds, partCount: Math.ceil(blob.size / config.partBytes), consent: true };
         remote = (await json(await request('', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(metadata) }))).recording;
+        setItems(rows => rows.map(r => r.id === item.id ? { ...r, cloud: 'draft', audioPending: true } : r));
         for (let index = 0; index < metadata.partCount; index++) {
           if (remote.uploadedParts.includes(index)) continue;
           await json(await request(`/${item.id}/parts/${index}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: blob.slice(index * config.partBytes, (index + 1) * config.partBytes) }));
           setMessage(`Sincronizando audio: ${Math.round((index + 1) / metadata.partCount * 100)} %`);
         }
+        // El audio ya está completo aunque el servicio de transcripción tarde o falle.
+        setSyncing(ids => ids.filter(id => id !== item.id));
+        setItems(rows => rows.map(r => r.id === item.id ? { ...r, cloud: 'draft', audioPending: false } : r));
+        if (item.parts) await saveClass({ ...item, cloud: 'draft', audioPending: false });
       }
       if (config.transcribing) { await json(await request(`/${item.id}/transcribe`, { method: 'POST' })); if (config.transcriptionLive) awaitingTranscript.current = item.id; setMessage('Audio recibido. Estamos generando la transcripción en español.'); }
       else setMessage('Audio guardado en tu cuenta. La transcripción aún no está habilitada.');
-      if (item.parts) await saveClass({ ...item, cloud: 'draft' });
       await refresh();
     } catch (e) { setMessage(errorText(e) + ' Tu copia local se conserva; puedes volver a sincronizar.'); } finally { setBusy(false); setSyncing(ids => ids.filter(id => id !== item.id)); }
   }
@@ -743,10 +759,47 @@ export default function ClassRecorder() {
     closePast(); setPicked(null); pick('', ''); openFolder(courseKey(''));
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
+  async function assignCourse(choice: CourseChoice) {
+    if (!assigning || busy || !owner.current || assigning.owner !== owner.current) return;
+    const expectedOwner = owner.current;
+    const parts = partsOf(assigning);
+    if (!parts.length || parts.some(p => courseKey(p.course) !== courseKey(''))) {
+      throw new Error('Esta clase cambió. Vuelve a Mis cursos para ver la lista actualizada.');
+    }
+    const remote = parts.find(part => part.cloud);
+    const localIds = parts.filter(part => part.parts !== undefined).map(part => part.id);
+    const official = choice.id ? courses.find(c => c.id === choice.id) : undefined;
+    const destination = { course: choice.name.slice(0, 160).trim(), courseId: official?.id, courseSource: official?.source };
+    setBusy(true);
+    try {
+      if (remote) {
+        const result = await json(await request(`/${remote.id}/course`, {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(destination),
+        }));
+        if (result?.assigned !== true) throw new Error('No pudimos confirmar la asignación. Vuelve a intentarlo.');
+      }
+      if (owner.current !== expectedOwner || !alive.current) return;
+      let localFailed = false;
+      if (localIds.length) {
+        try { await assignLocalClassCourse(expectedOwner, localIds, destination); }
+        catch (e) { if (!remote) throw e; localFailed = true; }
+      }
+      if (owner.current !== expectedOwner || !alive.current) return;
+      // Evita que una actualización anterior a la asignación restaure el curso anterior.
+      assignmentVersion.current++;
+      const ids = new Set(parts.map(p => p.id));
+      setItems(list => list.map(r => ids.has(r.id) ? { ...r, ...destination } : r));
+      setAssigning(null); setMenuId(''); setDeleteId('');
+      chooseCourse(choice);
+      setFolder(choice.key); setSource('recorded');
+      setMessage(localFailed ? 'Clase asignada en tu cuenta. No pudimos actualizar la copia del dispositivo.' : `Clase asignada a ${choice.name}.`);
+      requestAnimationFrame(() => library.current?.scrollIntoView({ block: 'start', behavior: scrollBehavior() }));
+    } finally { setBusy(false); }
+  }
   const pastCount = picked ? courseFolders.find(f => f.key === picked.key)?.count ?? 0 : 0;
   const saved = !locked && !resume && doneId ? items.find(i => i.id === doneId) : undefined;
   const localAudio = !nativeRecorder() && (Boolean(rescue) || syncing.length > 0 ||
-    items.some(item => item.parts > 0 && item.bytes > 0 && !item.cloud));
+    items.some(item => item.parts > 0 && item.bytes > 0 && (!item.cloud || item.audioPending)));
   const step = saved ? 'done' : locked || picked || viewingUnassigned || resume || rescue || sampleUrl ? 'course' : 'choose';
   const leaveSaved = () => { setDoneId(''); setLiveId(''); setLiveLines([]); setThread([]); window.scrollTo({ top: 0, behavior: scrollBehavior() }); };
   const openSaved = () => { if (!saved) return; setDoneId(''); setLiveId(''); setLiveLines([]); setThread([]); showPast(courseKey(saved.course)); void select(saved); };
@@ -777,7 +830,7 @@ export default function ClassRecorder() {
   }, [selected?.id]);
   useEffect(() => { if (locked) setSource('recorded'); }, [locked]);
   // Otra cuenta: su resumen de UClass y su pestaña se vuelven a calcular.
-  useEffect(() => { setUclass({ loaded: false, count: 0 }); setSource(null); setFolder(''); setPicked(null); setDoneId(''); }, [config?.owner]);
+  useEffect(() => { setUclass({ loaded: false, count: 0 }); setSource(null); setFolder(''); setPicked(null); setDoneId(''); setAssigning(null); }, [config?.owner]);
   useEffect(() => { if (doneId) window.scrollTo({ top: 0, behavior: scrollBehavior() }); }, [doneId]);
   useEffect(() => { chatEnd.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() }); }, [thread.length]);
   const pick = (id: string, name: string) => { setManualAudio(null); setUploadMinutes(''); setCourseId(id); setCourse(name.slice(0, 160)); setSampleUrl(''); setMessage(''); recordPanel.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() }); };
@@ -796,6 +849,9 @@ export default function ClassRecorder() {
         <div className="cq-col">{[1, 2, 3].map(i => <div key={i} className="cq-placeholder"><span /><span /></div>)}</div>
       </div>
     </div> : !config?.authenticated ? <SignedOutClasses message={message} /> : <>
+      {assigning && config.owner === assigning.owner && <AssignCourseDialog key={assigning.id} owner={assigning.owner}
+        title={assigning.title} courses={courses} folders={courseFolders} loading={coursesLoading} busy={busy}
+        onAssign={assignCourse} onCancel={() => setAssigning(null)} />}
       {localAudio && !locked && <div className="cq-audio-warning" role="status">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 2 21h20L12 3Z M12 9v5 M12 17v.2" /></svg>
         <div><strong>{syncing.length ? 'Subiendo el audio a tu cuenta…' : 'Tienes audio pendiente de guardar'}</strong>
@@ -939,6 +995,8 @@ export default function ClassRecorder() {
           <button type="button" className="classes-row__more" disabled={busy || locked} aria-label={`Más opciones de ${item.title}`} aria-expanded={menuId === item.id} onClick={() => { setMenuId(menuId === item.id ? '' : item.id); setDeleteId(''); }}>⋯</button>
           {inProgress && <div className="classes-row__steps"><TranscriptionSteps status={uploading ? 'uploading' : transcribing?.status} /></div>}
           {opening === item.id && <p className="classes-row__opening" role="status"><span className="classes-signedout__spinner" aria-hidden="true" />Abriendo la clase…</p>}
+          {viewingUnassigned && <button type="button" className="classes-assign" aria-haspopup="dialog" disabled={busy || uploading}
+            onClick={() => setAssigning(item)}>Asignar a un curso</button>}
           {((config.enabled && pendingParts(group).length > 0) || (config.model === 'elevenlabs/scribe_v2' && item.status === 'ready' && item.transcriptionModel !== config.model) || menuId === item.id) && <div className="classes-item-actions">
             {config.enabled && pendingParts(group).length > 0 && <button className="app-button app-button--secondary" disabled={busy || locked || uploading || !pendingParts(group).some(canSync)} onClick={() => void (async () => { for (const part of pendingParts(group)) if (canSync(part)) await sync(part); })()}>{pendingParts(group).some(p => p.status === 'failed') ? 'Reintentar transcripción' : config.transcribing ? 'Transcribir clase' : 'Sincronizar'}</button>}
             {config.model === 'elevenlabs/scribe_v2' && item.status === 'ready' && item.transcriptionModel !== config.model && <button className="app-button app-button--secondary" disabled={busy || locked || (item.attempts ?? 0) >= 3} onClick={() => void improveTranscript(item)}>Mejorar transcripción</button>}
@@ -961,7 +1019,6 @@ export default function ClassRecorder() {
                 onHistory={showUnassigned} />}
           <div className="cq-more__foot">
             {!(config.enabled && config.transcribing) && <p>{config.enabled ? 'La transcripción aún no está habilitada; el audio se guarda en tu cuenta.' : 'Por ahora el audio se guarda solo en este dispositivo.'}</p>}
-            {!nativeRecorder() && !localAudio && config.enabled && <p className="cq-audio-tip">Al grabar, conserva los datos del navegador hasta que el audio termine de subir.</p>}
             {config.model === 'elevenlabs/scribe_v2' && <p>La transcripción se procesa con ElevenLabs en español.{config.audioEnhancement ? config.audioEnhancementMethod === 'voice_leveling' ? ' También preparamos una versión con volumen nivelado que conserva las voces y el ambiente.' : ' También preparamos una copia con limpieza intensa para escuchar.' : ''} El audio original se conserva.</p>}
           </div>
             </section>

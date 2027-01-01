@@ -26,14 +26,11 @@ function manualNames(storageKey: string): string[] {
   } catch { return []; }
 }
 
-export default function ClassCoursePicker({ owner, courses, folders, selectedKey, busy, loading, status, onRefresh, onChoose, onHistory }: Props) {
+type CourseListProps = Pick<Props, 'owner' | 'courses' | 'folders'>;
+
+function useCourseList({ owner, courses, folders }: CourseListProps) {
   const storageKey = 'campus-manual-courses-v1:' + owner;
   const [manual, setManual] = useState(() => manualNames(storageKey));
-  const [error, setError] = useState('');
-  const dialog = useRef<HTMLDialogElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLUListElement>(null);
-
   useEffect(() => {
     const update = (event: StorageEvent) => {
       if (event.key === storageKey || event.key === null) setManual(manualNames(storageKey));
@@ -56,6 +53,16 @@ export default function ClassCoursePicker({ owner, courses, folders, selectedKey
   for (const { key, name } of folders) {
     if (key !== unassigned && !options.has(key)) options.set(key, { key, id: '', name });
   }
+  return { options, counts, storageKey, setManual };
+}
+
+export default function ClassCoursePicker({ owner, courses, folders, selectedKey, busy, loading, status, onRefresh, onChoose, onHistory }: Props) {
+  const { options, counts, storageKey, setManual } = useCourseList({ owner, courses, folders });
+  const [error, setError] = useState('');
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+
   const withoutCourse = counts.get(unassigned);
 
   function addCourse(event: SubmitEvent<HTMLFormElement>) {
@@ -137,4 +144,54 @@ export default function ClassCoursePicker({ owner, courses, folders, selectedKey
       {withoutCourse === 1 ? 'Ver 1 clase sin curso' : `Ver ${withoutCourse} clases sin curso`}
     </button>}
   </>;
+}
+
+type AssignmentProps = CourseListProps & {
+  title: string;
+  busy: boolean;
+  loading: boolean;
+  onAssign: (course: CourseChoice) => Promise<void>;
+  onCancel: () => void;
+};
+
+export function AssignCourseDialog(props: AssignmentProps) {
+  const { options } = useCourseList(props);
+  const [selected, setSelected] = useState('');
+  const [error, setError] = useState('');
+  const dialog = useRef<HTMLDialogElement>(null);
+  const destination = options.get(selected);
+
+  useEffect(() => {
+    const modal = dialog.current!;
+    modal.showModal();
+    return () => modal.close();
+  }, []);
+
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!destination || props.busy) return;
+    setError('');
+    try { await props.onAssign(destination); }
+    catch (e) { setError(e instanceof Error ? e.message : 'No pudimos asignar la clase. Vuelve a intentarlo.'); }
+  }
+
+  return <dialog className="classes-course-dialog classes-assign-dialog" ref={dialog} aria-labelledby="assign-title"
+    onCancel={event => { event.preventDefault(); if (!props.busy) props.onCancel(); }}>
+    <form onSubmit={submit}>
+      <h2 id="assign-title">Asignar a un curso</h2>
+      <p className="classes-assign-title">{props.title}</p>
+      {options.size ? <div className="classes-destinations" role="radiogroup" aria-label="Curso">
+        {[...options.values()].map(c => <label key={c.key}>
+          <input type="radio" name="destination" value={c.key} checked={c.key === selected} disabled={props.busy}
+            onChange={() => { setSelected(c.key); setError(''); }} />
+          {c.name}
+        </label>)}
+      </div> : <p role="status">{props.loading ? 'Buscando tus cursos…' : 'Agrega un curso desde Mis cursos para poder asignarle esta clase.'}</p>}
+      {error && <p role="alert">{error}</p>}
+      <div className="classes-course-submit">
+        <button type="submit" className="app-button" disabled={!destination || props.busy}>{props.busy ? 'Asignando…' : 'Asignar'}</button>
+        <button type="button" disabled={props.busy} onClick={props.onCancel}>Cancelar</button>
+      </div>
+    </form>
+  </dialog>;
 }
