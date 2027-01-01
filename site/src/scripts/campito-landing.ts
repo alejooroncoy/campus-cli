@@ -93,7 +93,7 @@ type Angle = { title: string; lead: string; ask?: { question: string; answer: st
 const ANGLES: Record<string, Angle> = {
   'ponte-al-dia': {
     title: '¿Te llamaron del trabajo en plena clase? Ponte al <em>día.</em>',
-    lead: `${CHARACTER_NAME} sigue tu clase de UClass mientras atiendes. Al volver, pregúntale qué te perdiste y te resume esos minutos, con el minuto de cada cosa.`,
+    lead: `${CHARACTER_NAME} sigue tu clase virtual mientras atiendes. Al volver, pregúntale qué te perdiste y te resume esos minutos, con el minuto de cada cosa.`,
     ask: {
       question: 'Me llamaron del trabajo. ¿Qué me perdí?',
       answer: 'En los últimos 12 minutos: explicó el System Demo frente al demo quincenal, cómo calcular el CPI y el SPI con valor ganado, y que ese ejercicio será el de mayor puntaje en la práctica calificada.<span>Profesor · min 95 a 107</span>',
@@ -102,7 +102,7 @@ const ANGLES: Record<string, Angle> = {
   },
   trabajo: {
     title: 'Sal de clase sabiendo qué hay que <em>hacer.</em>',
-    lead: `${CHARACTER_NAME} acompaña tu clase de UClass. ¿Dejaron un trabajo y no te quedó del todo claro? Pregúntale qué hay que hacer: te lo explica con lo que dijo el profe y te marca lo que falta preguntarle.`,
+    lead: `${CHARACTER_NAME} acompaña tu clase virtual. ¿Dejaron un trabajo y no te quedó del todo claro? Pregúntale qué hay que hacer: te lo explica con lo que dijo el profe y te marca lo que falta preguntarle.`,
     tab: 'cf-tab-summary',
   },
 };
@@ -133,7 +133,74 @@ async function start(): Promise<void> {
   applyAngle(root, angle);
   root.dataset.angle = angle;
   document.querySelectorAll<HTMLElement>('[data-cf-demo]').forEach((stage) => setupDemo(stage, angle));
+  // Quien llega desde el ícono de Campito en Meet o Teams viene a `#pedir`. El titular del
+  // experimento cambia la altura de la portada mientras carga y el navegador puede dejarlo
+  // arriba: se reafirma aquí, ya con la página estable.
+  if (location.hash === '#pedir') document.getElementById('pedir')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+}
+
+function setupRequest(): void {
+  const form = document.querySelector<HTMLFormElement>('[data-cf-request]');
+  const result = document.querySelector<HTMLElement>('[data-cf-result]');
+  if (!form || !result) return;
+  const hint = new URLSearchParams(location.search).get('plataforma');
+  const source = hint === 'meet' || hint === 'teams' ? hint : 'web';
+  const options = [...form.querySelectorAll<HTMLInputElement>('input[name="platform"]')];
+  const other = form.querySelector<HTMLInputElement>('input[name="other"]')!;
+  if (source !== 'web') {
+    const name = source === 'meet' ? 'Google Meet' : 'Microsoft Teams';
+    const note = document.querySelector<HTMLElement>('[data-cf-platform-note]')!;
+    note.textContent = `${CHARACTER_NAME} todavía no escucha clases en ${name}. Puedes pedirlo aquí.`;
+    note.hidden = false;
+    options.find(option => option.value === source)!.checked = true;
+  }
+  function syncOptions() {
+    const show = options.some(option => option.checked && option.value === 'other');
+    other.parentElement!.hidden = other.disabled = !show;
+    other.required = show;
+    options[0].setCustomValidity(options.some(option => option.checked) ? '' : 'Elige al menos una plataforma.');
+  }
+  options.forEach(option => option.addEventListener('change', syncOptions));
+  syncOptions();
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = form.querySelector('button')!;
+    if (button.disabled) return;
+    const data = new FormData(form);
+    button.disabled = true;
+    result.textContent = 'Enviando…';
+    try {
+      const response = await fetch(form.action, {
+        method: 'POST', credentials: 'omit', referrerPolicy: 'origin',
+        headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(12000),
+        body: JSON.stringify({
+          platforms: data.getAll('platform'), other: data.get('other'), source,
+          school: data.get('school'), access: data.get('access'), email: data.get('email'),
+          consent: data.get('consent'), website: data.get('website'),
+        }),
+      });
+      if (response.status === 429) {
+        result.textContent = 'Se alcanzó el límite de solicitudes. Vuelve a intentarlo mañana.';
+      } else if (response.status === 400) {
+        result.textContent = 'Revisa la plataforma, tu institución y el correo. Escribe solo nombres, sin enlaces.';
+      } else {
+        if (!response.ok) throw Error();
+        const { receipt } = await response.json();
+        if (!receipt) throw Error();
+        form.reset();
+        form.hidden = true;
+        result.textContent = `¡Gracias! Recibimos tu solicitud. Guarda este código para pedir que la borremos en info@campuscli.com: ${receipt}`;
+        result.focus();
+      }
+    } catch {
+      result.textContent = 'No pudimos confirmar el envío. Inténtalo de nuevo en unos minutos.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+  form.hidden = false;
 }
 
 document.querySelectorAll<HTMLElement>('[data-cf-tabs]').forEach(setupTabs);
 void start();
+setupRequest();
