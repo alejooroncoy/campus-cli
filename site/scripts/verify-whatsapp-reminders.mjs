@@ -46,7 +46,27 @@ try{
   // Cambiar número se hace aquí mismo: nada abre WhatsApp.
   assert.equal(await page.locator('[data-whatsapp-reminders] a[href*="wa.me"]').count(),0);
   await page.locator('[data-wa-change]').click();assert.equal(await page.locator('[data-wa-phone-form]').isVisible(),true);assert.equal(await page.locator('[data-wa-number]').isVisible(),false);
-  await page.locator('[data-wa-phone-cancel]').click();assert.equal(await page.locator('[data-wa-phone-form]').isVisible(),false);assert.equal(await page.locator('[data-wa-number]').isVisible(),true);
+  const editor=page.locator('[data-wa-phone-form]'),cancel=editor.getByRole('button',{name:'Cancelar'}),save=editor.getByRole('button',{name:'Guardar'});
+  await page.evaluate(()=>document.fonts.ready);
+  const [labelBox,fieldBox,hintBox,cancelBox,saveBox]=await Promise.all([
+    editor.locator('label').boundingBox(),editor.getByRole('textbox').boundingBox(),
+    editor.locator('[data-wa-phone-hint]').boundingBox(),cancel.boundingBox(),save.boundingBox()
+  ]);
+  assert.ok(labelBox.x===fieldBox.x && fieldBox.x===hintBox.x,'el campo queda alineado con su etiqueta y su ayuda');
+  if((await editor.boundingBox()).width>=560)assert.equal(fieldBox.y,cancelBox.y,'en escritorio las acciones van al lado del campo');
+  else assert.ok(cancelBox.y>=hintBox.y+hintBox.height,'en móvil las acciones van debajo de la ayuda');
+  assert.ok(cancelBox.height>=44 && cancelBox.height===saveBox.height && cancelBox.y===saveBox.y,'Guardar y Cancelar se ven juntos y a la misma altura');
+  assert.ok(saveBox.x+saveBox.width<=cancelBox.x,'Guardar aparece antes de Cancelar');
+  await editor.getByRole('textbox').press('Tab');
+  assert.ok(await save.evaluate(el=>el===document.activeElement));
+  await page.keyboard.press('Tab');
+  assert.ok(await cancel.evaluate(el=>el===document.activeElement));
+  await editor.getByRole('textbox').fill('987 654 321');await save.click();
+  await cancel.click();
+  assert.equal(await editor.isVisible(),false);
+  assert.equal(await page.locator('[data-wa-phone]').innerText(),'+51 ••• ••• 585');
+  assert.equal(await page.locator('[data-wa-change]').evaluate(el=>el===document.activeElement),true);
+  assert.equal(writes.length,0,'cancelar durante la confirmación conserva el número anterior');
   state={...initial,phone:'Usuario de WhatsApp'};await load('off');assert.equal(await page.locator('[data-wa-phone]').textContent(),'');
   assert.equal(await page.locator('[data-wa-included]').innerText(),'Incluido en Plus');assert.equal(await summary.textContent(),'');assert.equal(await pack.isVisible(),false,'el paquete se ofrece después de encender el resumen');assert.equal(writes.length,0);
   const saved=page.waitForResponse(r=>r.url().endsWith('/api/app/whatsapp/preferences/'));
@@ -56,7 +76,14 @@ try{
   assert.equal(await summary.textContent(),'','el interruptor ya dice que está activo');
   assert.equal(await page.locator('[data-wa-label]').textContent(),'Resumen semanal');
   assert.equal(await pack.locator('details,summary,[role="switch"]').count(),0);
-  assert.equal(await pack.getByRole('button',{name:'Comprar por S/5'}).isVisible(),true);
+  const buy=pack.getByRole('button',{name:'Comprar por S/5'});
+  assert.equal(await buy.isVisible(),true);
+  const background=await buy.evaluate(el=>getComputedStyle(el).backgroundColor);
+  await buy.hover();
+  await buy.evaluate(async el=>{await Promise.all(el.getAnimations().map(animation=>animation.finished));});
+  assert.notEqual(await buy.evaluate(el=>getComputedStyle(el).backgroundColor),background);
+  assert.ok(await buy.evaluate(el=>parseFloat(getComputedStyle(el).transitionDuration)>0),'la compra responde al cursor con una transición');
+  await page.mouse.move(0,0);
   assert.match(await pack.innerText(),/Hasta 20 este mes · Máximo una al día/);
   assert.equal(writes.length,1,'mostrar la oferta no inicia un pago');
   if(process.argv[2]){
