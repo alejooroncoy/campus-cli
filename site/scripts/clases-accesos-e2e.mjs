@@ -11,13 +11,20 @@ try {
     let owner = 'test';
     const courses = Array.from({length:12},(_,i)=>({id:String(i+1),source:'blackboard',name:'Arquitecturas de Software Emergentes '+(i+1)+' - Virtual'}));
     const recordings = [];
+    const assignments = [];
     await page.route('**/*', async route => {
       const { pathname, hostname } = new URL(route.request().url());
       if (hostname !== 'campus.test') return route.abort();
       const json = data => route.fulfill({ json: data });
       if (pathname.includes('/session/')) return json({ authenticated: true, email: 'test@example.test', universityConfirmed: true });
-      if (pathname.includes('/classes/config')) return json({authenticated:true,owner,enabled:false,readable:true});
+      if (pathname.includes('/classes/config')) return json({authenticated:true,owner,enabled:!!recordings.length,readable:true});
       if (pathname === '/api/app/classes/') return json({recordings});
+      if (pathname === '/api/app/classes/old/course/' && route.request().method() === 'POST') {
+        assignments.push(route.request().postDataJSON());
+        if (assignments.length === 1) return route.fulfill({status:409,json:{error:'Vuelve a intentarlo.'}});
+        Object.assign(recordings[0], assignments.at(-1));
+        return json({assigned:true});
+      }
       if (pathname.includes('/classes/courses')) return json({status:'available',courses});
       if (pathname.startsWith('/api/')) return json({});
       const file = resolve('dist', '.' + pathname + (pathname.endsWith('/') ? 'index.html' : ''));
@@ -26,6 +33,8 @@ try {
     await page.goto('https://campus.test/app/clases/');
     const list = page.locator('ul.cq-courses');
     await list.locator('button').nth(10).waitFor();
+    const warning = page.locator('.cq-audio-warning,.cq-audio-tip');
+    assert.equal(await warning.count(), 0);
     const upload = ios ? page.locator('.classes-ios-upload input') : page.getByRole('button',{name:'Subir audio'});
     if(width>900){
       assert.ok(await upload.isDisabled());
@@ -65,6 +74,7 @@ try {
       await page.getByRole('button',{name:'Guardar audio'}).click();
     }
     await page.getByText('Tu clase quedó guardada').waitFor();
+    await warning.getByText('Tienes audio pendiente de guardar').waitFor();
     const savedClasses = () => page.evaluate(() => new Promise((resolve,reject) => {
       const db = indexedDB.open('campus-private-classes-v1');
       db.onerror = () => reject(db.error);
@@ -153,12 +163,43 @@ try {
     courses.pop();
     recordings.push({id:'old',title:'Mi repaso',course:'',status:'ready',recordedAt:'2026-12-09T18:00:00Z',bytes:100,durationSeconds:25});
     await page.reload();
-    await page.getByRole('button',{name:'Ver 1 clase sin curso'}).click();
+    const history = page.getByRole('button',{name:'Ver 1 clase sin curso'});
+    await history.click();
     await page.getByRole('button',{name:/Abrir Mi repaso/}).waitFor();
     assert.equal(await page.getByRole('button',{name:'Grabar clase'}).count(),0);
-    await page.getByRole('button', {name:/Mis cursos/}).click();
-    await row.waitFor();
+    const assign = page.getByRole('button',{name:'Asignar a un curso'});
+    const choose = page.getByRole('dialog',{name:'Asignar a un curso'});
+    const confirm = choose.getByRole('button',{name:'Asignar',exact:true});
+    await assign.click();
+    assert.ok(await choose.evaluate(el => el.matches(':modal')));
+    assert.ok(await confirm.isDisabled());
+    assert.equal(await choose.getByRole('radio').count(), courses.length + 1);
+    await choose.getByRole('radio',{name:'Cálculo II'}).check();
+    await choose.getByRole('button',{name:'Cancelar'}).click();
+    assert.equal(assignments.length,0);
+    await assign.click();
+    assert.ok(await confirm.isDisabled());
+    await choose.getByRole('radio',{name:'Cálculo II'}).check();
+    await confirm.click();
+    await choose.getByRole('alert').filter({hasText:'Vuelve a intentarlo.'}).waitFor();
+    await confirm.click();
+    await choose.waitFor({state:'hidden'});
+    assert.deepEqual(assignments,[{course:'Cálculo II'},{course:'Cálculo II'}]);
+    await page.getByRole('button',{name:/Abrir Mi repaso/}).waitFor();
+    assert.equal(await assign.count(),0);
+    await change.click();
+    await row.getByText('2 clases guardadas').waitFor();
+    assert.equal(await history.count(),0);
+    await page.reload();
+    await row.getByText('2 clases guardadas').waitFor();
+    assert.equal(await history.count(),0);
     owner = 'another';
+    // Solo queda una clase ya subida. El aviso no se muestra aunque falte transcribir.
+    recordings[0].status = 'queued';
+    await page.reload();
+    await list.locator('button').nth(10).waitFor();
+    await row.getByText('1 clase guardada').waitFor();
+    assert.equal(await warning.count(),0);
     recordings.length = 0;
     await page.reload();
     await list.locator('button').nth(10).waitFor();

@@ -5,7 +5,7 @@ export type ClassRecording = {
   /** Primera parte de la clase cuando la captura se cortó y siguió en otra parte. */
   continuesId?: string;
   bytes: number; durationSeconds: number; parts: number; state: 'recording' | 'saved' | 'interrupted';
-  cloud?: string; status?: string; attempts?: number;
+  cloud?: string; audioPending?: boolean; status?: string; attempts?: number;
   transcriptionModel?: string | null;
   enhancedAudio?: { bytes: number; mime: string; method: 'elevenlabs_voice_isolator' | 'voice_leveling' };
   transcript?: { model: string; language: string; segments: ClassSegment[]; reviewRequired: boolean };
@@ -38,6 +38,20 @@ async function transaction<T>(stores: string[], mode: IDBTransactionMode, run: (
   } finally { db.close(); }
 }
 export const saveClass = (recording: ClassRecording) => transaction<void>(['classes'], 'readwrite', tx => { tx.objectStore('classes').put(recording); });
+// Se conserva cada copia local y sus trozos de audio. Si una parte ya no pertenece a esta cuenta se revierte todo.
+export function assignLocalClassCourse(owner: string, ids: string[], destination: Pick<ClassRecording, 'course' | 'courseId' | 'courseSource'>) {
+  return transaction<void>(['classes'], 'readwrite', tx => {
+    const store = tx.objectStore('classes');
+    for (const id of ids) {
+      const request = store.get(id);
+      request.onsuccess = () => {
+        const current: ClassRecording | undefined = request.result;
+        if (!current || current.owner !== owner) { tx.abort(); return; }
+        store.put({ ...current, ...destination });
+      };
+    }
+  });
+}
 export const appendClassAudio = (recording: ClassRecording, bytes: Blob, index: number) => transaction<void>(['classes', 'parts'], 'readwrite', tx => {
   tx.objectStore('parts').put({ id: recording.id, index, bytes }); tx.objectStore('classes').put(recording);
 });
