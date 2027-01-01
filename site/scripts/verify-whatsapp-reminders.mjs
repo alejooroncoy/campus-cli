@@ -22,13 +22,17 @@ const browser=await chromium.launch({headless:true});
 try{
  for(const width of [390,1280]){
   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'}),page=await context.newPage(),errors=[],writes=[];
-  let state={...initial};page.on('pageerror',e=>errors.push(e.message));
+  let state={...initial},rejectPhone=false;page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/api/**',async r=>{
    const u=new URL(r.request().url());u.pathname=u.pathname.replace(/\/+$/,'');
    if(u.pathname==='/api/app/session')return r.fulfill({json:{authenticated:true,email:'fixture@example.test',plan:'plus',universityConfirmed:true,analyticsId:'campus:fixture'}});
    if(u.pathname==='/api/app/whatsapp')return r.fulfill({json:state});
    if(u.pathname==='/api/app/whatsapp/preferences'){const input=r.request().postDataJSON();writes.push(input);state.enabled=input.enabled;return r.fulfill({json:{enabled:state.enabled}});}
-   if(u.pathname==='/api/app/whatsapp/phone'){const input=r.request().postDataJSON();writes.push(input);state={...state,linked:true,phone:'+51 ••• ••• 321'};return r.fulfill({json:{phone:state.phone}});}
+   if(u.pathname==='/api/app/whatsapp/phone'){
+    const input=r.request().postDataJSON();writes.push(input);
+    if(rejectPhone)return r.fulfill({status:409,json:{error:'No se pudo guardar. Inténtalo de nuevo.'}});
+    state={...state,linked:true,phone:'+51 ••• ••• 321'};return r.fulfill({json:{phone:state.phone}});
+   }
    if(u.pathname==='/api/app/whatsapp/checkout'){writes.push(r.request().postDataJSON());return r.fulfill({status:409,json:{error:'Pago de prueba sin cobro'}});}
    // Tu calendario (/app/novedades/) no es lo que se prueba aquí: responde como servicio no disponible.
    if(u.pathname.startsWith('/api/app/proactive'))return r.fulfill({status:503,json:{error:'PROACTIVE_UNAVAILABLE'}});
@@ -43,31 +47,55 @@ try{
   await load('off');assert.equal(await page.locator('[data-wa-number]').isVisible(),false);
   state={...initial,phone:'+51 ••• ••• 585'};await load('off');
   assert.equal(await page.locator('[data-wa-phone]').textContent(),'+51 ••• ••• 585');
-  // Cambiar número se hace aquí mismo: nada abre WhatsApp.
+  // El diálogo se abre sobre la tarjeta y no mueve el resumen semanal.
   assert.equal(await page.locator('[data-whatsapp-reminders] a[href*="wa.me"]').count(),0);
-  await page.locator('[data-wa-change]').click();assert.equal(await page.locator('[data-wa-phone-form]').isVisible(),true);assert.equal(await page.locator('[data-wa-number]').isVisible(),false);
-  const editor=page.locator('[data-wa-phone-form]'),cancel=editor.getByRole('button',{name:'Cancelar'}),save=editor.getByRole('button',{name:'Guardar'});
+  const change=page.locator('[data-wa-change]'),dialog=page.getByRole('dialog',{name:'Cambiar número'});
+  const phone=page.locator('[data-wa-phone-input]'),optin=page.locator('[data-wa-optin]');
   await page.evaluate(()=>document.fonts.ready);
+  const beforeHeight=(await panel.boundingBox()).height;
+  await change.click();
+  await dialog.waitFor();
+  await dialog.evaluate(el=>Promise.all(el.getAnimations().map(animation=>animation.finished)));
+  assert.ok(await dialog.evaluate(el=>el.matches(':modal')));
+  assert.ok(await phone.evaluate(el=>el===document.activeElement));
+  assert.equal((await panel.boundingBox()).height,beforeHeight);
+  assert.equal(await page.locator('[data-wa-number]').isVisible(),true);
+  const editor=page.locator('[data-wa-phone-form]'),cancel=editor.getByRole('button',{name:'Cancelar'}),save=editor.getByRole('button',{name:'Guardar'});
   const [labelBox,fieldBox,hintBox,cancelBox,saveBox]=await Promise.all([
     editor.locator('label').boundingBox(),editor.getByRole('textbox').boundingBox(),
     editor.locator('[data-wa-phone-hint]').boundingBox(),cancel.boundingBox(),save.boundingBox()
   ]);
   assert.ok(labelBox.x===fieldBox.x && fieldBox.x===hintBox.x,'el campo queda alineado con su etiqueta y su ayuda');
-  if((await editor.boundingBox()).width>=560)assert.equal(fieldBox.y,cancelBox.y,'en escritorio las acciones van al lado del campo');
-  else assert.ok(cancelBox.y>=hintBox.y+hintBox.height,'en móvil las acciones van debajo de la ayuda');
+  assert.ok(cancelBox.y>=hintBox.y+hintBox.height,'las acciones del diálogo van debajo de la ayuda');
   assert.ok(cancelBox.height>=44 && cancelBox.height===saveBox.height && cancelBox.y===saveBox.y,'Guardar y Cancelar se ven juntos y a la misma altura');
   assert.ok(saveBox.x+saveBox.width<=cancelBox.x,'Guardar aparece antes de Cancelar');
   await editor.getByRole('textbox').press('Tab');
   assert.ok(await save.evaluate(el=>el===document.activeElement));
   await page.keyboard.press('Tab');
   assert.ok(await cancel.evaluate(el=>el===document.activeElement));
-  await editor.getByRole('textbox').fill('987 654 321');await save.click();
+  // Recuperar el foco dispara la misma actualización que el temporizador de sesión.
+  const refresh=async masked=>{
+    state.phone=masked;
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await page.locator('[data-wa-phone]').filter({hasText:masked}).waitFor();
+  };
+  await phone.fill('987 654');
+  await refresh('+51 ••• ••• 111');
+  assert.equal(await phone.inputValue(),'987 654');
+  assert.ok(await phone.evaluate(el=>el===document.activeElement));
+  await phone.fill('987 654 321');await save.click();
+  await refresh('+51 ••• ••• 585');
+  assert.equal(await dialog.getByRole('button',{name:'Sí, es mi número'}).isVisible(),true);
   await cancel.click();
   assert.equal(await editor.isVisible(),false);
   assert.equal(await page.locator('[data-wa-phone]').innerText(),'+51 ••• ••• 585');
   assert.equal(await page.locator('[data-wa-change]').evaluate(el=>el===document.activeElement),true);
   assert.equal(writes.length,0,'cancelar durante la confirmación conserva el número anterior');
   state={...initial,phone:'Usuario de WhatsApp'};await load('off');assert.equal(await page.locator('[data-wa-phone]').textContent(),'');
+  await change.click();
+  assert.equal(await phone.inputValue(),'');
+  await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+  assert.ok(await change.evaluate(el=>el===document.activeElement));
   assert.equal(await page.locator('[data-wa-included]').innerText(),'Incluido en Plus');assert.equal(await summary.textContent(),'');assert.equal(await pack.isVisible(),false,'el paquete se ofrece después de encender el resumen');assert.equal(writes.length,0);
   const saved=page.waitForResponse(r=>r.url().endsWith('/api/app/whatsapp/preferences/'));
   await page.locator('[data-wa-enabled]').check();await saved;assert.deepEqual(writes[0],{enabled:true,consent:true});
@@ -106,6 +134,24 @@ try{
   assert.deepEqual(writes.at(-1),{phone:'987 654 321'});
   await page.locator('[data-whatsapp-reminders][data-state="off"]').waitFor({state:'attached'});
   assert.equal(await page.locator('[data-wa-phone]').textContent(),'+51 ••• ••• 321');assert.equal(await page.locator('[data-wa-phone-form]').isVisible(),false);assert.equal(await page.locator('[data-wa-optin]').isVisible(),true);
+  // Un error del servidor deja el número editable. Solo un guardado exitoso cierra el diálogo.
+  state={...initial,phone:'+51 ••• ••• 585',enabled:true};await load('on');
+  await change.click();await phone.fill('987 654 321');await save.click();
+  rejectPhone=true;
+  const confirm=dialog.getByRole('button',{name:'Sí, es mi número'});
+  await confirm.click();await hintEl.filter({hasText:'Inténtalo de nuevo'}).waitFor();
+  assert.equal(await phone.inputValue(),'987 654 321');
+  assert.equal(await dialog.isVisible(),true);
+  rejectPhone=false;
+  await save.click();await confirm.click();await dialog.waitFor({state:'hidden'});
+  await page.locator('[data-wa-phone]').filter({hasText:'+51 ••• ••• 321'}).waitFor();
+  assert.equal(await optin.getByRole('switch').isChecked(),true);
+  assert.deepEqual(writes.slice(writesBefore),Array(3).fill({phone:'987 654 321'}));
+  // El calendario ya tiene una hoja abierta: Escape solo cierra el diálogo de edición.
+  await load('on','/app/novedades/?ver=avisos#avisos');
+  await page.locator('.campu-channel[data-channel="whatsapp"]').click();await change.click();
+  await dialog.waitFor();await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+  assert.ok(await page.locator('[data-wa-sheet]').isVisible());
   state={...initial,available:false};await load('unavailable');assert.equal(await page.locator('[data-wa-unavailable]').isVisible(),true);assert.equal(await page.locator('[data-wa-unavailable] a').getAttribute('href'),'/app/novedades/?ver=avisos#avisos');assert.equal(await pack.isVisible(),false);
   // Sin Plus: en Mi suscripción el pago ya está arriba; en Tu calendario la tarjeta lleva a Plus.
   state={...initial,subscribed:false,linked:false,enabled:false};await load('free');assert.equal(await page.locator('[data-whatsapp-reminders]').isVisible(),false);

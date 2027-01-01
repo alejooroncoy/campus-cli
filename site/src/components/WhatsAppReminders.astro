@@ -4,7 +4,7 @@
       <h2 id="whatsapp-reminders-title">WhatsApp</h2>
       <p class="wa-card__number" data-wa-number hidden>
         <strong data-wa-phone></strong>
-        <button type="button" class="app-text-link wa-card__change" data-wa-change>Cambiar número</button>
+        <button type="button" class="app-text-link wa-card__change" data-wa-change aria-haspopup="dialog" aria-controls="wa-phone-dialog">Cambiar número</button>
       </p>
     </div>
     <p class="wa-card__lead" data-wa-intro hidden>Con Plus recibes tus tareas y exámenes cada semana.</p>
@@ -23,7 +23,10 @@
       <input type="checkbox" role="switch" data-wa-enabled />
     </label>
 
-    <!-- El número se escribe aquí mismo, sin pasar por WhatsApp. Solo decide a dónde llegan los avisos. -->
+    <!-- El alta se hace en la tarjeta. Para cambiar el número se usa el mismo formulario en el diálogo. -->
+    <dialog id="wa-phone-dialog" class="wa-card__dialog" data-wa-phone-dialog aria-labelledby="wa-phone-title">
+      <h2 id="wa-phone-title">Cambiar número</h2>
+    </dialog>
     <form class="wa-card__phone" data-wa-phone-form hidden novalidate>
       <label for="wa-phone-input">Tu número de WhatsApp</label>
       <input id="wa-phone-input" type="tel" inputmode="tel" autocomplete="tel" maxlength="25" placeholder="987 654 321" aria-describedby="wa-phone-hint" data-wa-phone-input />
@@ -148,6 +151,30 @@
     font: inherit;
     cursor: pointer;
   }
+  .wa-card__dialog {
+    container-type: inline-size;
+    width: min(420px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: clamp(18px, 5vw, 28px);
+    border: 0;
+    border-radius: 26px;
+    background: var(--app-paper);
+    color: var(--app-ink);
+    box-shadow: 0 20px 60px rgb(6 40 58 / 24%);
+    overscroll-behavior: contain;
+  }
+  .wa-card__dialog::backdrop { background: rgb(6 30 50 / 52%) }
+  .wa-card__dialog h2 { margin-bottom: 16px }
+  .wa-card__dialog .wa-card__fine { font-size: 13px }
+  .wa-card__dialog .wa-card__phone-actions { margin-top: 12px }
+  @media (prefers-reduced-motion: no-preference) {
+    .wa-card__dialog[open] { animation: wa-open .16s ease-out }
+    @keyframes wa-open {
+      from { opacity: 0; transform: translateY(6px) }
+      to { opacity: 1; transform: none }
+    }
+  }
   .wa-card__phone {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -177,6 +204,10 @@
     background: var(--app-paper);
     color: var(--app-link);
     box-shadow: 0 4px 0 var(--app-line);
+  }
+  @container (max-width: 260px) {
+    .wa-card__phone-actions { gap: 8px }
+    .wa-card__phone .wa-card__phone-actions button { padding-inline: 8px }
   }
   @container (min-width: 560px) {
     .wa-card__phone {
