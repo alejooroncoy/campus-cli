@@ -1,4 +1,5 @@
 import CampitoWait from './CampitoWait';
+import ClassCoursePicker, { type CourseChoice } from './ClassCoursePicker';
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import UClassNotes, { type UClassSummary } from './UClassNotes';
 import ClassFiles, { removeClassFiles } from './ClassFiles';
@@ -195,13 +196,14 @@ export default function ClassRecorder() {
     }
   }
   async function loadCourses(expectedOwner = owner.current, manual = false) {
+    const courseFallback = 'No pudimos cargar tus cursos. Puedes agregar uno manualmente.';
     setCoursesLoading(true);
     try {
       const result = await json(await request('/courses'));
       if (owner.current !== expectedOwner || !alive.current) return;
       setCourses(result.courses ?? []);
-      setCourseStatus(result.status !== 'available' ? 'No pudimos cargar tus cursos. Puedes grabar ahora y escribir el curso si lo necesitas.' : result.source === 'demo' ? 'Cursos de ejemplo de la vista previa.' : result.source === 'saved_banner_snapshot' ? 'Cursos de tu matrícula guardada. No confirma cambios recientes.' : result.complete === false ? 'Cursos de tu Aula Virtual. La lista puede estar incompleta.' : manual ? 'Cursos actualizados desde tu Aula Virtual.' : 'Cursos de tu Aula Virtual.');
-    } catch { if (alive.current) setCourseStatus('No pudimos cargar tus cursos. Puedes grabar sin elegir uno.'); }
+      setCourseStatus(result.status !== 'available' ? courseFallback : result.source === 'demo' ? 'Cursos de ejemplo de la vista previa.' : result.source === 'saved_banner_snapshot' ? 'Cursos de tu matrícula guardada. No confirma cambios recientes.' : result.complete === false ? 'Cursos de tu Aula Virtual. La lista puede estar incompleta.' : manual ? 'Cursos actualizados desde tu Aula Virtual.' : 'Cursos de tu Aula Virtual.');
+    } catch { if (alive.current) setCourseStatus(courseFallback); }
     finally { if (alive.current) setCoursesLoading(false); }
   }
   useEffect(() => {
@@ -725,26 +727,27 @@ export default function ClassRecorder() {
   const inFolder = current ? rows.filter(r => courseKey(r.course) === current.key) : rows;
   const campitoCount = current ? entries.filter(e => e.campito && courseKey(e.name) === current.key).length : uclass.count;
   const choosing = !locked && !current;
-  const courseList = [
-    // Una entrada por curso aunque la matrícula lo traiga en dos modalidades.
-    ...courses.filter((c, i) => courses.findIndex(o => courseKey(o.name) === courseKey(c.name)) === i).map(c => ({ key: courseKey(c.name), id: c.id as string, name: c.name })),
-    ...courseFolders.filter(f => !courses.some(c => courseKey(c.name) === f.key)).map(f => ({ key: f.key, id: '', name: f.name })),
-  ];
+  const viewingUnassigned = current?.key === courseKey('');
   const closePast = () => { setFolder(''); setSelected(null); setFull(null); setAudioUrl(''); };
-  const chooseCourse = (c: (typeof courseList)[number]) => {
+  const chooseCourse = (c: CourseChoice) => {
     closePast(); setDoneId(''); setPicked({ key: c.key, name: c.name }); setLiveId(''); setLiveLines([]); setThread([]);
-    if (c.id) pick(c.id, c.name); else if (c.key !== courseKey('')) pick('manual', c.name); else pick('', '');
+    pick(c.id || 'manual', c.name);
+    requestAnimationFrame(() => recordPanel.current?.querySelector('h1')?.focus({ preventScroll: true }));
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
   const showPast = (key: string) => {
     openFolder(key);
     requestAnimationFrame(() => library.current?.scrollIntoView({ block: 'start', behavior: scrollBehavior() }));
   };
+  const showUnassigned = () => {
+    closePast(); setPicked(null); pick('', ''); openFolder(courseKey(''));
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
+  };
   const pastCount = picked ? courseFolders.find(f => f.key === picked.key)?.count ?? 0 : 0;
   const saved = !locked && !resume && doneId ? items.find(i => i.id === doneId) : undefined;
   const localAudio = !nativeRecorder() && (Boolean(rescue) || syncing.length > 0 ||
     items.some(item => item.parts > 0 && item.bytes > 0 && !item.cloud));
-  const step = saved ? 'done' : locked || picked || resume || rescue || sampleUrl ? 'course' : 'choose';
+  const step = saved ? 'done' : locked || picked || viewingUnassigned || resume || rescue || sampleUrl ? 'course' : 'choose';
   const leaveSaved = () => { setDoneId(''); setLiveId(''); setLiveLines([]); setThread([]); window.scrollTo({ top: 0, behavior: scrollBehavior() }); };
   const openSaved = () => { if (!saved) return; setDoneId(''); setLiveId(''); setLiveLines([]); setThread([]); showPast(courseKey(saved.course)); void select(saved); };
   const bothSources = inFolder.length > 0 && campitoCount > 0;
@@ -756,7 +759,6 @@ export default function ClassRecorder() {
     setSource(firstSource({ recordedLatest: mine.find(e => !e.campito)?.at, uclassLatest: mine.find(e => e.campito)?.at, needsAttention: attention, opened: false }));
     setFolder(key);
   };
-  const tone = (key: string) => [...key].reduce((n, c) => n + c.charCodeAt(0), 0) % 4;
   const dayText = (at?: string) => at ? `${classDay(at).name} ${classDay(at).number}` : '';
   // Pasar a UClass desmonta el reproductor de la clase abierta: se guarda dónde iba para retomarlo, en pausa, al volver.
   const chooseSource = (next: 'recorded' | 'uclass') => {
@@ -767,7 +769,12 @@ export default function ClassRecorder() {
   const firstTime = !loading && uclass.loaded && !uclass.failed && !rows.length && !uclass.count;
   const recordLabel = device === 'ios' ? 'Subir una clase' : 'Grabar clase';
   // Al abrirse o terminar una clase grabada, la vista queda dentro de su curso.
-  useEffect(() => { if (selected) { setFolder(courseKey(selected.course)); setSource('recorded'); setPicked({ key: courseKey(selected.course), name: selected.course || 'Otro curso' }); } }, [selected?.id]);
+  useEffect(() => {
+    if (!selected) return;
+    const key = courseKey(selected.course);
+    setFolder(key); setSource('recorded');
+    setPicked(key === courseKey('') ? null : { key, name: selected.course });
+  }, [selected?.id]);
   useEffect(() => { if (locked) setSource('recorded'); }, [locked]);
   // Otra cuenta: su resumen de UClass y su pestaña se vuelven a calcular.
   useEffect(() => { setUclass({ loaded: false, count: 0 }); setSource(null); setFolder(''); setPicked(null); setDoneId(''); }, [config?.owner]);
@@ -816,15 +823,15 @@ export default function ClassRecorder() {
               <button type="button" onClick={leaveSaved}>Grabar otra clase</button>
             </div>
           </section>
-          </> : <>
+          </> : viewingUnassigned ? null : <>
           <h2>{locked ? 'En clase' : 'Tu clase'}</h2>
           {picked && !locked && <button type="button" className="cq-back cq-change" disabled={busy} onClick={() => { setPicked(null); closePast(); pick('', ''); }}>‹ Cambiar curso</button>}
           <section ref={recordPanel} className="cq-hero" aria-labelledby="new-class-title">
             <div className="cq-account">
               <img src="/assets/campu/campito-clase-v1-256.webp" alt="" width="68" height="68" />
-              <p className="cq-bubble">{mode === 'testing' ? 'Di algo, te estoy probando el micrófono.' : locked ? 'Estoy escuchando tu clase.' : picked ? '¿La grabo o vemos las pasadas?' : 'Toca un curso y te ayudo.'}</p>
+              <p className="cq-bubble">{mode === 'testing' ? 'Di algo, te estoy probando el micrófono.' : locked ? 'Estoy escuchando tu clase.' : !picked ? 'Toca un curso y te ayudo.' : pastCount ? '¿La grabo o vemos las pasadas?' : device === 'ios' ? 'Sube el audio de tu clase.' : '¿Grabamos la primera clase?'}</p>
             </div>
-            <h1 id="new-class-title">{locked ? chosen || 'Clase presencial' : picked?.name ?? 'Elige tu curso'}</h1>
+            <h1 id="new-class-title" tabIndex={-1}>{locked ? chosen || 'Clase presencial' : picked?.name ?? 'Elige tu curso'}</h1>
           {resume && !locked && <div className="classes-resume" role="status"><strong>La clase sigue en curso</strong><p>Guardamos lo grabado. Toca continuar para seguir en la parte {resume.part} de la misma clase.</p><div className="classes-actions"><button className="app-button" disabled={busy} onClick={() => void microphone(false, resume)}>● Continuar grabación</button><button className="app-button app-button--secondary" onClick={() => { setResume(null); setMessage('Grabación terminada. Las partes quedaron guardadas en Mis clases.'); }}>Terminar aquí</button></div></div>}
           {locked && <div className="classes-live" data-mode={mode} data-paused={mode === 'paused' || native?.status === 'interrupted'}><CampitoListening level={nativeActive ? 0 : level} native={nativeActive} paused={mode === 'paused' || native?.status === 'interrupted'} /><strong className="classes-timer">{clockLabel(elapsed)}</strong><span className="classes-live-state">{mode === 'testing' ? 'Prueba de 10 segundos' : mode === 'paused' ? 'En pausa' : mode === 'starting' ? 'Abriendo micrófono…' : mode === 'saving' ? 'Guardando audio…' : native?.status === 'interrupted' ? 'Clase en pausa por el sistema' : 'Grabando tu clase'}</span>{nativeActive && native ? <small>{native.status === 'paused' ? 'Grabación en pausa. También puedes reanudarla desde la notificación del celular.' : native.status === 'interrupted' ? 'Micrófono interrumpido. Seguimos grabando la misma clase en cuanto el teléfono lo devuelva.' : <><strong className="classes-native-reassurance">Puedes bloquear el celular: la grabación sigue.</strong>Parte {native.part}.</>} {native.uploads.pending ? `${native.uploads.pending} parte(s) por subir.` : ''}{native.uploads.error ? ` ${native.uploads.error}` : ''}</small> : <><LevelBars level={level} active={mode === 'recording' || mode === 'testing'} /><meter className="classes-sr-only" min={0} max={1} value={level} aria-label="Nivel del micrófono" /><small>{low ? 'Señal baja. Comprueba que se escuche al profesor.' : 'El nivel indica volumen, no precisión del reconocimiento.'}</small></>}</div>}
           <div className={`classes-actions classes-record-actions${locked ? " classes-record-actions--active" : ""}`} data-mode={mode} data-paused={mode === 'paused' || native?.status === 'interrupted'}>
@@ -904,7 +911,7 @@ export default function ClassRecorder() {
           {(saved || ((locked || picked) && liveId)) && !nativeActive && config.owner && <section className="cq-card cq-card--files"><ClassFiles owner={config.owner} classId={saved ? saved.id : firstPartId.current || liveId} /></section>}
       <section ref={library} className="classes-library" hidden={locked || choosing || Boolean(saved)} aria-labelledby="my-classes-title-inside">
         <div className="classes-library-heading">
-          {current && <button type="button" className="cq-back" onClick={() => { setFolder(''); setSelected(null); setFull(null); setAudioUrl(''); }}>Ocultar clases pasadas</button>}
+          {current && <button type="button" className="cq-back" onClick={closePast}>{viewingUnassigned ? '‹ Mis cursos' : 'Ocultar clases pasadas'}</button>}
           <h2 id="my-classes-title-inside" className={current ? 'cq-course-title' : undefined}>{current?.name ?? (shownSource === 'uclass' ? 'Clases con Campito' : 'Clases grabadas')}</h2>
           {bothSources && <div className="classes-sources" role="group" aria-label="Qué clases ver">
             <button type="button" aria-pressed={shownSource === 'recorded'} disabled={locked} onClick={() => chooseSource('recorded')}>Grabadas <span>{inFolder.length}</span></button>
@@ -948,22 +955,10 @@ export default function ClassRecorder() {
             <h2>¿Qué curso?</h2>
             <section className="cq-card">
               {uclass.failed && <p className="classes-note classes-uclass-failed" role="status">No pudimos cargar tus clases con Campito. <button type="button" onClick={retryUclass}>Reintentar</button></p>}
-              <div className="classes-course-source">
-                <span id="class-course-source" role="status">{coursesLoading ? 'Buscando tus cursos…' : courseStatus}</span>
-                <button type="button" disabled={busy || coursesLoading} aria-describedby="class-course-source"
-                  onClick={() => void loadCourses(owner.current, true)}>
-                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6" /></svg>
-                  {coursesLoading ? 'Actualizando…' : 'Actualizar cursos'}
-                </button>
-              </div>
-              <ul className="cq-courses">{courseList.map(c => { const past = courseFolders.find(f => f.key === c.key); return <li key={c.key}><button type="button" className="cq-course" disabled={busy} data-tone={tone(c.key)} aria-pressed={picked?.key === c.key} onClick={() => chooseCourse(c)}>
-                <span aria-hidden="true">{c.name.charAt(0).toUpperCase()}</span>
-                <span><b>{c.name}</b>{past && <small>{past.count === 1 ? '1 clase guardada' : `${past.count} clases guardadas`}</small>}</span>
-                <i aria-hidden="true">›</i>
-              </button></li>; })}
-                {!courseList.some(c => c.key === courseKey('')) && <li><button type="button" className="cq-course" disabled={busy} data-tone="3" aria-pressed={picked?.key === courseKey('')} onClick={() => chooseCourse({ key: courseKey(''), id: '', name: 'Otro curso' })}>
-                  <span aria-hidden="true">+</span><span><b>Otro curso</b></span><i aria-hidden="true">›</i></button></li>}
-              </ul>
+              {config.owner && <ClassCoursePicker key={config.owner} owner={config.owner} courses={courses} folders={courseFolders}
+                selectedKey={picked?.key} busy={busy} loading={coursesLoading} status={courseStatus}
+                onRefresh={() => void loadCourses(owner.current, true)} onChoose={chooseCourse}
+                onHistory={showUnassigned} />}
           <div className="cq-more__foot">
             {!(config.enabled && config.transcribing) && <p>{config.enabled ? 'La transcripción aún no está habilitada; el audio se guarda en tu cuenta.' : 'Por ahora el audio se guarda solo en este dispositivo.'}</p>}
             {!nativeRecorder() && !localAudio && config.enabled && <p className="cq-audio-tip">Al grabar, conserva los datos del navegador hasta que el audio termine de subir.</p>}
