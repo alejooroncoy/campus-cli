@@ -26,8 +26,8 @@ import MiBiblioteca from "../../../components/MiBiblioteca";
   .mybib-chip{flex:none;padding:6px 12px;border-radius:999px;border:2px solid var(--app-line);font-size:12px;font-weight:700;color:var(--app-muted)}
   .mybib-chip.is-shared{border-color:#1fa855;color:var(--app-ink)}
   .mybib-chip.is-wait{border-color:#ffcc33;color:var(--app-ink)}
-  .mybib-drop{display:grid;justify-items:center;gap:8px;padding:30px 18px;border-radius:28px;background:var(--app-paper);box-shadow:var(--app-card-shadow);color:var(--app-ink);text-align:center;text-decoration:none}
-  .mybib-drop svg{width:72px;height:72px}
+  .mybib-drop{display:grid;justify-items:center;gap:8px;padding:20px 16px;border-radius:28px;background:var(--app-paper);box-shadow:var(--app-card-shadow);color:var(--app-ink);text-align:center;text-decoration:none}
+  .mybib-drop>svg{width:72px;height:72px;margin-bottom:8px}
   .mybib-drop strong{font-size:20px}
   .mybib-drop small,.mybib-rule{font-size:14px;color:var(--app-muted)}
   .mybib-rule{margin:14px 4px 0;text-align:center}
@@ -78,8 +78,23 @@ import MiBiblioteca from "../../../components/MiBiblioteca";
   .mybib-form input:not([type=checkbox]):not([type=file]){box-sizing:border-box;width:100%;min-height:52px;padding:10px 18px;border:2px solid transparent;border-radius:18px;background:var(--app-paper);color:var(--app-ink);box-shadow:var(--app-card-shadow);font:inherit;font-size:16px}
   .mybib-form input:focus-visible{outline:3px solid #ffcc33}
   .mybib-drop strong{overflow-wrap:anywhere}
-  .mybib-drop{cursor:pointer}
-  .mybib-drop:focus-within{outline:3px solid #ffcc33}
+  .mybib-drop{grid-template-columns:minmax(0,1fr)}
+  .mybib-form .mybib-picker{display:inline-flex;gap:8px;cursor:pointer;position:relative}
+  .mybib-picker svg{width:20px;height:20px}
+  .mybib-drop small+.mybib-picker{margin-top:10px}
+  .mybib-picker:focus-within,.mybib-photos button:focus-visible{outline:3px solid #0b80bc;outline-offset:1px}
+  .mybib-photos{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;width:100%;gap:8px}
+  .mybib-preview{display:block;width:100%;height:clamp(144px,23vh,218px);object-fit:contain;background:var(--app-line);border-radius:12px}
+  .mybib-strip{position:relative;display:flex;gap:6px;overflow-x:auto;max-width:100%;padding:4px;box-sizing:border-box;scrollbar-width:thin}
+  .mybib-strip button{flex:none;position:relative;width:48px;height:62px;padding:2px;border:2px solid var(--app-line);border-radius:9px;background:var(--app-paper);cursor:pointer}
+  .mybib-strip img{display:block;width:100%;height:100%;object-fit:contain}
+  .mybib-strip span{position:absolute;left:0;bottom:0;background:#06283a;color:#fff;border-radius:0 6px 0 6px;min-width:20px;font-family:inherit;font-weight:700;font-size:12px;line-height:20px}
+  .mybib-strip [aria-pressed=true]{border-color:#ffcc33;box-shadow:0 0 0 1px #c89600}
+  .mybib-strip [aria-pressed=true] span{background:#ffcc33;color:#06283a}
+  .mybib-tools{width:100%;display:flex;justify-content:space-evenly;gap:4px}
+  .mybib-tools button{min-height:44px;padding:0 5px;font:inherit;font-size:14px;font-weight:700;color:var(--app-ink);background:none;border:none;cursor:pointer}
+  .mybib-tools button:last-child{color:var(--app-danger,#a52a20)}
+  .mybib-tools button:disabled,.mybib-picker:has(input:disabled){opacity:.5;cursor:default}
   .mybib-combo{position:relative}
   .mybib-options{position:absolute;top:calc(100% + 6px);inset-inline:0;z-index:5;max-height:min(260px,35dvh);overflow:auto;overscroll-behavior:contain;margin:0;padding:5px;list-style:none;border-radius:18px;background:var(--app-paper);box-shadow:0 8px 28px #06283a30}
   .mybib-options li{padding:10px 14px;cursor:pointer;border-radius:12px;overflow-wrap:anywhere}
