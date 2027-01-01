@@ -12,9 +12,18 @@ import MiBiblioteca from "../../../components/MiBiblioteca";
 <style is:global>
   .mybib{max-width:640px;margin:0 auto;color:var(--app-ink)}
   .mybib h2{margin:24px 0 12px;font-size:20px}
-  .mybib-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px;margin-bottom:18px;border-radius:999px;background:var(--app-paper);box-shadow:var(--app-card-shadow)}
+  .mybib-tabs{display:grid;grid-template-columns:1.2fr 1.1fr .75fr 1.1fr;gap:6px;padding:6px;margin-bottom:18px;border-radius:999px;background:var(--app-paper);box-shadow:var(--app-card-shadow)}
   .mybib-tabs button{min-height:48px;border:0;border-radius:999px;background:transparent;color:var(--app-muted);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
   .mybib-tabs button[aria-pressed=true]{background:#ffcc33;color:#06283a;box-shadow:0 3px 0 #c89600}
+  @media(max-width:475px){.mybib-tabs{gap:3px}.mybib-tabs button{font-size:13px;padding-inline:2px}}
+  @media(max-width:350px){.mybib-tabs{grid-template-columns:1fr 1fr;border-radius:26px}}
+  .mybib-received>p{font-size:15px;margin:0 0 14px}
+  .mybib-received>p:empty,.mybib-toast:empty{display:none}
+  .mybib-received>.mybib-actions{margin-top:14px;justify-content:center}
+  .mybib-toast{position:fixed;z-index:100;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100% - 32px);pointer-events:none;background:#06283a;color:white;padding:14px 20px;border-radius:18px;font-weight:700;box-shadow:0 5px 18px #06283a29}
+  .mybib-toast::before{content:"✓";color:#82f0a8;margin-right:8px}
+  .mybib-confirm .mybib-actions{justify-content:flex-end}
+  @container (max-width:310px){.mybib-confirm .mybib-actions>button{padding-inline:10px;font-size:13px}}
   .mybib-list{display:grid;gap:12px;margin:0;padding:0;list-style:none}
   .mybib-row{display:flex;align-items:center;gap:14px;padding:16px;border-radius:24px;background:var(--app-paper);box-shadow:var(--app-card-shadow)}
   .mybib-row svg{flex:none;width:44px;height:44px}

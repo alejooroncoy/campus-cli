@@ -194,13 +194,13 @@ export default function ClassRecorder() {
       if (newlyReady && first && !busyRef.current) void select(first);
     }
   }
-  async function loadCourses(expectedOwner = owner.current) {
+  async function loadCourses(expectedOwner = owner.current, manual = false) {
     setCoursesLoading(true);
     try {
       const result = await json(await request('/courses'));
       if (owner.current !== expectedOwner || !alive.current) return;
       setCourses(result.courses ?? []);
-      setCourseStatus(result.status !== 'available' ? 'No pudimos cargar tus cursos. Puedes grabar ahora y escribir el curso si lo necesitas.' : result.source === 'demo' ? 'Cursos de ejemplo de la vista previa.' : result.source === 'saved_banner_snapshot' ? 'Cursos de tu matrícula guardada. No confirma cambios recientes.' : result.complete === false ? 'Cursos de tu Aula Virtual. La lista puede estar incompleta.' : 'Cursos de tu Aula Virtual.');
+      setCourseStatus(result.status !== 'available' ? 'No pudimos cargar tus cursos. Puedes grabar ahora y escribir el curso si lo necesitas.' : result.source === 'demo' ? 'Cursos de ejemplo de la vista previa.' : result.source === 'saved_banner_snapshot' ? 'Cursos de tu matrícula guardada. No confirma cambios recientes.' : result.complete === false ? 'Cursos de tu Aula Virtual. La lista puede estar incompleta.' : manual ? 'Cursos actualizados desde tu Aula Virtual.' : 'Cursos de tu Aula Virtual.');
     } catch { if (alive.current) setCourseStatus('No pudimos cargar tus cursos. Puedes grabar sin elegir uno.'); }
     finally { if (alive.current) setCoursesLoading(false); }
   }
@@ -742,6 +742,8 @@ export default function ClassRecorder() {
   };
   const pastCount = picked ? courseFolders.find(f => f.key === picked.key)?.count ?? 0 : 0;
   const saved = !locked && !resume && doneId ? items.find(i => i.id === doneId) : undefined;
+  const localAudio = !nativeRecorder() && (Boolean(rescue) || syncing.length > 0 ||
+    items.some(item => item.parts > 0 && item.bytes > 0 && !item.cloud));
   const step = saved ? 'done' : locked || picked || resume || rescue || sampleUrl ? 'course' : 'choose';
   const leaveSaved = () => { setDoneId(''); setLiveId(''); setLiveLines([]); setThread([]); window.scrollTo({ top: 0, behavior: scrollBehavior() }); };
   const openSaved = () => { if (!saved) return; setDoneId(''); setLiveId(''); setLiveLines([]); setThread([]); showPast(courseKey(saved.course)); void select(saved); };
@@ -787,6 +789,12 @@ export default function ClassRecorder() {
         <div className="cq-col">{[1, 2, 3].map(i => <div key={i} className="cq-placeholder"><span /><span /></div>)}</div>
       </div>
     </div> : !config?.authenticated ? <SignedOutClasses message={message} /> : <>
+      {localAudio && !locked && <div className="cq-audio-warning" role="status">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 2 21h20L12 3Z M12 9v5 M12 17v.2" /></svg>
+        <div><strong>{syncing.length ? 'Subiendo el audio a tu cuenta…' : 'Tienes audio pendiente de guardar'}</strong>
+          <span>{config.enabled ? 'No borres los datos del navegador hasta que el audio termine de subir.' : 'El audio solo está en este dispositivo. Descárgalo antes de borrar los datos del navegador.'}</span>
+        </div>
+      </div>}
       <div className="cq-cols" data-step={step}>
         <div className="cq-col">
           {saved ? <>
@@ -940,7 +948,14 @@ export default function ClassRecorder() {
             <h2>¿Qué curso?</h2>
             <section className="cq-card">
               {uclass.failed && <p className="classes-note classes-uclass-failed" role="status">No pudimos cargar tus clases con Campito. <button type="button" onClick={retryUclass}>Reintentar</button></p>}
-              {coursesLoading && <p className="cq-hint" role="status">Buscando tus cursos…</p>}
+              <div className="classes-course-source">
+                <span id="class-course-source" role="status">{coursesLoading ? 'Buscando tus cursos…' : courseStatus}</span>
+                <button type="button" disabled={busy || coursesLoading} aria-describedby="class-course-source"
+                  onClick={() => void loadCourses(owner.current, true)}>
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6" /></svg>
+                  {coursesLoading ? 'Actualizando…' : 'Actualizar cursos'}
+                </button>
+              </div>
               <ul className="cq-courses">{courseList.map(c => { const past = courseFolders.find(f => f.key === c.key); return <li key={c.key}><button type="button" className="cq-course" disabled={busy} data-tone={tone(c.key)} aria-pressed={picked?.key === c.key} onClick={() => chooseCourse(c)}>
                 <span aria-hidden="true">{c.name.charAt(0).toUpperCase()}</span>
                 <span><b>{c.name}</b>{past && <small>{past.count === 1 ? '1 clase guardada' : `${past.count} clases guardadas`}</small>}</span>
@@ -951,9 +966,8 @@ export default function ClassRecorder() {
               </ul>
           <div className="cq-more__foot">
             {!(config.enabled && config.transcribing) && <p>{config.enabled ? 'La transcripción aún no está habilitada; el audio se guarda en tu cuenta.' : 'Por ahora el audio se guarda solo en este dispositivo.'}</p>}
-            {!nativeRecorder() && <p>No borres los datos del navegador hasta que el audio suba a tu cuenta.</p>}
+            {!nativeRecorder() && !localAudio && config.enabled && <p className="cq-audio-tip">Al grabar, conserva los datos del navegador hasta que el audio termine de subir.</p>}
             {config.model === 'elevenlabs/scribe_v2' && <p>La transcripción se procesa con ElevenLabs en español.{config.audioEnhancement ? config.audioEnhancementMethod === 'voice_leveling' ? ' También preparamos una versión con volumen nivelado que conserva las voces y el ambiente.' : ' También preparamos una copia con limpieza intensa para escuchar.' : ''} El audio original se conserva.</p>}
-            <div className="classes-course-source" id="class-course-source"><span>{coursesLoading ? 'Buscando los cursos de tu cuenta…' : courseStatus}</span>{!coursesLoading && <button type="button" disabled={busy} onClick={() => void loadCourses()}>Actualizar cursos</button>}</div>
           </div>
             </section>
           </>}

@@ -1,4 +1,5 @@
 import CampitoWait from './CampitoWait';
+import LibraryReceived from './LibraryReceived';
 import LibraryClassNote, { type ClassNote } from './LibraryClassNote';
 import LibraryAutocomplete from './LibraryAutocomplete';
 import LibraryPhotos, { PickPhotos } from './LibraryPhotos';
@@ -19,7 +20,7 @@ type Points = {
   prizes: Prize[];
 };
 type Course = { id: number; name: string; code?: string; university: string };
-type Tab = 'apuntes' | 'subir' | 'puntos';
+type Tab = 'apuntes' | 'recibidos' | 'subir' | 'puntos';
 
 const CHIPS: Record<Status, [string, string]> = { draft: ['Solo tú', ''], pending: ['En revisión', 'is-wait'], published: ['Compartido', 'is-shared'], rejected: ['Por corregir', 'is-wait'], withdrawn: ['Solo tú', ''] };
 const KINDS = [['apuntes', 'Apuntes'], ['resumen', 'Resumen'], ['practica', 'Práctica'], ['trabajo', 'Trabajo'], ['proyecto', 'Proyecto']] as const;
@@ -72,6 +73,7 @@ export default function MiBiblioteca() {
   const [sharing, setSharing] = useState<string | null>(null);
   const [linked, setLinked] = useState<string[]>([]);
   const privateLinks = useRef<PrivateLinkActions>(null);
+  const [toast, setToast] = useState('');
   const [party, setParty] = useState(false);
   const redemption = useRef<{ prize: string; id: string } | null>(null);
 
@@ -94,19 +96,36 @@ export default function MiBiblioteca() {
     void request<{ banner?: { fullName?: string | null } }>('/api/app/session/').then(data => setName(firstName(data.banner?.fullName ?? '')), () => {});
   }, []);
 
-  function show(next: Tab) { setParty(false); setTab(next); setNotice(''); setError(''); }
+  useEffect(() => {
+    const navigate = () => setTab(location.hash === '#recibidos' ? 'recibidos' : 'apuntes');
+    navigate();
+    window.addEventListener('hashchange', navigate);
+    return () => window.removeEventListener('hashchange', navigate);
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(''), 4200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  function show(next: Tab) {
+    if (next === 'recibidos' || location.hash === '#recibidos')
+      history.replaceState(history.state, '', location.pathname + location.search + (next === 'recibidos' ? '#recibidos' : ''));
+    setParty(false); setTab(next); setSharing(null); setNotice(''); setError('');
+  }
 
   async function change(work: Work, action: 'submit' | 'withdraw') {
-    setBusy(true); setError('');
-    let failed = '';
+    setBusy(true); setError(''); setNotice(''); setToast('');
     try {
-      await library(`works/${work.id}/${action}`, action === 'submit' ? { revision: work.revision, publishConsent: true, rightsConsent: true } : { revision: work.revision });
+      const result = await library<{ work: Work }>(`works/${work.id}/${action}`, action === 'submit' ? { revision: work.revision, publishConsent: true, rightsConsent: true } : { revision: work.revision });
       setSharing(null);
-      if (action === 'submit') setParty(true); else setNotice('Retiraste el apunte de la biblioteca pública.');
-    } catch (failure) { failed = (failure as Error).message; }
-    await loadWorks();
-    // Recargar la lista limpia el aviso: el fallo de la acción tiene que quedar a la vista.
-    if (failed) setError(failed);
+      setWorks(list => list?.map(item => item.id === work.id ? result.work : item) ?? null);
+      if (action === 'submit') setToast('Apunte enviado a revisión.');
+      else setNotice(work.status === 'pending' ? 'Cancelaste la revisión.' : 'Retiraste el apunte de la biblioteca pública.');
+    } catch (failure) {
+      await loadWorks();
+      setError((failure as Error).message);
+    }
     setBusy(false);
   }
 
@@ -129,12 +148,14 @@ export default function MiBiblioteca() {
 
   return <>
     <div className="mybib-tabs" role="group" aria-label="Tu biblioteca">
-      {([['apuntes', 'Mis apuntes'], ['subir', 'Subir'], ['puntos', 'Mis puntos']] as const).map(([id, label]) =>
+      {([['apuntes', 'Mis apuntes'], ['recibidos', 'Recibidos'], ['subir', 'Subir'], ['puntos', 'Mis puntos']] as const).map(([id, label]) =>
         <button key={id} type="button" aria-pressed={tab === id} onClick={() => show(id)}>{label}</button>)}
     </div>
+    <div role="status" className="mybib-toast" aria-live="polite">{toast}</div>
     <p className="mybib-notice" role="status">{notice}</p>
     {error && <p className="mybib-notice is-error" role="alert">{error}</p>}
 
+    {tab === 'recibidos' && <LibraryReceived request={library} />}
     {tab === 'apuntes' && <section aria-label="Mis apuntes">
       {!!works?.length && <LibraryPrivateLinks ref={privateLinks} works={works} hasMore={hasMore} more={() => loadWorks(page + 1)}
         request={library} onActive={setLinked} />}
@@ -169,7 +190,10 @@ export default function MiBiblioteca() {
             </div>
             {sharing === work.id && <div className="mybib-confirm">
               <p>¿Es tuyo y podemos publicarlo? Sin exámenes resueltos, archivos del profesor ni datos de otras personas.</p>
-              <div className="mybib-actions"><button type="button" className="mybib-main" disabled={busy} onClick={() => change(work, 'submit')}>Enviar a revisión</button><button type="button" className="mybib-second" onClick={() => setSharing(null)}>No</button></div>
+              <div className="mybib-actions">
+                <button type="button" className="mybib-second" disabled={busy} onClick={() => setSharing(null)}>Cancelar</button>
+                <button type="button" className="mybib-main" disabled={busy} onClick={() => change(work, 'submit')}>Enviar a revisión</button>
+              </div>
             </div>}
           </li>)}</ul>}
       {hasMore && <button type="button" className="mybib-second mybib-more" onClick={() => loadWorks(page + 1)}>Ver más</button>}

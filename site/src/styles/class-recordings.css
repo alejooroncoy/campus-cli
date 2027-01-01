@@ -4,8 +4,18 @@
 .classes label .classes-field-label{display:block;font-weight:600;color:var(--app-ink)}
 .classes select{font:inherit;font-size:16px;min-height:48px;width:100%;min-width:0;border:1px solid var(--app-line);border-radius:9px;background:var(--app-paper);color:var(--app-ink);padding:10px 12px;text-overflow:ellipsis}
 .classes select:focus-visible{outline:2px solid var(--app-link);outline-offset:3px}
-.classes-course-source{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--app-muted);font-size:11px;line-height:1.5}
-.classes-course-source button{flex-shrink:0;background:none;border:0;color:var(--app-link);min-height:44px;font:inherit;cursor:pointer;padding:6px 0}
+.classes-course-source{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:16px;font-size:14px;font-weight:600;line-height:1.4;color:var(--app-muted)}
+.classes-course-source span{flex:1 1 120px}
+.classes-course-source button{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:auto;min-height:46px;padding:9px 14px;background:#0b5d94;color:white;border:0;border-radius:99px;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 3px 0 #06365a}
+.classes-course-source button:disabled{opacity:.72;cursor:wait}
+.classes-course-source button:focus-visible{outline:3px solid #e29c00;outline-offset:4px}
+.classes-course-source svg,.cq-audio-warning svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.classes .cq-audio-warning,.classes .cq-audio-tip{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:18px;background:#fff3cd;color:#633b00;font-size:14px;line-height:1.4}
+.classes .cq-audio-warning{border:2px solid #ffcc33;margin:0 auto 16px;max-width:660px}
+.cq-audio-warning strong,.cq-audio-warning span{display:block}
+.cq-audio-warning strong{font-size:16px}
+.cq-audio-warning svg{width:26px;height:26px}
+.classes .cq-audio-tip{padding:10px 12px;font-size:13px;font-weight:600}
 .classes-auto-title{font-size:12px;line-height:1.6;color:var(--app-muted);margin:4px 0 0}
 .classes-optional-title summary{font-size:12px;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;color:var(--app-muted);list-style:none}.classes-optional-title summary::-webkit-details-marker{display:none}.classes-optional-title summary .classes-title-change{color:var(--app-link);font-weight:600}.classes-title-change::after{content:" +"}.classes-optional-title[open] .classes-title-change::after{content:" −"}
 .classes-optional-title label{margin-top:8px}
@@ -63,7 +73,7 @@
   .classes-detail>.classes-library-heading{align-items:flex-start}
   .classes-detail>.classes-library-heading h2{overflow-wrap:anywhere}
 }
-@media(max-width:359px){.classes-card{padding:16px}.classes-heading h1{font-size:27px}.classes-course-source{align-items:flex-start;flex-direction:column;gap:0}.classes-item-actions{gap:6px}}.classes-livetext{display:grid;gap:12px;padding:18px;border:1px solid var(--app-line);border-radius:12px;margin:18px 0 0;text-align:left}.classes-livetext-heading{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:13px}.classes-livetext-heading span{font-size:12px;color:var(--app-muted);font-variant-numeric:tabular-nums}.classes-livetext-lines{list-style:none;margin:0;padding:0;display:grid;gap:8px}.classes-livetext-lines li{display:flex;gap:12px;font-size:13px;line-height:1.6}.classes-livetext-lines span{flex-shrink:0;min-width:40px;font-size:12px;color:var(--app-muted);font-variant-numeric:tabular-nums;padding-top:1px}.classes-livetext-lines p{margin:0;overflow-wrap:anywhere}.classes-liveask{display:grid;gap:10px}.classes-liveanswer{background:#eaf5f0;color:#1f4d3d;border-radius:10px;padding:14px 16px;font-size:13px;line-height:1.6}.classes-liveanswer p{margin:0 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}.classes-liveanswer small{font-size:11px;line-height:1.5;display:block}.classes-livetext .classes-note{margin:0}.classes-resume{display:grid;gap:10px;padding:18px;border:1px solid #e9c46a;background:#fff8e8;color:#5c4510;border-radius:12px;margin:0 0 18px}.classes-resume strong{font-size:14px}.classes-resume p{margin:0;font-size:13px;line-height:1.55}
+@media(max-width:359px){.classes-card{padding:16px}.classes-heading h1{font-size:27px}.classes-item-actions{gap:6px}}.classes-livetext{display:grid;gap:12px;padding:18px;border:1px solid var(--app-line);border-radius:12px;margin:18px 0 0;text-align:left}.classes-livetext-heading{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:13px}.classes-livetext-heading span{font-size:12px;color:var(--app-muted);font-variant-numeric:tabular-nums}.classes-livetext-lines{list-style:none;margin:0;padding:0;display:grid;gap:8px}.classes-livetext-lines li{display:flex;gap:12px;font-size:13px;line-height:1.6}.classes-livetext-lines span{flex-shrink:0;min-width:40px;font-size:12px;color:var(--app-muted);font-variant-numeric:tabular-nums;padding-top:1px}.classes-livetext-lines p{margin:0;overflow-wrap:anywhere}.classes-liveask{display:grid;gap:10px}.classes-liveanswer{background:#eaf5f0;color:#1f4d3d;border-radius:10px;padding:14px 16px;font-size:13px;line-height:1.6}.classes-liveanswer p{margin:0 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}.classes-liveanswer small{font-size:11px;line-height:1.5;display:block}.classes-livetext .classes-note{margin:0}.classes-resume{display:grid;gap:10px;padding:18px;border:1px solid #e9c46a;background:#fff8e8;color:#5c4510;border-radius:12px;margin:0 0 18px}.classes-resume strong{font-size:14px}.classes-resume p{margin:0;font-size:13px;line-height:1.55}
 
 /* Clases de UClass: apuntes de Campito (Resumen | Transcripción | Pregúntale a Campito), igual que en la extensión. */
 .campu-library .classes-library-heading h2{margin-top:4px}
@@ -737,7 +747,7 @@ html.night .classes .campu-notes .campu-rate>button:not(.campu-link){background:
 @media(max-width:480px){.classes .cq-quick-actions button{flex-direction:column;font-size:14px}}
 .cq-more__foot{margin-top:14px;border-top:1px solid var(--app-line);padding-top:12px;font-size:12px;line-height:1.5;color:var(--app-muted)}
 .cq-more__foot p{margin:0 0 4px}
-.cq-more__foot .classes-course-source{margin:0;font-size:12px;border:0;padding:0;background:none}
+.cq-more__foot:empty{display:none}
 /* Los dos botones de la tarjeta van en fila, también en el celular */
 .classes .cq-hero .cq-ask-course{display:flex;flex-wrap:wrap;align-items:stretch;gap:12px;width:100%}
 .classes .cq-hero .cq-ask-course>button{flex:1 1 0;min-width:0;width:auto;height:auto;min-height:58px;margin:0 0 5px;line-height:1.2}
