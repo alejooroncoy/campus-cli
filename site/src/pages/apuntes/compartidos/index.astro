@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Apuntes compartidos | Campus</title>
+    <link rel="icon" href="/assets/campus-logo.webp" />
+    <link rel="stylesheet" href="/app-dashboard.css?v=30" />
+  </head>
+  <body>
+    <main>
+      <a class="brand" href="/"><img src="/assets/campus-logo.webp" width="36" height="36" alt="" />Campus</a>
+      <header>
+        <div>
+          <h1>Apuntes compartidos</h1>
+          <p id="status" role="status">Comprobando el enlace…</p>
+        </div>
+        <img src="/assets/campu/campu-wave-v2-192.webp" width="78" height="78" alt="" />
+      </header>
+      <section id="login" hidden>
+        <h2>Entra a Campus para ver los apuntes</h2>
+        <p>Inicia sesión o crea tu cuenta con Google. Volverás aquí después de entrar.</p>
+        <a id="signin" class="action" href="/api/app/auth/start/?return=%2Fapuntes%2Fcompartidos%2F">Continuar con Google</a>
+        <small>Al continuar aceptas los <a href="/terminos/">términos</a> y la <a href="/privacidad/">política de privacidad</a>.</small>
+      </section>
+      <div id="files"></div>
+      <button hidden id="retry" class="action" type="button">Reintentar</button>
+      <a class="library" href="/app/mi-biblioteca/" hidden>Ir a mi biblioteca →</a>
+      <noscript>Activa JavaScript para abrir el enlace.</noscript>
+    </main>
+  </body>
+</html>
+
+<script>
+  import '../../../scripts/library-shared';
+</script>
+
+<style is:global>
+  main [hidden]{display:none}
+  body{background:linear-gradient(#a3ddfa,#e6f7ff 620px);font:16px/1.5 Campus,system-ui,sans-serif;color:#06283a;min-height:100dvh;padding:22px 16px}
+  main{width:min(100%,640px);margin:auto;display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+  .brand{font-size:22px;font-weight:700;display:inline-flex;align-items:center;gap:8px;justify-self:start}
+  header{display:flex;gap:14px;align-items:center;justify-content:space-between;background:linear-gradient(165deg,#1677b5,#0a416e);color:white;padding:22px;border-radius:26px;box-shadow:0 5px #06365a}
+  header img{flex:none;background:#fff;border-radius:50%}
+  header p{color:#e4f6ff;font-size:15px;margin-top:5px;line-height:1.4}
+  h1{font-size:clamp(24px,5vw,32px);line-height:1.15}
+  h2{font-size:20px;line-height:1.3}
+  #files{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+  #files:empty{display:none}
+  section,article{background:white;border-radius:22px;padding:20px;box-shadow:0 5px 18px #07335a12;overflow-wrap:anywhere}
+  section p{margin:10px 0 18px}
+  small{display:block;margin-top:16px;color:#395366}
+  small a{text-decoration:underline}
+  .action,.download{display:inline-flex;align-items:center;justify-content:center;min-height:46px;border-radius:28px;padding:8px 18px;font-weight:700;font-size:15px;color:#06283a}
+  .action{border:0;background:#ffcc33;box-shadow:0 3px #c89600}
+  .download{border:2px solid #d4e1e6;background:#fff;flex:none;gap:6px}
+  .download:hover{border-color:#0b5d94}
+  .file{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid #d4e1e6}
+  .file span{font-size:14px;line-height:1.35;min-width:0}
+  .library{color:#075883;text-align:center;font-weight:700;padding:10px}
+  @media(max-width:440px){header,article,section{padding:16px}header img{width:58px;height:58px}.download{padding-inline:12px;font-size:14px}}
+</style>

@@ -2,6 +2,7 @@ import CampitoWait from './CampitoWait';
 import LibraryClassNote, { type ClassNote } from './LibraryClassNote';
 import LibraryAutocomplete from './LibraryAutocomplete';
 import LibraryPhotos, { PickPhotos } from './LibraryPhotos';
+import LibraryPrivateLinks from './LibraryPrivateLinks';
 import { addPhotos, MAX_FILE, MAX_PHOTOS, photosPdf, type Photo } from '../lib/library-photos';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { HOME_ICONS } from '../lib/home-icons.mjs';
@@ -69,6 +70,7 @@ export default function MiBiblioteca() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [sharing, setSharing] = useState<string | null>(null);
+  const [linked, setLinked] = useState<string[]>([]);
   const [party, setParty] = useState(false);
   const redemption = useRef<{ prize: string; id: string } | null>(null);
 
@@ -99,7 +101,7 @@ export default function MiBiblioteca() {
     try {
       await library(`works/${work.id}/${action}`, action === 'submit' ? { revision: work.revision, publishConsent: true, rightsConsent: true } : { revision: work.revision });
       setSharing(null);
-      if (action === 'submit') setParty(true); else setNotice('Ya solo lo ves tú.');
+      if (action === 'submit') setParty(true); else setNotice('Retiraste el apunte de la biblioteca pública.');
     } catch (failure) { failed = (failure as Error).message; }
     await loadWorks();
     // Recargar la lista limpia el aviso: el fallo de la acción tiene que quedar a la vista.
@@ -133,6 +135,8 @@ export default function MiBiblioteca() {
     {error && <p className="mybib-notice is-error" role="alert">{error}</p>}
 
     {tab === 'apuntes' && <section aria-label="Mis apuntes">
+      {!!works?.length && <LibraryPrivateLinks works={works} hasMore={hasMore} more={() => loadWorks(page + 1)}
+        request={library} onActive={setLinked} />}
       {!works ? <p className="mybib-rule">{error ? <button type="button" className="mybib-second" onClick={() => loadWorks()}>Reintentar</button> : <CampitoWait label="Cargando tus apuntes…" />}</p>
         : !works.length ? notes.length ? null : <div className="mybib-empty"><Art name="Biblioteca" /><p>Todavía no has subido archivos.</p><button type="button" className="mybib-main" onClick={() => show('subir')}>Subir el primero</button></div>
           : <ul className="mybib-list">{works.map(work => <li key={work.id} className="mybib-card">
@@ -140,7 +144,7 @@ export default function MiBiblioteca() {
               <Art name="Biblioteca" />
               <div><strong>{work.data.title}</strong><small>{[work.course.name, work.data.professor && `Prof. ${work.data.professor}`].filter(Boolean).join(' · ')}</small>
                 {!!points?.downloads[work.id] && <small>{points.downloads[work.id]} {points.downloads[work.id] === 1 ? 'compañero lo descargó' : 'compañeros lo descargaron'}</small>}</div>
-              <span className={`mybib-chip ${CHIPS[work.status][1]}`}>{CHIPS[work.status][0]}</span>
+              <span className={`mybib-chip ${CHIPS[work.status][1]}`}>{linked.includes(work.id) && ['draft', 'withdrawn'].includes(work.status) ? 'Por enlace' : CHIPS[work.status][0]}</span>
             </div>
             {work.status === 'published' && <PublicLink path={work.publicPath ?? `/biblioteca/trabajos/trabajo-${work.id}/`} />}
             {work.status === 'rejected' && work.note && <p className="mybib-note">{work.note}</p>}
@@ -151,12 +155,12 @@ export default function MiBiblioteca() {
                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg>
                 {work.files.length === 1 ? 'Descargar' : file.name}
               </a>)}
-              {(work.status === 'draft' || work.status === 'rejected' || work.status === 'withdrawn') && sharing !== work.id && <button type="button" className="mybib-main" onClick={() => setSharing(work.id)}>Compartir</button>}
-              {(work.status === 'published' || work.status === 'pending') && <button type="button" className="mybib-second" disabled={busy} onClick={() => change(work, 'withdraw')}>Dejar de compartir</button>}
+              {(work.status === 'draft' || work.status === 'rejected' || work.status === 'withdrawn') && sharing !== work.id && <button type="button" className="mybib-main" onClick={() => setSharing(work.id)}>Publicar</button>}
+              {(work.status === 'published' || work.status === 'pending') && <button type="button" className="mybib-second" disabled={busy} onClick={() => change(work, 'withdraw')}>{work.status === 'pending' ? 'Cancelar revisión' : 'Retirar publicación'}</button>}
             </div>
             {sharing === work.id && <div className="mybib-confirm">
               <p>¿Es tuyo y podemos publicarlo? Sin exámenes resueltos, archivos del profesor ni datos de otras personas.</p>
-              <div className="mybib-actions"><button type="button" className="mybib-main" disabled={busy} onClick={() => change(work, 'submit')}>Sí, compartir</button><button type="button" className="mybib-second" onClick={() => setSharing(null)}>No</button></div>
+              <div className="mybib-actions"><button type="button" className="mybib-main" disabled={busy} onClick={() => change(work, 'submit')}>Enviar a revisión</button><button type="button" className="mybib-second" onClick={() => setSharing(null)}>No</button></div>
             </div>}
           </li>)}</ul>}
       {hasMore && <button type="button" className="mybib-second mybib-more" onClick={() => loadWorks(page + 1)}>Ver más</button>}
@@ -169,7 +173,7 @@ export default function MiBiblioteca() {
       <p className="mybib-rule"><a href="/biblioteca/">Ver apuntes de otros estudiantes</a></p>
     </section>}
 
-    {tab === 'subir' && <Upload name={name} onDone={async shared => { await loadWorks(); setTab('apuntes'); if (shared) setParty(true); else setNotice('Guardado. Solo lo ves tú.'); }} />}
+    {tab === 'subir' && <Upload name={name} onDone={async shared => { await loadWorks(); setTab('apuntes'); if (shared) setParty(true); else setNotice('Guardado. Solo lo ves tú. Para enviarlo a amigos, elige «Compartir en privado».'); }} />}
 
     {tab === 'puntos' && <section aria-label="Mis puntos">
       {!points ? <p className="mybib-rule">{pointsError || <CampitoWait scene="check" label="Consultando tus puntos…" />} {pointsError && <button type="button" className="mybib-second" onClick={() => loadPoints()}>Reintentar</button>}</p> : <>

@@ -1,0 +1,26 @@
+.bib-link-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.bib-link-bar button{gap:7px;padding-inline:14px}
+.bib-link-bar svg{flex:none}
+.bib-dialog{width:min(520px,calc(100% - 24px));max-height:90dvh;margin:auto;padding:22px;color:var(--app-ink);background:var(--app-paper);border:none;border-radius:26px;box-shadow:var(--app-card-shadow)}
+.bib-dialog[open]{display:flex;flex-direction:column;gap:14px;overflow:auto}
+.bib-dialog::backdrop{background:rgba(4,35,52,.54)}
+.bib-dialog header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bib-dialog header h2{margin:0;font-size:21px}
+.bib-dialog header button{width:44px;flex:none;padding:0;font-size:24px}
+.bib-dialog p,.bib-dialog label{margin:0;font-size:15px;line-height:1.4}
+.bib-dialog .bib-choices{display:grid;align-content:start;overflow:auto;overscroll-behavior:contain;max-height:44dvh;min-height:92px;gap:8px;padding:2px}
+.bib-dialog .bib-choices:empty{display:none}
+.bib-choices label,.bib-agree{display:flex;align-items:center;gap:12px;cursor:pointer}
+.bib-choices label,.bib-choices article{padding:12px;border:2px solid var(--app-line);border-radius:16px;overflow-wrap:anywhere}
+.bib-choices label:has(:checked){border-color:#1181ad;background:var(--app-sky-pale)}
+.bib-dialog input[type=checkbox]{flex:none;margin:0;width:23px;height:23px;accent-color:#0b5d94}
+.bib-choices small{display:block;margin-top:3px;color:var(--app-muted);font-size:13px;font-weight:400}
+.bib-dialog .bib-agree{font-size:14px}
+.bib-dialog .bib-disable{background:none;border:none;min-height:44px;color:var(--app-danger);font-size:14px;font-weight:700}
+.bib-dialog [role=alert]{color:var(--app-danger)}
+.bib-choices input[readonly]{display:block;margin:10px 0;width:100%;font-size:16px;min-height:44px;background:var(--app-sky-pale);color:var(--app-ink);border-radius:10px;border:none;padding:8px 10px}
+.bib-choices article .mybib-actions{margin-top:10px;gap:8px}
+.bib-choices article .mybib-actions button{padding-inline:12px}
+body:has(.bib-dialog[open]){overflow:hidden}
+@media(max-width:420px){.bib-link-bar button{font-size:13px;padding-inline:10px;gap:4px}.bib-link-bar{gap:6px}.bib-dialog{padding:16px}.bib-dialog header h2{font-size:19px}}
+@media(max-height:520px){.bib-dialog[open]{display:block}.bib-dialog[open]>*+*{margin-top:12px}.bib-dialog .bib-choices{max-height:none}}

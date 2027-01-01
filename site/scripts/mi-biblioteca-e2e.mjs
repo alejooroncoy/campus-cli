@@ -19,10 +19,12 @@ try {
     page.setDefaultTimeout(5000);
     const publicPath = '/biblioteca/trabajos/ejemplo-123/';
     const works = ['published', 'pending', 'draft'].map((status, id) => ({
-      id: String(id), status, publicPath, files: status === 'draft' ? [{id:'original', name:'Mi apunte de álgebra.pdf'}] : [], data: { title: 'Apunte ' + id }, course: { name: 'Álgebra' },
+      id: String(id), revision: 1, status, publicPath, files: status === 'draft' ? [{id:'original', name:'Mi apunte de álgebra.pdf'}] : [{id:'other'+id, name:'Ejemplo.pdf'}], data: { title: 'Apunte ' + id }, course: { name: 'Álgebra' },
     }));
     const notes = [{ id: '1', course: 'Álgebra', recordedAt: '2026-12-07T18:00:00Z', highlights: ['Matrices', 'Ejemplo de multiplicación'], topics: [{title:'Determinantes',atMs:90000}], tasks: [{title:'Entregar práctica',due:'El viernes',detail:'Adjuntar el procedimiento'}] }];
     const uploads = [], submissions = [];
+    const privateLink = { id: 'test', token: 'a'.repeat(43), expiresAt: new Date(Date.now() + 86400000).toISOString() };
+    let shared = null;
     await page.route('**/*', async route => {
       const { pathname, hostname } = new URL(route.request().url());
       if (hostname !== '127.0.0.1') return route.abort();
@@ -30,6 +32,15 @@ try {
       if (pathname.includes('/session/')) return json({ authenticated: true, email: 'test@example.test', universityConfirmed: true });
       if (pathname === '/api/app/library/works/2/files/original/') return route.continue();
       if (pathname.includes('/library/mine')) return json({ works });
+      if (pathname === '/api/app/library/links') {
+        if (route.request().method() === 'GET') return json({links: shared ? [{ ...privateLink, works: shared.works.map(w => ({id:w.id, title:'Apunte '+w.id})) }] : []});
+        shared = route.request().postDataJSON();
+        return json(privateLink);
+      }
+      if (pathname === '/api/app/library/links/revoke') {
+        shared = null;
+        return json({revoked:true});
+      }
       if (pathname.includes('/library/points')) return json({ downloads: {} });
       if (pathname.includes('/web/notes')) return json({ notes });
       if (pathname.includes('/library/catalog')) return json({ courses: [{ id: 1, name: 'Álgebra', university: 'UPC', code: 'MA01' }] });
@@ -48,7 +59,7 @@ try {
     });
     await page.goto(origin + '/app/mi-biblioteca/');
     const download = page.getByRole('link', { name: 'Descargar Mi apunte de álgebra.pdf' });
-    const share = page.getByRole('button', { name: 'Compartir', exact: true });
+    const share = page.getByRole('button', { name: 'Publicar', exact: true });
     await download.waitFor();
     const left = await download.boundingBox(), right = await share.boundingBox();
     const actions = await page.locator('.mybib-work-actions').filter({ has: share }).boundingBox();
@@ -75,6 +86,28 @@ try {
     await page.getByText('Copiar enlace').click();
     await page.getByText('Enlace copiado').waitFor();
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), origin + publicPath);
+    await page.getByRole('button', {name:'Compartir en privado'}).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel(/Apunte 2/).check();
+    await dialog.getByLabel(/Tengo permiso/).check();
+    await dialog.getByLabel(/Apunte 1/).check();
+    const create = dialog.getByRole('button', {name:'Crear enlace para 2 apuntes'});
+    assert.equal(await create.isDisabled(), true);
+    await dialog.getByLabel(/Tengo permiso/).check();
+    await create.click();
+    await dialog.getByRole('button', {name:'Copiar enlace'}).click();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), origin+'/apuntes/compartidos/#'+privateLink.token);
+    assert.deepEqual(shared.works, [{id:'1',revision:1},{id:'2',revision:1}]);
+    assert.equal(shared.accepted, 'library-private-v1');
+    assert.equal(submissions.length, 0);
+    await dialog.getByRole('button',{name:'Cerrar'}).click();
+    await page.getByText('Por enlace', {exact:true}).waitFor();
+    await page.getByRole('button',{name:'Mis enlaces (1)'}).click();
+    await dialog.getByRole('button',{name:'Desactivar'}).click();
+    await dialog.getByRole('button',{name:'Sí, desactivar'}).click();
+    await dialog.getByText('Enlace desactivado.').waitFor();
+    assert.equal(shared, null);
+    await dialog.getByRole('button',{name:'Cerrar'}).click();
     await page.getByRole('button', { name: 'Subir', exact: true }).click();
     const course = page.getByRole('combobox', { name: 'Curso' });
     await course.fill('alg');
