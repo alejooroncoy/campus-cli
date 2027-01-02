@@ -24,7 +24,7 @@ import WhatsAppStrip from '../../../components/WhatsAppStrip.astro';
         .catch(() => ({ ok: false, data: { error: "PAGE_PREFETCH_FAILED" } }))
         .then((r) => {
           if (r && r.ok) return r;
-          for (const k of ["/status", "/notices", id ? "/notices/" + id : "/week"])
+          for (const k of ["/status", "/notices", ...(id ? ["/notices/" + id] : [])])
             early[k] = get("/api/app/proactive" + k + "/").catch(() => null);
           return r;
         });
