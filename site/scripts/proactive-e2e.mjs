@@ -541,9 +541,9 @@ try {
       await page.goto(base + "/app/");
       await page.getByRole("heading", { name: "Revisiones automáticas en pausa" }).waitFor();
       assert.match(await page.locator("#subtitle").innerText(), /Última revisión completa/);
-      const saved = page.getByRole("link", { name: "Ver avisos", exact: true });
-      assert.equal(await saved.getAttribute("href"), "/app/novedades/?ver=avisos");
-      assert.ok(await saved.evaluate(link => {
+      const savedLink = page.getByRole("link", { name: "Ver avisos", exact: true });
+      assert.equal(await savedLink.getAttribute("href"), "/app/novedades/?ver=avisos");
+      assert.ok(await savedLink.evaluate(link => {
         const range = document.createRange();
         range.selectNodeContents(link);
         return range.getBoundingClientRect().width < link.clientWidth - 12;
