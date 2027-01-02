@@ -1342,6 +1342,7 @@ export default function CampuUpdates() {
     // El resumen semanal puede tardar en prepararse: si falla, se reintenta solo
     // /week en el siguiente evento, sin reiniciar la pantalla.
     weekPending = useRef(false),
+    reviewsPaused = useRef(false),
     // Generación que tiene un /week en vuelo: una lectura de una generación
     // anterior se descarta, así que no debe impedir la de la actual.
     weekLoading = useRef<{ version: number; work: Promise<Context | undefined> } | null>(null);
@@ -1368,7 +1369,7 @@ export default function CampuUpdates() {
       } catch (e) {
         // Aún sin contexto preparado o fallo pasajero: se reintenta después.
         if (version !== generation.current) return;
-        weekPending.current = true;
+        weekPending.current = !reviewsPaused.current;
         const failure = weekFailure(e);
         setWeekState(failure);
         // El servidor dice que la de esta semana no está: la guardada es de una anterior.
@@ -1396,9 +1397,12 @@ export default function CampuUpdates() {
   }
   async function refreshWeekStatus(version: number) {
     try {
-      const { coverage, lastSuccessAt, review } = await api("/status");
-      if (version === generation.current)
-        setStatus((s: any) => s && { ...s, coverage, lastSuccessAt, review });
+      const { coverage, lastSuccessAt, review, reviewsPaused: paused } = await api("/status");
+      if (version === generation.current) {
+        reviewsPaused.current = Boolean(paused);
+        if (paused) weekPending.current = false;
+        setStatus((s: any) => s && { ...s, coverage, lastSuccessAt, review, reviewsPaused: paused });
+      }
     } catch { /* Conserva los últimos datos si falla la consulta de estado. */ }
   }
   async function retryWeek() {
@@ -1479,6 +1483,7 @@ export default function CampuUpdates() {
       if (owner.current !== identity) setOutlookLocal({});
       owner.current = identity;
       loaded.current = false;
+      reviewsPaused.current = false;
       weekPending.current = false;
       const version = ++generation.current;
       setRetrying(false);
@@ -1525,6 +1530,7 @@ export default function CampuUpdates() {
             ]);
         if (!mounted || version !== generation.current) return;
         setError("");
+        reviewsPaused.current = Boolean(s.reviewsPaused);
         setStatus(s);
         setNoticeError(null);
         setPrefs(s.preferences);
@@ -1571,7 +1577,14 @@ export default function CampuUpdates() {
             setContext(ready);
             weekPending.current = false;
           }
-          const c = ready ?? (await loadWeek(version));
+          // Cuando está en pausa, conservar solo una semana que el servidor todavía puede mostrar.
+          const unavailable = s.reviewsPaused && (whole || s.weekAvailable === false);
+          if (!ready && unavailable) {
+            setContext(null);
+            weekPending.current = false;
+            forgetReport();
+          }
+          const c = ready ?? (unavailable ? null : await loadWeek(version));
           if (mounted && version === generation.current) {
             setFromCache(false);
             if (c) keep([], c, false);
@@ -1691,7 +1704,7 @@ export default function CampuUpdates() {
     setStatus((s: any) => ({ ...s, ...result }));
     setInfo(
       value.enabled
-        ? "Listo. Reviso tus cursos y te armo tu resumen."
+        ? status?.reviewsPaused ? "Guardé tus preferencias. Las revisiones automáticas siguen en pausa." : "Listo. Reviso tus cursos y te armo tu resumen."
         : "Seguimiento pausado. Puedes conservar o eliminar lo que ya preparó Campito.",
     );
   }
@@ -1753,11 +1766,13 @@ export default function CampuUpdates() {
       (!status.available ||
         (prefs.enabled && ["paused", "connection_required", "access_required"].includes(status.status))),
   );
+  const paused = Boolean(status?.reviewsPaused && prefs.enabled);
+  const pausedWithoutWeek = paused && view === "entregas" && !context;
   // La semana no carga por la conexión o el plan: se pide eso, no que siga esperando.
   const weekBlocked =
     simple &&
     view === "entregas" &&
-    !context &&
+    !context && !paused &&
     (weekState === "connection_required" || weekState === "access_required");
   // El estado no llegó (el aula no responde): la misma vista limpia, no el aviso genérico.
   const down = Boolean(
@@ -1922,6 +1937,14 @@ export default function CampuUpdates() {
           )}
           {status && !loadingReport && (
             <>
+              {paused && (
+                <section className="campu-card" role="status" data-reviews-paused>
+                  <h2>Revisiones automáticas en pausa</h2>
+                  <p>Los datos guardados pueden estar desactualizados. Confirma tus entregas en el aula virtual.</p>
+                  {status.lastSuccessAt && <p className="campu-muted">Última revisión completa el {timestamp(status.lastSuccessAt)}.</p>}
+                  {pausedWithoutWeek && <a className="campu-second" href="/app/novedades/?ver=avisos">Ver avisos guardados</a>}
+                </section>
+              )}
               <OutlookSlot
                 available={Boolean(status.outlook?.available) && !mailSource && !(simple && view === "entregas")}
                 render={outlook}
@@ -1935,7 +1958,7 @@ export default function CampuUpdates() {
                   notices={notices}
                 />
               )}
-              {simple && !weekBlocked && (
+              {simple && !weekBlocked && !pausedWithoutWeek && (
                 <Home
                   noticeError={noticeError}
                   onReload={() => void guarded(retryInbox.current)}
@@ -2273,7 +2296,7 @@ export default function CampuUpdates() {
               {(!quiet || status.lastError) && (
               <section className="campu-card campu-status">
                 <div>
-                  <h2>{labels[status.status] ?? "Revisando tu conexión"}</h2>
+                  <h2>{paused ? "Revisiones en pausa" : labels[status.status] ?? "Revisando tu conexión"}</h2>
                   <p>
                     Última revisión completa: {timestamp(status.lastSuccessAt)}
                   </p>

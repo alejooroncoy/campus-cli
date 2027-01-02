@@ -267,7 +267,7 @@ const line = {
     }
 
     async function read(path: string) {
-      const response = await fetch(`/api/app/proactive/${path}/`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(25000) });
+      const response = await fetch(`/api/app/proactive/${path}/${path === "status" ? "?view=home" : ""}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(25000) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       return data;
@@ -282,8 +282,8 @@ const line = {
     const RECENT = 3 * 86400_000; // Lo más viejo sigue en la lista, pero Campito ya no lo anuncia.
 
     /** Campito dice en su globo lo que te dejó sin leer; sin nada, saluda. */
-    async function news() {
-      const fresh: Notice[] = ((await read("notices")).notices ?? []).filter((notice: Notice) =>
+    async function news(saved?: Notice[]) {
+      const fresh: Notice[] = (saved ?? (await read("notices")).notices ?? []).filter((notice: Notice) =>
         !notice.read && !(Date.now() - Date.parse(notice.createdAt ?? "") > RECENT));
       const bubble = el<HTMLAnchorElement>("bubble");
       bubble.hidden = !fresh.length;
@@ -304,13 +304,23 @@ const line = {
       say(first ? "Estoy revisando tu aula" : "Estoy armando tu semana",
         first ? "Es la primera vez. Sigue usando Campus y vuelve en un rato." : "Vuelve en un rato para ver qué toca.",
         { text: "Ver mis entregas", href: "/app/novedades/" });
-      if (waits++ < 20) setTimeout(() => load(who).catch(retry), 30000);
+      if (waits < 4) {
+        const delay = [30, 60, 120, 240][waits++] * 1000;
+        setTimeout(() => { if (!document.hidden) load(who).catch(retry); }, delay);
+      }
     }
 
     let who: Session = {};
     async function load(session: Session) {
       who = session;
       const status = await read("status");
+      if (status.reviewsPaused && status.preferences?.enabled) {
+        const last = status.lastSuccessAt
+          ? "Última revisión completa el " + new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", dateStyle: "medium", timeStyle: "short" }).format(new Date(status.lastSuccessAt)) + ". "
+          : "";
+        return say("Revisiones automáticas en pausa", last + "Consulta tu aula virtual para confirmar tus entregas.",
+          { text: "Ver avisos guardados", href: "/app/novedades/?ver=avisos" });
+      }
       if (status.status === "connection_required") return reconnect();
       if (status.status === "access_required") return needsPlus();
       if (!status.available) {
@@ -319,12 +329,20 @@ const line = {
       }
       if (!status.preferences.enabled) return say("¿Miro tu aula por ti?", "Actívame una vez y no tienes que pedirme nada.", { text: "Activar", href: "/app/novedades/" });
       // Los avisos se muestran aunque la semana todavía se esté armando.
-      news().catch(() => { /* Sin avisos, el inicio sigue igual. */ });
+      news(status.home?.notices).catch(() => { /* Sin avisos, el inicio sigue igual. */ });
       if (status.status === "preparing" && !status.lastSuccessAt) return preparing(true);
 
       let week;
       try {
-        week = await read("week");
+        // Un servidor anterior aún sirve el estado sin el resumen.
+        week = status.home ? status.home.week : await read("week");
+        if (!week) {
+          if (status.review?.nextAt > Date.now()) {
+            const next = new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", dateStyle: "medium", timeStyle: "short" }).format(new Date(status.review.nextAt));
+            return say("Tu semana aún no está lista", "Próxima revisión prevista para el " + next + ".", { text: "Ver mis entregas", href: "/app/novedades/" });
+          }
+          return preparing(!status.lastSuccessAt);
+        }
       } catch (error) {
         const code = (error as Error).message;
         if (code === "CONTEXT_NOT_READY" || code === "CONTEXT_CONNECTION_CHANGED") return preparing(!status.lastSuccessAt);

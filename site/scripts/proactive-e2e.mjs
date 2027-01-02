@@ -348,6 +348,7 @@ try {
       outlookSlowGet = 0,
       outlookSilent = true,
       outlookFailGet = false,
+      reviewsPaused = false,
       statusCalls = 0,
       failNotices = false,
       noticesFailed = 0,
@@ -381,6 +382,7 @@ try {
         ...(saved ? {} : { defaultedBy: "plus" }),
       });
       const statusBody = () => ({
+        ...(reviewsPaused ? { reviewsPaused, weekAvailable: false } : {}),
         available: true,
         status: "active",
         preferences: readPreferences(),
@@ -396,6 +398,9 @@ try {
       });
       if (path === "/api/app/proactive/status") {
         statusCalls++;
+        if (url.searchParams.get("view") === "home") return json({
+          ...statusBody(), home: { notices: [], week: reviewsPaused ? null : { coverage: { complete: true } } },
+        });
         return json(statusBody());
       }
       // La página entera en una consulta. Por defecto el relay "no puede armarla" y se
@@ -526,6 +531,31 @@ try {
       return json({});
     });
     try {
+      const seen = [];
+      const checkHome = (req) => {
+        const u = new URL(req.url());
+        if (u.pathname.startsWith("/api/app/proactive/")) seen.push(u.pathname + u.search);
+      };
+      page.on("request", checkHome);
+      reviewsPaused = true;
+      await page.goto(base + "/app/");
+      await page.getByRole("heading", { name: "Revisiones automáticas en pausa" }).waitFor();
+      assert.match(await page.locator("#subtitle").innerText(), /Última revisión completa/);
+      reviewsPaused = false;
+      await page.goto(base + "/app/");
+      await page.getByRole("heading", { name: "Todo tranquilo" }).waitFor();
+      assert.deepEqual(seen, Array(2).fill("/api/app/proactive/status/?view=home"));
+      page.off("request", checkHome);
+      reviewsPaused = true;
+      await page.goto(base + "/app/novedades/");
+      await page.locator("[data-reviews-paused]").waitFor();
+      await page.evaluate((detail) => {
+        window.dispatchEvent(new CustomEvent("campus:session-updated", { detail }));
+      }, session);
+      assert.equal(weekStarted, 0);
+      assert.equal(await page.getByRole("button", { name: "Volver a intentar" }).count(), 0);
+      reviewsPaused = false;
+      pageCalls = statusCalls = 0;
       // El detalle (ajustes, cursos, lo que se revisó) está detrás de un botón.
       const openDetail = async () => {
         const boton = page.getByRole("button", { name: /Más ajustes/ });
