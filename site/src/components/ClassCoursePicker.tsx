@@ -148,6 +148,7 @@ export default function ClassCoursePicker({ owner, courses, folders, selectedKey
 
 type AssignmentProps = CourseListProps & {
   title: string;
+  currentCourse?: string;
   busy: boolean;
   loading: boolean;
   onAssign: (course: CourseChoice) => Promise<void>;
@@ -156,6 +157,9 @@ type AssignmentProps = CourseListProps & {
 
 export function AssignCourseDialog(props: AssignmentProps) {
   const { options } = useCourseList(props);
+  const moving = Boolean(props.currentCourse);
+  if (moving) options.delete(courseKey(props.currentCourse));
+  const heading = moving ? 'Cambiar de curso' : 'Asignar a un curso';
   const [selected, setSelected] = useState('');
   const [error, setError] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
@@ -178,18 +182,21 @@ export function AssignCourseDialog(props: AssignmentProps) {
   return <dialog className="classes-course-dialog classes-assign-dialog" ref={dialog} aria-labelledby="assign-title"
     onCancel={event => { event.preventDefault(); if (!props.busy) props.onCancel(); }}>
     <form onSubmit={submit}>
-      <h2 id="assign-title">Asignar a un curso</h2>
-      <p className="classes-assign-title">{props.title}</p>
-      {options.size ? <div className="classes-destinations" role="radiogroup" aria-label="Curso">
+      <h2 id="assign-title">{heading}</h2>
+      {(!props.currentCourse || !props.title.startsWith(props.currentCourse + ' · ')) && <p className="classes-assign-title">{props.title}</p>}
+      {moving && <p className="classes-assign-current">Curso actual <strong>{props.currentCourse}</strong></p>}
+      {options.size ? <div className="classes-destinations" role="radiogroup" aria-label={moving ? 'Nuevo curso' : 'Curso'}>
         {[...options.values()].map(c => <label key={c.key}>
           <input type="radio" name="destination" value={c.key} checked={c.key === selected} disabled={props.busy}
             onChange={() => { setSelected(c.key); setError(''); }} />
           {c.name}
         </label>)}
-      </div> : <p role="status">{props.loading ? 'Buscando tus cursos…' : 'Agrega un curso desde Mis cursos para poder asignarle esta clase.'}</p>}
+      </div> : <p role="status">{props.loading ? 'Buscando tus cursos…' : moving ? 'Agrega otro curso desde Mis cursos para poder mover esta clase.' : 'Agrega un curso desde Mis cursos para poder asignarle esta clase.'}</p>}
       {error && <p role="alert">{error}</p>}
       <div className="classes-course-submit">
-        <button type="submit" className="app-button" disabled={!destination || props.busy}>{props.busy ? 'Asignando…' : 'Asignar'}</button>
+        <button type="submit" className="app-button" disabled={!destination || props.busy}>
+          {moving ? (props.busy ? 'Cambiando…' : 'Cambiar') : (props.busy ? 'Asignando…' : 'Asignar')}
+        </button>
         <button type="button" disabled={props.busy} onClick={props.onCancel}>Cancelar</button>
       </div>
     </form>

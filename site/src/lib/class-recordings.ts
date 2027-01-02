@@ -38,18 +38,35 @@ async function transaction<T>(stores: string[], mode: IDBTransactionMode, run: (
   } finally { db.close(); }
 }
 export const saveClass = (recording: ClassRecording) => transaction<void>(['classes'], 'readwrite', tx => { tx.objectStore('classes').put(recording); });
-// Se conserva cada copia local y sus trozos de audio. Si una parte ya no pertenece a esta cuenta se revierte todo.
-export function assignLocalClassCourse(owner: string, ids: string[], destination: Pick<ClassRecording, 'course' | 'courseId' | 'courseSource'>) {
-  return transaction<void>(['classes'], 'readwrite', tx => {
+type ClassCourse = Pick<ClassRecording, 'course' | 'courseId' | 'courseSource'>;
+export const sameClassCourse = (a: ClassCourse, b: ClassCourse) =>
+  a.course === b.course && a.courseId === b.courseId && a.courseSource === b.courseSource;
+
+export function movedClassTitle(part: ClassRecording, firstDate: string, destination: string) {
+  const suffix = part.continuesId ? part.title.match(/ · parte \d+$/)?.[0] ?? '' : '';
+  return part.title === automaticClassTitle(part.course, firstDate) + suffix
+    ? (automaticClassTitle(destination, firstDate) + suffix).slice(0, 160) : part.title;
+}
+
+// Conserva los trozos de audio y revierte todo si otra pestaña ya movió una parte local.
+export async function assignLocalClassCourse(owner: string, parts: ClassRecording[], destination: ClassCourse, titles: Record<string, string>) {
+  let stale = false;
+  await transaction<void>(['classes'], 'readwrite', tx => {
     const store = tx.objectStore('classes');
-    for (const id of ids) {
-      const request = store.get(id);
+    for (const part of parts) {
+      const request = store.get(part.id);
       request.onsuccess = () => {
         const current: ClassRecording | undefined = request.result;
         if (!current || current.owner !== owner) { tx.abort(); return; }
-        store.put({ ...current, ...destination });
+        if (!part.cloud && !sameClassCourse(current, part) && !sameClassCourse(current, destination)) {
+          stale = true; tx.abort(); return;
+        }
+        store.put({ ...current, ...destination, title: titles[part.id] });
       };
     }
+  }).catch(error => {
+    if (stale) throw new Error('El curso de esta clase cambió. Actualiza tus clases y vuelve a intentarlo.');
+    throw error;
   });
 }
 export const appendClassAudio = (recording: ClassRecording, bytes: Blob, index: number) => transaction<void>(['classes', 'parts'], 'readwrite', tx => {
