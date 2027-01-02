@@ -575,7 +575,7 @@
 [data-kind] {
   text-align: center;
 }
-.campu-updates [data-kind] .campu-second {
+.campu-updates :is([data-kind], [data-reviews-paused]) .campu-second {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -589,11 +589,11 @@
   font-weight: 700;
   text-decoration: none;
 }
-.campu-updates [data-kind] .campu-second:active {
+.campu-updates :is([data-kind], [data-reviews-paused]) .campu-second:active {
   transform: translateY(3px);
   box-shadow: inset 0 0 0 2px #bfe3f4, 0 2px 0 #a9d3e8;
 }
-.campu-updates [data-kind] .campu-second:focus-visible {
+.campu-updates :is([data-kind], [data-reviews-paused]) .campu-second:focus-visible {
   outline: 3px solid #087082;
   outline-offset: 3px;
 }

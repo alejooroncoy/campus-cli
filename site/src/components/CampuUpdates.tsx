@@ -1941,7 +1941,7 @@ export default function CampuUpdates() {
                 <section className="campu-card" role="status" data-reviews-paused>
                   <h2>Revisiones automáticas en pausa</h2>
                   <p>Los datos guardados pueden estar desactualizados. Confirma tus entregas en el aula virtual.</p>
-                  {status.lastSuccessAt && <p className="campu-muted">Última revisión completa el {timestamp(status.lastSuccessAt)}.</p>}
+                  {status.lastSuccessAt && <p className="campu-muted">Última revisión completa el {timestamp(status.lastSuccessAt)}</p>}
                   {pausedWithoutWeek && <a className="campu-second" href="/app/novedades/?ver=avisos">Ver avisos guardados</a>}
                 </section>
               )}

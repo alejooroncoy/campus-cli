@@ -541,6 +541,13 @@ try {
       await page.goto(base + "/app/");
       await page.getByRole("heading", { name: "Revisiones automáticas en pausa" }).waitFor();
       assert.match(await page.locator("#subtitle").innerText(), /Última revisión completa/);
+      const saved = page.getByRole("link", { name: "Ver avisos", exact: true });
+      assert.equal(await saved.getAttribute("href"), "/app/novedades/?ver=avisos");
+      assert.ok(await saved.evaluate(link => {
+        const range = document.createRange();
+        range.selectNodeContents(link);
+        return range.getBoundingClientRect().width < link.clientWidth - 12;
+      }), "el acceso de Inicio deja margen a ambos lados");
       reviewsPaused = false;
       await page.goto(base + "/app/");
       await page.getByRole("heading", { name: "Todo tranquilo" }).waitFor();
@@ -549,6 +556,9 @@ try {
       reviewsPaused = true;
       await page.goto(base + "/app/novedades/");
       await page.locator("[data-reviews-paused]").waitFor();
+      const pastNotices = page.locator("[data-reviews-paused] a");
+      assert.equal(await pastNotices.getAttribute("href"), "/app/novedades/?ver=avisos");
+      assert.ok((await pastNotices.boundingBox()).height >= 44);
       await page.evaluate((detail) => {
         window.dispatchEvent(new CustomEvent("campus:session-updated", { detail }));
       }, session);
