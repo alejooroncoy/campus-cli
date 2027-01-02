@@ -22,7 +22,9 @@ try {
       if (pathname === '/api/app/classes/old/course/' && route.request().method() === 'POST') {
         assignments.push(route.request().postDataJSON());
         if (assignments.length === 1) return route.fulfill({status:409,json:{error:'Vuelve a intentarlo.'}});
-        Object.assign(recordings[0], assignments.at(-1));
+        const {previous, course, courseId, courseSource} = assignments.at(-1);
+        if (recordings[0].course && previous?.course !== recordings[0].course) return route.fulfill({status:409,json:{error:'La clase cambió.'}});
+        Object.assign(recordings[0], {course,courseId,courseSource});
         return json({assigned:true});
       }
       if (pathname.includes('/classes/courses')) return json({status:'available',courses});
@@ -166,6 +168,11 @@ try {
     const history = page.getByRole('button',{name:'Ver 1 clase sin curso'});
     await history.click();
     await page.getByRole('button',{name:/Abrir Mi repaso/}).waitFor();
+    const more = page.getByRole('button',{name:'Más opciones de Mi repaso'});
+    const move = page.getByRole('button',{name:'Cambiar de curso',exact:true});
+    await more.click();
+    assert.equal(await move.count(),0);
+    await more.click();
     assert.equal(await page.getByRole('button',{name:'Grabar clase'}).count(),0);
     const assign = page.getByRole('button',{name:'Asignar a un curso'});
     const choose = page.getByRole('dialog',{name:'Asignar a un curso'});
@@ -193,6 +200,49 @@ try {
     await page.reload();
     await row.getByText('2 clases guardadas').waitFor();
     assert.equal(await history.count(),0);
+    // Una clase ya asignada se puede corregir en ⋯ sin duplicar el acceso de "Sin curso".
+    await row.click();
+    await page.getByRole('button',{name:/Ver clases pasadas/}).click();
+    assert.equal(await move.count(),0);
+    await more.click();
+    await page.getByRole('button',{name:'Eliminar clase'}).waitFor();
+    await move.click();
+    const moving = page.getByRole('dialog',{name:'Cambiar de curso'});
+    const apply = moving.getByRole('button',{name:'Cambiar',exact:true});
+    const target = courses[5];
+    await moving.getByText('Cálculo II',{exact:true}).waitFor();
+    assert.equal(await moving.getByRole('radio',{name:'Cálculo II'}).count(),0);
+    assert.equal(await moving.getByRole('radio').count(),courses.length);
+    assert.ok(await apply.isDisabled());
+    await moving.getByRole('radio',{name:target.name}).check();
+    await moving.getByRole('button',{name:'Cancelar'}).click();
+    assert.equal(assignments.length,2);
+    await move.click();
+    assert.ok(await apply.isDisabled());
+    await moving.getByRole('radio',{name:target.name}).check();
+    await apply.click();
+    await moving.waitFor({state:'hidden'});
+    const official = {course:target.name,courseId:target.id,courseSource:target.source};
+    assert.deepEqual(assignments.at(-1),{...official,previous:{course:'Cálculo II'}});
+    await page.getByRole('button',{name:/Abrir Mi repaso/}).waitFor();
+    assert.equal(await move.count(),0);
+    await change.click();
+    await row.getByText('1 clase guardada').waitFor();
+    const targetRow = list.getByRole('button',{name:new RegExp(target.name)});
+    await targetRow.getByText('1 clase guardada').waitFor();
+    await targetRow.click();
+    await page.getByRole('button',{name:/Ver clases pasadas/}).click();
+    await more.click();
+    await move.click();
+    assert.equal(await moving.getByRole('radio',{name:target.name}).count(),0);
+    await moving.getByRole('radio',{name:'Cálculo II'}).check();
+    await apply.click();
+    await moving.waitFor({state:'hidden'});
+    assert.deepEqual(assignments.at(-1),{course:'Cálculo II',previous:official});
+    await page.reload();
+    await row.getByText('2 clases guardadas').waitFor();
+    assert.equal(await targetRow.getByText('1 clase guardada').count(),0);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
     owner = 'another';
     // Solo queda una clase ya subida. El aviso no se muestra aunque falte transcribir.
     recordings[0].status = 'queued';

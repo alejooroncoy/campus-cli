@@ -8,7 +8,7 @@ import { firstSource, groupByDay, limaTime, scrollBehavior } from '../lib/campu-
 import ClassesSurvey from './ClassesSurvey';
 import ClassFeedback from './ClassFeedback';
 import { CampitoListening, EmptyClasses, LevelBars, SignedOutClasses, TranscriptionSteps } from './ClassRecorderVisuals';
-import { appendClassAudio, assignLocalClassCourse, automaticClassTitle, clockLabel, deleteLocalClass, localClassAudio, localClasses, recordingMime, saveClass, type ClassRecording, type ClassSegment } from '../lib/class-recordings';
+import { appendClassAudio, assignLocalClassCourse, automaticClassTitle, clockLabel, deleteLocalClass, localClassAudio, localClasses, movedClassTitle, recordingMime, sameClassCourse, saveClass, type ClassRecording, type ClassSegment } from '../lib/class-recordings';
 
 type Config = { authenticated: boolean; owner: string | null; readable: boolean; enabled: boolean; transcribing: boolean; transcriptionLive?: boolean; liveTranscription?: boolean; liveQuestions?: boolean; preview?: boolean; model?: string; audioEnhancement?: boolean; audioEnhancementMethod?: 'voice_leveling' | 'elevenlabs_voice_isolator' | null; partBytes: number; maxBytes: number; maxSeconds: number };
 const API = '/api/app/classes';
@@ -193,7 +193,7 @@ export default function ClassRecorder() {
     // La asignación puede haber cambiado en otro dispositivo. La copia local aporta el audio, no el curso anterior.
     for (const r of remote) merged.set(r.id, {
       ...r, ...merged.get(r.id), owner: expectedOwner, status: r.status, attempts: r.attempts, cloud: r.status,
-      course: r.course, courseId: r.courseId, courseSource: r.courseSource, audioPending: r.audioPending,
+      title: r.title, course: r.course, courseId: r.courseId, courseSource: r.courseSource, audioPending: r.audioPending,
     });
     setItems([...merged.values()].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)));
     const completed = merged.get(awaitingTranscript.current ?? '');
@@ -763,36 +763,42 @@ export default function ClassRecorder() {
     if (!assigning || busy || !owner.current || assigning.owner !== owner.current) return;
     const expectedOwner = owner.current;
     const parts = partsOf(assigning);
-    if (!parts.length || parts.some(p => courseKey(p.course) !== courseKey(''))) {
+    const moving = courseKey(assigning.course) !== courseKey('');
+    if (!parts.length || parts.some(p => moving ? !sameClassCourse(p, assigning) : courseKey(p.course) !== courseKey(''))) {
       throw new Error('Esta clase cambió. Vuelve a Mis cursos para ver la lista actualizada.');
     }
+    if (choice.key === courseKey(assigning.course)) throw new Error('Elige otro curso.');
     const remote = parts.find(part => part.cloud);
-    const localIds = parts.filter(part => part.parts !== undefined).map(part => part.id);
+    const local = parts.filter(part => part.parts !== undefined);
     const official = choice.id ? courses.find(c => c.id === choice.id) : undefined;
     const destination = { course: choice.name.slice(0, 160).trim(), courseId: official?.id, courseSource: official?.source };
+    const previous = moving ? { course: assigning.course, courseId: assigning.courseId, courseSource: assigning.courseSource } : undefined;
+    const titles: Record<string, string> = {};
+    for (const p of parts) titles[p.id] = moving ? movedClassTitle(p, parts[0].recordedAt, destination.course) : p.title;
     setBusy(true);
     try {
       if (remote) {
         const result = await json(await request(`/${remote.id}/course`, {
-          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(destination),
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...destination, previous }),
         }));
         if (result?.assigned !== true) throw new Error('No pudimos confirmar la asignación. Vuelve a intentarlo.');
+        for (const p of parts) if (result.titles?.[p.id]) titles[p.id] = result.titles[p.id];
       }
       if (owner.current !== expectedOwner || !alive.current) return;
       let localFailed = false;
-      if (localIds.length) {
-        try { await assignLocalClassCourse(expectedOwner, localIds, destination); }
+      if (local.length) {
+        try { await assignLocalClassCourse(expectedOwner, local, destination, titles); }
         catch (e) { if (!remote) throw e; localFailed = true; }
       }
       if (owner.current !== expectedOwner || !alive.current) return;
       // Evita que una actualización anterior a la asignación restaure el curso anterior.
       assignmentVersion.current++;
-      const ids = new Set(parts.map(p => p.id));
-      setItems(list => list.map(r => ids.has(r.id) ? { ...r, ...destination } : r));
+      setItems(list => list.map(r => Object.hasOwn(titles, r.id) ? { ...r, ...destination, title: titles[r.id] } : r));
       setAssigning(null); setMenuId(''); setDeleteId('');
       chooseCourse(choice);
       setFolder(choice.key); setSource('recorded');
-      setMessage(localFailed ? 'Clase asignada en tu cuenta. No pudimos actualizar la copia del dispositivo.' : `Clase asignada a ${choice.name}.`);
+      setMessage(localFailed ? 'Clase asignada en tu cuenta. No pudimos actualizar la copia del dispositivo.'
+        : moving ? `Clase movida a ${choice.name}.` : `Clase asignada a ${choice.name}.`);
       requestAnimationFrame(() => library.current?.scrollIntoView({ block: 'start', behavior: scrollBehavior() }));
     } finally { setBusy(false); }
   }
@@ -850,6 +856,7 @@ export default function ClassRecorder() {
       </div>
     </div> : !config?.authenticated ? <SignedOutClasses message={message} /> : <>
       {assigning && config.owner === assigning.owner && <AssignCourseDialog key={assigning.id} owner={assigning.owner}
+        currentCourse={courseKey(assigning.course) === courseKey('') ? undefined : assigning.course}
         title={assigning.title} courses={courses} folders={courseFolders} loading={coursesLoading} busy={busy}
         onAssign={assignCourse} onCancel={() => setAssigning(null)} />}
       {localAudio && !locked && <div className="cq-audio-warning" role="status">
@@ -1000,7 +1007,11 @@ export default function ClassRecorder() {
           {((config.enabled && pendingParts(group).length > 0) || (config.model === 'elevenlabs/scribe_v2' && item.status === 'ready' && item.transcriptionModel !== config.model) || menuId === item.id) && <div className="classes-item-actions">
             {config.enabled && pendingParts(group).length > 0 && <button className="app-button app-button--secondary" disabled={busy || locked || uploading || !pendingParts(group).some(canSync)} onClick={() => void (async () => { for (const part of pendingParts(group)) if (canSync(part)) await sync(part); })()}>{pendingParts(group).some(p => p.status === 'failed') ? 'Reintentar transcripción' : config.transcribing ? 'Transcribir clase' : 'Sincronizar'}</button>}
             {config.model === 'elevenlabs/scribe_v2' && item.status === 'ready' && item.transcriptionModel !== config.model && <button className="app-button app-button--secondary" disabled={busy || locked || (item.attempts ?? 0) >= 3} onClick={() => void improveTranscript(item)}>Mejorar transcripción</button>}
-            {menuId === item.id && <button className="classes-delete" disabled={busy || locked} onClick={() => setDeleteId(item.id)}>Eliminar clase</button>}
+            {menuId === item.id && deleteId !== item.id && <div className="classes-row-options">
+              {!viewingUnassigned && <button type="button" className="classes-assign" aria-haspopup="dialog" disabled={busy || locked || uploading}
+                onClick={() => setAssigning(item)}>Cambiar de curso</button>}
+              <button type="button" className="classes-delete" disabled={busy || locked} onClick={() => setDeleteId(item.id)}>Eliminar clase</button>
+            </div>}
             {deleteId === item.id && <div className="classes-confirm"><span>{group.length > 1 ? `Se eliminarán el audio y el texto de las ${group.length} partes de esta clase.` : 'Se eliminarán el audio y el texto de esta clase.'}</span><button className="app-button app-button--secondary" disabled={busy} onClick={() => { setDeleteId(''); setMenuId(''); }}>Cancelar</button><button className="app-button" disabled={busy} onClick={() => void remove(item)}>Sí, eliminar</button></div>}
           </div>}
           {isOpen(item) && detailPanel()}
