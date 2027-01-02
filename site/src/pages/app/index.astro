@@ -316,10 +316,10 @@ const line = {
       const status = await read("status");
       if (status.reviewsPaused && status.preferences?.enabled) {
         const last = status.lastSuccessAt
-          ? "Última revisión completa el " + new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", dateStyle: "medium", timeStyle: "short" }).format(new Date(status.lastSuccessAt)) + ". "
+          ? "Última revisión completa el " + new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }).format(new Date(status.lastSuccessAt)) + ". "
           : "";
         return say("Revisiones automáticas en pausa", last + "Consulta tu aula virtual para confirmar tus entregas.",
-          { text: "Ver avisos guardados", href: "/app/novedades/?ver=avisos" });
+          { text: "Ver avisos", href: "/app/novedades/?ver=avisos" });
       }
       if (status.status === "connection_required") return reconnect();
       if (status.status === "access_required") return needsPlus();
